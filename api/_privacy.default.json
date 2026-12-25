@@ -14,7 +14,7 @@
    {
     "h": "Living family members",
     "items": [
-     "We limit what we show: names and how people are related, and sometimes a birth year, birthplace (state and country only, never town or city), wedding date, school or career notes, and photos. Children under 13 are shown only by name and how they are related: no photos, ages, places, schools, activities or stories.",
+     "We limit what we show: names and how people are related, and sometimes a birth year, birthplace (state and country only, never town or city), wedding date, photos, and publicly available school, career, or news notes. Children under 13 are shown only by name and how they are related: no photos, ages, places, schools, activities or stories.",
      "Profiles do not show full birthdays, street addresses, phone numbers or email addresses.",
      "Records about relatives who have passed away can be more detailed, such as old census addresses and certificates."
     ]
@@ -64,7 +64,7 @@
    {
     "h": "Familiares vivos",
     "items": [
-     "Limitamos lo que se muestra: nombres y parentescos y, a veces, año de nacimiento, lugar de nacimiento (solo estado y país, nunca ciudad o pueblo), fecha de boda, notas de estudios o trabajo y fotos. De los menores de 13 años solo se muestran el nombre y el parentesco: sin fotos, edades, lugares, escuelas, actividades ni anécdotas.",
+     "Limitamos lo que se muestra: nombres y parentescos y, a veces, año de nacimiento, lugar de nacimiento (solo estado y país, nunca ciudad o pueblo), fecha de boda, fotos y notas públicas sobre estudios, carrera o noticias. De los menores de 13 años solo se muestran el nombre y el parentesco: sin fotos, edades, lugares, escuelas, actividades ni anécdotas.",
      "Los perfiles no muestran cumpleaños completos, direcciones, teléfonos ni correos.",
      "Los registros de familiares fallecidos pueden ser más detallados, como direcciones de censos antiguos y certificados."
     ]
