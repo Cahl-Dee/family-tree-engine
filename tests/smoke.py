@@ -177,6 +177,27 @@ def main():
                 _close_panel(page)
                 _set_lang(page, 'en')
 
+            # 4. Ancestor tree button from drawer must redraw chart immediately (without refresh)
+            page.goto(f'{url}#tree')
+            center_id = page.evaluate(
+                "() => Object.keys(N).find(k => k !== focus && N[k].pa && N[k].pa.length)"
+            )
+            if center_id:
+                orig_focus = page.evaluate("() => focus")
+                _open_profile(page, center_id)
+                page.click('#panel [data-center]')
+                page.wait_for_function("!document.getElementById('panel').classList.contains('on')")
+                hub_id = page.evaluate("() => document.querySelector('#fang .hub')?.dataset.i || null")
+                if hub_id != center_id:
+                    problems.append(
+                        f'Ancestor tree button did not redraw chart to {center_id!r} (hub={hub_id!r}) at width {width}'
+                    )
+                page.click('#home')
+                page.wait_for_function(
+                    "expected => document.querySelector('#fang .hub')?.dataset.i === expected",
+                    arg=orig_focus,
+                )
+
             page.goto(f'{url}#tree/{ask_profile_id}')
             page.reload()
             page.click('#panel [data-askp]')
