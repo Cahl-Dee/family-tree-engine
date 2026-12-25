@@ -815,7 +815,18 @@ nav{justify-self:center}
 #priv-box{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:20px 22px;overscroll-behavior:contain;box-shadow:0 20px 60px #00000044;transform:translateY(10px) scale(.97);opacity:0;transition:transform 240ms var(--ease-out),opacity 180ms ease}
 #priv.on #priv-box{transform:translateY(0) scale(1);opacity:1}
 #priv-box h2{font-size:22px;margin:0}#priv-box h3{font:500 16.5px var(--serif);margin:16px 0 4px}#priv-box ul{margin:0;padding-left:18px}#priv-box li{margin:4px 0;font-size:14px;line-height:1.5}
-.priv-ft{margin:26px 0 0;text-align:center}
+.priv-ft{margin:28px 0 0;text-align:center}
+.priv-link{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:none;border-radius:999px;background:transparent;color:var(--mut);font-size:13px;transition:color var(--dur-fast) ease,background-color var(--dur-fast) ease}
+.priv-link:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.priv-link .ico{width:14px;height:14px;flex-shrink:0}
+.me-sep{border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
+.me-row{display:flex;align-items:center;gap:8px;width:calc(100% + 12px);margin:0 -6px;padding:7px 6px;border:none;border-radius:10px;background:transparent;color:var(--ink);font-size:13.5px;text-align:left;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease,transform 120ms var(--ease-out)}
+.me-row:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.me-row:active{transform:scale(.988)}
+.me-row .ico{width:15px;height:15px;color:var(--mut);flex-shrink:0;transition:color var(--dur-fast) ease}
+.me-row:hover .ico{color:var(--ac)}
+.me-row .me-chev{margin-left:auto;color:var(--mut);font-size:15px;line-height:1;transition:transform 180ms var(--ease-out),color var(--dur-fast) ease}
+.me-row:hover .me-chev{color:var(--ink);transform:translateX(2px)}
 .og-l{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .seg-row{display:flex;flex-wrap:nowrap;gap:5px}
 .seg-row.wrap{flex-wrap:wrap}
@@ -1258,7 +1269,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <div id="mehits"></div>
  <div id="me-rst-wrap" hidden><button class="chip" id="me-rst-btn" data-me="__ROOT__" style="margin:0">Reset</button></div>
  <div class="og" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px"><div class="og-l" id="l-lang">Language</div><div class="seg-row" id="opt-lang"><button data-lang="en">English</button><button data-lang="es">Español</button></div></div>
- <button class="chip" data-privacy="1" id="me-priv" style="margin:0;justify-self:start">Data privacy</button>
+ <div class="me-sep"><button class="me-row" data-privacy="1" id="me-priv"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span id="me-priv-lbl">Data privacy</span><span class="me-chev" aria-hidden="true">&#8250;</span></button></div>
  <div id="me-auth" hidden style="border-top:1px solid var(--line);padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="me-email" class="sm mut" style="overflow:hidden;text-overflow:ellipsis"></span><button class="chip" id="signout" style="margin:0;flex-shrink:0">Sign out</button></div>
 </div>
 <main>
@@ -3693,7 +3704,7 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
   <h3 style="margin:22px 0 6px;font-size:22px">${tr('Explore by family branch','Explorar por rama familiar')}</h3><div class="grid">${sides.join('')}</div>
   <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[i].n)}${flagHtml(N[i])}<small>${esc(rel(i))}</small></span></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
   ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[p].n)}${flagHtml(N[p])}<small>${tr('parent of','padre/madre de')} ${esc(N[i].n)}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}
-  <p class="priv-ft"><button class="chip" data-privacy="1">${tr('Data privacy','Privacidad de datos')}</button></p>`;
+  <p class="priv-ft"><button class="priv-link" data-privacy="1"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span>${tr('Data privacy','Privacidad de datos')}</span></button></p>`;
   $('overview').querySelectorAll('[data-cnt]').forEach(el=>animCount(el,+el.dataset.cnt));
   renderOvFacts()}
 
@@ -3739,7 +3750,7 @@ function applyLang(){
   $('lb-x').innerHTML='&times; '+tr('Close','Cerrar');
   $('lb-open').innerHTML=tr('Open original','Abrir original')+' &#8599;';
   $('lb-ext').innerHTML=tr('Original archive','Archivo original')+' &#8599;';
-  if($('me-priv'))$('me-priv').textContent=tr('Data privacy','Privacidad de datos');
+  if($('me-priv-lbl'))$('me-priv-lbl').textContent=tr('Data privacy','Privacidad de datos');
   if($('asklbl'))$('asklbl').textContent=tr('Ask','Preguntar');
   if($('ask-t'))$('ask-t').textContent=tr('Ask the Tree','Pregunta al árbol');
   if($('ask-clr'))$('ask-clr').textContent=tr('Clear','Limpiar');
