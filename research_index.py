@@ -78,14 +78,14 @@ def _yr(s: str | None) -> int | None:
 
 
 def is_child_person(p: dict[str, Any]) -> bool:
-    """Match explorer.py _is_child(p): under13 flag, born within 13 years, or living gen<=0 without born year and not adult."""
-    if p.get("under13"):
-        return True
+    """Match explorer.py _is_child(p): born within 13 years, under13 flag when born is absent, or living gen<=0 without born year and not adult."""
     if p.get("died") or p.get("adult"):
         return False
     y = _yr(p.get("born", ""))
     if y:
         return datetime.date.today().year - y <= 13
+    if p.get("under13"):
+        return True
     return bool(p.get("living")) and p.get("gen", 1) <= 0
 
 

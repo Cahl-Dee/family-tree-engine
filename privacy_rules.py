@@ -113,13 +113,13 @@ def load_site_and_rules(data_dir: pathlib.Path) -> tuple[dict, dict]:
 
 
 def is_child_person(p: dict) -> bool:
-    if p.get("under13"):
-        return True
     if p.get("died") or p.get("adult"):
         return False
     y = extract_year(p.get("born", ""))
     if y:
         return datetime.date.today().year - y <= 13
+    if p.get("under13"):
+        return True
     return bool(p.get("living")) and p.get("gen", 1) <= 0
 
 
