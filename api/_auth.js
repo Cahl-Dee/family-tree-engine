@@ -7,10 +7,19 @@ const OTP_TTL_SEC = 60 * 10; // 10 minutes
 const OTP_DIGITS = 8; // long enough that guessing within the 10 minute window is impractical
 const DEFAULT_MAX_BODY_BYTES = 16 * 1024; // 16 KB
 
+const ALLOWED_SPLIT_RE = /[\n,]+/;
+const HTML_ESC_RE = /[&<>"']/g;
+const HTML_ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+let _cachedAllowedRaw;
+let _cachedAllowedMap;
+
 function parseAllowed(raw) {
+  if (!raw) return new Map();
+  const str = typeof raw === 'string' ? raw : String(raw);
+  if (str === _cachedAllowedRaw && _cachedAllowedMap) return _cachedAllowedMap;
   const map = new Map();
-  if (!raw) return map;
-  for (const part of String(raw).split(/[\n,]+/)) {
+  for (const part of str.split(ALLOWED_SPLIT_RE)) {
     const item = part.trim();
     if (!item) continue;
     const idx = item.indexOf(':');
@@ -22,21 +31,33 @@ function parseAllowed(raw) {
       map.set(item.toLowerCase(), null);
     }
   }
+  _cachedAllowedRaw = str;
+  _cachedAllowedMap = map;
   return map;
 }
 
 function b64u(buf) {
-  return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return (Buffer.isBuffer(buf) ? buf : Buffer.from(buf)).toString('base64url');
 }
 
 function unb64u(str) {
-  const pad = '='.repeat((4 - (str.length % 4)) % 4);
-  return Buffer.from(str.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
+  return Buffer.from(str, 'base64url');
 }
+
+let _cachedOtpSecret;
+let _cachedOtpKey;
 
 // Sign-in code tokens use their own derived key, so one can never pass as a session (and vice versa).
 function otpKey(secret) {
-  return crypto.createHmac('sha256', secret).update('family-tree/otp/v1').digest();
+  if (typeof secret === 'string' && secret === _cachedOtpSecret && _cachedOtpKey) {
+    return _cachedOtpKey;
+  }
+  const key = crypto.createHmac('sha256', secret).update('family-tree/otp/v1').digest();
+  if (typeof secret === 'string') {
+    _cachedOtpSecret = secret;
+    _cachedOtpKey = key;
+  }
+  return key;
 }
 
 function signToken(payload, secret) {
@@ -73,16 +94,26 @@ function verifySession(token, secret) {
 function parseCookies(header) {
   const out = {};
   if (!header) return out;
-  for (const part of String(header).split(';')) {
-    const eq = part.indexOf('=');
-    if (eq < 1) continue;
-    const k = part.slice(0, eq).trim();
-    const raw = part.slice(eq + 1).trim();
-    try {
-      out[k] = decodeURIComponent(raw);
-    } catch {
-      // Ignore malformed percent-encoding
+  const str = typeof header === 'string' ? header : String(header);
+  let start = 0;
+  while (start <= str.length) {
+    let semi = str.indexOf(';', start);
+    if (semi === -1) semi = str.length;
+    const eq = str.indexOf('=', start);
+    if (eq > start && eq < semi) {
+      const k = str.slice(start, eq).trim();
+      const raw = str.slice(eq + 1, semi).trim();
+      if (raw.indexOf('%') === -1) {
+        out[k] = raw;
+      } else {
+        try {
+          out[k] = decodeURIComponent(raw);
+        } catch {
+          // Ignore malformed percent-encoding
+        }
+      }
     }
+    start = semi + 1;
   }
   return out;
 }
@@ -101,7 +132,7 @@ function hashOtp(email, code, exp, secret) {
 }
 
 function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return String(s ?? '').replace(HTML_ESC_RE, (c) => HTML_ESC_MAP[c]);
 }
 
 async function readJson(req, maxBytes = DEFAULT_MAX_BODY_BYTES) {

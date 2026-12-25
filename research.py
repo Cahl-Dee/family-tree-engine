@@ -30,7 +30,11 @@ import research_index as ri
 
 from privacy_rules import (
     _MON_NAMES,
+    BARE_COUNTRIES_FOLD,
+    CA_PROVS_FOLD,
     CONFIDENCE_VALUES,
+    DEFAULT_HIDDEN_PREFIXES,
+    DEFAULT_HIDDEN_TITLE_SUBS,
     EMAIL_RE,
     HEALTH_RE,
     MONTH_DAY_RE,
@@ -39,19 +43,47 @@ from privacy_rules import (
     PHONE_RE,
     STREET_RE,
     TOWN_US_RE,
+    UK_REGIONS_FOLD,
+    US_COUNTRIES_FOLD,
+    US_ST_FOLD,
     ZIP_RE,
-    check_living_pii_text as _pr_check_pii,
+    build_city_leak_re,
+    build_extra_region_states,
     is_child_person,
     is_living_privacy as _pr_is_living,
-    is_private_site_source as _pr_is_private_src,
-    validate_living_career_place as _pr_val_place,
 )
 ROOT = ri.ROOT
 _SITE = ri._SITE
 _RULES = ri._RULES
-MONTH_RE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b", re.I)
+
+# Precompiled regexes & cached privacy-rule structures (avoid recompiling per field/person)
+_SPLIT_NAME_RE = re.compile(r"\([^)]*\)|\"[^\"]*\"")
+_SQL_READONLY_RE = re.compile(r"^(SELECT|WITH|PRAGMA|EXPLAIN)\b", re.I)
+_SQL_UNSAFE_RE = re.compile(r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|ATTACH|DETACH)\b", re.I)
+
+_CLEAN_SITE_TITLES = _RULES.get("clean_site_titles") or {}
+_HIDDEN_SITE_SOURCES = frozenset(_RULES.get("hidden_site_sources") or ())
+_HIDDEN_SOURCE_PREFIXES = tuple(_RULES.get("hidden_source_prefixes") or DEFAULT_HIDDEN_PREFIXES)
+_HIDDEN_TITLE_SUBS = tuple(s.lower() for s in (_RULES.get("hidden_source_title_substrings") or DEFAULT_HIDDEN_TITLE_SUBS))
+_EXTRA_REGION_STATES = build_extra_region_states(_RULES)
+_EXTRA_REGION_REGEXES = [
+    (
+        ctry_orig,
+        _EXTRA_REGION_STATES.get(ri.fold(ctry_orig), set()),
+        re.compile(rf"\b([A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+(?:\s+[A-Za-záéíóúñ]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"),
+    )
+    for ctry_orig in (_RULES.get("extra_region_states") or {})
+]
+_CITY_LEAK_RE = build_city_leak_re(_RULES)
+
+
 def is_private_site_source(sid: str, title: str = "") -> bool:
-    return _pr_is_private_src(sid, title, _RULES)
+    if sid in _CLEAN_SITE_TITLES:
+        return False
+    if sid in _HIDDEN_SITE_SOURCES or sid.startswith(_HIDDEN_SOURCE_PREFIXES):
+        return True
+    tl = (title or "").lower()
+    return any(sub in tl for sub in _HIDDEN_TITLE_SUBS)
 
 
 def is_living_privacy(p: dict) -> bool:
@@ -59,23 +91,65 @@ def is_living_privacy(p: dict) -> bool:
 
 
 def validate_living_career_place(place: str) -> bool:
-    return _pr_val_place(place, _RULES)
+    parts = [x.strip() for x in (place or "").split(",") if x.strip()]
+    if len(parts) == 1:
+        return ri.fold(parts[0]) in BARE_COUNTRIES_FOLD
+    if len(parts) == 2:
+        reg, ctry = ri.fold(parts[0]), ri.fold(parts[1])
+        if ctry in US_COUNTRIES_FOLD and reg in US_ST_FOLD:
+            return True
+        if ctry == "canada" and reg in CA_PROVS_FOLD:
+            return True
+        if ctry in ("united kingdom", "uk") and reg in UK_REGIONS_FOLD:
+            return True
+        if ctry in _EXTRA_REGION_STATES and reg in _EXTRA_REGION_STATES[ctry]:
+            return True
+    return False
 
 
 def check_living_pii_text(text: str, label: str) -> list[str]:
-    return _pr_check_pii(text, label, _RULES)
+    errs: list[str] = []
+    if not text:
+        return errs
+    if "private_archive" in text.lower():
+        errs.append(f"{label} references private_archive")
+    if EMAIL_RE.search(text):
+        errs.append(f"{label} contains email address")
+    if PHONE_RE.search(text):
+        errs.append(f"{label} contains phone number")
+    if ZIP_RE.search(text):
+        errs.append(f"{label} contains ZIP code")
+    if STREET_RE.search(text):
+        errs.append(f"{label} contains street address")
+    if MONTH_DAY_RE.search(text) or NUMERIC_DOB_RE.search(text):
+        errs.append(f"{label} contains exact month/day date")
+    if HEALTH_RE.search(text):
+        errs.append(f"{label} contains health/medical details")
+    if TOWN_US_RE.search(text):
+        errs.append(f"{label} contains US city/town + state")
+    for ctry_orig, st_fold, rx in _EXTRA_REGION_REGEXES:
+        for m in rx.finditer(text):
+            if ri.fold(m.group(1)) not in st_fold:
+                errs.append(f"{label} contains {ctry_orig} city/town ({m.group(0)!r})")
+    if _CITY_LEAK_RE and _CITY_LEAK_RE.search(text):
+        errs.append(f"{label} contains city/town or local school name")
+    return errs
 
 
 def validate_careers_news_person(p: dict[str, Any], sources: dict[str, dict], root: pathlib.Path = ROOT) -> list[str]:
+    careers = p.get("careers")
+    news = p.get("news")
+    if not careers and not news:
+        return []
     errs: list[str] = []
     pid = p.get("id", "?")
     child = is_child_person(p)
     lv = is_living_privacy(p)
 
-    if child and (p.get("careers") or p.get("news")):
+    if child:
         errs.append(f"Privacy violation: child/under13 person {pid} cannot have careers or news")
 
-    for idx, c in enumerate(p.get("careers") or []):
+    for idx, c in enumerate(careers or ()):
         if not isinstance(c, dict) or not str(c.get("role") or "").strip():
             errs.append(f"{pid}.careers[{idx}]: missing non-empty 'role'")
             continue
@@ -142,22 +216,44 @@ def load_json(rel: str, default: Any = None) -> Any:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def expand_terms(query: str, ledger: dict | None = None) -> list[str]:
-    if ledger is None:
-        ledger = load_json("research_ledger.json", {})
+def _load_folded_variants(con: sqlite3.Connection | None = None, ledger: dict | None = None) -> list[list[str]]:
+    if ledger is not None:
+        return [
+            [ri.fold(x) for x in [canon] + list(alts)]
+            for canon, alts in (ledger.get("spelling_variants") or {}).items()
+        ]
+    if con is not None:
+        row = con.execute("SELECT val FROM meta WHERE key='__spelling_variants__'").fetchone()
+        if row:
+            return json.loads(row[0])
+    led = load_json("research_ledger.json", {}) or {}
+    return [
+        [ri.fold(x) for x in [canon] + list(alts)]
+        for canon, alts in (led.get("spelling_variants") or {}).items()
+    ]
+
+
+def expand_terms(
+    query: str,
+    ledger: dict | None = None,
+    con: sqlite3.Connection | None = None,
+    folded_groups: list[list[str]] | None = None,
+) -> list[str]:
+    groups = folded_groups if folded_groups is not None else _load_folded_variants(con=con, ledger=ledger)
     q = ri.fold(query).strip()
     terms = [q]
-    for canon, alts in (ledger or {}).get("spelling_variants", {}).items():
-        group = [ri.fold(x) for x in [canon] + list(alts)]
+    seen = {q}
+    for group in groups:
         if any(g in q or q in g for g in group if len(g) >= 4):
             for g in group:
-                if g not in terms:
+                if g not in seen:
                     terms.append(g)
+                    seen.add(g)
     return terms
 
 
 def split_name(full_name: str) -> tuple[str, str]:
-    clean = re.sub(r"\([^)]*\)|\"[^\"]*\"", " ", full_name or "").strip()
+    clean = _SPLIT_NAME_RE.sub(" ", full_name or "").strip()
     parts = [w for w in clean.split() if w and w.lower() not in ("jr.", "sr.", "jr", "sr", "ii", "iii")]
     if not parts:
         return "", ""
@@ -262,17 +358,30 @@ def cmd_index(args: argparse.Namespace) -> None:
 
 def cmd_check_log(args: argparse.Namespace) -> None:
     con, _, _ = ri.ensure_index()
-    terms = expand_terms(args.query)
+    terms = expand_terms(args.query, con=con)
     fq = ri.fts_query_for_terms(terms)
     if len(terms) > 1:
         print(f"Spelling variants expanded: {', '.join(terms)}")
 
-    ruled_ids = [
-        int(r[0]) for r in con.execute(
-            "SELECT entity_id FROM fts_all WHERE entity_type='ruled_out' AND fts_all MATCH ? ORDER BY bm25(fts_all)",
-            (fq,),
-        ).fetchall()
-    ]
+    # Single FTS5 pass across ruled_out, negative_archive, and log_line
+    ruled_ids: list[int] = []
+    arch_ids: list[int] = []
+    log_hits: list[sqlite3.Row] = []
+    log_cap = args.limit * 3
+    for row in con.execute(
+        "SELECT entity_type, entity_id, title, body, extra FROM fts_all "
+        "WHERE entity_type IN ('ruled_out', 'negative_archive', 'log_line') AND fts_all MATCH ? "
+        "ORDER BY bm25(fts_all)",
+        (fq,),
+    ):
+        et = row["entity_type"]
+        if et == "ruled_out":
+            ruled_ids.append(int(row["entity_id"]))
+        elif et == "negative_archive":
+            arch_ids.append(int(row["entity_id"]))
+        elif len(log_hits) < log_cap:
+            log_hits.append(row)
+
     print(f"\n=== RULED-OUT LOOKALIKES ({len(ruled_ids)}) ===")
     if ruled_ids:
         ph = ",".join("?" * len(ruled_ids))
@@ -282,12 +391,6 @@ def cmd_check_log(args: argparse.Namespace) -> None:
     else:
         print("  (none in research_ledger.json)")
 
-    arch_ids = [
-        int(r[0]) for r in con.execute(
-            "SELECT entity_id FROM fts_all WHERE entity_type='negative_archive' AND fts_all MATCH ? ORDER BY bm25(fts_all)",
-            (fq,),
-        ).fetchall()
-    ]
     print(f"\n=== NEGATIVE ARCHIVES & CATALOG GAPS ({len(arch_ids)}) ===")
     if arch_ids:
         ph = ",".join("?" * len(arch_ids))
@@ -298,10 +401,6 @@ def cmd_check_log(args: argparse.Namespace) -> None:
     else:
         print("  (none in research_ledger.json)")
 
-    log_hits = con.execute(
-        "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type='log_line' AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
-        (fq, args.limit * 3),
-    ).fetchall()
     by_file: dict[str, list[sqlite3.Row]] = {}
     for row in log_hits:
         by_file.setdefault(row["extra"], []).append(row)
@@ -316,17 +415,33 @@ def cmd_check_log(args: argparse.Namespace) -> None:
 
 def cmd_search(args: argparse.Namespace) -> None:
     con, _, _ = ri.ensure_index()
-    terms = [ri.fold(args.query).strip()] if args.exact else expand_terms(args.query)
+    terms = [ri.fold(args.query).strip()] if args.exact else expand_terms(args.query, con=con)
     fq = ri.fts_query_for_terms(terms)
 
-    types = [args.type] if args.type else ["ruled_out", "negative_archive", "person", "source", "maternal", "ancestry", "local_file", "log_line"]
-    out: dict[str, list[dict]] = {}
-    for etype in types:
+    if args.type:
         rows = con.execute(
             "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type=? AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
-            (etype, fq, args.limit),
+            (args.type, fq, args.limit),
         ).fetchall()
-        out[etype] = [dict(r) for r in rows]
+        out: dict[str, list[dict]] = {args.type: [dict(r) for r in rows]}
+    else:
+        types = ("ruled_out", "negative_archive", "person", "source", "maternal", "ancestry", "local_file", "log_line")
+        out = {t: [] for t in types}
+        lim = args.limit
+        full_buckets = 0
+        total_buckets = len(types)
+        for r in con.execute(
+            "SELECT entity_type, entity_id, title, body, extra FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all)",
+            (fq,),
+        ):
+            et = r["entity_type"]
+            bucket = out.get(et)
+            if bucket is not None and len(bucket) < lim:
+                bucket.append({"entity_id": r["entity_id"], "title": r["title"], "body": r["body"], "extra": r["extra"]})
+                if len(bucket) == lim:
+                    full_buckets += 1
+                    if full_buckets == total_buckets:
+                        break
 
     if args.json:
         print(json.dumps({"query": args.query, "terms": terms, "results": out}, ensure_ascii=False, indent=2))
@@ -413,11 +528,17 @@ def cmd_person(args: argparse.Namespace) -> None:
             if nw.get("url"):
                 print(f"        {nw['url']}")
 
+    rels_by_type: dict[str, list[sqlite3.Row]] = {"parent": [], "spouse": [], "sibling": []}
+    for r in con.execute(
+        "SELECT r.rel_type, r.dst_id, r.status, r.divorced, p.name, p.gen FROM relations r LEFT JOIN people p ON p.id=r.dst_id WHERE r.src_id=?",
+        (pid,),
+    ).fetchall():
+        bucket = rels_by_type.get(r["rel_type"])
+        if bucket is not None:
+            bucket.append(r)
+
     for rtype, heading in (("parent", "Parents"), ("spouse", "Spouses"), ("sibling", "Siblings")):
-        rels = con.execute(
-            "SELECT r.dst_id, r.status, r.divorced, p.name, p.gen FROM relations r LEFT JOIN people p ON p.id=r.dst_id WHERE r.src_id=? AND r.rel_type=?",
-            (pid, rtype),
-        ).fetchall()
+        rels = rels_by_type[rtype]
         if rels or rtype == "parent":
             print(f"\n  {heading} ({len(rels)}):")
             for r in rels:
@@ -468,7 +589,7 @@ def cmd_person(args: argparse.Namespace) -> None:
 def cmd_sql(args: argparse.Namespace) -> None:
     con, _, _ = ri.ensure_index()
     q = args.query.strip()
-    if not re.match(r"^(SELECT|WITH|PRAGMA|EXPLAIN)\b", q, re.I):
+    if not _SQL_READONLY_RE.match(q):
         sys.exit("Refused: `research.py sql` is read-only (SELECT / WITH / PRAGMA / EXPLAIN only).")
     t0 = time.perf_counter()
     rows = con.execute(q).fetchall()
@@ -493,10 +614,28 @@ def cmd_sql(args: argparse.Namespace) -> None:
 
 def cmd_stats(_args: argparse.Namespace) -> None:
     con, _, _ = ri.ensure_index()
-    tot = con.execute("SELECT COUNT(*) FROM people").fetchone()[0]
-    direct = con.execute("SELECT COUNT(*) FROM people WHERE is_direct=1").fetchone()[0]
-    living = con.execute("SELECT COUNT(*) FROM people WHERE living=1").fetchone()[0]
-    u13 = con.execute("SELECT COUNT(*) FROM people WHERE under13=1").fetchone()[0]
+    # Single-pass aggregation across `people` (replaces 14 separate table scans)
+    agg = con.execute(
+        """
+        SELECT
+            COUNT(*) AS tot,
+            COALESCE(SUM(is_direct), 0) AS direct,
+            COALESCE(SUM(living), 0) AS living,
+            COALESCE(SUM(under13), 0) AS u13,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND born='' THEN 1 ELSE 0 END), 0) AS g_born,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND birthplace='' THEN 1 ELSE 0 END), 0) AS g_bp,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND living=0 AND died='' THEN 1 ELSE 0 END), 0) AS g_died,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND living=0 AND buried='' THEN 1 ELSE 0 END), 0) AS g_bur,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND parent_count=0 THEN 1 ELSE 0 END), 0) AS g_par,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND probable_parents>0 THEN 1 ELSE 0 END), 0) AS g_prob,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND local_source_count=0 THEN 1 ELSE 0 END), 0) AS g_loc,
+            COALESCE(SUM(CASE WHEN is_child=0 THEN 1 ELSE 0 END), 0) AS eligible,
+            COALESCE(SUM(CASE WHEN is_child=0 AND career_count>0 THEN 1 ELSE 0 END), 0) AS has_car,
+            COALESCE(SUM(CASE WHEN is_child=0 AND news_count>0 THEN 1 ELSE 0 END), 0) AS has_nw
+        FROM people
+        """
+    ).fetchone()
+    tot, direct, living, u13 = agg["tot"], agg["direct"], agg["living"], agg["u13"]
     print(f"=== TREE OVERVIEW: {tot} people ({direct} direct ancestors, {living} living, {u13} under13) ===")
 
     print("\nBy lineage:")
@@ -509,30 +648,114 @@ def cmd_stats(_args: argparse.Namespace) -> None:
 
     print("\nDirect-ancestor data gaps (high-ROI research targets):")
     gaps = [
-        ("Missing born date", "is_direct=1 AND born=''"),
-        ("Missing birthplace", "is_direct=1 AND birthplace=''"),
-        ("Missing died date (deceased)", "is_direct=1 AND living=0 AND died=''"),
-        ("Missing buried place (deceased)", "is_direct=1 AND living=0 AND buried=''"),
-        ("Zero parents (brick wall)", "is_direct=1 AND parent_count=0"),
-        ("Probable parent links", "is_direct=1 AND probable_parents>0"),
-        ("Zero local archived scans", "is_direct=1 AND local_source_count=0"),
+        ("Missing born date", agg["g_born"]),
+        ("Missing birthplace", agg["g_bp"]),
+        ("Missing died date (deceased)", agg["g_died"]),
+        ("Missing buried place (deceased)", agg["g_bur"]),
+        ("Zero parents (brick wall)", agg["g_par"]),
+        ("Probable parent links", agg["g_prob"]),
+        ("Zero local archived scans", agg["g_loc"]),
     ]
-    for label, cond in gaps:
-        cnt = con.execute(f"SELECT COUNT(*) FROM people WHERE {cond}").fetchone()[0]
+    for label, cnt in gaps:
         print(f"  {label:32s}: {cnt:3d} / {direct}")
 
     print("\nTop external-only source domains (candidates for local archiving):")
     for r in con.execute("SELECT domain, COUNT(*) c FROM sources WHERE is_local=0 AND domain!='' GROUP BY domain ORDER BY c DESC LIMIT 10"):
         print(f"  {r['domain']:35s}: {r['c']:3d}")
 
-    unref_anc = con.execute("SELECT COUNT(*) FROM local_files WHERE bucket='ancestry_media' AND is_referenced=0").fetchone()[0]
-    unref_doc = con.execute("SELECT COUNT(*) FROM local_files WHERE bucket='documents' AND is_referenced=0").fetchone()[0]
+    lf_counts = dict(
+        con.execute("SELECT bucket, COUNT(*) FROM local_files WHERE is_referenced=0 GROUP BY bucket").fetchall()
+    )
+    unref_anc = lf_counts.get("ancestry_media", 0)
+    unref_doc = lf_counts.get("documents", 0)
     mat_new = con.execute("SELECT COUNT(*) FROM maternal_profiles WHERE in_people_json=0 AND gen IS NOT NULL").fetchone()[0]
-    eligible = con.execute("SELECT COUNT(*) FROM people WHERE is_child=0").fetchone()[0]
-    has_car = con.execute("SELECT COUNT(*) FROM people WHERE is_child=0 AND career_count>0").fetchone()[0]
-    has_nw = con.execute("SELECT COUNT(*) FROM people WHERE is_child=0 AND news_count>0").fetchone()[0]
-    print(f"\nCareers & News coverage (excluding under13/is_child): {has_car}/{eligible} with structured careers, {has_nw}/{eligible} with news articles")
+    print(f"\nCareers & News coverage (excluding under13/is_child): {agg['has_car']}/{agg['eligible']} with structured careers, {agg['has_nw']}/{agg['eligible']} with news articles")
     print(f"Local unlinked assets: {unref_anc} ancestry/media files, {unref_doc} documents/ files, {mat_new} maternal snapshot profiles not yet in people.json")
+
+
+def _reconcile_media(con: sqlite3.Connection, limit: int) -> list[dict]:
+    """Early-exit exact + aligned-4-gram blocked match (eliminates O(N*M) SQL LIKE scan)."""
+    unref = con.execute(
+        "SELECT path, person_hint, person_hint_norm, title_hint, tree "
+        "FROM local_files WHERE is_referenced = 0 AND person_hint != ''"
+    ).fetchall()
+    if not unref:
+        return []
+
+    # Index the (typically smaller) unreferenced local_files by exact normalized hint and by needle 4-gram
+    exact_by_hint: dict[str, list[int]] = {}
+    long_by_4gram: dict[str, list[tuple[int, str]]] = {}
+    short_long_fallback: list[tuple[int, str]] = []
+
+    for idx, u in enumerate(unref):
+        ph = u["person_hint"]
+        exact_by_hint.setdefault(u["person_hint_norm"], []).append(idx)
+        if len(ph) >= 8:
+            needle = ph.strip().lower()
+            if len(needle) >= 4:
+                # Index each needle by its first 4-gram; any matching name_fold must contain it
+                long_by_4gram.setdefault(needle[:4], []).append((idx, needle))
+            else:
+                short_long_fallback.append((idx, needle))
+
+    has_long = bool(long_by_4gram)
+    has_short_fb = bool(short_long_fallback)
+    results: list[dict] = []
+
+    # Stream people in exact final ORDER BY so we can stop as soon as `limit` matches are found!
+    for p in con.execute(
+        "SELECT id, name, name_fold, gen, lineage FROM people ORDER BY is_direct DESC, gen ASC, name ASC"
+    ):
+        nf = p["name_fold"] or ""
+        matched_idxs: list[int] = []
+        seen_idx: set[int] | None = None
+
+        ex = exact_by_hint.get(nf)
+        if ex:
+            matched_idxs.extend(ex)
+            seen_idx = set(ex)
+
+        if has_long and len(nf) >= 8:
+            # Check all 4-grams of nf that exist in long_by_4gram
+            limit_j = len(nf) - 3
+            for j in range(limit_j):
+                cands = long_by_4gram.get(nf[j : j + 4])
+                if cands:
+                    for u_idx, needle in cands:
+                        if seen_idx is not None and u_idx in seen_idx:
+                            continue
+                        if needle in nf:
+                            if seen_idx is None:
+                                seen_idx = set()
+                            seen_idx.add(u_idx)
+                            matched_idxs.append(u_idx)
+
+        if has_short_fb:
+            for u_idx, needle in short_long_fallback:
+                if seen_idx is not None and u_idx in seen_idx:
+                    continue
+                if needle in nf:
+                    if seen_idx is None:
+                        seen_idx = set()
+                    seen_idx.add(u_idx)
+                    matched_idxs.append(u_idx)
+
+        if matched_idxs:
+            for u_idx in matched_idxs:
+                u = unref[u_idx]
+                results.append({
+                    "id": p["id"],
+                    "name": p["name"],
+                    "gen": p["gen"],
+                    "lineage": p["lineage"],
+                    "path": u["path"],
+                    "title_hint": u["title_hint"],
+                    "tree": u["tree"],
+                })
+                if len(results) >= limit:
+                    return results
+
+    return results
 
 
 def cmd_reconcile(args: argparse.Namespace) -> None:
@@ -540,40 +763,45 @@ def cmd_reconcile(args: argparse.Namespace) -> None:
     result: dict[str, Any] = {}
 
     if args.kind in ("all", "media"):
-        # Match unreferenced ancestry/media files to people.json by exact folded name or alias
-        matches = con.execute(
-            """
-            SELECT p.id, p.name, p.gen, p.lineage, l.path, l.title_hint, l.tree
-            FROM local_files l
-            JOIN people p ON (
-                LOWER(REPLACE(l.person_hint, '.', '')) = p.name_fold
-                OR (LENGTH(l.person_hint) >= 8 AND p.name_fold LIKE '%' || LOWER(TRIM(l.person_hint)) || '%')
-            )
-            WHERE l.is_referenced = 0 AND l.person_hint != ''
-            ORDER BY p.is_direct DESC, p.gen ASC, p.name ASC
-            LIMIT ?
-            """,
-            (args.limit,),
-        ).fetchall()
-        result["unlinked_media_matches"] = [dict(r) for r in matches]
+        result["unlinked_media_matches"] = _reconcile_media(con, args.limit)
 
     if args.kind in ("all", "ancestry"):
-        # Find people in people.json missing born or died that have dates in ancestry_profiles
+        # Two disjoint indexed top-K branches merged with UNION ALL (zero temp B-tree dedup, early-exit!)
         anc_gaps = con.execute(
             """
-            SELECT p.id, p.name, p.gen, p.born AS our_born, a.birth_date AS anc_born,
-                   p.died AS our_died, a.death_date AS anc_died, a.tree, a.pid
-            FROM people p
-            JOIN ancestry_profiles a ON (
-                a.name_fold = p.name_fold
-                OR (a.birth_year IS NOT NULL AND p.born_year IS NOT NULL AND ABS(a.birth_year - p.born_year) <= 1 AND SUBSTR(a.name_fold, -6) = SUBSTR(p.name_fold, -6))
+            SELECT id, name, gen, our_born, anc_born, our_died, anc_died, tree, pid
+            FROM (
+                SELECT * FROM (
+                    SELECT p.id, p.name, p.gen, p.is_direct, p.born AS our_born, a.birth_date AS anc_born,
+                           p.died AS our_died, a.death_date AS anc_died, a.tree, a.pid
+                    FROM people p
+                    CROSS JOIN ancestry_profiles a
+                    WHERE a.name_fold = p.name_fold
+                      AND ((p.born = '' AND a.birth_date != '')
+                        OR (p.died = '' AND p.living = 0 AND a.death_date != ''))
+                    ORDER BY p.is_direct DESC, p.gen ASC
+                    LIMIT ?
+                )
+                UNION ALL
+                SELECT * FROM (
+                    SELECT p.id, p.name, p.gen, p.is_direct, p.born AS our_born, a.birth_date AS anc_born,
+                           p.died AS our_died, a.death_date AS anc_died, a.tree, a.pid
+                    FROM people p
+                    CROSS JOIN ancestry_profiles a
+                    WHERE a.name_suffix6 = p.name_suffix6
+                      AND a.birth_year BETWEEN p.born_year - 1 AND p.born_year + 1
+                      AND p.born_year IS NOT NULL AND a.birth_year IS NOT NULL
+                      AND a.name_fold != p.name_fold
+                      AND ((p.born = '' AND a.birth_date != '')
+                        OR (p.died = '' AND p.living = 0 AND a.death_date != ''))
+                    ORDER BY p.is_direct DESC, p.gen ASC
+                    LIMIT ?
+                )
             )
-            WHERE (p.born = '' AND a.birth_date != '')
-               OR (p.died = '' AND p.living = 0 AND a.death_date != '')
-            ORDER BY p.is_direct DESC, p.gen ASC
+            ORDER BY is_direct DESC, gen ASC
             LIMIT ?
             """,
-            (args.limit,),
+            (args.limit, args.limit, args.limit),
         ).fetchall()
         result["ancestry_date_enrichment"] = [dict(r) for r in anc_gaps]
 
@@ -616,7 +844,7 @@ def cmd_reconcile(args: argparse.Namespace) -> None:
 
 def cmd_plan(args: argparse.Namespace) -> None:
     con, _, _ = ri.ensure_index()
-    ledger = load_json("research_ledger.json", {})
+    folded_groups = _load_folded_variants(con=con)
     where_parts = ["1=1"]
     params: list[Any] = []
 
@@ -654,7 +882,7 @@ def cmd_plan(args: argparse.Namespace) -> None:
     elif args.missing == "news":
         where_parts.append("news_count = 0 AND is_child = 0")
     if args.where:
-        if re.search(r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|ATTACH|DETACH)\b", args.where, re.I):
+        if _SQL_UNSAFE_RE.search(args.where):
             sys.exit("Refused unsafe SQL in --where.")
         where_parts.append(f"({args.where})")
 
@@ -663,22 +891,54 @@ def cmd_plan(args: argparse.Namespace) -> None:
     params.append(args.limit)
     rows = con.execute(sql, params).fetchall()
 
+    # Batch-fetch existing_sources for all targets in news-careers mode (eliminates N+1 queries)
+    sources_by_pid: dict[str, list[dict]] = {}
+    if args.mode == "news-careers" and rows:
+        pids = [p["id"] for p in rows]
+        for i in range(0, len(pids), 500):
+            chunk = pids[i : i + 500]
+            ph = ",".join("?" * len(chunk))
+            for r in con.execute(
+                f"SELECT ps.person_id, s.id, s.title, s.url FROM person_sources ps "
+                f"JOIN sources s ON s.id=ps.source_id WHERE ps.person_id IN ({ph}) ORDER BY s.id",
+                chunk,
+            ).fetchall():
+                if not is_private_site_source(r["id"], r["title"]):
+                    sources_by_pid.setdefault(r["person_id"], []).append(
+                        {"id": r["id"], "title": r["title"], "url": r["url"]}
+                    )
+
+    # Memoize surname variant expansion and FTS5 ledger alert lookups across targets
+    variants_cache: dict[str, list[str]] = {}
+    alerts_cache: dict[tuple[str, ...], list[str]] = {}
+
     targets = []
     for p in rows:
         given, surname = split_name(p["name"])
-        variants = expand_terms(surname, ledger) if surname else []
-        alerts = []
+        if surname:
+            variants = variants_cache.get(surname)
+            if variants is None:
+                variants = expand_terms(surname, folded_groups=folded_groups)
+                variants_cache[surname] = variants
+        else:
+            variants = []
+
+        alerts: list[str] = []
         if surname and len(surname) >= 4:
             # Exclude ultra-common given names (like "jose") when matching ledger alerts by surname
-            alert_terms = [v for v in (variants or [ri.fold(surname)]) if v not in ("jose", "joes", "anna", "maria")]
+            alert_terms = tuple(v for v in (variants or [ri.fold(surname)]) if v not in ("jose", "joes", "anna", "maria"))
             if alert_terms:
-                fq = ri.fts_query_for_terms(alert_terms)
-                alerts = [
-                    r["title"] for r in con.execute(
-                        "SELECT title FROM fts_all WHERE entity_type IN ('ruled_out','negative_archive') AND fts_all MATCH ? LIMIT 3",
-                        (fq,),
-                    ).fetchall()
-                ]
+                cached = alerts_cache.get(alert_terms)
+                if cached is None:
+                    fq = ri.fts_query_for_terms(list(alert_terms))
+                    cached = [
+                        r["title"] for r in con.execute(
+                            "SELECT title FROM fts_all WHERE entity_type IN ('ruled_out','negative_archive') AND fts_all MATCH ? LIMIT 3",
+                            (fq,),
+                        ).fetchall()
+                    ]
+                    alerts_cache[alert_terms] = cached
+                alerts = cached
         entry = {
             "id": p["id"],
             "name": p["name"],
@@ -699,15 +959,7 @@ def cmd_plan(args: argparse.Namespace) -> None:
             entry["existing_notes"] = raw_p.get("notes", []) + raw_p.get("public_notes", [])
             entry["existing_careers"] = raw_p.get("careers", [])
             entry["existing_news"] = raw_p.get("news", [])
-            src_rows = con.execute(
-                "SELECT s.id, s.title, s.url FROM person_sources ps JOIN sources s ON s.id=ps.source_id WHERE ps.person_id=? ORDER BY s.id",
-                (p["id"],),
-            ).fetchall()
-            entry["existing_sources"] = [
-                {"id": r["id"], "title": r["title"], "url": r["url"]}
-                for r in src_rows
-                if not is_private_site_source(r["id"], r["title"])
-            ]
+            entry["existing_sources"] = sources_by_pid.get(p["id"], [])
         targets.append(entry)
 
     if args.shards and args.shards > 1:
@@ -800,9 +1052,11 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                         continue
                     if k in ("notes", "public_notes", "sources", "siblings", "tags"):
                         existing = cur.setdefault(k, [])
+                        seen_x = set(existing)
                         for x in v:
-                            if x not in existing:
+                            if x not in seen_x:
                                 existing.append(x)
+                                seen_x.add(x)
                     elif k == "other_names":
                         existing = cur.setdefault("other_names", [])
                         seen = {(ri.fold(o.get("name")), ri.fold(o.get("where"))) for o in existing}
@@ -919,24 +1173,29 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
             log_entries.append(patch["append_search_log"])
             summary.append(f"SEARCH_LOG.md append: {patch['append_search_log'].get('heading', '(untitled)')}")
 
-    # 5. Auto-wire reciprocal spouses & siblings
+    # 5. Auto-wire reciprocal spouses & siblings (O(N + E) via prebuilt adjacency sets)
+    spouse_sets = {p["id"]: {x["id"] for x in p.get("spouses", ())} for p in people}
+    sibling_sets = {p["id"]: set(p.get("siblings", ())) for p in people}
     for p in people:
         pid = p["id"]
-        for r in p.get("spouses", []):
-            o = by.get(r["id"])
-            if o and not any(x["id"] == pid for x in o.get("spouses", [])):
+        for r in p.get("spouses", ()):
+            oid = r["id"]
+            o = by.get(oid)
+            if o and pid not in spouse_sets[oid]:
                 nr = {"id": pid, "status": r.get("status", "confirmed")}
                 if r.get("divorced"):
                     nr["divorced"] = True
                 if r.get("partner"):
                     nr["partner"] = True
                 o.setdefault("spouses", []).append(nr)
-                summary.append(f"auto-reciprocal spouse: {o['id']} -> {pid}")
-        for sib in p.get("siblings", []):
+                spouse_sets[oid].add(pid)
+                summary.append(f"auto-reciprocal spouse: {oid} -> {pid}")
+        for sib in p.get("siblings", ()):
             o = by.get(sib)
-            if o and pid not in o.get("siblings", []):
+            if o and pid not in sibling_sets[sib]:
                 o.setdefault("siblings", []).append(pid)
-                summary.append(f"auto-reciprocal sibling: {o['id']} -> {pid}")
+                sibling_sets[sib].add(pid)
+                summary.append(f"auto-reciprocal sibling: {sib} -> {pid}")
 
     # 6. Pre-commit validation (references + privacy + careers/news schema)
     errors = []
@@ -1041,12 +1300,23 @@ def cmd_queue(args: argparse.Namespace) -> None:
         params_p,
     ).fetchall()
     print(f"=== PROBABLE / UNPROVEN PARENT LINKS ({len(prob)} people) ===")
-    for p in prob[: args.limit]:
+    prob_shown = prob[: args.limit]
+    pars_by_pid: dict[str, list[sqlite3.Row]] = {}
+    if prob_shown:
+        pids = [p["id"] for p in prob_shown]
+        for i in range(0, len(pids), 500):
+            chunk = pids[i : i + 500]
+            ph = ",".join("?" * len(chunk))
+            for r in con.execute(
+                f"SELECT r.src_id, r.dst_id, r.status, pp.name FROM relations r "
+                f"LEFT JOIN people pp ON pp.id=r.dst_id "
+                f"WHERE r.src_id IN ({ph}) AND r.rel_type='parent' AND r.status IN ('probable','unproven')",
+                chunk,
+            ).fetchall():
+                pars_by_pid.setdefault(r["src_id"], []).append(r)
+    for p in prob_shown:
         tag = "DIRECT" if p["is_direct"] else "collat"
-        pars = con.execute(
-            "SELECT r.dst_id, r.status, pp.name FROM relations r LEFT JOIN people pp ON pp.id=r.dst_id WHERE r.src_id=? AND r.rel_type='parent' AND r.status IN ('probable','unproven')",
-            (p["id"],),
-        ).fetchall()
+        pars = pars_by_pid.get(p["id"], ())
         pnames = ", ".join(f"{r['name'] or r['dst_id']} [{r['status']}]" for r in pars)
         print(f"  [{tag}] Gen {p['gen']:2d} | [{p['id']}] {p['name']} -> {pnames}")
     if len(prob) > args.limit:
@@ -1109,9 +1379,14 @@ def cmd_audit(_args: argparse.Namespace) -> None:
         if p["is_child"] and (p["career_count"] or p["news_count"]):
             priv.append(f"{p['id']}: child/under13 has career_count={p['career_count']}, news_count={p['news_count']}")
 
-    sources = load_json("sources.json", {})
-    for row in con.execute("SELECT raw_json FROM people WHERE career_count>0 OR news_count>0 OR is_child=1").fetchall():
-        priv.extend(validate_careers_news_person(json.loads(row["raw_json"]), sources, ROOT))
+    cn_rows = con.execute("SELECT raw_json FROM people WHERE career_count>0 OR news_count>0").fetchall()
+    if cn_rows:
+        sources = {
+            r["id"]: {"title": r["title"], "url": r["url"], "local_file": r["local_file"]}
+            for r in con.execute("SELECT id, title, url, local_file FROM sources").fetchall()
+        }
+        for row in cn_rows:
+            priv.extend(validate_careers_news_person(json.loads(row["raw_json"]), sources, ROOT))
     priv = list(dict.fromkeys(priv))
 
     if priv:
@@ -1140,10 +1415,13 @@ def cmd_audit(_args: argparse.Namespace) -> None:
         print(f"  - [{d['ids']}] -> {d['url'][:85]}")
 
     tot_p = con.execute("SELECT COUNT(*) FROM people").fetchone()[0]
-    tot_s = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
-    loc_s = con.execute("SELECT COUNT(*) FROM sources WHERE is_local=1").fetchone()[0]
-    ext_s = con.execute("SELECT COUNT(*) FROM sources WHERE is_local=0 AND url LIKE 'http%'").fetchone()[0]
-    print(f"[INFO] Totals: {tot_p} people, {tot_s} sources ({loc_s} local, {ext_s} external-only)")
+    s_agg = con.execute(
+        "SELECT COUNT(*) AS tot, "
+        "COALESCE(SUM(is_local), 0) AS loc, "
+        "COALESCE(SUM(CASE WHEN is_local=0 AND url LIKE 'http%' THEN 1 ELSE 0 END), 0) AS ext "
+        "FROM sources"
+    ).fetchone()
+    print(f"[INFO] Totals: {tot_p} people, {s_agg['tot']} sources ({s_agg['loc']} local, {s_agg['ext']} external-only)")
     if issues:
         sys.exit(1)
 
@@ -1152,24 +1430,29 @@ def cmd_fix_links(args: argparse.Namespace) -> None:
     p_path = ROOT / "people.json"
     people = json.loads(p_path.read_text(encoding="utf-8"))
     by = {p["id"]: p for p in people}
+    spouse_sets = {p["id"]: {x["id"] for x in p.get("spouses", ())} for p in people}
+    sibling_sets = {p["id"]: set(p.get("siblings", ())) for p in people}
     changes = []
     for p in people:
         pid = p["id"]
-        for r in p.get("spouses", []):
-            o = by.get(r["id"])
-            if o and not any(x["id"] == pid for x in o.get("spouses", [])):
+        for r in p.get("spouses", ()):
+            oid = r["id"]
+            o = by.get(oid)
+            if o and pid not in spouse_sets[oid]:
                 nr = {"id": pid, "status": r.get("status", "confirmed")}
                 if r.get("divorced"):
                     nr["divorced"] = True
                 if r.get("partner"):
                     nr["partner"] = True
-                changes.append(f"Add spouse {pid} -> {o['id']}")
+                changes.append(f"Add spouse {pid} -> {oid}")
+                spouse_sets[oid].add(pid)
                 if not args.dry_run:
                     o.setdefault("spouses", []).append(nr)
-        for sid in p.get("siblings", []):
+        for sid in p.get("siblings", ()):
             o = by.get(sid)
-            if o and pid not in o.get("siblings", []):
-                changes.append(f"Add sibling {pid} -> {o['id']}")
+            if o and pid not in sibling_sets[sid]:
+                changes.append(f"Add sibling {pid} -> {sid}")
+                sibling_sets[sid].add(pid)
                 if not args.dry_run:
                     o.setdefault("siblings", []).append(pid)
     if not changes:
@@ -1221,9 +1504,10 @@ def cmd_bench(_args: argparse.Namespace) -> None:
 
     # 2. Indexed SQLite + FTS5 query
     con, _, _ = ri.ensure_index()
+    folded_groups = _load_folded_variants(con=con)
     t1 = time.perf_counter()
     for q in queries:
-        fq = ri.fts_query_for_terms(expand_terms(q))
+        fq = ri.fts_query_for_terms(expand_terms(q, folded_groups=folded_groups))
         _ = con.execute("SELECT entity_type, entity_id, title FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT 50", (fq,)).fetchall()
     fts_ms = ((time.perf_counter() - t1) / len(queries)) * 1000
 

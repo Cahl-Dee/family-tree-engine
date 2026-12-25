@@ -29,16 +29,18 @@ if str(ENGINE_ROOT) not in sys.path:
 
 from privacy_rules import is_child_person
 
-IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+IMG_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
+SKIP_DIRS = frozenset({"thumbs", "private_archive"})
 SOURCE_DIRS = ("documents", "ancestry/media")
 PORTRAIT_MAX_EDGE = 240
 PORTRAIT_QUALITY = 78
 DEFAULT_MAX_EDGE = 480
 DEFAULT_QUALITY = 75
+_EXT_RE = re.compile(r"\.[^.]+$")
 
 
 def thumb_rel_for(rel_posix: str) -> str:
-    return "thumbs/" + re.sub(r"\.[^.]+$", ".jpg", rel_posix)
+    return "thumbs/" + _EXT_RE.sub(".jpg", rel_posix)
 
 
 def collect_child_photo_paths(data_dir: pathlib.Path) -> set[str]:
@@ -51,15 +53,18 @@ def collect_child_photo_paths(data_dir: pathlib.Path) -> set[str]:
     people = json.loads(people_p.read_text(encoding="utf-8"))
     sources = json.loads(sources_p.read_text(encoding="utf-8"))
 
-    kid_ids = {p["id"] for p in people if isinstance(p, dict) and is_child_person(p)}
-    adult_photos = {
-        p["photo"].strip()
-        for p in people
-        if isinstance(p, dict) and p.get("photo") and p.get("id") not in kid_ids
-    }
+    adult_photos: set[str] = set()
     for p in people:
-        if isinstance(p, dict) and p.get("id") in kid_ids and p.get("photo"):
-            child_paths.add(str(p["photo"]).strip())
+        if not isinstance(p, dict):
+            continue
+        ph = p.get("photo")
+        if not ph:
+            continue
+        ph_s = str(ph).strip()
+        if is_child_person(p):
+            child_paths.add(ph_s)
+        else:
+            adult_photos.add(ph_s)
     if isinstance(sources, dict):
         for s in sources.values():
             if isinstance(s, dict) and s.get("shows_child"):
@@ -70,30 +75,87 @@ def collect_child_photo_paths(data_dir: pathlib.Path) -> set[str]:
     return child_paths - adult_photos
 
 
-def build_one(src: pathlib.Path, dst: pathlib.Path, max_edge: int, quality: int) -> tuple[str, bool, str]:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_name(f".{dst.name}.tmp.{os.getpid()}.jpg")
+def build_one(src: str, dst: str, max_edge: int, quality: int) -> tuple[str, bool, str]:
+    dst_dir, dst_name = os.path.split(dst)
+    tmp = os.path.join(dst_dir, f".{dst_name}.tmp.{os.getpid()}.jpg")
     cmd = [
         "sips",
         "-s", "format", "jpeg",
         "-s", "formatOptions", str(quality),
         "-Z", str(max_edge),
-        str(src),
-        "--out", str(tmp),
+        src,
+        "--out", tmp,
     ]
     try:
         res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        if res.returncode != 0 or not tmp.is_file() or tmp.stat().st_size == 0:
-            if tmp.exists():
-                tmp.unlink()
+        if res.returncode != 0:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
             err = (res.stderr or "").strip() or f"sips exited with code {res.returncode}"
-            return (str(src), False, err)
-        tmp.replace(dst)
-        return (str(src), True, "")
+            return (src, False, err)
+        try:
+            st = os.stat(tmp)
+        except OSError:
+            st = None
+        if st is None or st.st_size == 0:
+            if st is not None:
+                os.unlink(tmp)
+            return (src, False, f"sips produced empty output for {src}")
+        os.replace(tmp, dst)
+        return (src, True, "")
     except Exception as exc:
-        if tmp.exists():
-            tmp.unlink()
-        return (str(src), False, str(exc))
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        return (src, False, str(exc))
+
+
+def _scan_source_dir(
+    base_dir: str,
+    rel_prefix: str,
+    out_dir_str: str,
+    child_paths: set[str],
+    force: bool,
+    jobs: list[tuple[str, str, int, int]],
+) -> tuple[int, int]:
+    skipped = 0
+    removed_child = 0
+    stack: list[tuple[str, str, bool]] = [(base_dir, rel_prefix, "portraits" in rel_prefix.split("/"))]
+    while stack:
+        cur_dir, cur_rel, in_portraits = stack.pop()
+        with os.scandir(cur_dir) as it:
+            for entry in it:
+                name = entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    if name in SKIP_DIRS:
+                        continue
+                    sub_rel = f"{cur_rel}/{name}"
+                    stack.append((entry.path, sub_rel, in_portraits or name == "portraits"))
+                elif entry.is_file(follow_symlinks=False):
+                    dot = name.rfind(".")
+                    if dot == -1 or name[dot:].lower() not in IMG_EXTS:
+                        continue
+                    rel_posix = f"{cur_rel}/{name}"
+                    dst_rel = f"thumbs/{cur_rel}/{name[:dot]}.jpg"
+                    dst_path = os.path.join(out_dir_str, dst_rel)
+                    if rel_posix in child_paths:
+                        try:
+                            os.unlink(dst_path)
+                            removed_child += 1
+                        except FileNotFoundError:
+                            pass
+                        continue
+                    if not force:
+                        try:
+                            dst_st = os.stat(dst_path)
+                            if dst_st.st_size > 0 and dst_st.st_mtime_ns >= entry.stat(follow_symlinks=False).st_mtime_ns:
+                                skipped += 1
+                                continue
+                        except FileNotFoundError:
+                            pass
+                    max_edge = PORTRAIT_MAX_EDGE if in_portraits else DEFAULT_MAX_EDGE
+                    quality = PORTRAIT_QUALITY if in_portraits else DEFAULT_QUALITY
+                    jobs.append((entry.path, dst_path, max_edge, quality))
+    return skipped, removed_child
 
 
 def main() -> None:
@@ -101,48 +163,34 @@ def main() -> None:
     parser.add_argument("--data", default=".", help="Repository/data root containing documents/ and ancestry/media/")
     parser.add_argument("--out", default=None, help="Output root where thumbs/ is written (default: same as --data)")
     parser.add_argument("--force", action="store_true", help="Regenerate all thumbnails even when up-to-date")
-    parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 4), help="Parallel sips worker count")
+    parser.add_argument("--workers", type=int, default=min(12, os.cpu_count() or 4), help="Parallel sips worker count")
     args = parser.parse_args()
 
     data_dir = pathlib.Path(args.data).resolve()
     out_dir = pathlib.Path(args.out).resolve() if args.out else data_dir
+    data_dir_str = str(data_dir)
+    out_dir_str = str(out_dir)
     child_paths = collect_child_photo_paths(data_dir)
 
-    jobs: list[tuple[pathlib.Path, pathlib.Path, int, int]] = []
+    jobs: list[tuple[str, str, int, int]] = []
     skipped = 0
     removed_child = 0
 
     for rel_root in SOURCE_DIRS:
-        base = data_dir / rel_root
-        if not base.is_dir():
+        base = os.path.join(data_dir_str, rel_root)
+        if not os.path.isdir(base):
             continue
-        for src in sorted(base.rglob("*")):
-            if not src.is_file():
-                continue
-            if src.suffix.lower() not in IMG_EXTS:
-                continue
-            rel = src.relative_to(data_dir)
-            if "thumbs" in rel.parts or "private_archive" in rel.parts:
-                continue
-            rel_posix = rel.as_posix()
-            dst = out_dir / thumb_rel_for(rel_posix)
-            if rel_posix in child_paths:
-                if dst.is_file():
-                    dst.unlink()
-                    removed_child += 1
-                continue
-            if not args.force and dst.is_file() and dst.stat().st_mtime >= src.stat().st_mtime:
-                skipped += 1
-                continue
-            is_portrait = "portraits" in rel.parts
-            max_edge = PORTRAIT_MAX_EDGE if is_portrait else DEFAULT_MAX_EDGE
-            quality = PORTRAIT_QUALITY if is_portrait else DEFAULT_QUALITY
-            jobs.append((src, dst, max_edge, quality))
+        s, r = _scan_source_dir(base, rel_root, out_dir_str, child_paths, args.force, jobs)
+        skipped += s
+        removed_child += r
 
     built = 0
     failed: list[tuple[str, str]] = []
     if jobs:
-        workers = max(1, args.workers)
+        # Pre-create destination directories once instead of per-file inside worker threads.
+        for dst_dir in {os.path.dirname(dst) for _, dst, _, _ in jobs}:
+            os.makedirs(dst_dir, exist_ok=True)
+        workers = max(1, min(args.workers, len(jobs)))
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futs = [pool.submit(build_one, src, dst, me, q) for src, dst, me, q in jobs]
             for fut in as_completed(futs):

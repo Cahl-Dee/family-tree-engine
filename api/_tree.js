@@ -6,34 +6,80 @@ try {
 } catch {}
 const N = DATA.N || {};
 const S = DATA.S || {};
-const IDS = Object.keys(N);
-const DEFAULT_ROOT = (SITE.root_ids || []).find((id) => N[id]) || IDS[0] || '';
+const EMPTY_ARR = Object.freeze([]);
 
-const fold = (s) =>
-  String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+let _ids = null;
+function getIds() {
+  if (_ids === null) _ids = Object.keys(N);
+  return _ids;
+}
 
-const STOP_WORDS = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'from', 'any', 'did', 'was', 'were']);
+function resolveDefaultRoot() {
+  const roots = SITE.root_ids;
+  if (Array.isArray(roots)) {
+    for (let i = 0; i < roots.length; i++) {
+      if (N[roots[i]]) return roots[i];
+    }
+  }
+  for (const id in N) return id;
+  return '';
+}
+
+const DEFAULT_ROOT = resolveDefaultRoot();
+
+const NON_ASCII_RE = /[^\x00-\x7f]/;
+const DIACRITIC_RE = /[\u0300-\u036f]/g;
+const PAREN_RE = /\s*\(.*?\)/g;
+
+const fold = (s) => {
+  if (!s) return '';
+  const str = typeof s === 'string' ? s : String(s);
+  return NON_ASCII_RE.test(str)
+    ? str.normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
+    : str.toLowerCase();
+};
+
+const STOP_WORDS = new Set([
+  'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'from', 'any', 'did', 'was', 'were',
+]);
+
+function isAlphaNum(code) {
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+}
+
+function extractTokens(foldedStr) {
+  const out = [];
+  const len = foldedStr.length;
+  let start = -1;
+  for (let i = 0; i < len; i++) {
+    if (isAlphaNum(foldedStr.charCodeAt(i))) {
+      if (start === -1) start = i;
+    } else if (start !== -1) {
+      out.push(foldedStr.slice(start, i));
+      start = -1;
+    }
+  }
+  if (start !== -1) out.push(foldedStr.slice(start));
+  return out;
+}
 
 function tokenize(s, dropStop = false) {
-  const words = fold(s)
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!dropStop) return words;
-  const filtered = words.filter((w) => !STOP_WORDS.has(w));
+  const words = extractTokens(fold(s));
+  if (!dropStop || !words.length) return words;
+  const filtered = [];
+  for (let i = 0; i < words.length; i++) {
+    if (!STOP_WORDS.has(words[i])) filtered.push(words[i]);
+  }
   return filtered.length ? filtered : words;
 }
 
-function escapeRe(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function hasWordPrefix(hay, word) {
-  return new RegExp(`(?:^|[^a-z0-9])${escapeRe(word)}`).test(hay);
+  let pos = 0;
+  while ((pos = hay.indexOf(word, pos)) !== -1) {
+    if (pos === 0 || !isAlphaNum(hay.charCodeAt(pos - 1))) return true;
+    pos += 1;
+  }
+  return false;
 }
 
 // Match a normalized word at a word start boundary with light singular/plural tolerance
@@ -41,45 +87,122 @@ function hasWordPrefix(hay, word) {
 function wordMatches(hay, word) {
   if (!word) return true;
   if (hasWordPrefix(hay, word)) return true;
-  if (word.length > 4 && word.endsWith('ies') && hasWordPrefix(hay, word.slice(0, -3) + 'y')) return true;
-  if (word.length > 4 && word.endsWith('es') && hasWordPrefix(hay, word.slice(0, -2))) return true;
-  if (word.length > 3 && word.endsWith('s') && hasWordPrefix(hay, word.slice(0, -1))) return true;
+  const len = word.length;
+  if (len > 4 && word.endsWith('ies') && hasWordPrefix(hay, word.slice(0, -3) + 'y')) return true;
+  if (len > 4 && word.endsWith('es') && hasWordPrefix(hay, word.slice(0, -2))) return true;
+  if (len > 3 && word.endsWith('s') && hasWordPrefix(hay, word.slice(0, -1))) return true;
   return false;
 }
 
 function phraseMatches(hay, phrase) {
   const words = tokenize(phrase, true);
-  return words.length > 0 && words.every((w) => wordMatches(hay, w));
-}
-
-const cleanName = (id) => (N[id] ? N[id].n.replace(/\s*\(.*?\)/g, '').trim() || N[id].n : '');
-const first = (id) => cleanName(id).split(/\s+/)[0] || '';
-
-// Build reverse parent -> children index once
-const KIDS = {};
-for (const id of IDS) {
-  for (const [p, st] of N[id].pa || []) {
-    if (!KIDS[p]) KIDS[p] = [];
-    KIDS[p].push([id, st]);
+  if (!words.length) return false;
+  for (let i = 0; i < words.length; i++) {
+    if (!wordMatches(hay, words[i])) return false;
   }
+  return true;
 }
+
+// Minimal prefix stems equivalent to wordMatches(hay, word)
+function wordMinStems(word) {
+  const len = word.length;
+  if (len > 4 && word.endsWith('ies')) {
+    return [word.slice(0, -3) + 'y', word.slice(0, -2)];
+  }
+  if (len > 4 && word.endsWith('es')) {
+    return [word.slice(0, -2)];
+  }
+  if (len > 3 && word.endsWith('s')) {
+    return [word.slice(0, -1)];
+  }
+  return [word];
+}
+
+// Memoized name helpers
+const cleanNameCache = new Map();
+const firstCache = new Map();
+
+function cleanName(id) {
+  const cached = cleanNameCache.get(id);
+  if (cached !== undefined) return cached;
+  const n = N[id];
+  if (!n || !n.n) return '';
+  const raw = n.n;
+  const res = raw.indexOf('(') >= 0 ? raw.replace(PAREN_RE, '').trim() || raw : raw;
+  cleanNameCache.set(id, res);
+  return res;
+}
+
+function first(id) {
+  const cached = firstCache.get(id);
+  if (cached !== undefined) return cached;
+  const cn = cleanName(id);
+  const sp = cn.search(/\s/);
+  const res = sp >= 0 ? cn.slice(0, sp) : cn;
+  firstCache.set(id, res);
+  return res;
+}
+
+// Lazy reverse parent -> children adjacency Map
+let _kids = null;
+function getKids() {
+  if (_kids !== null) return _kids;
+  const map = new Map();
+  const ids = getIds();
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const pa = N[id].pa;
+    if (!pa || !pa.length) continue;
+    for (let j = 0; j < pa.length; j++) {
+      const p = pa[j][0];
+      const st = pa[j][1];
+      let arr = map.get(p);
+      if (!arr) {
+        arr = [];
+        map.set(p, arr);
+      }
+      arr.push([id, st]);
+    }
+  }
+  _kids = map;
+  return map;
+}
+
+// Bounded cache helper to keep warm-instance memory low
+function cacheSet(map, key, val, maxSize) {
+  if (map.size >= maxSize) {
+    map.delete(map.keys().next().value);
+  }
+  map.set(key, val);
+  return val;
+}
+
+const upAllCache = new Map();
+const upConfCache = new Map();
 
 function up(id, confirmedOnly = false) {
+  const cache = confirmedOnly ? upConfCache : upAllCache;
+  const cached = cache.get(id);
+  if (cached !== undefined) return cached;
   const dist = new Map();
   if (!N[id]) return dist;
   dist.set(id, 0);
   const q = [id];
   for (let h = 0; h < q.length; h++) {
     const k = q[h];
-    for (const [p, st] of N[k].pa || []) {
-      if (confirmedOnly && st !== 'confirmed') continue;
+    const pa = N[k].pa;
+    if (!pa || !pa.length) continue;
+    const nextDist = dist.get(k) + 1;
+    for (let j = 0; j < pa.length; j++) {
+      const p = pa[j][0];
+      if (confirmedOnly && pa[j][1] !== 'confirmed') continue;
       if (N[p] && !dist.has(p)) {
-        dist.set(p, dist.get(k) + 1);
+        dist.set(p, nextDist);
         q.push(p);
       }
     }
   }
-  return dist;
+  return cacheSet(cache, id, dist, 2048);
 }
 
 const EXTRA_COUNTRY_PATTERNS = Object.entries(SITE.country_patterns || {}).flatMap(([name, pat]) => {
@@ -90,122 +213,489 @@ const EXTRA_COUNTRY_PATTERNS = Object.entries(SITE.country_patterns || {}).flatM
   }
 });
 
+const COUNTRY_PATTERNS = [
+  ...EXTRA_COUNTRY_PATTERNS,
+  ['Italy', /\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto|apulia|puglia)\b/],
+  ['Switzerland', /\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|lucerne|aargau|valais|ticino)\b/],
+  ['Germany', /\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich)\b/],
+  ['United States', /\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/],
+  ['Venezuela', /\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/],
+  ['Netherlands', /\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/],
+  ['France', /\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille|brittany)\b/],
+  ['Poland', /\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/],
+  ['United Kingdom', /\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin|manchester|liverpool)\b/],
+  ['Portugal', /\b(portugal|portuguese|lisbon|porto|azores|madeira)\b/],
+  ['Spain', /\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia|castile|seville|valencia)\b/],
+  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|alberta)\b/],
+  ['Mexico', /\b(mexico|ciudad de mexico|jalisco|guadalajara|monterrey|veracruz|oaxaca|yucatan)\b/],
+];
+
+const originCache = new WeakMap();
+
 function originOf(n) {
-  const s = fold((n.bp || '') + ' ' + (n.pl || ''));
-  if (!s.trim()) return 'Unknown';
-  for (const [name, rx] of EXTRA_COUNTRY_PATTERNS) {
-    if (rx.test(s)) return name;
+  if (!n) return 'Unknown';
+  const cached = originCache.get(n);
+  if (cached !== undefined) return cached;
+  const bp = n.bp || '';
+  const pl = n.pl || '';
+  let res = 'Unknown';
+  if (bp || pl) {
+    const s = fold(bp && pl ? `${bp} ${pl}` : bp || pl);
+    if (s.trim()) {
+      for (let i = 0; i < COUNTRY_PATTERNS.length; i++) {
+        if (COUNTRY_PATTERNS[i][1].test(s)) {
+          res = COUNTRY_PATTERNS[i][0];
+          break;
+        }
+      }
+    }
   }
-  if (/\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto|apulia|puglia)\b/.test(s)) return 'Italy';
-  if (/\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|lucerne|aargau|valais|ticino)\b/.test(s)) return 'Switzerland';
-  if (/\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich)\b/.test(s)) return 'Germany';
-  if (/\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/.test(s)) return 'United States';
-  if (/\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/.test(s)) return 'Venezuela';
-  if (/\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/.test(s)) return 'Netherlands';
-  if (/\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille|brittany)\b/.test(s)) return 'France';
-  if (/\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/.test(s)) return 'Poland';
-  if (/\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin|manchester|liverpool)\b/.test(s)) return 'United Kingdom';
-  if (/\b(portugal|portuguese|lisbon|porto|azores|madeira)\b/.test(s)) return 'Portugal';
-  if (/\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia|castile|seville|valencia)\b/.test(s)) return 'Spain';
-  if (/\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|alberta)\b/.test(s)) return 'Canada';
-  if (/\b(mexico|ciudad de mexico|jalisco|guadalajara|monterrey|veracruz|oaxaca|yucatan)\b/.test(s)) return 'Mexico';
-  return 'Unknown';
+  originCache.set(n, res);
+  return res;
 }
 
 const greatEn = (n, w) => (n < 2 ? w : n === 2 ? 'grand' + w : (n === 3 ? 'great-grand' : `${n - 2}x great-grand`) + w);
+const COUSIN_DEG = ['', 'first', 'second', 'third'];
+
+const bloodRelCache = new Map();
+const relationLabelCache = new Map();
 
 function bloodRel(i, r) {
   if (i === r) return 'self';
+  const key = `${i}\0${r}`;
+  const cached = bloodRelCache.get(key);
+  if (cached !== undefined) return cached;
+
   const R = up(r);
-  if (R.has(i)) return greatEn(R.get(i), 'parent');
+  const dR = R.get(i);
+  if (dR !== undefined) return cacheSet(bloodRelCache, key, greatEn(dR, 'parent'), 8192);
   const U = up(i);
-  if (U.has(r)) return greatEn(U.get(r), 'child');
-  let best = null;
+  const dU = U.get(r);
+  if (dU !== undefined) return cacheSet(bloodRelCache, key, greatEn(dU, 'child'), 8192);
+
+  let bestSum = Infinity;
+  let bestA = 0;
+  let bestB = 0;
   for (const [a, db] of U) {
-    if (R.has(a)) {
-      const da = R.get(a);
-      if (!best || da + db < best[0] + best[1]) best = [da, db];
+    const da = R.get(a);
+    if (da !== undefined && da + db < bestSum) {
+      bestSum = da + db;
+      bestA = da;
+      bestB = db;
     }
   }
-  if (!best) return null;
-  const [a, b] = best;
-  if (a === 1 && b === 1) return 'sibling';
-  if (b === 1) return (a > 2 ? 'great-'.repeat(a - 2) : '') + 'aunt or uncle';
-  if (a === 1) return (b > 2 ? 'great-'.repeat(b - 2) : '') + 'niece or nephew';
-  const deg = Math.min(a, b) - 1;
-  const rem = Math.abs(a - b);
-  return (['', 'first', 'second', 'third'][deg] || `${deg}th`) + ' cousin' + (rem ? `, ${rem} removed` : '');
+  let res = null;
+  if (bestSum !== Infinity) {
+    if (bestA === 1 && bestB === 1) res = 'sibling';
+    else if (bestB === 1) res = (bestA > 2 ? 'great-'.repeat(bestA - 2) : '') + 'aunt or uncle';
+    else if (bestA === 1) res = (bestB > 2 ? 'great-'.repeat(bestB - 2) : '') + 'niece or nephew';
+    else {
+      const deg = Math.min(bestA, bestB) - 1;
+      const rem = Math.abs(bestA - bestB);
+      res = (COUSIN_DEG[deg] || `${deg}th`) + ' cousin' + (rem ? `, ${rem} removed` : '');
+    }
+  }
+  return cacheSet(bloodRelCache, key, res, 8192);
 }
 
 function relationLabel(i, base) {
   if (!N[i] || !N[base]) return '';
   if (i === base) return 'self';
-  const fSp = (N[base].sp || []).map((x) => x[0]);
-  if (fSp.includes(i)) return `spouse of ${first(base)}`;
+  const key = `${i}\0${base}`;
+  const cached = relationLabelCache.get(key);
+  if (cached !== undefined) return cached;
+
+  let res = '';
+  const baseSp = N[base].sp;
+  if (baseSp && baseSp.length) {
+    for (let j = 0; j < baseSp.length; j++) {
+      if (baseSp[j][0] === i) {
+        res = `spouse of ${first(base)}`;
+        return cacheSet(relationLabelCache, key, res, 8192);
+      }
+    }
+  }
   const b = bloodRel(i, base);
-  if (b) return `${first(base)}'s ${b}`;
-  for (const sp of fSp) {
-    const sb = bloodRel(i, sp);
-    if (sb) return `${first(sp)}'s ${sb}`;
+  if (b) {
+    res = `${first(base)}'s ${b}`;
+    return cacheSet(relationLabelCache, key, res, 8192);
   }
-  for (const [j] of N[i].sp || []) {
-    if (j !== i && N[j]) return `married to ${cleanName(j)}`;
+  if (baseSp && baseSp.length) {
+    for (let j = 0; j < baseSp.length; j++) {
+      const sp = baseSp[j][0];
+      const sb = bloodRel(i, sp);
+      if (sb) {
+        res = `${first(sp)}'s ${sb}`;
+        return cacheSet(relationLabelCache, key, res, 8192);
+      }
+    }
   }
-  return '';
+  const iSp = N[i].sp;
+  if (iSp && iSp.length) {
+    for (let j = 0; j < iSp.length; j++) {
+      const spId = iSp[j][0];
+      if (spId !== i && N[spId]) {
+        res = `married to ${cleanName(spId)}`;
+        return cacheSet(relationLabelCache, key, res, 8192);
+      }
+    }
+  }
+  return cacheSet(relationLabelCache, key, res, 8192);
 }
+
+const shortestPathCache = new Map();
 
 function shortestPath(fromId, toId) {
   if (!N[fromId] || !N[toId]) return null;
   if (fromId === toId) return [];
+  const cacheKey = `${fromId}\0${toId}`;
+  const cached = shortestPathCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const kids = getKids();
   const prev = new Map([[fromId, null]]);
   const q = [fromId];
-  for (let h = 0; h < q.length; h++) {
+  let found = false;
+
+  for (let h = 0; h < q.length && !found; h++) {
     const k = q[h];
-    if (k === toId) break;
-    const neighbors = [];
-    for (const [p, st] of N[k].pa || []) neighbors.push([p, `parent (${st})`]);
-    for (const [c, st] of KIDS[k] || []) neighbors.push([c, `child (${st})`]);
-    for (const [sp, st] of N[k].sp || []) neighbors.push([sp, `spouse (${st})`]);
-    for (const sb of N[k].sb || []) neighbors.push([sb, 'sibling']);
-    for (const [nx, edge] of neighbors) {
-      if (N[nx] && !prev.has(nx)) {
-        prev.set(nx, [k, edge]);
-        q.push(nx);
+    const nk = N[k];
+
+    const pa = nk.pa;
+    if (pa && pa.length) {
+      for (let j = 0; j < pa.length; j++) {
+        const nx = pa[j][0];
+        if (N[nx] && !prev.has(nx)) {
+          prev.set(nx, [k, `parent (${pa[j][1]})`]);
+          if (nx === toId) { found = true; break; }
+          q.push(nx);
+        }
+      }
+      if (found) break;
+    }
+
+    const ch = kids.get(k);
+    if (ch && ch.length) {
+      for (let j = 0; j < ch.length; j++) {
+        const nx = ch[j][0];
+        if (N[nx] && !prev.has(nx)) {
+          prev.set(nx, [k, `child (${ch[j][1]})`]);
+          if (nx === toId) { found = true; break; }
+          q.push(nx);
+        }
+      }
+      if (found) break;
+    }
+
+    const sp = nk.sp;
+    if (sp && sp.length) {
+      for (let j = 0; j < sp.length; j++) {
+        const nx = sp[j][0];
+        if (N[nx] && !prev.has(nx)) {
+          prev.set(nx, [k, `spouse (${sp[j][1]})`]);
+          if (nx === toId) { found = true; break; }
+          q.push(nx);
+        }
+      }
+      if (found) break;
+    }
+
+    const sb = nk.sb;
+    if (sb && sb.length) {
+      for (let j = 0; j < sb.length; j++) {
+        const nx = sb[j];
+        if (N[nx] && !prev.has(nx)) {
+          prev.set(nx, [k, 'sibling']);
+          if (nx === toId) { found = true; break; }
+          q.push(nx);
+        }
       }
     }
   }
-  if (!prev.has(toId)) return null;
+
+  if (!found) return cacheSet(shortestPathCache, cacheKey, null, 512);
   const steps = [];
   for (let cur = toId; prev.get(cur); cur = prev.get(cur)[0]) {
     const [from, edge] = prev.get(cur);
-    steps.unshift({ from, from_name: cleanName(from), relation: edge, to: cur, to_name: cleanName(cur) });
+    steps.push({ from, from_name: cleanName(from), relation: edge, to: cur, to_name: cleanName(cur) });
   }
-  return steps;
+  steps.reverse();
+  return cacheSet(shortestPathCache, cacheKey, steps, 512);
+}
+
+// Pre-sorted IDs by rank: non-public first, then lower generation (0/missing -> 99), then original order
+let _idsByRank = null;
+function getIdsByRank() {
+  if (_idsByRank !== null) return _idsByRank;
+  const ids = getIds();
+  _idsByRank = ids.slice().sort((a, b) => (N[a].pub ? 1 : 0) - (N[b].pub ? 1 : 0) || (N[a].g || 99) - (N[b].g || 99));
+  return _idsByRank;
+}
+
+// Lazy resolveId index: O(1) exact name/alias maps + pre-folded arrays in rank order
+let _resolveIndex = null;
+function getResolveIndex() {
+  if (_resolveIndex !== null) return _resolveIndex;
+  const ids = getIds();
+  const exactName = new Map();
+  const exactAlias = new Map();
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const n = N[id];
+    const fc = fold(cleanName(id));
+    if (!exactName.has(fc)) exactName.set(fc, id);
+    const fn = fold(n.n || '');
+    if (!exactName.has(fn)) exactName.set(fn, id);
+    const on = n.on;
+    if (on && on.length) {
+      for (let j = 0; j < on.length; j++) {
+        const fa = fold(on[j].name);
+        if (!exactAlias.has(fa)) exactAlias.set(fa, id);
+      }
+    }
+  }
+
+  const ranked = getIdsByRank();
+  const foldedNames = new Array(ranked.length);
+  const foldedAliases = new Array(ranked.length);
+  for (let i = 0; i < ranked.length; i++) {
+    const n = N[ranked[i]];
+    foldedNames[i] = fold(n.n || '');
+    const on = n.on;
+    if (on && on.length) {
+      const arr = new Array(on.length);
+      for (let j = 0; j < on.length; j++) arr[j] = fold(on[j].name);
+      foldedAliases[i] = arr;
+    } else {
+      foldedAliases[i] = null;
+    }
+  }
+
+  _resolveIndex = { exactName, exactAlias, ranked, foldedNames, foldedAliases };
+  return _resolveIndex;
 }
 
 function resolveId(raw) {
   if (!raw) return null;
   const s = String(raw).trim();
   if (N[s]) return s;
+  const idx = getResolveIndex();
   const q = fold(s);
-  const exact = IDS.find((i) => fold(cleanName(i)) === q || fold(N[i].n) === q);
+
+  const exact = idx.exactName.get(q);
   if (exact) return exact;
-  const exactAlias = IDS.find((i) => (N[i].on || []).some((o) => fold(o.name) === q));
-  if (exactAlias) return exactAlias;
-  const partial = IDS.filter(
-    (i) => fold(N[i].n).includes(q) || (N[i].on || []).some((o) => fold(o.name).includes(q))
-  ).sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
-  if (partial[0]) return partial[0];
+  const alias = idx.exactAlias.get(q);
+  if (alias) return alias;
+
+  const { ranked, foldedNames, foldedAliases } = idx;
+  for (let i = 0; i < ranked.length; i++) {
+    if (foldedNames[i].indexOf(q) !== -1) return ranked[i];
+    const al = foldedAliases[i];
+    if (al) {
+      for (let j = 0; j < al.length; j++) {
+        if (al[j].indexOf(q) !== -1) return ranked[i];
+      }
+    }
+  }
+
   // Token-based fallback so omitting a middle name still resolves cleanly
   const words = tokenize(s);
   if (words.length >= 2) {
-    const tokenHits = IDS.filter((i) => {
-      const hay = fold([N[i].n, ...(N[i].on || []).map((o) => o.name)].join(' '));
-      return words.every((w) => hay.includes(w));
-    }).sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
-    if (tokenHits[0]) return tokenHits[0];
+    outer: for (let i = 0; i < ranked.length; i++) {
+      const fn = foldedNames[i];
+      const al = foldedAliases[i];
+      const hay = al ? `${fn} ${al.join(' ')}` : fn;
+      for (let w = 0; w < words.length; w++) {
+        if (hay.indexOf(words[w]) === -1) continue outer;
+      }
+      return ranked[i];
+    }
   }
   return null;
+}
+
+// Generic sorted-vocabulary inverted index with prefix lookup & caching
+function buildInvertedIndex(docCount, getDocFolded) {
+  const map = new Map();
+  const seen = new Set();
+  for (let docIdx = 0; docIdx < docCount; docIdx++) {
+    const str = getDocFolded(docIdx);
+    if (!str) continue;
+    seen.clear();
+    const len = str.length;
+    let start = -1;
+    for (let i = 0; i <= len; i++) {
+      const isAn = i < len && isAlphaNum(str.charCodeAt(i));
+      if (isAn) {
+        if (start === -1) start = i;
+      } else if (start !== -1) {
+        const tok = str.slice(start, i);
+        if (!seen.has(tok)) {
+          seen.add(tok);
+          let arr = map.get(tok);
+          if (!arr) {
+            arr = [];
+            map.set(tok, arr);
+          }
+          arr.push(docIdx);
+        }
+        start = -1;
+      }
+    }
+  }
+  const vocab = Array.from(map.keys()).sort();
+  const postings = new Array(vocab.length);
+  for (let i = 0; i < vocab.length; i++) {
+    postings[i] = map.get(vocab[i]);
+  }
+  return {
+    vocab,
+    postings,
+    docCount,
+    stamp: new Uint32Array(docCount),
+    stampGen: 0,
+    wordCache: new Map(),
+  };
+}
+
+function lowerBound(arr, target) {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (arr[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function queryWordIndex(index, word) {
+  if (!word) return null; // matches all
+  const cached = index.wordCache.get(word);
+  if (cached !== undefined) return cached;
+
+  const stems = wordMinStems(word);
+  const { vocab, postings } = index;
+  const lists = [];
+  for (let s = 0; s < stems.length; s++) {
+    const stem = stems[s];
+    let pos = lowerBound(vocab, stem);
+    while (pos < vocab.length && vocab[pos].startsWith(stem)) {
+      lists.push(postings[pos]);
+      pos++;
+    }
+  }
+
+  let res;
+  if (lists.length === 0) {
+    res = EMPTY_ARR;
+  } else if (lists.length === 1) {
+    res = lists[0];
+  } else {
+    let gen = ++index.stampGen;
+    if (gen === 0) {
+      index.stamp.fill(0);
+      gen = index.stampGen = 1;
+    }
+    const stamp = index.stamp;
+    const merged = [];
+    for (let i = 0; i < lists.length; i++) {
+      const list = lists[i];
+      for (let j = 0; j < list.length; j++) {
+        const doc = list[j];
+        if (stamp[doc] !== gen) {
+          stamp[doc] = gen;
+          merged.push(doc);
+        }
+      }
+    }
+    merged.sort((a, b) => a - b);
+    res = merged;
+  }
+
+  return cacheSet(index.wordCache, word, res, 512);
+}
+
+function intersectSorted(a, b) {
+  if (!a.length || !b.length) return EMPTY_ARR;
+  const out = [];
+  let i = 0;
+  let j = 0;
+  const al = a.length;
+  const bl = b.length;
+  while (i < al && j < bl) {
+    const va = a[i];
+    const vb = b[j];
+    if (va === vb) {
+      out.push(va);
+      i++;
+      j++;
+    } else if (va < vb) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return out;
+}
+
+function intersectWordLists(index, words) {
+  if (!words.length) return null;
+  const lists = new Array(words.length);
+  for (let i = 0; i < words.length; i++) {
+    const l = queryWordIndex(index, words[i]);
+    if (!l || !l.length) return EMPTY_ARR;
+    lists[i] = l;
+  }
+  if (lists.length === 1) return lists[0];
+  lists.sort((a, b) => a.length - b.length);
+  let cur = lists[0];
+  for (let i = 1; i < lists.length && cur.length; i++) {
+    cur = intersectSorted(cur, lists[i]);
+  }
+  return cur;
+}
+
+// Lazy people full-text & place inverted indices
+let _peopleIndex = null;
+function getPeopleIndex() {
+  if (_peopleIndex !== null) return _peopleIndex;
+  const ranked = getIdsByRank();
+  const count = ranked.length;
+  const birthYears = new Int32Array(count);
+
+  const buildFullHay = (i) => {
+    const n = N[ranked[i]];
+    birthYears[i] = n.b ? Number(n.b) : 0;
+    const parts = [n.n || ''];
+    if (n.on && n.on.length) {
+      for (let j = 0; j < n.on.length; j++) parts.push(n.on[j].name || '');
+    }
+    if (n.bp) parts.push(n.bp);
+    if (n.pl) parts.push(n.pl);
+    parts.push(originOf(n));
+    if (!n.lv && n.bur) parts.push(n.bur);
+    if (n.no && n.no.length) {
+      for (let j = 0; j < n.no.length; j++) parts.push(n.no[j]);
+    }
+    if (!n.lv && n.ev && n.ev.length) {
+      for (let j = 0; j < n.ev.length; j++) parts.push(n.ev[j].join(' '));
+    }
+    if (n.b) parts.push(String(n.b));
+    if (!n.lv && n.d) parts.push(String(n.d));
+    return fold(parts.join(' '));
+  };
+
+  const buildPlaceHay = (i) => {
+    const n = N[ranked[i]];
+    return fold(`${n.bp || ''} ${n.pl || ''} ${originOf(n)} ${n.lv ? '' : n.bur || ''}`);
+  };
+
+  const fullIndex = buildInvertedIndex(count, buildFullHay);
+  const placeIndex = buildInvertedIndex(count, buildPlaceHay);
+
+  _peopleIndex = { ranked, birthYears, fullIndex, placeIndex };
+  return _peopleIndex;
 }
 
 function summaryOf(id, viewer) {
@@ -213,7 +703,7 @@ function summaryOf(id, viewer) {
   if (!n) return null;
   const out = {
     id,
-    name: n.n,
+    name: n.n || '',
     born: n.bd || n.bt || '',
     died: n.lv ? 'living' : n.dd || n.dt || '',
     birthplace: n.bp || n.pl || '',
@@ -235,21 +725,49 @@ function extractSnippets(n, matchTerms) {
     if (!clean) return;
     snippets.push(clean.length > 260 ? clean.slice(0, 257) + '...' : clean);
   };
-  for (const note of n.no || []) {
-    const fn = fold(note);
-    if (matchTerms.some((t) => phraseMatches(fn, t))) push(note);
-    if (snippets.length >= 3) break;
+  // Pre-tokenize matchTerms once
+  const termWords = [];
+  for (let i = 0; i < matchTerms.length; i++) {
+    const w = tokenize(matchTerms[i], true);
+    if (w.length) termWords.push(w);
   }
-  if (snippets.length < 3 && !n.lv) {
-    for (const ev of n.ev || []) {
-      const line = [ev[0], ev[1], ev[2], ev[3]].filter(Boolean).join(' · ');
-      const fe = fold(line);
-      if (matchTerms.some((t) => phraseMatches(fe, t))) push(`Event: ${line}`);
+  if (!termWords.length) return snippets;
+
+  const anyTermMatches = (foldedStr) => {
+    for (let i = 0; i < termWords.length; i++) {
+      const words = termWords[i];
+      let ok = true;
+      for (let j = 0; j < words.length; j++) {
+        if (!wordMatches(foldedStr, words[j])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return true;
+    }
+    return false;
+  };
+
+  const notes = n.no;
+  if (notes && notes.length) {
+    for (let i = 0; i < notes.length; i++) {
+      const note = notes[i];
+      if (anyTermMatches(fold(note))) push(note);
       if (snippets.length >= 3) break;
     }
+  }
+  if (snippets.length < 3 && !n.lv) {
+    const evs = n.ev;
+    if (evs && evs.length) {
+      for (let i = 0; i < evs.length; i++) {
+        const ev = evs[i];
+        const line = [ev[0], ev[1], ev[2], ev[3]].filter(Boolean).join(' · ');
+        if (anyTermMatches(fold(line))) push(`Event: ${line}`);
+        if (snippets.length >= 3) break;
+      }
+    }
     if (snippets.length < 3 && n.bur) {
-      const fb = fold(n.bur);
-      if (matchTerms.some((t) => phraseMatches(fb, t))) push(`Buried: ${n.bur}`);
+      if (anyTermMatches(fold(n.bur))) push(`Buried: ${n.bur}`);
     }
   }
   return snippets;
@@ -265,102 +783,190 @@ function searchPeople({ query, keywords, place, born_from, born_to, limit = 15 }
   const b0 = born_from ? Number(born_from) : null;
   const b1 = born_to ? Number(born_to) : null;
 
-  const buildHay = (n) =>
-    fold(
-      [
-        n.n,
-        (n.on || []).map((o) => o.name).join(' '),
-        n.bp || '',
-        n.pl || '',
-        originOf(n),
-        n.lv ? '' : n.bur || '',
-        (n.no || []).join(' '),
-        n.lv ? '' : (n.ev || []).map((e) => e.join(' ')).join(' '),
-        n.b || '',
-        n.lv ? '' : n.d || '',
-      ].join(' ')
-    );
+  const pIdx = getPeopleIndex();
+  const { ranked, birthYears, fullIndex, placeIndex } = pIdx;
 
-  const filterBase = (n) => {
-    if (b0 && (!n.b || n.b < b0)) return false;
-    if (b1 && (!n.b || n.b > b1)) return false;
-    if (pWords.length) {
-      const pHay = fold((n.bp || '') + ' ' + (n.pl || '') + ' ' + originOf(n) + ' ' + (n.lv ? '' : n.bur || ''));
-      if (!pWords.every((w) => wordMatches(pHay, w))) return false;
+  // 1. Place filter via place inverted index
+  let baseCandidates = pWords.length ? intersectWordLists(placeIndex, pWords) : null;
+
+  // 2. Query AND filter via full inverted index
+  let queryCandidates = qWords.length ? intersectWordLists(fullIndex, qWords) : null;
+
+  // 3. Keywords OR filter via full inverted index
+  let kwCandidates = null;
+  if (kwList.length) {
+    const kwLists = [];
+    for (let i = 0; i < kwList.length; i++) {
+      const words = tokenize(kwList[i], true);
+      if (!words.length) continue;
+      const matched = intersectWordLists(fullIndex, words);
+      if (matched && matched.length) kwLists.push(matched);
     }
-    return true;
-  };
-
-  const hits = [];
-  for (const id of IDS) {
-    const n = N[id];
-    if (!filterBase(n)) continue;
-    const hay = buildHay(n);
-    if (qWords.length && !qWords.every((w) => wordMatches(hay, w))) continue;
-    if (kwList.length && !kwList.some((kw) => phraseMatches(hay, kw))) continue;
-    hits.push(id);
-  }
-
-  // If strict AND query returned 0 hits on a multi-word query, fall back to ranked partial matches
-  let matchMode = 'exact';
-  if (!hits.length && qWords.length >= 2 && !kwList.length) {
-    const scored = [];
-    for (const id of IDS) {
-      const n = N[id];
-      if (!filterBase(n)) continue;
-      const hay = buildHay(n);
-      const count = qWords.filter((w) => wordMatches(hay, w)).length;
-      if (count > 0) scored.push([id, count]);
-    }
-    if (scored.length) {
-      matchMode = 'partial';
-      scored.sort((a, b) => b[1] - a[1] || !!N[a[0]].pub - !!N[b[0]].pub || (N[a[0]].g || 99) - (N[b[0]].g || 99));
-      for (const [id] of scored) hits.push(id);
-    }
-  } else {
-    hits.sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
-  }
-
-  const snippetTerms = [...(kwList.length ? kwList : []), ...(qWords.length ? qWords : [])];
-  return {
-    total_matches: hits.length,
-    showing: Math.min(hits.length, lim),
-    match_mode: matchMode,
-    people: hits.slice(0, lim).map((id) => {
-      const out = summaryOf(id, viewer);
-      if (snippetTerms.length) {
-        const snips = extractSnippets(N[id], snippetTerms);
-        if (snips.length) out.match_snippets = snips;
+    if (kwLists.length === 0) {
+      kwCandidates = EMPTY_ARR;
+    } else if (kwLists.length === 1) {
+      kwCandidates = kwLists[0];
+    } else {
+      let gen = ++fullIndex.stampGen;
+      if (gen === 0) {
+        fullIndex.stamp.fill(0);
+        gen = fullIndex.stampGen = 1;
       }
-      return out;
-    }),
+      const stamp = fullIndex.stamp;
+      const merged = [];
+      for (let i = 0; i < kwLists.length; i++) {
+        const list = kwLists[i];
+        for (let j = 0; j < list.length; j++) {
+          const doc = list[j];
+          if (stamp[doc] !== gen) {
+            stamp[doc] = gen;
+            merged.push(doc);
+          }
+        }
+      }
+      merged.sort((a, b) => a - b);
+      kwCandidates = merged;
+    }
+  }
+
+  // Combine candidate sets (smallest first)
+  let candidates = null;
+  const active = [];
+  if (baseCandidates !== null) active.push(baseCandidates);
+  if (queryCandidates !== null) active.push(queryCandidates);
+  if (kwCandidates !== null) active.push(kwCandidates);
+
+  if (active.length === 1) {
+    candidates = active[0];
+  } else if (active.length > 1) {
+    active.sort((a, b) => a.length - b.length);
+    candidates = active[0];
+    for (let i = 1; i < active.length && candidates.length; i++) {
+      candidates = intersectSorted(candidates, active[i]);
+    }
+  }
+
+  // Apply birth year filter
+  let hitIndices;
+  if (candidates === null) {
+    if (!b0 && !b1) {
+      hitIndices = null; // all ranked people match!
+    } else {
+      hitIndices = [];
+      for (let i = 0; i < ranked.length; i++) {
+        const by = birthYears[i];
+        if (b0 && (!by || by < b0)) continue;
+        if (b1 && (!by || by > b1)) continue;
+        hitIndices.push(i);
+      }
+    }
+  } else if (!b0 && !b1) {
+    hitIndices = candidates;
+  } else {
+    hitIndices = [];
+    for (let i = 0; i < candidates.length; i++) {
+      const idx = candidates[i];
+      const by = birthYears[idx];
+      if (b0 && (!by || by < b0)) continue;
+      if (b1 && (!by || by > b1)) continue;
+      hitIndices.push(idx);
+    }
+  }
+
+  // Fallback to ranked partial matches if strict AND returned 0 hits on multi-word query
+  let matchMode = 'exact';
+  const totalExact = hitIndices === null ? ranked.length : hitIndices.length;
+  if (totalExact === 0 && qWords.length >= 2 && !kwList.length && (baseCandidates === null || baseCandidates.length > 0)) {
+    const baseSet = baseCandidates !== null ? new Set(baseCandidates) : null;
+    const scores = new Map();
+    for (let w = 0; w < qWords.length; w++) {
+      const list = queryWordIndex(fullIndex, qWords[w]);
+      if (!list || !list.length) continue;
+      for (let j = 0; j < list.length; j++) {
+        const idx = list[j];
+        if (baseSet && !baseSet.has(idx)) continue;
+        if (b0 || b1) {
+          const by = birthYears[idx];
+          if (b0 && (!by || by < b0)) continue;
+          if (b1 && (!by || by > b1)) continue;
+        }
+        scores.set(idx, (scores.get(idx) || 0) + 1);
+      }
+    }
+    if (scores.size > 0) {
+      matchMode = 'partial';
+      const scored = Array.from(scores.entries());
+      scored.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+      hitIndices = new Array(scored.length);
+      for (let i = 0; i < scored.length; i++) hitIndices[i] = scored[i][0];
+    }
+  }
+
+  const totalMatches = hitIndices === null ? ranked.length : hitIndices.length;
+  const showing = Math.min(totalMatches, lim);
+  const snippetTerms = [...kwList, ...qWords];
+  const people = new Array(showing);
+  for (let i = 0; i < showing; i++) {
+    const id = hitIndices === null ? ranked[i] : ranked[hitIndices[i]];
+    const out = summaryOf(id, viewer);
+    if (snippetTerms.length) {
+      const snips = extractSnippets(N[id], snippetTerms);
+      if (snips.length) out.match_snippets = snips;
+    }
+    people[i] = out;
+  }
+
+  return {
+    total_matches: totalMatches,
+    showing,
+    match_mode: matchMode,
+    people,
   };
 }
 
 // How well this person's branch has been researched, so the assistant can invite help where it is thin
 function researchOf(id) {
   const n = N[id];
-  const ancestors = [...up(id).keys()].filter((k) => k !== id);
-  const records = (n.s || []).filter((k) => S[k]).length;
+  const ancestorCount = Math.max(0, up(id).size - 1);
+  let records = 0;
+  const src = n.s;
+  if (src && src.length) {
+    for (let i = 0; i < src.length; i++) {
+      if (S[src[i]]) records++;
+    }
+  }
   let status = 'researched';
   if (n.pub) status = 'unchecked: comes from a public family tree, not yet confirmed with records';
-  else if (!(n.pa || []).length) status = 'not traced: no parents recorded yet';
-  else if (ancestors.length < 6) status = 'barely started: only a few ancestors recorded';
+  else if (!(n.pa && n.pa.length)) status = 'not traced: no parents recorded yet';
+  else if (ancestorCount < 6) status = 'barely started: only a few ancestors recorded';
   else if (!n.lv && !records) status = 'thin: no records saved for this person yet';
-  return { status, ancestors_recorded: ancestors.length, records_for_this_person: records };
+  return { status, ancestors_recorded: ancestorCount, records_for_this_person: records };
 }
 
 function getPerson({ id }, viewer) {
   const pid = resolveId(id);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
   const n = N[pid];
-  const sibSet = new Set(n.sb || []);
-  for (const [p] of n.pa || []) {
-    for (const [k] of KIDS[p] || []) if (k !== pid) sibSet.add(k);
+  const kids = getKids();
+  const sibSet = new Set(n.sb || EMPTY_ARR);
+  const pa = n.pa || EMPTY_ARR;
+  for (let i = 0; i < pa.length; i++) {
+    const pkids = kids.get(pa[i][0]);
+    if (pkids) {
+      for (let j = 0; j < pkids.length; j++) {
+        if (pkids[j][0] !== pid) sibSet.add(pkids[j][0]);
+      }
+    }
+  }
+  const sources = [];
+  const src = n.s || EMPTY_ARR;
+  for (let i = 0; i < src.length; i++) {
+    const k = src[i];
+    if (S[k]) sources.push({ id: k, title: S[k].t || '', url: S[k].u || '' });
   }
   return {
     id: pid,
-    name: n.n,
+    name: n.n || '',
     living: Boolean(n.lv),
     research: researchOf(pid),
     public_tree_only: Boolean(n.pub),
@@ -374,15 +980,15 @@ function getPerson({ id }, viewer) {
     death_year: n.lv ? null : n.d || null,
     buried: n.lv ? '' : n.bur || '',
     other_names: n.on || [],
-    parents: (n.pa || []).map(([p, st]) => ({ id: p, name: cleanName(p), status: st })),
-    spouses: (n.sp || []).map(([sp, st]) => ({ id: sp, name: cleanName(sp), status: st })),
+    parents: pa.map(([p, st]) => ({ id: p, name: cleanName(p), status: st })),
+    spouses: (n.sp || EMPTY_ARR).map(([sp, st]) => ({ id: sp, name: cleanName(sp), status: st })),
     siblings: [...sibSet].map((s) => ({ id: s, name: cleanName(s) })),
-    children: (KIDS[pid] || []).map(([c, st]) => ({ id: c, name: cleanName(c), status: st })),
-    life_events: n.lv ? [] : (n.ev || []).map(([y, type, date, loc]) => ({ year: y, type, date, location: loc })),
+    children: (kids.get(pid) || EMPTY_ARR).map(([c, st]) => ({ id: c, name: cleanName(c), status: st })),
+    life_events: n.lv ? [] : (n.ev || EMPTY_ARR).map(([y, type, date, loc]) => ({ year: y, type, date, location: loc })),
     notes: n.no || [],
     has_portrait: Boolean(n.hasImg),
     media_count: n.medCnt || 0,
-    sources: (n.s || []).filter((k) => S[k]).map((k) => ({ id: k, title: S[k].t, url: S[k].u || '' })),
+    sources,
   };
 }
 
@@ -401,34 +1007,67 @@ function getRelationship({ person_a, person_b }) {
   };
 }
 
+const sortedAncCache = new Map();
+
+function getAncIndex(pid, confirmedOnly) {
+  const key = confirmedOnly ? `1:${pid}` : `0:${pid}`;
+  const cached = sortedAncCache.get(key);
+  if (cached !== undefined) return cached;
+  const u = up(pid, confirmedOnly);
+  const bfs = [];
+  for (const [aid, d] of u) {
+    if (d === 0) continue;
+    const co = originOf(N[aid]);
+    bfs.push([d, aid, co, fold(co)]);
+  }
+  const sorted = bfs.slice().sort((a, b) => a[0] - b[0] || (N[a[1]].b || 9999) - (N[b[1]].b || 9999));
+  return cacheSet(sortedAncCache, key, { bfs, sorted }, 512);
+}
+
 function getAncestors({ id, max_generations = 8, country, town, confirmed_only = false, limit = 30 }, viewer) {
   const pid = resolveId(id || viewer || DEFAULT_ROOT);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
-  const u = up(pid, Boolean(confirmed_only));
+  const { bfs, sorted } = getAncIndex(pid, Boolean(confirmed_only));
   const maxG = Math.min(45, Math.max(1, Number(max_generations) || 8));
   const cFilter = country ? fold(country) : '';
   const tFilter = town ? fold(town) : '';
-  const list = [];
+  const lim = Math.min(50, Math.max(1, Number(limit) || 30));
   const byCountry = {};
   const byTown = {};
-  for (const [aid, d] of u) {
-    if (d === 0 || d > maxG) continue;
-    const n = N[aid];
-    const co = originOf(n);
-    if (cFilter && !fold(co).includes(cFilter)) continue;
-    if (tFilter && !fold((n.pl || '') + ' ' + (n.bp || '')).includes(tFilter)) continue;
-    byCountry[co] = (byCountry[co] || 0) + 1;
+  let totalMatching = 0;
+
+  for (let i = 0; i < bfs.length; i++) {
+    const entry = bfs[i];
+    if (entry[0] > maxG) break;
+    if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
+    const n = N[entry[1]];
+    if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
+    totalMatching++;
+    byCountry[entry[2]] = (byCountry[entry[2]] || 0) + 1;
     if (n.pl) byTown[n.pl] = (byTown[n.pl] || 0) + 1;
-    list.push([d, aid]);
   }
-  list.sort((a, b) => a[0] - b[0] || (N[a[1]].b || 9999) - (N[b[1]].b || 9999));
-  const lim = Math.min(50, Math.max(1, Number(limit) || 30));
+
+  const topList = [];
+  for (let i = 0; i < sorted.length && topList.length < lim; i++) {
+    const entry = sorted[i];
+    if (entry[0] > maxG) break;
+    if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
+    const n = N[entry[1]];
+    if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
+    topList.push(entry);
+  }
+
+  const relBase = viewer || pid;
+  const ancestors = new Array(topList.length);
+  for (let i = 0; i < topList.length; i++) {
+    ancestors[i] = { generation: topList[i][0], ...summaryOf(topList[i][1], relBase) };
+  }
   return {
     root: { id: pid, name: cleanName(pid) },
-    total_matching_ancestors: list.length,
+    total_matching_ancestors: totalMatching,
     countries: Object.entries(byCountry).sort((a, b) => b[1] - a[1]),
     top_towns: Object.entries(byTown).sort((a, b) => b[1] - a[1]).slice(0, 10),
-    ancestors: list.slice(0, lim).map(([d, aid]) => ({ generation: d, ...summaryOf(aid, viewer || pid) })),
+    ancestors,
   };
 }
 
@@ -436,26 +1075,42 @@ function getDescendants({ id, max_generations = 4 }, viewer) {
   const pid = resolveId(id);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
   const maxG = Math.min(10, Math.max(1, Number(max_generations) || 4));
+  const kids = getKids();
   const seen = new Set([pid]);
-  const out = [];
+  const first40 = [];
+  let total = 0;
   const q = [[pid, 0]];
   for (let h = 0; h < q.length; h++) {
     const [k, d] = q[h];
     if (d >= maxG) continue;
-    for (const [c] of KIDS[k] || []) {
+    const ch = kids.get(k);
+    if (!ch || !ch.length) continue;
+    const nextD = d + 1;
+    for (let j = 0; j < ch.length; j++) {
+      const c = ch[j][0];
       if (!seen.has(c) && N[c]) {
         seen.add(c);
-        out.push({ generation_down: d + 1, ...summaryOf(c, viewer) });
-        q.push([c, d + 1]);
+        total++;
+        if (first40.length < 40) first40.push([nextD, c]);
+        q.push([c, nextD]);
       }
     }
   }
-  return { root: { id: pid, name: cleanName(pid) }, total_descendants: out.length, descendants: out.slice(0, 40) };
+  const descendants = new Array(first40.length);
+  for (let i = 0; i < first40.length; i++) {
+    descendants[i] = { generation_down: first40[i][0], ...summaryOf(first40[i][1], viewer) };
+  }
+  return { root: { id: pid, name: cleanName(pid) }, total_descendants: total, descendants };
 }
+
+const statsCache = new Map();
 
 function getStats({ id }, viewer) {
   const pid = resolveId(id || viewer || DEFAULT_ROOT);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
+  const cached = statsCache.get(pid);
+  if (cached !== undefined) return cached;
+
   const all = up(pid, false);
   const conf = up(pid, true);
   let maxG = 0;
@@ -481,16 +1136,17 @@ function getStats({ id }, viewer) {
     if (!n.lv && !n.pub && n.b && n.d && n.d - n.b >= 65 && n.d - n.b <= 112) {
       if (!longest || n.d - n.b > N[longest].d - N[longest].b) longest = aid;
     }
-    if (!n.lv && n.ev) {
-      for (const [y, ft, dt, loc] of n.ev) {
+    if (!n.lv && n.ev && n.ev.length) {
+      for (let j = 0; j < n.ev.length; j++) {
+        const [y, ft, , loc] = n.ev[j];
         if (y && ft === 'Arrival') arrivals.push({ year: y, id: aid, name: cleanName(aid), location: loc });
       }
     }
   }
   arrivals.sort((a, b) => a.year - b.year);
-  return {
+  const res = {
     person: { id: pid, name: cleanName(pid) },
-    total_people_in_site: IDS.length,
+    total_people_in_site: getIds().length,
     ancestors_in_line: Math.max(0, all.size - 1),
     confirmed_ancestors: Math.max(0, conf.size - 1),
     max_generations: maxG,
@@ -501,31 +1157,72 @@ function getStats({ id }, viewer) {
     longest_lived_ancestor: longest ? { ...summaryOf(longest, pid), age: N[longest].d - N[longest].b } : null,
     documented_arrivals: arrivals.slice(0, 12),
   };
+  return cacheSet(statsCache, pid, res, 256);
+}
+
+// Lazy source inverted index + reverse source -> people map
+let _sourceIndex = null;
+function getSourceIndex() {
+  if (_sourceIndex !== null) return _sourceIndex;
+  const keys = Object.keys(S);
+  const who = new Map();
+  const ids = getIds();
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const src = N[id].s;
+    if (!src || !src.length) continue;
+    for (let j = 0; j < src.length; j++) {
+      const k = src[j];
+      if (!S[k]) continue;
+      let arr = who.get(k);
+      if (!arr) {
+        arr = [];
+        who.set(k, arr);
+      }
+      arr.push(id);
+    }
+  }
+  const index = buildInvertedIndex(keys.length, (i) => {
+    const k = keys[i];
+    const s = S[k];
+    const linked = who.get(k);
+    if (!linked || !linked.length) return fold(`${s.t || ''} ${s.u || ''}`);
+    const names = new Array(linked.length);
+    for (let j = 0; j < linked.length; j++) names[j] = N[linked[j]].n || '';
+    return fold(`${s.t || ''} ${s.u || ''} ${names.join(' ')}`);
+  });
+  _sourceIndex = { keys, who, index };
+  return _sourceIndex;
 }
 
 function searchSources({ query, limit = 12 }, viewer) {
   const lim = Math.min(25, Math.max(1, Number(limit) || 12));
   const words = tokenize(query || '', true);
-  const who = {};
-  for (const id of IDS) {
-    for (const k of N[id].s || []) {
-      if (S[k]) (who[k] = who[k] || []).push(id);
+  const { keys, who, index } = getSourceIndex();
+  const matchedIndices = words.length ? intersectWordLists(index, words) : null;
+  const totalMatches = matchedIndices === null ? keys.length : matchedIndices.length;
+  const showing = Math.min(totalMatches, lim);
+  const sources = new Array(showing);
+  for (let i = 0; i < showing; i++) {
+    const k = matchedIndices === null ? keys[i] : keys[matchedIndices[i]];
+    const linked = who.get(k) || EMPTY_ARR;
+    const pLim = Math.min(linked.length, 8);
+    const people = new Array(pLim);
+    for (let j = 0; j < pLim; j++) {
+      const pid = linked[j];
+      people[j] = { id: pid, name: cleanName(pid), relation: viewer ? relationLabel(pid, viewer) : '' };
     }
-  }
-  const matches = Object.keys(S).filter((k) => {
-    const s = S[k];
-    const hay = fold(s.t + ' ' + (s.u || '') + ' ' + (who[k] || []).map((i) => N[i].n).join(' '));
-    return words.every((w) => wordMatches(hay, w));
-  });
-  return {
-    total_matches: matches.length,
-    showing: Math.min(matches.length, lim),
-    sources: matches.slice(0, lim).map((k) => ({
+    sources[i] = {
       id: k,
-      title: S[k].t,
+      title: S[k].t || '',
       url: S[k].u || '',
-      people: (who[k] || []).slice(0, 8).map((i) => ({ id: i, name: cleanName(i), relation: viewer ? relationLabel(i, viewer) : '' })),
-    })),
+      people,
+    };
+  }
+  return {
+    total_matches: totalMatches,
+    showing,
+    sources,
   };
 }
 
