@@ -156,16 +156,26 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
 
     # Guard against invalid URL schemes or broken local file paths in sources.json
     for sid, s in sources.items():
-        u = (s.get("url") or "").strip()
-        if not u:
+        if not isinstance(s, dict):
+            errors.append(f"Source {sid} must be a dict")
             continue
-        if "private_archive" in u.lower():
-            errors.append(f"Source {sid} url references private_archive: {u}")
-        elif not u.startswith(("http://", "https://", "documents/", "ancestry/")):
-            errors.append(f"Source {sid} has disallowed url scheme: {u}")
-        elif u.startswith(("documents/", "ancestry/")):
-            if ".." in pathlib.PurePosixPath(u).parts or not (data_dir / u).exists():
-                errors.append(f"Broken or unsafe local source path: {sid} -> {u}")
+        u = (s.get("url") or "").strip()
+        if u:
+            if "private_archive" in u.lower():
+                errors.append(f"Source {sid} url references private_archive: {u}")
+            elif not u.startswith(("http://", "https://", "documents/", "ancestry/")):
+                errors.append(f"Source {sid} has disallowed url scheme: {u}")
+            elif u.startswith(("documents/", "ancestry/")):
+                if ".." in pathlib.PurePosixPath(u).parts or not (data_dir / u).exists():
+                    errors.append(f"Broken or unsafe local source path: {sid} -> {u}")
+        if "local_file" in s and s["local_file"] is not None:
+            lf = str(s["local_file"]).strip() if isinstance(s["local_file"], str) else ""
+            if not lf:
+                errors.append(f"Source {sid} local_file must be a non-empty string")
+            elif "private_archive" in lf.lower():
+                errors.append(f"Source {sid} local_file references private_archive: {lf}")
+            elif ".." in pathlib.PurePosixPath(lf).parts or not (data_dir / lf).is_file():
+                errors.append(f"Broken or unsafe source local_file: {sid} -> {lf}")
 
     # Guard key engine features against accidental reversion
     explorer_src = (ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")
@@ -180,6 +190,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         ("other_names", "explorer.py other_names extraction"),
         ("def exact_date", "explorer.py exact_date helper"),
         ("^documents\\/", "explorer.py local documents/ record handling"),
+        ("local_file", "explorer.py local_file first-class handling"),
     ]:
         if needle not in explorer_src:
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
@@ -194,6 +205,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         ("careers", "build.py careers rendering"),
         ("In the News:", "build.py news rendering"),
         ("_is_child", "build.py _is_child suppression/validation"),
+        ("local_file", "build.py local_file rendering"),
     ]:
         if needle not in build_src:
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
@@ -236,6 +248,13 @@ def check_against_base(data_dir: pathlib.Path, base_ref: str, people: list, sour
     dropped_sources = sorted(set(base_sources) - set(sources))
     if dropped_sources:
         errors.append(f"Sources dropped compared to {base_ref}: {', '.join(dropped_sources)}")
+
+    for sid, bs in base_sources.items():
+        base_lf = bs.get("local_file") if isinstance(bs, dict) else None
+        if base_lf and sid in sources:
+            cur_lf = sources[sid].get("local_file") if isinstance(sources[sid], dict) else None
+            if not cur_lf:
+                errors.append(f"Source {sid} local_file ({base_lf}) was dropped compared to {base_ref}")
 
     for pid, bp in base_p.items():
         cp = cur_p.get(pid)
