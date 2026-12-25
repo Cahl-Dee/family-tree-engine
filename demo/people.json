@@ -7,10 +7,19 @@
     "under13": true,
     "photo": "documents/sample_child_photo.png",
     "parents": [
-      {"id": "sam_alder", "status": "confirmed"},
-      {"id": "elena_morales", "status": "confirmed"}
+      {
+        "id": "sam_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "elena_morales",
+        "status": "confirmed"
+      }
     ],
-    "sources": ["src_family_note", "src_child_photo"]
+    "sources": [
+      "src_family_note",
+      "src_child_photo"
+    ]
   },
   {
     "id": "maya_alder",
@@ -21,11 +30,22 @@
     "living": true,
     "adult": true,
     "parents": [
-      {"id": "sam_alder", "status": "confirmed"},
-      {"id": "elena_morales", "status": "confirmed"}
+      {
+        "id": "sam_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "elena_morales",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["University student studying architecture."],
-    "sources": ["src_family_note"]
+    "notes": [
+      "University student studying architecture."
+    ],
+    "sources": [
+      "src_family_note"
+    ],
+    "photo": "documents/portrait_maya_alder.png"
   },
   {
     "id": "sam_alder",
@@ -35,13 +55,24 @@
     "birthplace": "Chicago, Illinois, United States",
     "living": true,
     "parents": [
-      {"id": "arthur_alder", "status": "confirmed"},
-      {"id": "claire_rossi", "status": "confirmed"}
+      {
+        "id": "arthur_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "claire_rossi",
+        "status": "confirmed"
+      }
     ],
     "spouses": [
-      {"id": "elena_morales", "status": "confirmed"}
+      {
+        "id": "elena_morales",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Software engineer and family historian."],
+    "notes": [
+      "Software engineer and family historian."
+    ],
     "careers": [
       {
         "role": "Software Engineer",
@@ -53,7 +84,11 @@
         "source": "src_sam_profile"
       }
     ],
-    "sources": ["src_family_note", "src_sam_profile"]
+    "sources": [
+      "src_family_note",
+      "src_sam_profile"
+    ],
+    "photo": "documents/portrait_sam_alder.png"
   },
   {
     "id": "elena_morales",
@@ -63,14 +98,28 @@
     "birthplace": "Austin, Texas, United States",
     "living": true,
     "parents": [
-      {"id": "carlos_morales", "status": "confirmed"},
-      {"id": "lucia_vega", "status": "confirmed"}
+      {
+        "id": "carlos_morales",
+        "status": "confirmed"
+      },
+      {
+        "id": "lucia_vega",
+        "status": "confirmed"
+      }
     ],
     "spouses": [
-      {"id": "sam_alder", "status": "confirmed"}
+      {
+        "id": "sam_alder",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Botanist and illustrator."],
-    "sources": ["src_family_note"]
+    "notes": [
+      "Botanist and illustrator."
+    ],
+    "sources": [
+      "src_family_note"
+    ],
+    "photo": "documents/portrait_elena_morales.png"
   },
   {
     "id": "arthur_alder",
@@ -81,13 +130,24 @@
     "died": "2019",
     "buried": "Oakwood Cemetery, Chicago, Illinois",
     "parents": [
-      {"id": "heinrich_alder", "status": "confirmed"},
-      {"id": "anna_klein", "status": "confirmed"}
+      {
+        "id": "heinrich_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "anna_klein",
+        "status": "confirmed"
+      }
     ],
     "spouses": [
-      {"id": "claire_rossi", "status": "confirmed"}
+      {
+        "id": "claire_rossi",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Machinist and avid woodworker."],
+    "notes": [
+      "Machinist and avid woodworker."
+    ],
     "careers": [
       {
         "role": "Master Machinist",
@@ -110,7 +170,11 @@
         "source": "src_arthur_news"
       }
     ],
-    "sources": ["src_arthur_obit", "src_arthur_news"]
+    "sources": [
+      "src_arthur_obit",
+      "src_arthur_news"
+    ],
+    "photo": "documents/portrait_arthur_alder.png"
   },
   {
     "id": "claire_rossi",
@@ -120,14 +184,28 @@
     "birthplace": "New York, New York, United States",
     "living": true,
     "parents": [
-      {"id": "marco_rossi", "status": "confirmed"},
-      {"id": "giulia_ferrari", "status": "confirmed"}
+      {
+        "id": "marco_rossi",
+        "status": "confirmed"
+      },
+      {
+        "id": "giulia_ferrari",
+        "status": "confirmed"
+      }
     ],
     "spouses": [
-      {"id": "arthur_alder", "status": "confirmed"}
+      {
+        "id": "arthur_alder",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Retired librarian."],
-    "sources": ["src_family_note"]
+    "notes": [
+      "Retired librarian."
+    ],
+    "sources": [
+      "src_family_note"
+    ],
+    "photo": "documents/portrait_claire_rossi.png"
   },
   {
     "id": "carlos_morales",
@@ -137,13 +215,28 @@
     "birthplace": "Mexico City, Mexico",
     "living": true,
     "parents": [
-      {"id": "mateo_morales", "status": "confirmed"}
+      {
+        "id": "mateo_morales",
+        "status": "confirmed"
+      },
+      {
+        "id": "pilar_ortega",
+        "status": "confirmed"
+      }
     ],
     "spouses": [
-      {"id": "lucia_vega", "status": "confirmed"}
+      {
+        "id": "lucia_vega",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Civil engineer."],
-    "sources": ["src_family_note"]
+    "notes": [
+      "Civil engineer."
+    ],
+    "sources": [
+      "src_family_note"
+    ],
+    "photo": "documents/portrait_carlos_morales.png"
   },
   {
     "id": "lucia_vega",
@@ -152,12 +245,29 @@
     "born": "1952",
     "birthplace": "Madrid, Spain",
     "living": true,
-    "parents": [],
-    "spouses": [
-      {"id": "carlos_morales", "status": "confirmed"}
+    "parents": [
+      {
+        "id": "rafael_vega",
+        "status": "confirmed"
+      },
+      {
+        "id": "ines_navarro",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Music teacher."],
-    "sources": ["src_family_note"]
+    "spouses": [
+      {
+        "id": "carlos_morales",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Music teacher."
+    ],
+    "sources": [
+      "src_family_note"
+    ],
+    "photo": "documents/portrait_lucia_vega.png"
   },
   {
     "id": "heinrich_alder",
@@ -167,16 +277,36 @@
     "birthplace": "Munich, Bavaria, Germany",
     "died": "1988",
     "parents": [
-      {"id": "friedrich_alder", "status": "probable"}
+      {
+        "id": "friedrich_alder",
+        "status": "probable"
+      },
+      {
+        "id": "wilhelmina_brandt",
+        "status": "confirmed"
+      }
     ],
     "spouses": [
-      {"id": "anna_klein", "status": "confirmed"}
+      {
+        "id": "anna_klein",
+        "status": "confirmed"
+      }
     ],
     "other_names": [
-      {"name": "Henry Alder", "where": "1940 U.S. Census"}
+      {
+        "name": "Henry Alder",
+        "where": "1940 U.S. Census"
+      }
     ],
-    "notes": ["Emigrated from Bavaria to Illinois in 1936."],
-    "sources": ["src_1940_census", "src_sample_cert"]
+    "notes": [
+      "Emigrated from Bavaria to Illinois in 1936."
+    ],
+    "sources": [
+      "src_1940_census",
+      "src_sample_cert",
+      "src_1950_census"
+    ],
+    "photo": "documents/portrait_heinrich_alder.png"
   },
   {
     "id": "anna_klein",
@@ -185,12 +315,29 @@
     "born": "1918",
     "birthplace": "Frankfurt, Germany",
     "died": "1996",
-    "parents": [],
-    "spouses": [
-      {"id": "heinrich_alder", "status": "confirmed"}
+    "parents": [
+      {
+        "id": "otto_klein",
+        "status": "confirmed"
+      },
+      {
+        "id": "helene_vogt",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Married Heinrich Alder in Chicago."],
-    "sources": ["src_1940_census"]
+    "spouses": [
+      {
+        "id": "heinrich_alder",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Married Heinrich Alder in Chicago."
+    ],
+    "sources": [
+      "src_1940_census"
+    ],
+    "photo": "documents/portrait_anna_klein.png"
   },
   {
     "id": "marco_rossi",
@@ -199,12 +346,61 @@
     "born": "12 October 1920",
     "birthplace": "Naples, Italy",
     "died": "1999",
-    "parents": [],
-    "spouses": [
-      {"id": "giulia_ferrari", "status": "confirmed"}
+    "parents": [
+      {
+        "id": "pietro_rossi",
+        "status": "confirmed"
+      },
+      {
+        "id": "carmela_bellini",
+        "status": "confirmed"
+      }
     ],
-    "notes": ["Baker in Brooklyn after arriving from Naples."],
-    "sources": ["src_rossi_manifest"]
+    "spouses": [
+      {
+        "id": "giulia_ferrari",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Baker in Brooklyn after arriving from Naples in 1938.",
+      "Family story says he carried his sourdough starter across in a jam jar."
+    ],
+    "sources": [
+      "src_rossi_manifest",
+      "src_bakery_ad",
+      "src_bakery_news",
+      "src_1950_census"
+    ],
+    "other_names": [
+      {
+        "name": "Mark Rossi",
+        "where": "1950 U.S. Census"
+      }
+    ],
+    "careers": [
+      {
+        "role": "Baker and owner",
+        "org": "Rossi & Son Bakery",
+        "years": "1946–1985",
+        "place": "Brooklyn, New York, United States",
+        "summary": "Opened a corner bakery with his wife Giulia; his son Nico took it over.",
+        "confidence": "confirmed",
+        "source": "src_bakery_ad"
+      }
+    ],
+    "news": [
+      {
+        "title": "Corner Bakery Marks 25 Years of Sunday Bread",
+        "publication": "Brooklyn Neighborhood Courier (fictional)",
+        "date": "1971",
+        "url": "https://example.org/news/rossi-bakery-1971",
+        "summary": "A short feature on the bakery and its queue around the block.",
+        "confidence": "confirmed",
+        "source": "src_bakery_news"
+      }
+    ],
+    "photo": "documents/portrait_marco_rossi.png"
   },
   {
     "id": "giulia_ferrari",
@@ -213,12 +409,29 @@
     "born": "1924",
     "birthplace": "Florence, Italy",
     "died": "2008",
-    "parents": [],
-    "spouses": [
-      {"id": "marco_rossi", "status": "confirmed"}
+    "parents": [
+      {
+        "id": "lorenzo_ferrari",
+        "status": "confirmed"
+      },
+      {
+        "id": "bianca_conti",
+        "status": "probable"
+      }
     ],
-    "notes": ["Seamstress and family storyteller."],
-    "sources": ["src_rossi_manifest"]
+    "spouses": [
+      {
+        "id": "marco_rossi",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Seamstress and family storyteller."
+    ],
+    "sources": [
+      "src_rossi_manifest"
+    ],
+    "photo": "documents/portrait_giulia_ferrari.png"
   },
   {
     "id": "mateo_morales",
@@ -227,10 +440,29 @@
     "born": "1922",
     "birthplace": "Mexico City, Mexico",
     "died": "2001",
-    "parents": [],
-    "spouses": [],
-    "notes": ["Printer and bookbinder in Mexico City."],
-    "sources": ["src_morales_civil"]
+    "parents": [
+      {
+        "id": "ignacio_morales",
+        "status": "confirmed"
+      },
+      {
+        "id": "rosa_delgado",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "pilar_ortega",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Printer and bookbinder in Mexico City."
+    ],
+    "sources": [
+      "src_morales_civil"
+    ],
+    "photo": "documents/portrait_mateo_morales.png"
   },
   {
     "id": "friedrich_alder",
@@ -239,9 +471,660 @@
     "born": "c. 1885",
     "birthplace": "Bavaria, Germany",
     "died": "1954",
+    "parents": [
+      {
+        "id": "johann_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "katharina_lang",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "wilhelmina_brandt",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Recorded in Bavarian parish index."
+    ],
+    "sources": [
+      "src_sample_cert"
+    ],
+    "photo": "documents/portrait_friedrich_alder.png"
+  },
+  {
+    "id": "nora_alder",
+    "name": "Nora Alder",
+    "gen": 1,
+    "born": "1981",
+    "birthplace": "Chicago, Illinois, United States",
+    "parents": [
+      {
+        "id": "arthur_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "claire_rossi",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "High school science teacher."
+    ],
+    "sources": [
+      "src_family_note"
+    ],
+    "living": true
+  },
+  {
+    "id": "ruth_alder",
+    "name": "Ruth Alder",
+    "gen": 2,
+    "born": "9 September 1951",
+    "birthplace": "Chicago, Illinois, United States",
+    "died": "2015",
+    "parents": [
+      {
+        "id": "heinrich_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "anna_klein",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Nurse and choir director."
+    ],
+    "sources": [
+      "src_1950_census"
+    ],
+    "photo": "documents/portrait_ruth_alder.png"
+  },
+  {
+    "id": "nico_rossi",
+    "name": "Nico Rossi",
+    "gen": 2,
+    "born": "2 February 1948",
+    "birthplace": "Brooklyn, New York, United States",
+    "died": "2011",
+    "parents": [
+      {
+        "id": "marco_rossi",
+        "status": "confirmed"
+      },
+      {
+        "id": "giulia_ferrari",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Ran the family bakery after his father retired."
+    ],
+    "sources": [
+      "src_bakery_ad"
+    ]
+  },
+  {
+    "id": "pilar_ortega",
+    "name": "Pilar Ortega",
+    "gen": 3,
+    "born": "1926",
+    "birthplace": "Veracruz, Mexico",
+    "died": "2010",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "mateo_morales",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Schoolteacher in Mexico City."
+    ],
+    "sources": [
+      "src_morales_civil"
+    ],
+    "photo": "documents/portrait_pilar_ortega.png"
+  },
+  {
+    "id": "rafael_vega",
+    "name": "Rafael Vega",
+    "gen": 3,
+    "born": "1919",
+    "birthplace": "Seville, Spain",
+    "died": "1987",
+    "parents": [
+      {
+        "id": "tomas_vega",
+        "status": "confirmed"
+      },
+      {
+        "id": "dolores_romero",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "ines_navarro",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Guitar maker with a shop near the Plaza Mayor."
+    ],
+    "sources": [
+      "src_vega_parish"
+    ],
+    "photo": "documents/portrait_rafael_vega.png"
+  },
+  {
+    "id": "ines_navarro",
+    "name": "Inés Navarro",
+    "gen": 3,
+    "born": "1925",
+    "birthplace": "Madrid, Spain",
+    "died": "2004",
+    "parents": [
+      {
+        "id": "andres_navarro",
+        "status": "probable"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "rafael_vega",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Kept the letters that started this tree."
+    ],
+    "sources": [
+      "src_vega_parish"
+    ]
+  },
+  {
+    "id": "wilhelmina_brandt",
+    "name": "Wilhelmina Brandt",
+    "gen": 4,
+    "born": "1889",
+    "birthplace": "Nuremberg, Bavaria, Germany",
+    "died": "1961",
+    "parents": [
+      {
+        "id": "georg_brandt",
+        "status": "probable"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "friedrich_alder",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_sample_cert"
+    ]
+  },
+  {
+    "id": "otto_klein",
+    "name": "Otto Klein",
+    "gen": 4,
+    "born": "1884",
+    "birthplace": "Frankfurt, Germany",
+    "died": "1950",
+    "parents": [
+      {
+        "id": "august_klein",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "helene_vogt",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Typesetter."
+    ],
+    "sources": [
+      "src_klein_book"
+    ]
+  },
+  {
+    "id": "helene_vogt",
+    "name": "Helene Vogt",
+    "gen": 4,
+    "born": "1890",
+    "birthplace": "Hamburg, Germany",
+    "died": "1972",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "otto_klein",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_klein_book"
+    ]
+  },
+  {
+    "id": "pietro_rossi",
+    "name": "Pietro Rossi",
+    "gen": 4,
+    "born": "21 June 1888",
+    "birthplace": "Naples, Italy",
+    "died": "1957",
+    "parents": [
+      {
+        "id": "salvatore_rossi",
+        "status": "confirmed"
+      },
+      {
+        "id": "teresa_fontana",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "carmela_bellini",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Fisherman, later a baker."
+    ],
+    "sources": [
+      "src_rossi_marriage",
+      "src_rossi_birth"
+    ]
+  },
+  {
+    "id": "carmela_bellini",
+    "name": "Carmela Bellini",
+    "gen": 4,
+    "born": "1893",
+    "birthplace": "Naples, Italy",
+    "died": "1970",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "pietro_rossi",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_rossi_marriage"
+    ],
+    "photo": "documents/portrait_carmela_bellini.png"
+  },
+  {
+    "id": "lorenzo_ferrari",
+    "name": "Lorenzo Ferrari",
+    "gen": 4,
+    "born": "1890",
+    "birthplace": "Florence, Italy",
+    "died": "1949",
+    "parents": [
+      {
+        "id": "cosimo_ferrari",
+        "status": "probable"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "bianca_conti",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Bookbinder."
+    ],
+    "sources": [
+      "src_ferrari_civil"
+    ]
+  },
+  {
+    "id": "bianca_conti",
+    "name": "Bianca Conti",
+    "gen": 4,
+    "born": "1897",
+    "birthplace": "Florence, Italy",
+    "died": "1981",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "lorenzo_ferrari",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_ferrari_civil"
+    ]
+  },
+  {
+    "id": "ignacio_morales",
+    "name": "Ignacio Morales",
+    "gen": 4,
+    "born": "1891",
+    "birthplace": "Oaxaca, Mexico",
+    "died": "1965",
+    "parents": [
+      {
+        "id": "julian_morales",
+        "status": "probable"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "rosa_delgado",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_morales_civil"
+    ]
+  },
+  {
+    "id": "rosa_delgado",
+    "name": "Rosa Delgado",
+    "gen": 4,
+    "born": "1898",
+    "birthplace": "Oaxaca, Mexico",
+    "died": "1979",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "ignacio_morales",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_morales_civil"
+    ]
+  },
+  {
+    "id": "tomas_vega",
+    "name": "Tomás Vega",
+    "gen": 4,
+    "born": "c. 1887",
+    "birthplace": "Seville, Spain",
+    "died": "1936",
+    "parents": [
+      {
+        "id": "manuel_vega",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "dolores_romero",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_vega_parish"
+    ]
+  },
+  {
+    "id": "dolores_romero",
+    "name": "Dolores Romero",
+    "gen": 4,
+    "born": "1894",
+    "birthplace": "Seville, Spain",
+    "died": "1968",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "tomas_vega",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_vega_parish"
+    ]
+  },
+  {
+    "id": "andres_navarro",
+    "name": "Andrés Navarro",
+    "gen": 4,
+    "born": "c. 1895",
+    "birthplace": "Madrid, Spain",
+    "died": "1959",
     "parents": [],
     "spouses": [],
-    "notes": ["Recorded in Bavarian parish index."],
-    "sources": ["src_sample_cert"]
+    "sources": [
+      "src_vega_parish"
+    ]
+  },
+  {
+    "id": "johann_alder",
+    "name": "Johann Alder",
+    "gen": 5,
+    "born": "1852",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1921",
+    "parents": [
+      {
+        "id": "matthias_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "barbara_huber",
+        "status": "probable"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "katharina_lang",
+        "status": "confirmed"
+      }
+    ],
+    "notes": [
+      "Miller."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "katharina_lang",
+    "name": "Katharina Lang",
+    "gen": 5,
+    "born": "1858",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1930",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "johann_alder",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "georg_brandt",
+    "name": "Georg Brandt",
+    "gen": 5,
+    "born": "c. 1860",
+    "birthplace": "Nuremberg, Bavaria, Germany",
+    "died": "1919",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "august_klein",
+    "name": "August Klein",
+    "gen": 5,
+    "born": "1855",
+    "birthplace": "Frankfurt, Germany",
+    "died": "1912",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_klein_book"
+    ]
+  },
+  {
+    "id": "salvatore_rossi",
+    "name": "Salvatore Rossi",
+    "gen": 5,
+    "born": "1859",
+    "birthplace": "Naples, Italy",
+    "died": "1931",
+    "parents": [
+      {
+        "id": "gennaro_rossi",
+        "status": "probable"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "teresa_fontana",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_rossi_birth"
+    ]
+  },
+  {
+    "id": "teresa_fontana",
+    "name": "Teresa Fontana",
+    "gen": 5,
+    "born": "1864",
+    "birthplace": "Naples, Italy",
+    "died": "1940",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "salvatore_rossi",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_rossi_birth"
+    ]
+  },
+  {
+    "id": "cosimo_ferrari",
+    "name": "Cosimo Ferrari",
+    "gen": 5,
+    "born": "1861",
+    "birthplace": "Florence, Italy",
+    "died": "1927",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_ferrari_civil"
+    ]
+  },
+  {
+    "id": "julian_morales",
+    "name": "Julián Morales",
+    "gen": 5,
+    "born": "c. 1862",
+    "birthplace": "Oaxaca, Mexico",
+    "died": "1915",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_morales_civil"
+    ]
+  },
+  {
+    "id": "manuel_vega",
+    "name": "Manuel Vega",
+    "gen": 5,
+    "born": "1856",
+    "birthplace": "Seville, Spain",
+    "died": "1922",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_vega_parish"
+    ]
+  },
+  {
+    "id": "matthias_alder",
+    "name": "Matthias Alder",
+    "gen": 6,
+    "born": "1821",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1889",
+    "parents": [
+      {
+        "id": "conrad_alder",
+        "status": "unproven"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "barbara_huber",
+        "status": "probable"
+      }
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "barbara_huber",
+    "name": "Barbara Huber",
+    "gen": 6,
+    "born": "1826",
+    "birthplace": "Bavaria, Germany",
+    "died": "1894",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "matthias_alder",
+        "status": "probable"
+      }
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "gennaro_rossi",
+    "name": "Gennaro Rossi",
+    "gen": 6,
+    "born": "c. 1828",
+    "birthplace": "Naples, Italy",
+    "died": "1899",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_rossi_birth"
+    ]
+  },
+  {
+    "id": "conrad_alder",
+    "name": "Conrad Alder",
+    "gen": 7,
+    "born": "c. 1790",
+    "birthplace": "Bavaria, Germany",
+    "died": "1852",
+    "parents": [],
+    "spouses": [],
+    "sources": [
+      "src_alder_parish"
+    ]
   }
 ]

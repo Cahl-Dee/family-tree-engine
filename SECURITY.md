@@ -4,7 +4,8 @@
 
 - **Build-time living & child redaction (`explorer.py`, `privacy_rules.py`):** Living people are stripped to birth year and state/country only before HTML generation; children under 13 are stripped to name and relationships only, and their photos are deleted from `public/` during deploy via `child_photos.txt`.
 - **Fail-closed auth & immediate revocation (`middleware.js`, `api/auth/*`, `api/ask.js`):**
-  - If only one of `SESSION_SECRET` or `ALLOWED_EMAILS` is set, requests fail closed with `503`.
+  - The site is private by default. Unless both `SESSION_SECRET` and `ALLOWED_EMAILS` are set, requests fail closed with `503`. `PUBLIC_SITE=true` is the only way to publish without sign-in, and `/api/ask` still refuses anonymous visitors.
+  - Sign-in code tokens and session tokens use different signing keys, so the code cookie can never be used as a session (`tests/auth.test.mjs`).
   - Every authenticated request verifies the HMAC-SHA256 signature, requires a valid numeric `exp`, and checks the email against the live `ALLOWED_EMAILS` allowlist — removing an email from `ALLOWED_EMAILS` revokes access immediately without waiting for the 60-day cookie to expire.
   - `ft_otp` is scoped to `Path=/api/auth; HttpOnly; SameSite=Strict; Secure` (in production) and `/api/auth/logout` requires `POST`.
 - **XSS & path-traversal defenses (`explorer.py`, `build.py`, `check_integrity.py`, `vercel.json`):**
@@ -17,9 +18,13 @@
 
 1. **Always set a strong `SESSION_SECRET`** (at least 32 random bytes, e.g. `openssl rand -hex 32`) and `ALLOWED_EMAILS` on any site containing living family members.
 2. **Enable Vercel Firewall rate limiting on `/api/auth/*`:**
-   Because the built-in 6-digit email OTP flow is stateless (zero external database dependencies), configure a Vercel Firewall rate-limit rule on `/api/auth/request` (e.g. 5 requests / 10 min per IP) and `/api/auth/verify` (e.g. 10 requests / 10 min per IP) to prevent OTP brute-force or email-quota abuse.
+   Because the built-in 8-digit email code flow is stateless (zero external database dependencies) and cannot count failed attempts, configure a Vercel Firewall rate-limit rule on `/api/auth/request` (e.g. 5 requests / 10 min per IP) and `/api/auth/verify` (e.g. 10 requests / 10 min per IP) to prevent OTP brute-force or email-quota abuse.
 3. **Never put raw living-PII scans in `documents/`:** Keep raw vital sheets or unredacted living-person documents in a separate git-only `private_archive/` directory that is never referenced in `sources.json` or copied to `public/`.
-4. **Configure zero data retention on your AI provider** if you enable `/api/ask`.
+4. **Everything in `documents/` and `ancestry/media/` is deployed,** including files whose source is hidden from the site. Sign-in protects them, but any signed-in relative can open one by its address. Never set `PUBLIC_SITE=true` on a repo with real documents.
+5. **The sign-in page tells visitors whether an email is on the family list.** That is deliberate, so relatives get a clear message. Do not treat the list as secret.
+6. **Review engine updates before you take them.** Engine code runs inside your family site. The submodule pins one commit, so nothing changes until you run `git submodule update --remote`; read the diff first.
+7. **Redaction is a safety net, not a guarantee.** Free-text notes can still name a town outside the US. Read the built page as a stranger would before inviting people.
+8. **Configure zero data retention on your AI provider** if you enable `/api/ask`.
 
 ## Reporting a Vulnerability
 

@@ -8,7 +8,7 @@
     "shows_child": true
   },
   "src_arthur_obit": {
-    "title": "Chicago Tribune obituary archive (example)",
+    "title": "Chicago Neighborhood Chronicle obituary (fictional example)",
     "url": "https://example.org/obituary/arthur-alder"
   },
   "src_arthur_news": {
@@ -24,15 +24,51 @@
     "url": "https://example.org/census/1940-alder"
   },
   "src_sample_cert": {
-    "title": "Sample Bavarian Civil Registration Extract (1915)",
+    "title": "Sample civil birth certificate: Heinrich Alder, 1915",
     "url": "documents/sample_birth_cert.png"
   },
   "src_rossi_manifest": {
-    "title": "New York Passenger Lists, 1820-1957 — Rossi family (example)",
-    "url": "https://example.org/manifest/marco-rossi"
+    "title": "Sample ship manifest: Marco Rossi, Naples to New York, 1938",
+    "url": "documents/sample_manifest.png"
   },
   "src_morales_civil": {
     "title": "Mexico City Civil Registry Index (example)",
     "url": "https://example.org/civil/mateo-morales"
+  },
+  "src_1950_census": {
+    "title": "Sample 1950 census page: Alder household, Chicago",
+    "url": "documents/sample_census.png"
+  },
+  "src_rossi_marriage": {
+    "title": "Sample marriage record: Pietro Rossi and Carmela Bellini, 1914",
+    "url": "documents/sample_marriage.png"
+  },
+  "src_bakery_ad": {
+    "title": "Rossi & Son Bakery business directory listing, 1952 (example)",
+    "url": "https://example.org/directory/rossi-bakery"
+  },
+  "src_bakery_news": {
+    "title": "Brooklyn Neighborhood Courier: Rossi bakery feature, 1971 (example)",
+    "url": "https://example.org/news/rossi-bakery-1971"
+  },
+  "src_rossi_birth": {
+    "title": "Naples civil birth index (example)",
+    "url": "https://example.org/civil/naples-rossi"
+  },
+  "src_klein_book": {
+    "title": "Klein family book, Frankfurt (example)",
+    "url": "https://example.org/book/klein"
+  },
+  "src_ferrari_civil": {
+    "title": "Florence civil records (example)",
+    "url": "https://example.org/civil/florence-ferrari"
+  },
+  "src_vega_parish": {
+    "title": "Seville and Madrid parish registers (example)",
+    "url": "https://example.org/parish/vega"
+  },
+  "src_alder_parish": {
+    "title": "Bavarian parish register (example)",
+    "url": "https://example.org/parish/alder"
   }
 }

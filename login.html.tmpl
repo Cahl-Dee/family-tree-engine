@@ -51,8 +51,8 @@ button:disabled{opacity:.55;cursor:default}
     <button id="b-send" type="submit">Send sign-in code</button>
   </form>
   <form id="f-code" hidden>
-    <label><span id="l-code">6-digit code</span>
-      <input id="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required>
+    <label><span id="l-code">8-digit code</span>
+      <input id="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" placeholder="00000000" required>
     </label>
     <button id="b-verify" type="submit">Sign in</button>
     <button id="b-back" type="button" class="link">&larr; Use a different email</button>
@@ -65,8 +65,8 @@ let lang='en';
 try{const sv=localStorage.getItem('ft_lang');if(sv==='es'||sv==='en')lang=sv;else{const nl=(navigator.languages&&navigator.languages[0])||navigator.language||'en';if(/^es\b/i.test(nl))lang='es'}}catch{}
 const TITLE_EN=__TITLE_EN_JSON__,TITLE_ES=__TITLE_ES_JSON__;
 const T={
-  en:{title:TITLE_EN,docTitle:`Sign in — ${TITLE_EN}`,sub:"Enter your email and we'll send you a 6-digit sign-in code.",sent:e=>`We sent a 6-digit code to ${e}.`,lEmail:'Email address',phEmail:'you@example.com',send:'Send sign-in code',sending:'Sending…',lCode:'6-digit code',verify:'Sign in',verifying:'Signing in…',back:'← Use a different email',errSend:'Could not send code.',errCode:'Invalid code.',btn:'ES'},
-  es:{title:TITLE_ES,docTitle:`Iniciar sesión — ${TITLE_ES}`,sub:'Ingresa tu correo y te enviaremos un código de 6 dígitos.',sent:e=>`Enviamos un código de 6 dígitos a ${e}.`,lEmail:'Correo electrónico',phEmail:'tu@correo.com',send:'Enviar código',sending:'Enviando…',lCode:'Código de 6 dígitos',verify:'Entrar',verifying:'Verificando…',back:'← Usar otro correo',errSend:'No pudimos enviar el código.',errCode:'Código incorrecto.',btn:'EN'}
+  en:{title:TITLE_EN,docTitle:`Sign in — ${TITLE_EN}`,sub:"Enter your email and we'll send you a 8-digit sign-in code.",sent:e=>`We sent a 8-digit code to ${e}.`,lEmail:'Email address',phEmail:'you@example.com',send:'Send sign-in code',sending:'Sending…',lCode:'8-digit code',verify:'Sign in',verifying:'Signing in…',back:'← Use a different email',errSend:'Could not send code.',errCode:'Invalid code.',btn:'ES'},
+  es:{title:TITLE_ES,docTitle:`Iniciar sesión — ${TITLE_ES}`,sub:'Ingresa tu correo y te enviaremos un código de 8 dígitos.',sent:e=>`Enviamos un código de 8 dígitos a ${e}.`,lEmail:'Correo electrónico',phEmail:'tu@correo.com',send:'Enviar código',sending:'Enviando…',lCode:'Código de 8 dígitos',verify:'Entrar',verifying:'Verificando…',back:'← Usar otro correo',errSend:'No pudimos enviar el código.',errCode:'Código incorrecto.',btn:'EN'}
 };
 let curEmail='';
 const setMsg=(t,ok)=>{$('msg').textContent=t||'';$('msg').classList.toggle('ok',!!ok)};
@@ -106,7 +106,7 @@ $('f-code').onsubmit=async e=>{
     location.replace('/');
   }catch(err){setMsg(err.message);$('b-verify').disabled=false;$('b-verify').textContent=T[lang].verify}
 };
-$('code').oninput=()=>{if($('code').value.replace(/\D/g,'').length===6)$('f-code').requestSubmit()};
+$('code').oninput=()=>{if($('code').value.replace(/\D/g,'').length===8)$('f-code').requestSubmit()};
 $('b-back').onclick=()=>{$('f-code').hidden=true;$('f-email').hidden=false;$('sub').textContent=T[lang].sub;setMsg('');$('email').focus()};
 </script>
 </body>

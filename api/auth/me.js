@@ -1,4 +1,4 @@
-const { SESSION_COOKIE, parseAllowed, verifyToken, parseCookies } = require('../_auth');
+const { SESSION_COOKIE, parseAllowed, verifySession, parseCookies } = require('../_auth');
 
 module.exports = function handler(req, res) {
   const secret = process.env.SESSION_SECRET;
@@ -14,7 +14,7 @@ module.exports = function handler(req, res) {
 
   const allowed = parseAllowed(allowedRaw);
   const cookies = parseCookies(req.headers.cookie);
-  const session = verifyToken(cookies[SESSION_COOKIE], secret);
+  const session = verifySession(cookies[SESSION_COOKIE], secret);
   const email = session && typeof session.email === 'string' ? session.email.trim().toLowerCase() : '';
   if (!session || !email || !allowed.has(email)) {
     return res.status(200).json({ authEnabled: true, email: null, pid: null });

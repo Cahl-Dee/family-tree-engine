@@ -14,7 +14,7 @@ This repository is the **open-source engine** for building, validating, and host
 3. **Never weaken privacy or security guarantees:**
    - Living people: state/country only, birth year only (never exact month/day DOB, town/city, street address, ZIP, phone, email, or health info).
    - Children under 13 (`"under13": true` or born within 13 years): name and family relationships only; photos omitted from `explorer.html` and deleted from `public/` via `child_photos.txt`.
-   - Fail closed if auth environment variables (`SESSION_SECRET` / `ALLOWED_EMAILS`) are half-configured; always verify session email against `ALLOWED_EMAILS` on every request.
+   - Fail closed unless `SESSION_SECRET` and `ALLOWED_EMAILS` are both set (or `PUBLIC_SITE=true` is set on purpose); always verify session email against `ALLOWED_EMAILS` on every request.
    - Validate all URLs (`http://`, `https://`, `documents/`, `ancestry/media/`) and local paths (no `..`, strictly contained inside `--data`).
 
 ## Fast Validation Workflow
@@ -42,7 +42,11 @@ done)
 # 5. Verify SQLite+FTS5 research CLI on demo dataset
 FAMILY_TREE_DATA=demo python3 research.py stats
 
-# 6. Run Playwright smoke tests (requires playwright + chromium)
+# 6. Security and privacy regression tests
+node tests/auth.test.mjs
+python3 tests/privacy_test.py
+
+# 7. Run Playwright smoke tests (requires playwright + chromium)
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
 
@@ -54,4 +58,4 @@ python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photo
 - `check_integrity.py` — Reference, reciprocity, privacy, URL-scheme, and monotonic `--base` anti-overwrite guard.
 - `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `person`, `sql`, `stats`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`).
 - `sync.py` — Syncs `middleware.js` and `api/*.js` from the engine into a consumer data repo and rebuilds views.
-- `middleware.js` + `api/` — Optional Vercel Edge auth middleware (HMAC-SHA256 cookies, Resend 6-digit OTP) and streaming read-only AI Historian (`/api/ask`).
+- `middleware.js` + `api/` — Optional Vercel Edge auth middleware (HMAC-SHA256 cookies, Resend 8-digit OTP) and streaming read-only AI Historian (`/api/ask`).

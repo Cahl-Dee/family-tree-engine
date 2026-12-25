@@ -28,9 +28,17 @@ cp vercel.json /tmp/demo-build/vercel.json
   node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
 done)
 
-# 5. Run Playwright smoke tests (requires playwright + chromium)
+# 5. Security and privacy regression tests
+node tests/auth.test.mjs
+python3 tests/privacy_test.py
+
+# 6. Run Playwright smoke tests (requires playwright + chromium)
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
+
+## Screenshots
+
+If you change how the site looks, run `python3 tools/screenshots.py` and commit the result. Never add a screenshot of a real family's tree, in the repo or in an issue or pull request.
 
 ## Submitting a Pull Request
 

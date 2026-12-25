@@ -12,7 +12,7 @@ import datetime, html as _html, importlib.util, json, pathlib, re, sys
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
-from privacy_rules import US_ST, is_private_site_source as _is_private_src, load_site_and_rules
+from privacy_rules import US_ST, is_private_site_source as _is_private_src, living_place, load_site_and_rules
 
 args = sys.argv[1:]
 DATA = pathlib.Path('.')
@@ -41,7 +41,7 @@ def _safe_local(u):
 def _js_json(obj):
     return (
         json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
-        .replace('</', '<\/')
+        .replace('</', '<\\/')
         .replace('\u2028', '\\u2028')
         .replace('\u2029', '\\u2029')
     )
@@ -124,7 +124,7 @@ if args:
         for poly in polys:
             r=unwrap(ring(poly[0])); xs=[p[0] for p in r]; ys=[p[1] for p in r]
             size=max(max(xs)-min(xs),max(ys)-min(ys))
-            # finer outlines where the family is from, coarser elsewhere
+            # finer outlines around the Atlantic, coarser elsewhere
             near=max(xs)>-95 and min(xs)<30 and max(ys)>0 and min(ys)<58
             if size<(0.15 if near else 1.2) and len(polys)>1: continue
             r=thin(r,0.06 if near else 0.45)
@@ -179,17 +179,8 @@ def when(s):
     return q+str(y)
 
 # Living people are shown with state and country only, never a town or city.
-_EXTRA_STRIP_CITIES = {c.lower() for c in RULES.get('strip_cities_by_country', {}).get('venezuela', [])}
 def state_only_place(bp):
-    parts = [x.strip() for x in (bp or '').split(',') if x.strip()]
-    if not parts: return ''
-    if len(parts) == 1 and parts[0] in ('United States', 'USA', 'U.S.', 'U.S.A.'): return 'United States'
-    if parts and parts[-1] in ('United States', 'USA'): parts = parts[:-1]
-    if not parts: return ''
-    if parts[-1] in US_ST: return US_ST[parts[-1]] + ', United States'
-    if len(parts) >= 2 and parts[-1].lower() == 'venezuela' and parts[-2].lower() in _EXTRA_STRIP_CITIES:
-        return parts[-3] + ', Venezuela' if len(parts) >= 3 else 'Venezuela'
-    return ', '.join(parts[-2:]) if len(parts) > 1 else parts[0]
+    return living_place(bp, RULES)
 _ST = '|'.join(re.escape(k) for k in sorted(US_ST, key=len, reverse=True))
 _TW = r"(?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)|St\.)(?: (?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)))*"
 _CRED = r"(?:CCC-SLP|SLP|RN|LCSW|LMHC|LMSW|Ph\.?D|M\.?D|D\.?O|M\.?S|M\.?A|M\.?S\.?W|B\.?S|B\.?A|B\.?S\.?E\.?E|M\.?B\.?A|M\.?Ed|Ed\.?D|Psy\.?D|J\.?D|CPA|Esq|Jr|Sr|II|III|IV|DDS|DVM|DPT|OTR|PT|NP|PE|PA-C|FACS|FACP)"
@@ -3370,8 +3361,8 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
   gaps.sort((a,b)=>a[0]-b[0]);
   featGal=[...GAL.filter(x=>x.k==='photo'),...GAL.filter(x=>x.k==='doc'&&x.i)].slice(0,12);
   const srcTot=Object.keys(S).length;
-  const ovSubEn=(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
-  const ovSubEs=(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
+  const ovSubEn=esc(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
+  const ovSubEs=esc(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
   $('overview').innerHTML=`<h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p>
   <div class="stats">
    <button class="stat stagger" style="--d:0ms" data-tab="tree"><b data-cnt="${ids.length}">${ids.length.toLocaleString()}</b><span>${tr('People in the tree','Personas en el árbol')}</span></button>

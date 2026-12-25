@@ -4,6 +4,7 @@ const SESSION_COOKIE = 'ft_session';
 const OTP_COOKIE = 'ft_otp';
 const SESSION_TTL_SEC = 60 * 60 * 24 * 60; // 60 days
 const OTP_TTL_SEC = 60 * 10; // 10 minutes
+const OTP_DIGITS = 8; // long enough that guessing within the 10 minute window is impractical
 const DEFAULT_MAX_BODY_BYTES = 16 * 1024; // 16 KB
 
 function parseAllowed(raw) {
@@ -33,6 +34,11 @@ function unb64u(str) {
   return Buffer.from(str.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
 }
 
+// Sign-in code tokens use their own derived key, so one can never pass as a session (and vice versa).
+function otpKey(secret) {
+  return crypto.createHmac('sha256', secret).update('family-tree/otp/v1').digest();
+}
+
 function signToken(payload, secret) {
   const body = b64u(JSON.stringify(payload));
   const sig = b64u(crypto.createHmac('sha256', secret).update(body).digest());
@@ -56,6 +62,12 @@ function verifyToken(token, secret) {
   } catch {
     return null;
   }
+}
+
+// A session is only valid if it is not carrying a sign-in code hash.
+function verifySession(token, secret) {
+  const data = verifyToken(token, secret);
+  return data && data.h === undefined ? data : null;
 }
 
 function parseCookies(header) {
@@ -118,9 +130,12 @@ module.exports = {
   OTP_COOKIE,
   SESSION_TTL_SEC,
   OTP_TTL_SEC,
+  OTP_DIGITS,
   parseAllowed,
+  otpKey,
   signToken,
   verifyToken,
+  verifySession,
   parseCookies,
   cookieStr,
   hashOtp,

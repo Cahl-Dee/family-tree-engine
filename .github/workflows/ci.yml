@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -44,8 +47,13 @@ jobs:
             node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
           done
 
-      - name: Run Playwright smoke tests
+      - name: Security and privacy regression tests
         run: |
           pip install playwright==1.56.0
           playwright install --with-deps chromium
+          node tests/auth.test.mjs
+          python3 tests/privacy_test.py
+
+      - name: Run Playwright smoke tests
+        run: |
           python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt

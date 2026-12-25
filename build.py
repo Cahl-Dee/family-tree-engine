@@ -205,12 +205,17 @@ def main():
         h.append(f'<h2>{g}. {e(names.get(g, ""))}</h2><div class="g">')
         for p in [x for x in P if x["gen"] == g]:
             h.append(f'<details><summary>{e(p["name"] + years(p))}</summary>')
-            for k in ("born", "birthplace", "died", "buried"):
+            # Same rule as the explorer: living people keep names and relationships only in this page.
+            reduced = _is_child(p) or is_living_privacy(p, rules)
+            for k in () if reduced else ("born", "birthplace", "died", "buried"):
                 if p.get(k):
                     h.append(f"<div>{k}: {e(p[k])}</div>")
             for k in ("parents", "spouses"):
                 for r in p.get(k, []):
                     h.append(f'<div>{k[:-1]}: {e(by[r["id"]]["name"])}{" (divorced)" if r.get("divorced") else ""} ({r["status"]})</div>')
+            if reduced:
+                h.append("</details>")
+                continue
             if p.get("other_names"):
                 h.append('<div class=s>Also recorded as: ' + "; ".join(f'{e(x["name"])} ({e(x["where"])})' for x in p["other_names"]) + "</div>")
             if not _is_child(p) and p.get("careers"):

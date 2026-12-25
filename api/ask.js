@@ -1,4 +1,4 @@
-const { SESSION_COOKIE, parseAllowed, parseCookies, verifyToken, readJson } = require('./_auth');
+const { SESSION_COOKIE, parseAllowed, parseCookies, verifySession, readJson } = require('./_auth');
 const tree = require('./_tree');
 const PRIVACY = require('./_privacy.json');
 let SITE = {};
@@ -313,10 +313,15 @@ module.exports = async function handler(req, res) {
     res.status(503).json({ error: 'Authentication is misconfigured.' });
     return;
   }
-  if (hasSecret && hasAllowed) {
+  // Never answer strangers: this endpoint spends the site owner's AI credits, so it needs sign-in even on a public site.
+  if (!hasSecret && !hasAllowed) {
+    res.status(403).json({ error: 'Ask is only available on sites with sign-in turned on.' });
+    return;
+  }
+  {
     const allowed = parseAllowed(allowedRaw);
     const cookies = parseCookies(req.headers.cookie);
-    const session = verifyToken(cookies[SESSION_COOKIE], secret);
+    const session = verifySession(cookies[SESSION_COOKIE], secret);
     const email = session && typeof session.email === 'string' ? session.email.trim().toLowerCase() : '';
     if (!session || !email || !allowed.has(email)) {
       res.status(401).json({ error: 'Please sign in to ask questions.' });
