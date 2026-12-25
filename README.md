@@ -1,68 +1,121 @@
+<div align="center">
+
 # Family Tree Engine
 
-A privacy-first, single-file static site generator, Markdown builder, SQLite+FTS5 research CLI, integrity guard, and optional Vercel auth + AI Historian runtime for family history repositories.
+**A privacy-first, zero-dependency static site generator, research CLI, and optional AI Historian for Git-backed family history.**
+
+Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`), Markdown archive, SQLite+FTS5 research database, and passwordless private Vercel site — without locking your family's history into a subscription service.
+
+[![CI](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2d6a4f.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg)](https://www.python.org/)
+[![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero-4a5568.svg)](#quick-start-try-the-demo)
+
+[Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Data Schema](#data-schema) · [Hosting & Security](#hosting-on-vercel)
+
+<br>
 
 ![Fan chart of the fictional demo family](docs/screenshots/fan-chart.jpg)
 
-**Two-system architecture:** Keep your family's data in a **private** repository and pull `family-tree-engine` in as a git submodule (`engine/`). Others can fork, use, and submit PRs to `family-tree-engine` without ever touching private family data.
+</div>
+
+---
+
+## Why Family Tree Engine?
+
+- **Own your family history in Git.** Store people, relationships, citations, and primary record scans in plain JSON + local files. Every edit is diffable, reviewable, and portable — no proprietary database or recurring subscription.
+- **Privacy by construction.** Living people are automatically redacted at build time to birth year and state/country only. Children under 13 (flagged explicitly or detected dynamically by birth year) are stripped to name and relationships only, with their photos removed from deploys via `child_photos.txt`. Hosted sites fail closed (`503`) unless sign-in is configured.
+- **Zero-dependency single-file output.** One Python standard-library command compiles your tree into a fast, portable `explorer.html` with pan/zoom SVG charts, an interactive world map, dark mode, bilingual English/Spanish UI, and responsive mobile layout.
+- **Clean two-repo architecture.** Keep your family's real data in a **private** repository and pull `family-tree-engine` in as a git submodule (`engine/`). Fork, contribute, and upgrade the engine without ever touching private family records.
+
+```text
+your-family-tree (private repo)              family-tree-engine (public repo)
+├── people.json, sources.json, site.json     ├── explorer.py, build.py, build_thumbs.py
+├── documents/, thumbs/                      ├── privacy_rules.py, check_integrity.py
+├── explorer.html (generated)                ├── research.py, research_index.py
+└── engine/  ──────────────────────────────► └── middleware.js, api/ (auth + AI Historian)
+```
+
+---
 
 ## Screenshots
 
-Everyone below is invented. The portraits are drawings and the records are marked as samples.
+Every person, portrait, and document below is 100% fictional (`demo/`). Portraits are illustrations and records are marked as samples.
 
 | | |
 |---|---|
-| **Classic tree**<br>![Classic tree](docs/screenshots/classic-tree.jpg) | **Profile with career, news and proof status**<br>![Profile](docs/screenshots/profile.jpg) |
-| **Birthplace map**<br>![Map](docs/screenshots/map.jpg) | **Timeline**<br>![Timeline](docs/screenshots/timeline.jpg) |
-| **Photos and records**<br>![Records](docs/screenshots/records.jpg) | **Overview and fun facts**<br>![Overview](docs/screenshots/overview.jpg) |
-| **Ask the Tree (optional AI)**<br>![Ask](docs/screenshots/ask.jpg) | **Dark mode**<br>![Dark mode](docs/screenshots/dark-mode.jpg) |
+| **Classic pedigree tree**<br>Progressive descendant expansion, active spouse & partner support, birth country flags, and placeholder avatars.<br>![Classic tree](docs/screenshots/classic-tree.jpg) | **Rich person profiles**<br>Sticky drawer header, structured Career & Work / In the News cards with proof badges, and linked local scans.<br>![Profile](docs/screenshots/profile.jpg) |
+| **Birthplace & migration map**<br>Curved journey arcs, regional presets, dynamic year-range filter, and variable-speed time-lapse playback (`0.5x–2x`).<br>![Map](docs/screenshots/map.jpg) | **Chronological timeline**<br>Century histogram, interactive year scrubber, event filters, and birth country flags.<br>![Timeline](docs/screenshots/timeline.jpg) |
+| **Photos & historical scans**<br>Filterable media gallery with pre-generated thumbnails, zoomable lightbox, and direct external archive links.<br>![Records](docs/screenshots/records.jpg) | **Overview & personalized fun facts**<br>Live tree stats, branch cards, and personalized trivia tailored to whichever relative you view the tree as.<br>![Overview](docs/screenshots/overview.jpg) |
+| **Ask the Tree (optional AI Historian)**<br>Unified right-hand drawer (`Search` / `Ask` / `Facts`) backed by streaming, read-only tool calls grounded in your records.<br>![Ask](docs/screenshots/ask.jpg) | **First-class dark mode**<br>Automatic and cohesive dark palette across charts, maps, drawers, and legends.<br>![Dark mode](docs/screenshots/dark-mode.jpg) |
 
-<img src="docs/screenshots/mobile.jpg" alt="Profile on a phone" width="260">
+<p align="center">
+  <img src="docs/screenshots/mobile.jpg" alt="Mobile responsive profile view" width="280"><br>
+  <em>Mobile-responsive navigation, profile drawers, and touch-friendly exploration.</em>
+</p>
 
-Rebuild them with `python3 tools/screenshots.py`. It only ever reads `demo/`.
+> [!TIP]
+> Regenerate all screenshots anytime with `python3 tools/screenshots.py` (requires Playwright + Chromium). It reads strictly from `demo/` so private data can never leak into screenshots.
+
+---
 
 ## Features
 
-- **Interactive Single-File Explorer (`explorer.py` → `explorer.html`)**
-  - Fan chart & classic pedigree tree with pan/zoom, branch/country/confidence/media coloring, and research-gap highlights
-  - Birthplace map with regional presets, year-range slider, and branch filters
-  - Timeline, photo & document gallery with lightbox, structured **Career & Work** / **In the News** cards with confidence badges, and personalized fun facts
-  - Bilingual English / Spanish UI (`en` / `es`)
-  - "View relationships as…" picker so any relative can explore the tree from their own perspective
-- **Privacy by Construction (`privacy_rules.py`)**
-  - Living people are reduced at build time to names, relationships, birth year only, and state/country only (never exact DOB, town/city, street address, ZIP, phone, email, or health info).
-  - Children under 13 (`"under13": true` or born within 13 years) show only name and family relationships; their photos are excluded from HTML and deleted from `public/` via `child_photos.txt`.
-- **Markdown & Fallback Views (`build.py`)** — Generates `TREE.md` (Mermaid diagram), `PEOPLE.md`, and a lightweight fallback `index.html`. The two Markdown files are full working notes for your **private** repo and are not redacted.
-- **Integrity & Anti-Overwrite Guard (`check_integrity.py`)** — Validates references, reciprocal links, URL schemes, living/child privacy rules, and `--base origin/main` monotonic checks so data is never accidentally dropped.
-- **Fast Research CLI (`research.py` + `research_index.py`)** — Zero-dependency SQLite+FTS5 local index for sub-millisecond search, gap planning, and transactional batch capture (`apply` / `apply-dir`).
-- **Optional Hosted Auth & AI Historian (`middleware.js`, `api/`)** — Passwordless email OTP sign-in via Resend + HMAC-SHA256 cookies + streaming read-only AI Historian (`/api/ask`). See [SECURITY.md](SECURITY.md) for deployment hardening.
+### Interactive Single-File Explorer (`explorer.py` → `explorer.html`)
+- **Fan Chart & Classic Pedigree Tree** — Smooth pan/zoom, legend-integrated **Color by** selector (branch, country, confidence, media), research-gap highlights, progressive descendant expanders, active spouse & partner (`partner`) display, smart half-sibling grouping, birth country flags, and on-brand placeholder avatars.
+- **Birthplace & Migration Map** — Interactive world and regional views with curved migration journeys, dynamic year-range slider, branch/ancestor filters, and time-lapse playback with `0.5x`, `1x`, `1.5x`, and `2x` speed controls.
+- **Timeline & Media Gallery** — Century histogram with right-hand year scrubber, filterable Photos / Certificates / Headstones gallery, zoomable lightbox with first-class `local_file` and external archive links, and fast pre-generated thumbnails (`build_thumbs.py`).
+- **Unified Drawers & Perspective Picker** — Switch `"As: …"` in the top-left pill so any relative sees how everyone connects to them; open **Search** (`/`), **Ask**, or **Facts** in a unified right-hand drawer.
+- **Bilingual English / Spanish (`en` / `es`)** — Full UI localization including translated image, portrait, and document captions.
+- **Shareable Deep Links** — View, active person, and drawer state persist in the URL hash for clean browser back/forward navigation and link sharing.
+
+### Privacy & Security by Construction (`privacy_rules.py`, `middleware.js`, `api/`)
+- **Build-Time Redaction** — Living people are reduced to names, relationships, birth year only, and state/country only (never exact DOB, town/city, street address, ZIP, phone, email, or health details). Living-person profile notices link directly to the built-in Data Privacy modal.
+- **Dynamic Child Protection** — Children under 13 (`"under13": true` or dynamically detected from birth year) show only name and family relationships; their photos are excluded from `explorer.html` and deleted from `public/` via `child_photos.txt`.
+- **Fail-Closed Passwordless Auth** — Optional Vercel Edge middleware + Resend 8-digit email OTP + HMAC-SHA256 cookies with immediate revocation via `ALLOWED_EMAILS` and zero external database dependencies. See [SECURITY.md](SECURITY.md).
+
+### Grounded AI Family Historian (`/api/ask`)
+- Optional streaming assistant via Vercel AI Gateway with read-only tools (`search_people`, `get_person`, `get_relationship`, `get_ancestors`, `get_descendants`, `get_stats`, `search_sources`) that only ever inspect the privacy-redacted tree and answer from the active viewer's perspective.
+
+### Fast Research CLI & Integrity Guard (`research.py`, `check_integrity.py`, `build.py`)
+- **Zero-Dependency SQLite+FTS5 CLI (`research.py`)** — Sub-millisecond search (`search`, `check-log`, `person`, `sql`), gap planning (`plan`, `queue`, `stats`, `reconcile`), and transactional batch capture (`apply`, `apply-dir`) designed for both humans and parallel AI research agents.
+- **Anti-Overwrite Integrity Guard (`check_integrity.py`)** — Validates references, reciprocal links, URL schemes, local assets, living/child privacy rules, and `--base origin/main` monotonic checks so records are never silently dropped.
+- **Markdown Archive (`build.py`)** — Generates `TREE.md` (Mermaid diagram), `PEOPLE.md`, and a lightweight fallback `index.html` for private working notes.
+
+---
 
 ## Quick Start (Try the Demo)
 
-Run the engine on the 100% fictional sample family in `demo/`:
+Requires only **Python 3.9+** — no `pip install` or `npm install` needed.
 
 ```bash
+git clone https://github.com/Cahl-Dee/family-tree-engine.git
+cd family-tree-engine
+
+# Validate, build Markdown/HTML, and open the fictional demo explorer
 python3 check_integrity.py --data demo
 python3 build.py --data demo --out /tmp/demo-out
 python3 explorer.py --data demo --out /tmp/demo-out
 open /tmp/demo-out/explorer.html
 ```
 
-Or run the research CLI on the demo data:
+Try the SQLite+FTS5 research CLI on the demo dataset:
 
 ```bash
 FAMILY_TREE_DATA=demo python3 research.py stats
 FAMILY_TREE_DATA=demo python3 research.py search Rossi
 ```
 
+---
+
 ## Adopting With Your Own Private Family Repo
 
-1. Create a **private** Git repository for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`).
-2. Add `family-tree-engine` as a git submodule:
+1. **Create a private Git repository** for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`).
+2. **Add `family-tree-engine` as a git submodule:**
    ```bash
    git submodule add https://github.com/Cahl-Dee/family-tree-engine.git engine
    ```
-3. Create `site.json` in your private repo:
+3. **Configure `site.json`** in your private repo root:
    ```json
    {
      "title": "Your Family Tree",
@@ -76,28 +129,32 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
      "default_region": "World"
    }
    ```
-4. Sync runtime files and build your site:
+4. **Sync runtime files, build views (and optional thumbnails), and validate:**
    ```bash
    python3 engine/sync.py --data . --out .
+   python3 engine/build_thumbs.py --data . --out .   # optional (macOS sips)
    python3 engine/check_integrity.py --data . --base origin/main
    ```
-5. Pull engine updates anytime:
+5. **Pull engine updates anytime** (review the diff before updating):
    ```bash
    git submodule update --remote engine
    python3 engine/sync.py --data . --out .
    ```
 
+---
+
 ## Data Schema
 
-### `people.json`
-Array of person objects:
+<details>
+<summary><strong><code>people.json</code></strong> — Array of person records</summary>
+
 - `id` (string, required): unique slug
 - `name` (string, required): full display name
 - `gen` (integer, required): generation number (`0` youngest, `1` current, `2` parents, `3` grandparents…)
 - `born`, `birthplace`, `died`, `buried` (strings, optional)
 - `living` (boolean, optional), `under13` (boolean, optional), `adult` (boolean, optional)
 - `photo` (string, optional): relative path under `documents/`
-- `parents`, `spouses`: arrays of `{"id": "...", "status": "confirmed" | "probable" | "unproven", "divorced": false}`
+- `parents`, `spouses`: arrays of `{"id": "...", "status": "confirmed" | "probable" | "unproven", "divorced": false, "partner": false}`
 - `siblings`: array of person IDs (optional)
 - `other_names`: array of `{"name": "...", "where": "..."}`
 - `careers`: array of `{"role": "...", "org": "...", "years": "...", "place": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`
@@ -105,28 +162,54 @@ Array of person objects:
 - `notes`, `public_notes`: arrays of strings (inline Markdown links `[label](url)` supported)
 - `sources`: array of source IDs from `sources.json` (every person must have at least one source)
 
-### `sources.json`
-Object mapping source ID → `{"title": "...", "url": "...", "shows_child": false}`.
+</details>
 
-### Optional `site_rules.json`
-Private repos can customize geocoding, living-person text redactions, hidden private sources, Ancestry export mappings, extra country/region patterns, and research lineages without modifying engine code.
+<details>
+<summary><strong><code>sources.json</code></strong> — Source &amp; media citations</summary>
+
+Object mapping `source_id` → object:
+- `title` (string, required): citation or caption text
+- `url` (string, optional): external archive URL (`https://…`) or local asset path
+- `local_file` (string, optional): first-class local archived scan under `documents/` or `ancestry/media/` (displayed in the lightbox alongside the external archive link in `url`)
+- `shows_child` (boolean, optional): set `true` for any image showing a child under 13 so it is excluded from `explorer.html` and deleted from `public/` at deploy time
+
+</details>
+
+<details>
+<summary><strong>Optional <code>site_rules.json</code></strong> — Private repo customizations</summary>
+
+Customize geocoding coordinates, living-person text redactions, hidden private sources, Ancestry export mappings, extra country/region patterns, and research lineages without modifying engine code.
+
+</details>
+
+---
 
 ## Hosting on Vercel
 
-Copy `vercel.json` into your private repo, import it in Vercel, and configure:
-- `SESSION_SECRET`: random 32+ byte secret for signing session cookies
-- `ALLOWED_EMAILS`: comma-separated `email:person_id` pairs (e.g. `alex@example.com:alex_id`)
-- `RESEND_API_KEY` + optional `AUTH_FROM_EMAIL`: sends 8-digit login codes
-- `AI_GATEWAY_API_KEY` (optional): enables the `/api/ask` AI Historian
+Copy `vercel.json` and `vercel_build.py` into your private repo, import it in Vercel, and configure your environment variables:
 
-The site is private by default: without `SESSION_SECRET` and `ALLOWED_EMAILS` it answers 503. Set `PUBLIC_SITE=true` only for a tree you want the whole internet to read, such as the demo. Ask the Tree always needs sign-in.
+| Variable | Required | Purpose |
+| --- | :---: | --- |
+| `SESSION_SECRET` | Yes (private) | Random 32+ byte secret (`openssl rand -hex 32`) for HMAC-SHA256 session cookies |
+| `ALLOWED_EMAILS` | Yes (private) | Comma- or newline-separated `email:person_id` allowlist (e.g. `alex@example.com:alex_id`) |
+| `RESEND_API_KEY` | Yes (private) | Sends 8-digit passwordless login codes via [Resend](https://resend.com/) |
+| `AUTH_FROM_EMAIL` | Optional | Custom sender header for login code emails |
+| `AI_GATEWAY_API_KEY` | Optional | Enables the read-only `/api/ask` AI Family Historian via Vercel AI Gateway |
+| `PUBLIC_SITE` | Demo only | Set `true` *only* for a public demo tree with zero real family data; `/api/ask` still requires sign-in |
 
-Read [SECURITY.md](SECURITY.md) before deploying a private family tree.
+> [!IMPORTANT]
+> The site is **private by default**: without `SESSION_SECRET` and `ALLOWED_EMAILS`, middleware responds `503`. Read [SECURITY.md](SECURITY.md) before deploying a private family tree.
+
+---
 
 ## Using With AI Coding Agents
 
-This repo includes [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) with architecture notes, privacy invariants, and validation commands so AI coding assistants can contribute safely.
+`family-tree-engine` is designed to work seamlessly with AI coding and research agents. It ships with [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) documenting the architecture, privacy invariants, and full validation pipeline, plus `research.py` for sub-millisecond FTS5 queries and conflict-free shard merges (`apply-dir`).
 
-## Contributing
+---
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
+## Contributing & License
+
+Contributions, bug reports, and ideas are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and test commands.
+
+Released under the [MIT License](LICENSE).
