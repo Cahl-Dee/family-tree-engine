@@ -1,0 +1,1332 @@
+#!/usr/bin/env python3
+"""100x-faster SQLite+FTS5 genealogy research, cross-match, planning & batch-capture CLI.
+
+Core commands:
+  python3 research.py search <query>       # <1 ms FTS5 search across all 3,500+ entities & logs
+  python3 research.py check-log <query>    # <1 ms ruled-out, negative-archive & log pre-check
+  python3 research.py person <id-or-name>  # Complete dossier + matching unlinked local files
+  python3 research.py sql "<SELECT ...>"   # Arbitrary <1 ms SQL over the full genealogy graph
+  python3 research.py stats                # Instant full-tree dashboard & gap metrics
+  python3 research.py queue [--direct]     # Prioritized probable links, brick walls & archive windows
+  python3 research.py reconcile            # Cross-match people.json vs local scans, Ancestry & maternal exports
+  python3 research.py plan [filters]       # Generate archive search URLs & parallel research shards
+  python3 research.py apply <patch.json>   # Transactional, privacy-safe batch capture into JSON/ledger/log
+  python3 research.py audit / fix-links / verify / index / bench
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+from typing import Any
+from urllib.parse import quote_plus
+
+import research_index as ri
+
+from privacy_rules import (
+    _MON_NAMES,
+    CONFIDENCE_VALUES,
+    EMAIL_RE,
+    HEALTH_RE,
+    MONTH_DAY_RE,
+    MONTH_RE,
+    NUMERIC_DOB_RE,
+    PHONE_RE,
+    STREET_RE,
+    TOWN_US_RE,
+    ZIP_RE,
+    check_living_pii_text as _pr_check_pii,
+    is_child_person,
+    is_living_privacy as _pr_is_living,
+    is_private_site_source as _pr_is_private_src,
+    validate_living_career_place as _pr_val_place,
+)
+ROOT = ri.ROOT
+_SITE = ri._SITE
+_RULES = ri._RULES
+MONTH_RE = re.compile(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b", re.I)
+def is_private_site_source(sid: str, title: str = "") -> bool:
+    return _pr_is_private_src(sid, title, _RULES)
+
+
+def is_living_privacy(p: dict) -> bool:
+    return _pr_is_living(p, _RULES)
+
+
+def validate_living_career_place(place: str) -> bool:
+    return _pr_val_place(place, _RULES)
+
+
+def check_living_pii_text(text: str, label: str) -> list[str]:
+    return _pr_check_pii(text, label, _RULES)
+
+
+def validate_careers_news_person(p: dict[str, Any], sources: dict[str, dict], root: pathlib.Path = ROOT) -> list[str]:
+    errs: list[str] = []
+    pid = p.get("id", "?")
+    child = is_child_person(p)
+    lv = is_living_privacy(p)
+
+    if child and (p.get("careers") or p.get("news")):
+        errs.append(f"Privacy violation: child/under13 person {pid} cannot have careers or news")
+
+    for idx, c in enumerate(p.get("careers") or []):
+        if not isinstance(c, dict) or not str(c.get("role") or "").strip():
+            errs.append(f"{pid}.careers[{idx}]: missing non-empty 'role'")
+            continue
+        if c.get("confidence") not in CONFIDENCE_VALUES:
+            errs.append(f"{pid}.careers[{idx}]: invalid confidence {c.get('confidence')!r}")
+        src = c.get("source")
+        if not src or not isinstance(src, str):
+            errs.append(f"{pid}.careers[{idx}]: missing required 'source'")
+        elif src not in sources:
+            errs.append(f"{pid}.careers[{idx}]: unknown source {src!r}")
+        else:
+            sdata = sources[src]
+            if is_private_site_source(src, sdata.get("title", "")):
+                errs.append(f"{pid}.careers[{idx}]: private source {src!r} is forbidden")
+            if "private_archive" in (sdata.get("url") or "").lower() or "private_archive" in (sdata.get("local_file") or "").lower():
+                errs.append(f"{pid}.careers[{idx}]: source {src!r} references private_archive")
+        if lv:
+            pl = (c.get("place") or "").strip()
+            if pl and not validate_living_career_place(pl):
+                errs.append(f"Privacy violation: living {pid}.careers[{idx}].place={pl!r} must be State/Region, Country or bare Country")
+            for fld in ("role", "org", "place", "summary"):
+                val = str(c.get(fld) or "")
+                for msg in check_living_pii_text(val, f"{pid}.careers[{idx}].{fld}"):
+                    errs.append(f"Privacy violation: living {msg} ({val!r})")
+
+    for idx, nw in enumerate(p.get("news") or []):
+        if not isinstance(nw, dict) or not str(nw.get("title") or "").strip():
+            errs.append(f"{pid}.news[{idx}]: missing non-empty 'title'")
+            continue
+        if nw.get("confidence") not in CONFIDENCE_VALUES:
+            errs.append(f"{pid}.news[{idx}]: invalid confidence {nw.get('confidence')!r}")
+        src = nw.get("source")
+        if not src or not isinstance(src, str):
+            errs.append(f"{pid}.news[{idx}]: missing required 'source'")
+        elif src not in sources:
+            errs.append(f"{pid}.news[{idx}]: unknown source {src!r}")
+        else:
+            sdata = sources[src]
+            if is_private_site_source(src, sdata.get("title", "")):
+                errs.append(f"{pid}.news[{idx}]: private source {src!r} is forbidden")
+            if "private_archive" in (sdata.get("url") or "").lower() or "private_archive" in (sdata.get("local_file") or "").lower():
+                errs.append(f"{pid}.news[{idx}]: source {src!r} references private_archive")
+        nu = (nw.get("url") or "").strip()
+        if nu:
+            if "private_archive" in nu.lower():
+                errs.append(f"{pid}.news[{idx}]: url references private_archive ({nu!r})")
+            elif not nu.startswith(("http://", "https://", "documents/", "ancestry/media/")):
+                errs.append(f"{pid}.news[{idx}]: invalid url scheme {nu!r}")
+            elif nu.startswith(("documents/", "ancestry/media/")) and not (root / nu).exists():
+                errs.append(f"{pid}.news[{idx}]: missing local url file {nu!r}")
+        if lv:
+            for fld in ("title", "publication", "summary"):
+                val = str(nw.get(fld) or "")
+                for msg in check_living_pii_text(val, f"{pid}.news[{idx}].{fld}"):
+                    errs.append(f"Privacy violation: living {msg} ({val!r})")
+
+    return errs
+
+
+def load_json(rel: str, default: Any = None) -> Any:
+    p = ROOT / rel
+    if not p.exists():
+        return default
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def expand_terms(query: str, ledger: dict | None = None) -> list[str]:
+    if ledger is None:
+        ledger = load_json("research_ledger.json", {})
+    q = ri.fold(query).strip()
+    terms = [q]
+    for canon, alts in (ledger or {}).get("spelling_variants", {}).items():
+        group = [ri.fold(x) for x in [canon] + list(alts)]
+        if any(g in q or q in g for g in group if len(g) >= 4):
+            for g in group:
+                if g not in terms:
+                    terms.append(g)
+    return terms
+
+
+def split_name(full_name: str) -> tuple[str, str]:
+    clean = re.sub(r"\([^)]*\)|\"[^\"]*\"", " ", full_name or "").strip()
+    parts = [w for w in clean.split() if w and w.lower() not in ("jr.", "sr.", "jr", "sr", "ii", "iii")]
+    if not parts:
+        return "", ""
+    if len(parts) == 1:
+        return parts[0], ""
+    return parts[0], parts[-1]
+
+
+def classify_news_career_tier(p: sqlite3.Row) -> str:
+    byr = p["born_year"]
+    dyr = p["died_year"]
+    ctry = p["birth_country"] or ""
+    lin = p["lineage"] or ""
+    if p["living"] or (dyr and dyr >= 1960) or (byr and byr >= 1910):
+        if ctry == "Venezuela" or lin == "maria":
+            return "modern_venezuela"
+        return "modern_us"
+    if ctry == "USA" or (byr and byr >= 1820 and lin in ("maternal", "paternal", "other")):
+        return "historical_us"
+    return "historical_europe_records"
+
+
+def build_news_career_urls(p: sqlite3.Row) -> dict[str, str]:
+    given, surname = split_name(p["name"])
+    full = f"{given} {surname}".strip() or p["name"]
+    place = p["birthplace"] or ""
+    byr = p["born_year"]
+    dyr = p["died_year"]
+    tier = classify_news_career_tier(p)
+    urls: dict[str, str] = {}
+    q_exact = f'"{full}"'
+    if tier == "modern_venezuela":
+        urls["web_news_es"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' Venezuela')}"
+        tsj_suffix = ' (TSJ OR "Gaceta Oficial" OR Inpreabogado OR El Tiempo OR Margarita)'
+        urls["tsj_gaceta"] = f"https://www.google.com/search?q={quote_plus(q_exact + tsj_suffix)}"
+    elif tier == "modern_us":
+        loc_hint = "New York" if any(k in ri.fold(place) for k in ("new york", "brooklyn", "queens", "manhattan", "long island")) else (place.split(",")[-1].strip() if "," in place else "")
+        urls["web_career_news"] = f"https://www.google.com/search?q={quote_plus(q_exact + (' ' + loc_hint if loc_hint else ''))}"
+        if not p["living"]:
+            urls["obituary_search"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' obituary' + (f' {dyr}' if dyr else ''))}"
+    elif tier == "historical_us":
+        yr_from = max(1836, (byr or 1850) + 15)
+        yr_to = min(1963, (dyr or (byr + 75 if byr else 1950)) + 2)
+        urls["chronicling_america"] = f"https://chroniclingamerica.loc.gov/search/pages/results/?proxtext={quote_plus(full)}&date1={yr_from}&date2={yr_to}&dateFilterType=yearRange"
+        urls["web_historical_news"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' ' + (place.split(',')[0] if place else ''))}"
+    else:
+        urls["note"] = "Pre-modern European ancestor: extract occupation from existing local civil/parish/catasto scans & notes first."
+    return urls
+
+
+def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
+    given, surname = split_name(p["name"])
+    byr = p["born_year"]
+    place = p["birthplace"] or ""
+    country = p["birth_country"] or ""
+    urls: dict[str, str] = {}
+
+    # FamilySearch Records
+    fs_params = []
+    if given:
+        fs_params.append(f"q.givenName={quote_plus(given)}")
+    if surname:
+        fs_params.append(f"q.surname={quote_plus(surname)}")
+    if byr:
+        fs_params.append(f"q.birthLikeDate.from={byr - 2}&q.birthLikeDate.to={byr + 2}")
+    if place:
+        fs_params.append(f"q.birthLikePlace={quote_plus(place)}")
+    urls["familysearch_records"] = "https://www.familysearch.org/search/record/results?" + "&".join(fs_params)
+
+    # FamilySearch Full-Text
+    ft_q = f'+{given} +{surname}' if (given and surname) else p["name"]
+    urls["familysearch_fulltext"] = f"https://www.familysearch.org/en/search/full-text/results?q.text={quote_plus(ft_q)}"
+
+    # Find a Grave
+    if country in ("USA", "Germany", "Switzerland", "") or (p["died_year"] and p["died_year"] >= 1870):
+        fg_q = f"firstname={quote_plus(given)}&lastname={quote_plus(surname)}"
+        if byr:
+            fg_q += f"&birthyear={byr}&birthyearfilter=3"
+        urls["findagrave"] = f"https://www.findagrave.com/memorial/search?{fg_q}"
+
+    # Country-specific primary portals
+    if country == "Italy":
+        urls["antenati_name"] = f"https://antenati.cultura.gov.it/search-nominative/?cognome={quote_plus(surname)}&nome={quote_plus(given)}"
+    if "new york" in ri.fold(place) or "brooklyn" in ri.fold(place) or "manhattan" in ri.fold(place) or "queens" in ri.fold(place):
+        urls["nyc_hvr"] = f"https://a860-historicalvitalrecords.nyc.gov/search?q={quote_plus(surname)}"
+
+    return urls
+
+
+# ---------------------------------------------------------------------------
+# Subcommands
+# ---------------------------------------------------------------------------
+
+def cmd_index(args: argparse.Namespace) -> None:
+    con, rebuilt, dt = ri.ensure_index(force=args.rebuild)
+    status = "Rebuilt" if rebuilt else "Up to date"
+    print(f"{status} {ri.DB_PATH.name} in {dt * 1000:.2f} ms ({ri.DB_PATH.stat().st_size // 1024} KB)")
+    for tbl in ("people", "relations", "sources", "maternal_profiles", "ancestry_profiles", "local_files", "ledger_ruled_out", "ledger_archives", "ledger_checked_news_careers", "log_lines", "fts_all"):
+        cnt = con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+        print(f"  {tbl:18s}: {cnt}")
+
+
+def cmd_check_log(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    terms = expand_terms(args.query)
+    fq = ri.fts_query_for_terms(terms)
+    if len(terms) > 1:
+        print(f"Spelling variants expanded: {', '.join(terms)}")
+
+    ruled_ids = [
+        int(r[0]) for r in con.execute(
+            "SELECT entity_id FROM fts_all WHERE entity_type='ruled_out' AND fts_all MATCH ? ORDER BY bm25(fts_all)",
+            (fq,),
+        ).fetchall()
+    ]
+    print(f"\n=== RULED-OUT LOOKALIKES ({len(ruled_ids)}) ===")
+    if ruled_ids:
+        ph = ",".join("?" * len(ruled_ids))
+        for r in con.execute(f"SELECT * FROM ledger_ruled_out WHERE id IN ({ph})", ruled_ids).fetchall():
+            print(f"  [RULED OUT | {r['branch']}] {r['name']}")
+            print(f"    -> {r['reason']}")
+    else:
+        print("  (none in research_ledger.json)")
+
+    arch_ids = [
+        int(r[0]) for r in con.execute(
+            "SELECT entity_id FROM fts_all WHERE entity_type='negative_archive' AND fts_all MATCH ? ORDER BY bm25(fts_all)",
+            (fq,),
+        ).fetchall()
+    ]
+    print(f"\n=== NEGATIVE ARCHIVES & CATALOG GAPS ({len(arch_ids)}) ===")
+    if arch_ids:
+        ph = ",".join("?" * len(arch_ids))
+        for n in con.execute(f"SELECT * FROM ledger_archives WHERE id IN ({ph})", arch_ids).fetchall():
+            print(f"  [{n['status'].upper()} | {n['branch']}] {n['archive']}")
+            print(f"    Target: {n['target']}")
+            print(f"    Gap/Next: {n['gap_or_next']}")
+    else:
+        print("  (none in research_ledger.json)")
+
+    log_hits = con.execute(
+        "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type='log_line' AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
+        (fq, args.limit * 3),
+    ).fetchall()
+    by_file: dict[str, list[sqlite3.Row]] = {}
+    for row in log_hits:
+        by_file.setdefault(row["extra"], []).append(row)
+    for fname in ("SEARCH_LOG.md", "OPEN_QUESTIONS.md", *ri._EXTRA_MD):
+        rows = by_file.get(fname, [])
+        print(f"\n=== {fname} ({len(rows)} top FTS matches) ===")
+        for r in rows[: args.limit]:
+            lno = r["entity_id"].split(":")[-1]
+            snippet = r["body"] if len(r["body"]) <= 180 else r["body"][:177] + "..."
+            print(f"  L{lno} ({r['title'][:55]}): {snippet}")
+
+
+def cmd_search(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    terms = [ri.fold(args.query).strip()] if args.exact else expand_terms(args.query)
+    fq = ri.fts_query_for_terms(terms)
+
+    types = [args.type] if args.type else ["ruled_out", "negative_archive", "person", "source", "maternal", "ancestry", "local_file", "log_line"]
+    out: dict[str, list[dict]] = {}
+    for etype in types:
+        rows = con.execute(
+            "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type=? AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
+            (etype, fq, args.limit),
+        ).fetchall()
+        out[etype] = [dict(r) for r in rows]
+
+    if args.json:
+        print(json.dumps({"query": args.query, "terms": terms, "results": out}, ensure_ascii=False, indent=2))
+        return
+
+    if len(terms) > 1:
+        print(f"Query variants: {', '.join(terms)}")
+
+    if out.get("ruled_out"):
+        print(f"\n[!] RULED-OUT ALERTS ({len(out['ruled_out'])}):")
+        for r in out["ruled_out"]:
+            print(f"  - [{r['extra']}] {r['title']} :: {r['body'][:140]}")
+
+    if out.get("negative_archive"):
+        print(f"\n[!] NEGATIVE ARCHIVES / GAPS ({len(out['negative_archive'])}):")
+        for r in out["negative_archive"]:
+            print(f"  - [{r['extra'].upper()}] {r['title']} :: {r['body'][:140]}")
+
+    labels = [
+        ("person", "people.json"),
+        ("source", "sources.json"),
+        ("maternal", "maternal_ancestors.json"),
+        ("ancestry", "ancestry_trees_full.json"),
+        ("local_file", "Local archives (documents/ & ancestry/media/)"),
+        ("log_line", "Logs (SEARCH_LOG / OPEN_QUESTIONS)"),
+    ]
+    for etype, label in labels:
+        if etype not in out:
+            continue
+        rows = out[etype]
+        print(f"\n=== {label} ({len(rows)} shown) ===")
+        for r in rows:
+            snippet = r["body"] if len(r["body"]) <= 125 else r["body"][:122] + "..."
+            print(f"  [{r['entity_id']}] ({r['extra']}) {r['title'][:70]} | {snippet}")
+
+
+def cmd_person(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    q = args.target
+    row = con.execute("SELECT * FROM people WHERE id = ?", (q,)).fetchone()
+    if not row:
+        fq = ri.fts_query_for_terms([ri.fold(q)])
+        hits = con.execute(
+            "SELECT entity_id FROM fts_all WHERE entity_type='person' AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT 10",
+            (fq,),
+        ).fetchall()
+        if not hits:
+            sys.exit(f"No person matching {q!r} in people.json.")
+        if len(hits) > 1:
+            print(f"Multiple matches for {q!r} (showing top match; pass exact ID for another):")
+            ph = ",".join("?" * len(hits))
+            ids = [h[0] for h in hits]
+            for m in con.execute(f"SELECT id, gen, name, born, died, lineage FROM people WHERE id IN ({ph})", ids).fetchall():
+                print(f"  [{m['id']}] Gen {m['gen']} ({m['lineage']}) — {m['name']} ({m['born']} – {m['died']})")
+            print()
+        row = con.execute("SELECT * FROM people WHERE id = ?", (hits[0][0],)).fetchone()
+
+    p = json.loads(row["raw_json"])
+    pid = p["id"]
+    print(f"=== {p['name']} [{pid}] (Gen {row['gen']} | lineage: {row['lineage']} | direct: {'YES' if row['is_direct'] else 'no'}) ===")
+    for k in ("born", "birthplace", "died", "buried", "living", "under13"):
+        if p.get(k) not in (None, ""):
+            print(f"  {k}: {p[k]}")
+    if p.get("tags"):
+        print(f"  tags: {', '.join(p['tags'])}")
+    if p.get("attributes"):
+        print("  attributes:")
+        for ak, av in p["attributes"].items():
+            print(f"    - {ak}: {av}")
+    if p.get("other_names"):
+        print("  Also recorded as:")
+        for on in p["other_names"]:
+            print(f"    - {on.get('name')} ({on.get('where', '')})")
+    if p.get("careers"):
+        print(f"\n  Careers ({len(p['careers'])}):")
+        for c in p["careers"]:
+            meta = " · ".join(filter(None, [c.get("org"), c.get("years"), c.get("place")]))
+            print(f"    - {c.get('role')}" + (f" ({meta})" if meta else "") + (f" — {c.get('summary')}" if c.get("summary") else ""))
+    if p.get("news"):
+        print(f"\n  In the News ({len(p['news'])}):")
+        for nw in p["news"]:
+            meta = " · ".join(filter(None, [nw.get("publication"), nw.get("date")]))
+            print(f"    - {nw.get('title')}" + (f" ({meta})" if meta else ""))
+            if nw.get("url"):
+                print(f"        {nw['url']}")
+
+    for rtype, heading in (("parent", "Parents"), ("spouse", "Spouses"), ("sibling", "Siblings")):
+        rels = con.execute(
+            "SELECT r.dst_id, r.status, r.divorced, p.name, p.gen FROM relations r LEFT JOIN people p ON p.id=r.dst_id WHERE r.src_id=? AND r.rel_type=?",
+            (pid, rtype),
+        ).fetchall()
+        if rels or rtype == "parent":
+            print(f"\n  {heading} ({len(rels)}):")
+            for r in rels:
+                div = " (divorced)" if r["divorced"] else ""
+                print(f"    - [{r['dst_id']}] {r['name'] or '?'}{div} [{r['status']}]")
+
+    children = con.execute(
+        "SELECT r.src_id, r.status, p.name, p.gen FROM relations r JOIN people p ON p.id=r.src_id WHERE r.dst_id=? AND r.rel_type='parent' ORDER BY p.born_year",
+        (pid,),
+    ).fetchall()
+    if children:
+        print(f"\n  Children ({len(children)}):")
+        for ch in children:
+            print(f"    - [{ch['src_id']}] {ch['name']} (Gen {ch['gen']}) [{ch['status']}]")
+
+    notes = list(p.get("notes", [])) + [n for n in p.get("public_notes", []) if n not in p.get("notes", [])]
+    if notes:
+        print(f"\n  Notes ({len(notes)}):")
+        for n in notes:
+            print(f"    - {n}")
+
+    srcs = con.execute(
+        "SELECT s.id, s.title, s.url, s.is_local FROM person_sources ps JOIN sources s ON s.id=ps.source_id WHERE ps.person_id=?",
+        (pid,),
+    ).fetchall()
+    print(f"\n  Sources ({len(srcs)}):")
+    for s in srcs:
+        tag = "LOCAL" if s["is_local"] else ("EXT" if s["url"] else "NO-URL")
+        print(f"    - [{s['id']}] ({tag}) {s['title']}")
+        if s["url"]:
+            print(f"        {s['url']}")
+
+    # Surface any unlinked local files that mention this person's surname+given name
+    given, surname = split_name(p["name"])
+    if given and surname and len(surname) >= 4:
+        lf_q = ri.fts_query_for_terms([f"{given} {surname}"])
+        unlinked = con.execute(
+            "SELECT l.path, l.title_hint FROM fts_all f JOIN local_files l ON l.path=f.entity_id "
+            "WHERE f.entity_type='local_file' AND l.is_referenced=0 AND f.fts_all MATCH ? LIMIT 5",
+            (lf_q,),
+        ).fetchall()
+        if unlinked:
+            print(f"\n  [!] Unlinked local scans matching {given} {surname} ({len(unlinked)}):")
+            for u in unlinked:
+                print(f"    - {u['path']} ({u['title_hint']})")
+
+
+def cmd_sql(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    q = args.query.strip()
+    if not re.match(r"^(SELECT|WITH|PRAGMA|EXPLAIN)\b", q, re.I):
+        sys.exit("Refused: `research.py sql` is read-only (SELECT / WITH / PRAGMA / EXPLAIN only).")
+    t0 = time.perf_counter()
+    rows = con.execute(q).fetchall()
+    dt = (time.perf_counter() - t0) * 1000
+    dicts = [dict(r) for r in rows[: args.limit]]
+    if args.json:
+        print(json.dumps({"elapsed_ms": round(dt, 3), "total_rows": len(rows), "rows": dicts}, ensure_ascii=False, indent=2))
+        return
+    if not dicts:
+        print(f"(0 rows, {dt:.2f} ms)")
+        return
+    cols = list(dicts[0].keys())
+    widths = {c: min(48, max(len(c), max(len(str(d[c] or "")) for d in dicts))) for c in cols}
+    print(" | ".join(c.ljust(widths[c]) for c in cols))
+    print("-+-".join("-" * widths[c] for c in cols))
+    for d in dicts:
+        print(" | ".join(str(d[c] or "")[: widths[c]].ljust(widths[c]) for c in cols))
+    if len(rows) > args.limit:
+        print(f"... +{len(rows) - args.limit} more rows (use --limit)")
+    print(f"({len(rows)} rows in {dt:.2f} ms)")
+
+
+def cmd_stats(_args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    tot = con.execute("SELECT COUNT(*) FROM people").fetchone()[0]
+    direct = con.execute("SELECT COUNT(*) FROM people WHERE is_direct=1").fetchone()[0]
+    living = con.execute("SELECT COUNT(*) FROM people WHERE living=1").fetchone()[0]
+    u13 = con.execute("SELECT COUNT(*) FROM people WHERE under13=1").fetchone()[0]
+    print(f"=== TREE OVERVIEW: {tot} people ({direct} direct ancestors, {living} living, {u13} under13) ===")
+
+    print("\nBy lineage:")
+    for r in con.execute("SELECT lineage, COUNT(*) c, SUM(is_direct) d, SUM(probable_parents>0) p FROM people GROUP BY lineage ORDER BY c DESC"):
+        print(f"  {r['lineage']:10s}: {r['c']:3d} total | {r['d']:3d} direct | {r['p']:2d} w/ probable parents")
+
+    print("\nBy birth country:")
+    for r in con.execute("SELECT COALESCE(NULLIF(birth_country,''), '(unknown)') ctry, COUNT(*) c, SUM(is_direct) d FROM people GROUP BY ctry ORDER BY c DESC"):
+        print(f"  {r['ctry']:12s}: {r['c']:3d} total | {r['d']:3d} direct")
+
+    print("\nDirect-ancestor data gaps (high-ROI research targets):")
+    gaps = [
+        ("Missing born date", "is_direct=1 AND born=''"),
+        ("Missing birthplace", "is_direct=1 AND birthplace=''"),
+        ("Missing died date (deceased)", "is_direct=1 AND living=0 AND died=''"),
+        ("Missing buried place (deceased)", "is_direct=1 AND living=0 AND buried=''"),
+        ("Zero parents (brick wall)", "is_direct=1 AND parent_count=0"),
+        ("Probable parent links", "is_direct=1 AND probable_parents>0"),
+        ("Zero local archived scans", "is_direct=1 AND local_source_count=0"),
+    ]
+    for label, cond in gaps:
+        cnt = con.execute(f"SELECT COUNT(*) FROM people WHERE {cond}").fetchone()[0]
+        print(f"  {label:32s}: {cnt:3d} / {direct}")
+
+    print("\nTop external-only source domains (candidates for local archiving):")
+    for r in con.execute("SELECT domain, COUNT(*) c FROM sources WHERE is_local=0 AND domain!='' GROUP BY domain ORDER BY c DESC LIMIT 10"):
+        print(f"  {r['domain']:35s}: {r['c']:3d}")
+
+    unref_anc = con.execute("SELECT COUNT(*) FROM local_files WHERE bucket='ancestry_media' AND is_referenced=0").fetchone()[0]
+    unref_doc = con.execute("SELECT COUNT(*) FROM local_files WHERE bucket='documents' AND is_referenced=0").fetchone()[0]
+    mat_new = con.execute("SELECT COUNT(*) FROM maternal_profiles WHERE in_people_json=0 AND gen IS NOT NULL").fetchone()[0]
+    eligible = con.execute("SELECT COUNT(*) FROM people WHERE is_child=0").fetchone()[0]
+    has_car = con.execute("SELECT COUNT(*) FROM people WHERE is_child=0 AND career_count>0").fetchone()[0]
+    has_nw = con.execute("SELECT COUNT(*) FROM people WHERE is_child=0 AND news_count>0").fetchone()[0]
+    print(f"\nCareers & News coverage (excluding under13/is_child): {has_car}/{eligible} with structured careers, {has_nw}/{eligible} with news articles")
+    print(f"Local unlinked assets: {unref_anc} ancestry/media files, {unref_doc} documents/ files, {mat_new} maternal snapshot profiles not yet in people.json")
+
+
+def cmd_reconcile(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    result: dict[str, Any] = {}
+
+    if args.kind in ("all", "media"):
+        # Match unreferenced ancestry/media files to people.json by exact folded name or alias
+        matches = con.execute(
+            """
+            SELECT p.id, p.name, p.gen, p.lineage, l.path, l.title_hint, l.tree
+            FROM local_files l
+            JOIN people p ON (
+                LOWER(REPLACE(l.person_hint, '.', '')) = p.name_fold
+                OR (LENGTH(l.person_hint) >= 8 AND p.name_fold LIKE '%' || LOWER(TRIM(l.person_hint)) || '%')
+            )
+            WHERE l.is_referenced = 0 AND l.person_hint != ''
+            ORDER BY p.is_direct DESC, p.gen ASC, p.name ASC
+            LIMIT ?
+            """,
+            (args.limit,),
+        ).fetchall()
+        result["unlinked_media_matches"] = [dict(r) for r in matches]
+
+    if args.kind in ("all", "ancestry"):
+        # Find people in people.json missing born or died that have dates in ancestry_profiles
+        anc_gaps = con.execute(
+            """
+            SELECT p.id, p.name, p.gen, p.born AS our_born, a.birth_date AS anc_born,
+                   p.died AS our_died, a.death_date AS anc_died, a.tree, a.pid
+            FROM people p
+            JOIN ancestry_profiles a ON (
+                a.name_fold = p.name_fold
+                OR (a.birth_year IS NOT NULL AND p.born_year IS NOT NULL AND ABS(a.birth_year - p.born_year) <= 1 AND SUBSTR(a.name_fold, -6) = SUBSTR(p.name_fold, -6))
+            )
+            WHERE (p.born = '' AND a.birth_date != '')
+               OR (p.died = '' AND p.living = 0 AND a.death_date != '')
+            ORDER BY p.is_direct DESC, p.gen ASC
+            LIMIT ?
+            """,
+            (args.limit,),
+        ).fetchall()
+        result["ancestry_date_enrichment"] = [dict(r) for r in anc_gaps]
+
+    if args.kind in ("all", "sources"):
+        # Direct ancestors with only external sources (grouped by domain)
+        ext_anc = con.execute(
+            """
+            SELECT p.id, p.name, p.gen, s.id AS source_id, s.domain, s.url
+            FROM people p
+            JOIN person_sources ps ON ps.person_id = p.id
+            JOIN sources s ON s.id = ps.source_id
+            WHERE p.is_direct = 1 AND p.local_source_count = 0 AND s.is_local = 0 AND s.url LIKE 'http%'
+            ORDER BY p.gen ASC, p.name ASC
+            LIMIT ?
+            """,
+            (args.limit,),
+        ).fetchall()
+        result["external_only_direct_sources"] = [dict(r) for r in ext_anc]
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+
+    if "unlinked_media_matches" in result:
+        rows = result["unlinked_media_matches"]
+        print(f"=== UNLINKED LOCAL MEDIA MATCHING people.json ({len(rows)} shown) ===")
+        for r in rows:
+            print(f"  Gen {r['gen']} [{r['id']}] {r['name']} <- {r['path']} ({r['title_hint']})")
+    if "ancestry_date_enrichment" in result:
+        rows = result["ancestry_date_enrichment"]
+        print(f"\n=== ANCESTRY EXPORTS WITH FULLER DATES THAN people.json ({len(rows)} shown) ===")
+        for r in rows:
+            print(f"  Gen {r['gen']} [{r['id']}] {r['name']} ({r['tree']}:{r['pid']}): born {r['our_born'] or '?'} -> {r['anc_born']}; died {r['our_died'] or '?'} -> {r['anc_died']}")
+    if "external_only_direct_sources" in result:
+        rows = result["external_only_direct_sources"]
+        print(f"\n=== DIRECT ANCESTORS WITH EXTERNAL-ONLY SOURCES ({len(rows)} shown) ===")
+        for r in rows:
+            print(f"  Gen {r['gen']} [{r['id']}] {r['name']} -> [{r['source_id']}] ({r['domain']})")
+
+
+def cmd_plan(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    ledger = load_json("research_ledger.json", {})
+    where_parts = ["1=1"]
+    params: list[Any] = []
+
+    if args.mode == "news-careers":
+        where_parts.append("is_child = 0")
+        if not getattr(args, "include_checked", False):
+            where_parts.append("id NOT IN (SELECT person_id FROM ledger_checked_news_careers)")
+    if args.direct:
+        where_parts.append("is_direct = 1")
+    if args.lineage:
+        where_parts.append("lineage = ?")
+        params.append(args.lineage.lower())
+    if args.country:
+        where_parts.append("LOWER(birth_country) = ?")
+        params.append(args.country.lower())
+    if args.gen is not None:
+        where_parts.append("gen = ?")
+        params.append(args.gen)
+    if args.missing == "born":
+        where_parts.append("born = '' AND living = 0")
+    elif args.missing == "died":
+        where_parts.append("died = '' AND living = 0")
+    elif args.missing == "buried":
+        where_parts.append("buried = '' AND living = 0")
+    elif args.missing == "birthplace":
+        where_parts.append("birthplace = '' AND living = 0")
+    elif args.missing == "parents":
+        where_parts.append("parent_count = 0 AND living = 0")
+    elif args.missing == "probable":
+        where_parts.append("probable_parents > 0")
+    elif args.missing == "local_scan":
+        where_parts.append("local_source_count = 0 AND living = 0")
+    elif args.missing == "career":
+        where_parts.append("career_count = 0 AND is_child = 0")
+    elif args.missing == "news":
+        where_parts.append("news_count = 0 AND is_child = 0")
+    if args.where:
+        if re.search(r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|ATTACH|DETACH)\b", args.where, re.I):
+            sys.exit("Refused unsafe SQL in --where.")
+        where_parts.append(f"({args.where})")
+
+    order_sql = "living DESC, COALESCE(died_year, 2026) DESC, gen ASC, name ASC" if args.mode == "news-careers" else "is_direct DESC, gen ASC, name ASC"
+    sql = f"SELECT * FROM people WHERE {' AND '.join(where_parts)} ORDER BY {order_sql} LIMIT ?"
+    params.append(args.limit)
+    rows = con.execute(sql, params).fetchall()
+
+    targets = []
+    for p in rows:
+        given, surname = split_name(p["name"])
+        variants = expand_terms(surname, ledger) if surname else []
+        alerts = []
+        if surname and len(surname) >= 4:
+            # Exclude ultra-common given names (like "jose") when matching ledger alerts by surname
+            alert_terms = [v for v in (variants or [ri.fold(surname)]) if v not in ("jose", "joes", "anna", "maria")]
+            if alert_terms:
+                fq = ri.fts_query_for_terms(alert_terms)
+                alerts = [
+                    r["title"] for r in con.execute(
+                        "SELECT title FROM fts_all WHERE entity_type IN ('ruled_out','negative_archive') AND fts_all MATCH ? LIMIT 3",
+                        (fq,),
+                    ).fetchall()
+                ]
+        entry = {
+            "id": p["id"],
+            "name": p["name"],
+            "gen": p["gen"],
+            "lineage": p["lineage"],
+            "is_direct": bool(p["is_direct"]),
+            "living": bool(p["living"]),
+            "born": p["born"],
+            "birthplace": p["birthplace"],
+            "died": p["died"],
+            "surname_variants": variants,
+            "ledger_alerts": alerts,
+            "search_urls": build_news_career_urls(p) if args.mode == "news-careers" else build_archive_urls(p),
+        }
+        if args.mode == "news-careers":
+            raw_p = json.loads(p["raw_json"])
+            entry["tier"] = classify_news_career_tier(p)
+            entry["existing_notes"] = raw_p.get("notes", []) + raw_p.get("public_notes", [])
+            entry["existing_careers"] = raw_p.get("careers", [])
+            entry["existing_news"] = raw_p.get("news", [])
+            src_rows = con.execute(
+                "SELECT s.id, s.title, s.url FROM person_sources ps JOIN sources s ON s.id=ps.source_id WHERE ps.person_id=? ORDER BY s.id",
+                (p["id"],),
+            ).fetchall()
+            entry["existing_sources"] = [
+                {"id": r["id"], "title": r["title"], "url": r["url"]}
+                for r in src_rows
+                if not is_private_site_source(r["id"], r["title"])
+            ]
+        targets.append(entry)
+
+    if args.shards and args.shards > 1:
+        shards = [targets[i:: args.shards] for i in range(args.shards)]
+        payload = {"total_targets": len(targets), "shard_count": len(shards), "shards": shards}
+    else:
+        payload = {"total_targets": len(targets), "targets": targets}
+
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    print(f"=== RESEARCH PLAN ({len(targets)} targets) ===")
+    for t in targets:
+        tag = "DIRECT" if t["is_direct"] else "collat"
+        print(f"\n[{tag}] Gen {t['gen']} | [{t['id']}] {t['name']} (b. {t['born'] or '?'}, d. {t['died'] or '?'}, {t['birthplace'] or '?'})")
+        if len(t["surname_variants"]) > 1:
+            print(f"  Variants: {', '.join(t['surname_variants'])}")
+        if t["ledger_alerts"]:
+            print(f"  Ledger alerts: {'; '.join(t['ledger_alerts'])}")
+        for k, u in t["search_urls"].items():
+            print(f"  {k}: {u}")
+
+
+def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_strict: bool = False) -> None:
+    """Apply one or more JSON patches atomically with deduplication and privacy guards."""
+    p_path = ROOT / "people.json"
+    s_path = ROOT / "sources.json"
+    l_path = ROOT / "research_ledger.json"
+
+    people: list[dict] = json.loads(p_path.read_text(encoding="utf-8"))
+    sources: dict[str, dict] = json.loads(s_path.read_text(encoding="utf-8"))
+    ledger: dict[str, Any] = json.loads(l_path.read_text(encoding="utf-8")) if l_path.exists() else {}
+    by = {p["id"]: p for p in people}
+    url_to_sid = {s.get("url", "").strip(): sid for sid, s in sources.items() if s.get("url", "").strip()}
+    sid_remap: dict[str, str] = {}
+    summary: list[str] = []
+    ledger_changed = False
+    log_entries: list[dict] = []
+
+    for patch in patches:
+        # 1. Upsert sources (auto-deduplicating identical URLs across parallel shards)
+        for sid, sdata in (patch.get("upsert_sources") or {}).items():
+            url = (sdata.get("url") or "").strip()
+            lf = (sdata.get("local_file") or "").strip()
+            if "private_archive" in url.lower() or "private_archive" in lf.lower():
+                sys.exit(f"ABORT: source {sid!r} must not reference private_archive/")
+            if url.startswith(("documents/", "ancestry/")) and not (ROOT / url).exists():
+                sys.exit(f"ABORT: source {sid!r} references missing local file {url!r}")
+            if lf.startswith(("documents/", "ancestry/")) and not (ROOT / lf).exists():
+                sys.exit(f"ABORT: source {sid!r} references missing local_file {lf!r}")
+            if sid not in sources and url and url in url_to_sid:
+                sid_remap[sid] = url_to_sid[url]
+                summary.append(f"source deduped: {sid} -> {url_to_sid[url]}")
+                continue
+            if sid in sources:
+                sources[sid].update(sdata)
+                summary.append(f"source updated: {sid}")
+            else:
+                sources[sid] = sdata
+                if url:
+                    url_to_sid[url] = sid
+                summary.append(f"source added: {sid}")
+
+        # 2. Upsert / merge people (non-destructive deduped merge for all list/dict fields)
+        for item in (patch.get("upsert_people") or []):
+            pid = item.get("id")
+            if not pid:
+                sys.exit("ABORT: upsert_people entry missing 'id'")
+            if shard_strict:
+                extra_keys = sorted(set(item.keys()) - {"id", "careers", "news", "sources"})
+                if extra_keys:
+                    sys.exit(f"ABORT (--shard-strict): upsert_people {pid!r} has disallowed key(s): {extra_keys}")
+                if pid not in by:
+                    sys.exit(f"ABORT (--shard-strict): upsert_people {pid!r} does not exist in people.json")
+            # Remap any deduplicated source IDs
+            if "sources" in item:
+                item["sources"] = [sid_remap.get(s, s) for s in item["sources"]]
+            for c in item.get("careers", []):
+                if c.get("source"):
+                    c["source"] = sid_remap.get(c["source"], c["source"])
+            for nw in item.get("news", []):
+                if nw.get("source"):
+                    nw["source"] = sid_remap.get(nw["source"], nw["source"])
+
+            if pid in by:
+                cur = by[pid]
+                for k, v in item.items():
+                    if k == "id":
+                        continue
+                    if k in ("notes", "public_notes", "sources", "siblings", "tags"):
+                        existing = cur.setdefault(k, [])
+                        for x in v:
+                            if x not in existing:
+                                existing.append(x)
+                    elif k == "other_names":
+                        existing = cur.setdefault("other_names", [])
+                        seen = {(ri.fold(o.get("name")), ri.fold(o.get("where"))) for o in existing}
+                        for o in v:
+                            key = (ri.fold(o.get("name")), ri.fold(o.get("where")))
+                            if key not in seen:
+                                existing.append(o)
+                                seen.add(key)
+                    elif k == "careers":
+                        existing = cur.setdefault("careers", [])
+                        seen = {(ri.fold(c.get("role")), ri.fold(c.get("org")), ri.fold(c.get("years"))) for c in existing}
+                        for c in v:
+                            key = (ri.fold(c.get("role")), ri.fold(c.get("org")), ri.fold(c.get("years")))
+                            if key not in seen:
+                                existing.append(c)
+                                seen.add(key)
+                            if c.get("source") and c["source"] not in cur.setdefault("sources", []):
+                                cur["sources"].append(c["source"])
+                    elif k == "news":
+                        existing = cur.setdefault("news", [])
+                        seen_u = {(nw.get("url") or "").strip().rstrip("/") for nw in existing if nw.get("url")}
+                        seen_t = {(ri.fold(nw.get("title")), ri.fold(nw.get("publication")), ri.fold(nw.get("date"))): nw for nw in existing}
+                        for nw in v:
+                            raw_nu = (nw.get("url") or "").strip()
+                            nu = raw_nu.rstrip("/")
+                            tk = (ri.fold(nw.get("title")), ri.fold(nw.get("publication")), ri.fold(nw.get("date")))
+                            if nu and nu in seen_u:
+                                continue
+                            if tk in seen_t:
+                                old = seen_t[tk]
+                                old_nu = (old.get("url") or "").strip().rstrip("/")
+                                if raw_nu and (not old_nu or (nu.startswith(old_nu) and len(nu) > len(old_nu))):
+                                    old["url"] = raw_nu
+                                    seen_u.add(nu)
+                                    if nw.get("source") and nw["source"] not in cur.setdefault("sources", []):
+                                        cur["sources"].append(nw["source"])
+                                    summary.append(f"news url upgraded: {pid} -> {raw_nu}")
+                                continue
+                            existing.append(nw)
+                            if nu:
+                                seen_u.add(nu)
+                            seen_t[tk] = nw
+                            if nw.get("source") and nw["source"] not in cur.setdefault("sources", []):
+                                cur["sources"].append(nw["source"])
+                    elif k in ("parents", "spouses"):
+                        existing = cur.setdefault(k, [])
+                        idx_map = {r["id"]: r for r in existing}
+                        for r in v:
+                            if r["id"] in idx_map:
+                                idx_map[r["id"]].update(r)
+                            else:
+                                existing.append(r)
+                    elif k == "attributes":
+                        cur.setdefault("attributes", {}).update(v)
+                    else:
+                        cur[k] = v
+                summary.append(f"person merged: {pid}")
+            else:
+                people.append(item)
+                by[pid] = item
+                summary.append(f"person added: {pid}")
+
+        # 3. Batch link upgrades
+        for up in (patch.get("upgrade_links") or []):
+            pid = up["person_id"]
+            target_id = up["target_id"]
+            rel_field = up.get("rel_type", "parents")
+            new_status = up.get("status", "confirmed")
+            if pid not in by:
+                sys.exit(f"ABORT: upgrade_links unknown person_id {pid!r}")
+            found = False
+            for r in by[pid].get(rel_field, []):
+                if r["id"] == target_id:
+                    r["status"] = new_status
+                    found = True
+            if not found:
+                by[pid].setdefault(rel_field, []).append({"id": target_id, "status": new_status})
+            if up.get("source"):
+                sid = sid_remap.get(up["source"], up["source"])
+                slist = by[pid].setdefault("sources", [])
+                if sid not in slist:
+                    slist.append(sid)
+            summary.append(f"link upgraded: {pid}.{rel_field}->{target_id} [{new_status}]")
+
+        # 4. Ledger updates (deduped)
+        add_led = patch.get("add_ledger") or {}
+        if add_led:
+            ledger_changed = True
+            existing_ro = {ri.fold(r.get("name")) for r in ledger.get("ruled_out", [])}
+            for r in add_led.get("ruled_out", []):
+                if ri.fold(r.get("name")) not in existing_ro:
+                    ledger.setdefault("ruled_out", []).append(r)
+                    existing_ro.add(ri.fold(r.get("name")))
+                    summary.append(f"ledger ruled_out added: {r.get('name')}")
+            existing_na = {ri.fold(n.get("archive")) for n in ledger.get("negative_archives", [])}
+            for n in add_led.get("negative_archives", []):
+                if ri.fold(n.get("archive")) not in existing_na:
+                    ledger.setdefault("negative_archives", []).append(n)
+                    existing_na.add(ri.fold(n.get("archive")))
+                    summary.append(f"ledger negative_archive added: {n.get('archive')}")
+            for k, vals in (add_led.get("spelling_variants") or {}).items():
+                cur_v = ledger.setdefault("spelling_variants", {}).setdefault(k, [])
+                for v in vals:
+                    if v not in cur_v:
+                        cur_v.append(v)
+                summary.append(f"ledger spelling_variants updated: {k}")
+            for cpid, cinfo in (add_led.get("checked_news_careers") or {}).items():
+                if not isinstance(cinfo, dict):
+                    sys.exit(f"ABORT: checked_news_careers[{cpid!r}] must be an object")
+                ledger.setdefault("checked_news_careers", {})[cpid] = cinfo
+                summary.append(f"ledger checked_news_careers updated: {cpid}")
+
+        if patch.get("append_search_log"):
+            log_entries.append(patch["append_search_log"])
+            summary.append(f"SEARCH_LOG.md append: {patch['append_search_log'].get('heading', '(untitled)')}")
+
+    # 5. Auto-wire reciprocal spouses & siblings
+    for p in people:
+        pid = p["id"]
+        for r in p.get("spouses", []):
+            o = by.get(r["id"])
+            if o and not any(x["id"] == pid for x in o.get("spouses", [])):
+                nr = {"id": pid, "status": r.get("status", "confirmed")}
+                if r.get("divorced"):
+                    nr["divorced"] = True
+                o.setdefault("spouses", []).append(nr)
+                summary.append(f"auto-reciprocal spouse: {o['id']} -> {pid}")
+        for sib in p.get("siblings", []):
+            o = by.get(sib)
+            if o and pid not in o.get("siblings", []):
+                o.setdefault("siblings", []).append(pid)
+                summary.append(f"auto-reciprocal sibling: {o['id']} -> {pid}")
+
+    # 6. Pre-commit validation (references + privacy + careers/news schema)
+    errors = []
+    for p in people:
+        pid = p["id"]
+        if not p.get("sources"):
+            errors.append(f"{pid}: missing sources")
+        for sid in p.get("sources", []):
+            if sid not in sources:
+                errors.append(f"{pid}: unknown source {sid}")
+        for k in ("parents", "spouses"):
+            for r in p.get(k, []):
+                if r["id"] not in by:
+                    errors.append(f"{pid}.{k}: unknown id {r['id']}")
+                if r.get("status") not in ("confirmed", "probable", "unproven"):
+                    errors.append(f"{pid}.{k}({r['id']}): invalid status {r.get('status')}")
+        if p.get("living") and MONTH_RE.search(p.get("born", "")):
+            errors.append(f"Privacy violation: living {pid} has exact month/day DOB ({p.get('born')!r})")
+        if p.get("under13"):
+            for forb in ("born", "birthplace", "died", "buried", "careers", "news"):
+                if p.get(forb):
+                    errors.append(f"Privacy violation: under13 {pid} has forbidden field {forb}")
+        errors.extend(validate_careers_news_person(p, sources, ROOT))
+    if errors:
+        sys.exit("ABORT (validation failed; 0 files modified):\n  - " + "\n  - ".join(errors))
+
+    if dry_run:
+        print(f"DRY-RUN PASSED ({len(patches)} patch(es), {len(summary)} change(s); 0 files modified):")
+        for s in summary[:40]:
+            print(f"  - {s}")
+        if len(summary) > 40:
+            print(f"  ... +{len(summary) - 40} more")
+        return
+
+    p_path.write_text(json.dumps(people, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    s_path.write_text(json.dumps(sources, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if ledger_changed:
+        l_path.write_text(json.dumps(ledger, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if log_entries:
+        sl_path = ROOT / "SEARCH_LOG.md"
+        chunks = []
+        for le in log_entries:
+            lines = ["", f"## {le['heading']}", "| Where | Query / Scope | Result |", "| --- | --- | --- |"]
+            for row in le.get("rows", []):
+                w = str(row.get("where", "")).replace("|", "\\|")
+                q = str(row.get("query", "")).replace("|", "\\|")
+                r = str(row.get("result", "")).replace("|", "\\|")
+                lines.append(f"| {w} | {q} | {r} |")
+            chunks.append("\n".join(lines))
+        sl_path.write_text(sl_path.read_text(encoding="utf-8").rstrip() + "\n" + "\n".join(chunks) + "\n", encoding="utf-8")
+
+    print(f"APPLIED {len(patches)} patch(es), {len(summary)} change(s).")
+    if not no_rebuild:
+        _, _, dt = ri.ensure_index()
+        print(f"Refreshed research.db in {dt * 1000:.1f} ms. Run `python3 research.py verify --base origin/main` before committing.")
+
+
+def cmd_apply(args: argparse.Namespace) -> None:
+    """Transactional, privacy-enforced, reciprocal-link-safe batch capture engine."""
+    raw = sys.stdin.read() if args.patch == "-" else pathlib.Path(args.patch).read_text(encoding="utf-8")
+    _apply_patches([json.loads(raw)], args.dry_run, args.no_rebuild, shard_strict=getattr(args, "shard_strict", False))
+
+
+def cmd_apply_dir(args: argparse.Namespace) -> None:
+    """Atomically merge all *.json swarm worker patches from a directory (zero git conflicts)."""
+    d = pathlib.Path(args.dir)
+    if not d.is_dir():
+        sys.exit(f"Not a directory: {d}")
+    files = sorted(d.glob("*.json"))
+    if not files:
+        sys.exit(f"No *.json patch files found in {d}")
+    patches = [json.loads(f.read_text(encoding="utf-8")) for f in files]
+    print(f"Loaded {len(files)} swarm patch files from {d}")
+    _apply_patches(patches, args.dry_run, args.no_rebuild, shard_strict=getattr(args, "shard_strict", False))
+
+
+def cmd_queue(args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    where_p = ["probable_parents > 0"]
+    where_w = ["parent_count = 0", "child_count > 0", "living = 0"]
+    params_p: list[Any] = []
+    params_w: list[Any] = []
+
+    if args.direct:
+        where_p.append("is_direct = 1")
+        where_w.append("is_direct = 1")
+    if args.gen is not None:
+        where_p.append("gen = ?")
+        where_w.append("gen = ?")
+        params_p.append(args.gen)
+        params_w.append(args.gen)
+    if args.branch:
+        b = f"%{ri.fold(args.branch)}%"
+        cond = "(lineage LIKE ? OR name_fold LIKE ? OR LOWER(birthplace) LIKE ?)"
+        where_p.append(cond)
+        where_w.append(cond)
+        params_p.extend([b, b, b])
+        params_w.extend([b, b, b])
+
+    prob = con.execute(
+        f"SELECT id, name, gen, is_direct FROM people WHERE {' AND '.join(where_p)} ORDER BY is_direct DESC, gen ASC, name ASC",
+        params_p,
+    ).fetchall()
+    print(f"=== PROBABLE / UNPROVEN PARENT LINKS ({len(prob)} people) ===")
+    for p in prob[: args.limit]:
+        tag = "DIRECT" if p["is_direct"] else "collat"
+        pars = con.execute(
+            "SELECT r.dst_id, r.status, pp.name FROM relations r LEFT JOIN people pp ON pp.id=r.dst_id WHERE r.src_id=? AND r.rel_type='parent' AND r.status IN ('probable','unproven')",
+            (p["id"],),
+        ).fetchall()
+        pnames = ", ".join(f"{r['name'] or r['dst_id']} [{r['status']}]" for r in pars)
+        print(f"  [{tag}] Gen {p['gen']:2d} | [{p['id']}] {p['name']} -> {pnames}")
+    if len(prob) > args.limit:
+        print(f"  ... +{len(prob) - args.limit} more")
+
+    walls = con.execute(
+        f"SELECT id, name, gen, is_direct, born, birthplace FROM people WHERE {' AND '.join(where_w)} ORDER BY is_direct DESC, gen ASC, name ASC",
+        params_w,
+    ).fetchall()
+    print(f"\n=== BRICK-WALL ANCESTORS (0 parents, direct first: {len(walls)}) ===")
+    for p in walls[: args.limit]:
+        tag = "DIRECT" if p["is_direct"] else "collat"
+        print(f"  [{tag}] Gen {p['gen']:2d} | [{p['id']}] {p['name']} (b. {p['born'] or '?'}) {p['birthplace']}")
+    if len(walls) > args.limit:
+        print(f"  ... +{len(walls) - args.limit} more")
+
+    arch_sql = "SELECT * FROM ledger_archives"
+    arch_params: list[Any] = []
+    if args.branch:
+        b = f"%{ri.fold(args.branch)}%"
+        arch_sql += " WHERE LOWER(branch) LIKE ? OR LOWER(archive) LIKE ? OR LOWER(target) LIKE ?"
+        arch_params.extend([b, b, b])
+    negs = con.execute(arch_sql, arch_params).fetchall()
+    print(f"\n=== KNOWN ARCHIVE WINDOWS & GAPS ({len(negs)}) ===")
+    for n in negs[: args.limit]:
+        print(f"  [{n['branch']}] {n['target']} -> {n['gap_or_next']}")
+
+
+def cmd_audit(_args: argparse.Namespace) -> None:
+    con, _, _ = ri.ensure_index()
+    issues = 0
+
+    asym = con.execute(
+        """
+        SELECT r1.rel_type, r1.src_id, r1.dst_id
+        FROM relations r1
+        WHERE r1.rel_type IN ('spouse', 'sibling')
+          AND NOT EXISTS (
+            SELECT 1 FROM relations r2
+            WHERE r2.rel_type = r1.rel_type AND r2.src_id = r1.dst_id AND r2.dst_id = r1.src_id
+          )
+        """
+    ).fetchall()
+    if asym:
+        issues += len(asym)
+        print(f"[WARN] Asymmetric links ({len(asym)}) — run `python3 research.py fix-links`:")
+        for r in asym[:10]:
+            print(f"  {r['rel_type']}: {r['src_id']} -> {r['dst_id']}")
+    else:
+        print("[OK] All spouse and sibling links are reciprocal.")
+
+    priv = []
+    for p in con.execute("SELECT id, born, birthplace, died, buried, living, under13, is_child, career_count, news_count FROM people WHERE living=1 OR under13=1 OR is_child=1").fetchall():
+        if p["living"] and MONTH_RE.search(p["born"] or ""):
+            priv.append(f"{p['id']}: living exact month/day DOB ({p['born']!r})")
+        if p["under13"]:
+            for forb in ("born", "birthplace", "died", "buried"):
+                if p[forb]:
+                    priv.append(f"{p['id']}: under13 has {forb}={p[forb]!r}")
+        if p["is_child"] and (p["career_count"] or p["news_count"]):
+            priv.append(f"{p['id']}: child/under13 has career_count={p['career_count']}, news_count={p['news_count']}")
+
+    sources = load_json("sources.json", {})
+    for row in con.execute("SELECT raw_json FROM people WHERE career_count>0 OR news_count>0 OR is_child=1").fetchall():
+        priv.extend(validate_careers_news_person(json.loads(row["raw_json"]), sources, ROOT))
+    priv = list(dict.fromkeys(priv))
+
+    if priv:
+        issues += len(priv)
+        print(f"[ERROR] Privacy & careers/news issues ({len(priv)}):")
+        for m in priv:
+            print(f"  - {m}")
+    else:
+        print("[OK] Living, under13 & careers/news privacy/schema checks passed.")
+
+    broken = con.execute("SELECT id, url FROM sources WHERE is_local=1 AND local_exists=0").fetchall()
+    if broken:
+        issues += len(broken)
+        print(f"[ERROR] Broken local source paths ({len(broken)}):")
+        for r in broken:
+            print(f"  - {r['id']} -> {r['url']}")
+    else:
+        print("[OK] All local file paths in sources.json exist on disk.")
+
+    unref = [r[0] for r in con.execute("SELECT id FROM sources WHERE ref_count=0 ORDER BY id").fetchall()]
+    print(f"[INFO] Unreferenced sources: {len(unref)}" + (f" ({', '.join(unref[:8])})" if unref else ""))
+
+    dups = con.execute("SELECT url, GROUP_CONCAT(id, ', ') ids FROM sources WHERE url!='' GROUP BY url HAVING COUNT(*)>1").fetchall()
+    print(f"[INFO] Duplicate source URLs: {len(dups)}")
+    for d in dups:
+        print(f"  - [{d['ids']}] -> {d['url'][:85]}")
+
+    tot_p = con.execute("SELECT COUNT(*) FROM people").fetchone()[0]
+    tot_s = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+    loc_s = con.execute("SELECT COUNT(*) FROM sources WHERE is_local=1").fetchone()[0]
+    ext_s = con.execute("SELECT COUNT(*) FROM sources WHERE is_local=0 AND url LIKE 'http%'").fetchone()[0]
+    print(f"[INFO] Totals: {tot_p} people, {tot_s} sources ({loc_s} local, {ext_s} external-only)")
+    if issues:
+        sys.exit(1)
+
+
+def cmd_fix_links(args: argparse.Namespace) -> None:
+    p_path = ROOT / "people.json"
+    people = json.loads(p_path.read_text(encoding="utf-8"))
+    by = {p["id"]: p for p in people}
+    changes = []
+    for p in people:
+        pid = p["id"]
+        for r in p.get("spouses", []):
+            o = by.get(r["id"])
+            if o and not any(x["id"] == pid for x in o.get("spouses", [])):
+                nr = {"id": pid, "status": r.get("status", "confirmed")}
+                if r.get("divorced"):
+                    nr["divorced"] = True
+                changes.append(f"Add spouse {pid} -> {o['id']}")
+                if not args.dry_run:
+                    o.setdefault("spouses", []).append(nr)
+        for sid in p.get("siblings", []):
+            o = by.get(sid)
+            if o and pid not in o.get("siblings", []):
+                changes.append(f"Add sibling {pid} -> {o['id']}")
+                if not args.dry_run:
+                    o.setdefault("siblings", []).append(pid)
+    if not changes:
+        print("No asymmetric links found.")
+        return
+    for c in changes:
+        print(("DRY-RUN: " if args.dry_run else "FIXED: ") + c)
+    if not args.dry_run:
+        p_path.write_text(json.dumps(people, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        ri.ensure_index()
+        print(f"Updated people.json ({len(changes)} reciprocal link(s) added).")
+
+
+def cmd_verify(args: argparse.Namespace) -> None:
+    cmds = [
+        [sys.executable, "build.py"],
+        [sys.executable, "explorer.py"],
+        [sys.executable, "check_integrity.py"] + (["--base", args.base] if args.base else []),
+    ]
+    for cmd in cmds:
+        print(f"$ {' '.join(cmd)}")
+        res = subprocess.run(cmd, cwd=ROOT)
+        if res.returncode != 0:
+            sys.exit(res.returncode)
+    ri.ensure_index()
+
+
+def cmd_bench(_args: argparse.Namespace) -> None:
+    """Measure cold JSON scan vs warm SQLite+FTS5 indexed queries."""
+    queries = list(_RULES.get("bench_queries") or ["Alder", "Morales", "Rossi", "Chicago", "Naples", "Bavaria", "Madrid", "Mexico"])
+
+    # 1. Cold JSON/Markdown linear scan (what every ad-hoc script does)
+    t0 = time.perf_counter()
+    for q in queries:
+        fq = ri.fold(q)
+        P = json.loads((ROOT / "people.json").read_text())
+        S = json.loads((ROOT / "sources.json").read_text())
+        M = json.loads((ROOT / "maternal_ancestors.json").read_text()).get("people", {})
+        A = json.loads((ROOT / "ancestry/ancestry_trees_full.json").read_text()).get("trees", {})
+        sl = (ROOT / "SEARCH_LOG.md").read_text().splitlines()
+        oq = (ROOT / "OPEN_QUESTIONS.md").read_text().splitlines()
+        _ = [p["id"] for p in P if fq in ri.fold(json.dumps(p))]
+        _ = [k for k, v in S.items() if fq in ri.fold(v.get("title", ""))]
+        _ = [k for k, v in M.items() if fq in ri.fold(v.get("name", ""))]
+        _ = [t for t, td in A.items() for ap in (td.get("people", {}).values() if isinstance(td.get("people"), dict) else []) if fq in ri.fold(ap.get("fullName", ""))]
+        _ = [ln for ln in sl if fq in ri.fold(ln)]
+        _ = [ln for ln in oq if fq in ri.fold(ln)]
+    json_ms = ((time.perf_counter() - t0) / len(queries)) * 1000
+
+    # 2. Indexed SQLite + FTS5 query
+    con, _, _ = ri.ensure_index()
+    t1 = time.perf_counter()
+    for q in queries:
+        fq = ri.fts_query_for_terms(expand_terms(q))
+        _ = con.execute("SELECT entity_type, entity_id, title FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT 50", (fq,)).fetchall()
+    fts_ms = ((time.perf_counter() - t1) / len(queries)) * 1000
+
+    # 3. Cross-tree SQL analytics query
+    t2 = time.perf_counter()
+    for _ in range(len(queries)):
+        _ = con.execute("SELECT id, name, gen, birthplace FROM people WHERE is_direct=1 AND birth_country='Italy' AND died='' ORDER BY gen").fetchall()
+    sql_ms = ((time.perf_counter() - t2) / len(queries)) * 1000
+
+    print(f"Benchmark across {len(queries)} full-repo queries (3,576 indexed entities):")
+    print(f"  Raw JSON+Markdown linear scan : {json_ms:7.2f} ms / query")
+    print(f"  SQLite + FTS5 full-repo search: {fts_ms:7.2f} ms / query  ({json_ms / fts_ms:6.1f}x faster)")
+    print(f"  SQLite cross-tree SQL query   : {sql_ms:7.2f} ms / query  ({json_ms / sql_ms:6.1f}x faster)")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="100x-faster SQLite+FTS5 genealogy research & capture CLI.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_i = sub.add_parser("index", help="Build or verify local SQLite+FTS5 index (research.db)")
+    p_i.add_argument("--rebuild", action="store_true", help="Force full rebuild")
+    p_i.set_defaults(func=cmd_index)
+
+    p_cl = sub.add_parser("check-log", help="Check ruled-out lookalikes, negative archives & logs before searching")
+    p_cl.add_argument("query", help="Surname, person, town, or archive keyword")
+    p_cl.add_argument("--limit", type=int, default=12)
+    p_cl.set_defaults(func=cmd_check_log)
+
+    p_s = sub.add_parser("search", help="Sub-millisecond FTS5 search across all repo data & logs")
+    p_s.add_argument("query", help="Search term")
+    p_s.add_argument("--type", choices=["person", "source", "maternal", "ancestry", "local_file", "ruled_out", "negative_archive", "log_line"])
+    p_s.add_argument("--limit", type=int, default=12)
+    p_s.add_argument("--exact", action="store_true", help="Disable spelling-variant expansion")
+    p_s.add_argument("--json", action="store_true")
+    p_s.set_defaults(func=cmd_search)
+
+    p_p = sub.add_parser("person", help="Complete research dossier for a person")
+    p_p.add_argument("target", help="Person ID or name substring")
+    p_p.set_defaults(func=cmd_person)
+
+    p_sql = sub.add_parser("sql", help="Run any read-only SQL query over research.db")
+    p_sql.add_argument("query", help="SQL SELECT/WITH query")
+    p_sql.add_argument("--limit", type=int, default=50)
+    p_sql.add_argument("--json", action="store_true")
+    p_sql.set_defaults(func=cmd_sql)
+
+    p_st = sub.add_parser("stats", help="Full-tree dashboard: lineages, countries, gaps & unlinked assets")
+    p_st.set_defaults(func=cmd_stats)
+
+    p_r = sub.add_parser("reconcile", help="Cross-match people.json against local scans, Ancestry exports & external sources")
+    p_r.add_argument("--kind", choices=["all", "media", "ancestry", "sources"], default="all")
+    p_r.add_argument("--limit", type=int, default=20)
+    p_r.add_argument("--json", action="store_true")
+    p_r.set_defaults(func=cmd_reconcile)
+
+    p_pl = sub.add_parser("plan", help="Generate archive/news/career search URLs & parallel research shards")
+    p_pl.add_argument("--mode", choices=["genealogy", "news-careers"], default="genealogy", help="Search plan mode")
+    p_pl.add_argument("--where", help="Custom SQL WHERE clause over `people` table")
+    p_pl.add_argument("--missing", choices=["born", "died", "buried", "birthplace", "parents", "probable", "local_scan", "career", "news"])
+    p_pl.add_argument("--lineage", help="Filter by lineage name (configured in site_rules.json)")
+    p_pl.add_argument("--country", help="Filter by inferred birth_country (e.g. Italy, USA, Venezuela, Germany, Switzerland)")
+    p_pl.add_argument("--gen", type=int)
+    p_pl.add_argument("--direct", action="store_true", help="Only direct ancestors of configured root people")
+    p_pl.add_argument("--limit", type=int, default=25)
+    p_pl.add_argument("--shards", type=int, default=1, help="Split targets into N parallel shards (use with --json)")
+    p_pl.add_argument("--include-checked", action="store_true", help="Include profiles already in research_ledger.json checked_news_careers")
+    p_pl.add_argument("--json", action="store_true")
+    p_pl.set_defaults(func=cmd_plan)
+
+    p_ap = sub.add_parser("apply", help="Transactional, privacy-safe batch capture from a JSON patch (or '-' for stdin)")
+    p_ap.add_argument("patch", help="Path to JSON patch file, or '-' for stdin")
+    p_ap.add_argument("--dry-run", action="store_true", help="Validate and preview without modifying any files")
+    p_ap.add_argument("--no-rebuild", action="store_true", help="Skip refreshing research.db")
+    p_ap.add_argument("--shard-strict", action="store_true", help="Restrict upsert_people entries strictly to {id, careers, news, sources}")
+    p_ap.set_defaults(func=cmd_apply)
+
+    p_ad = sub.add_parser("apply-dir", help="Atomically merge all *.json swarm worker patches in a directory (zero merge conflicts)")
+    p_ad.add_argument("dir", help="Directory containing shard *.json patch files")
+    p_ad.add_argument("--dry-run", action="store_true", help="Validate and preview without modifying any files")
+    p_ad.add_argument("--no-rebuild", action="store_true", help="Skip refreshing research.db")
+    p_ad.add_argument("--shard-strict", action="store_true", help="Restrict upsert_people entries strictly to {id, careers, news, sources}")
+    p_ad.set_defaults(func=cmd_apply_dir)
+
+    p_q = sub.add_parser("queue", help="Prioritized open research queue (probable links, brick walls, archive windows)")
+    p_q.add_argument("--branch", help="Filter by lineage/surname/place")
+    p_q.add_argument("--gen", type=int)
+    p_q.add_argument("--direct", action="store_true")
+    p_q.add_argument("--limit", type=int, default=20)
+    p_q.set_defaults(func=cmd_queue)
+
+    p_a = sub.add_parser("audit", help="Run data hygiene, privacy, and local-archive checks")
+    p_a.set_defaults(func=cmd_audit)
+
+    p_f = sub.add_parser("fix-links", help="Auto-repair missing reciprocal spouse/sibling links in people.json")
+    p_f.add_argument("--dry-run", action="store_true")
+    p_f.set_defaults(func=cmd_fix_links)
+
+    p_v = sub.add_parser("verify", help="Run build.py, explorer.py, and check_integrity.py in one command")
+    p_v.add_argument("--base", help="Git ref for check_integrity.py --base (e.g. origin/main)")
+    p_v.set_defaults(func=cmd_verify)
+
+    p_b = sub.add_parser("bench", help="Benchmark raw JSON scan vs SQLite+FTS5 indexed queries")
+    p_b.set_defaults(func=cmd_bench)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

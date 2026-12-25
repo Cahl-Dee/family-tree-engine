@@ -1,0 +1,38 @@
+{
+  "src_family_note": {
+    "title": "Demo family tree notes (synthetic example data)"
+  },
+  "src_child_photo": {
+    "title": "Sample child photo (stripped at deploy time)",
+    "url": "documents/sample_child_photo.png",
+    "shows_child": true
+  },
+  "src_arthur_obit": {
+    "title": "Chicago Tribune obituary archive (example)",
+    "url": "https://example.org/obituary/arthur-alder"
+  },
+  "src_arthur_news": {
+    "title": "Chicago Neighborhood Chronicle: Arthur Alder retirement feature (2013, example)",
+    "url": "https://example.org/news/arthur-alder-2013"
+  },
+  "src_sam_profile": {
+    "title": "Public engineering conference speaker bio (example)",
+    "url": "https://example.org/speakers/sam-alder"
+  },
+  "src_1940_census": {
+    "title": "1940 United States Federal Census, Cook County, Illinois (example)",
+    "url": "https://example.org/census/1940-alder"
+  },
+  "src_sample_cert": {
+    "title": "Sample Bavarian Civil Registration Extract (1915)",
+    "url": "documents/sample_birth_cert.png"
+  },
+  "src_rossi_manifest": {
+    "title": "New York Passenger Lists, 1820-1957 — Rossi family (example)",
+    "url": "https://example.org/manifest/marco-rossi"
+  },
+  "src_morales_civil": {
+    "title": "Mexico City Civil Registry Index (example)",
+    "url": "https://example.org/civil/mateo-morales"
+  }
+}

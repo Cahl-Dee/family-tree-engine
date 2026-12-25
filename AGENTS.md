@@ -1,0 +1,57 @@
+# Agent & Contributor Guide (`family-tree-engine`)
+
+This repository is the **open-source engine** for building, validating, and hosting privacy-first family history sites.
+
+## Core Principles
+
+1. **Zero real personal data in this repository:**
+   - All fixtures, examples, and tests (`demo/`) must remain 100% synthetic/fictional.
+   - Never commit real family records, living-person details, private archive scans, local machine paths, or API secrets.
+2. **Keep the engine data-agnostic:**
+   - Family-specific metadata (site title, admin name, default root IDs, map regions) belongs in a consumer repo's `site.json`.
+   - Family-specific geocoding, redaction strings, hidden private sources, and Ancestry export mappings belong in a consumer repo's optional `site_rules.json`.
+   - Shared privacy logic lives in `privacy_rules.py` — do not duplicate regexes or allowlists across `build.py`, `explorer.py`, `check_integrity.py`, and `research.py`.
+3. **Never weaken privacy or security guarantees:**
+   - Living people: state/country only, birth year only (never exact month/day DOB, town/city, street address, ZIP, phone, email, or health info).
+   - Children under 13 (`"under13": true` or born within 13 years): name and family relationships only; photos omitted from `explorer.html` and deleted from `public/` via `child_photos.txt`.
+   - Fail closed if auth environment variables (`SESSION_SECRET` / `ALLOWED_EMAILS`) are half-configured; always verify session email against `ALLOWED_EMAILS` on every request.
+   - Validate all URLs (`http://`, `https://`, `documents/`, `ancestry/media/`) and local paths (no `..`, strictly contained inside `--data`).
+
+## Fast Validation Workflow
+
+After modifying engine scripts or server code, run the full demo pipeline:
+
+```bash
+# 1. Validate demo dataset and engine regression guards
+python3 check_integrity.py --data demo
+
+# 2. Sync runtime JS and build all demo views into a temp directory
+rm -rf /tmp/demo-build && mkdir -p /tmp/demo-build
+python3 sync.py --data demo --out /tmp/demo-build
+cp -r demo/documents /tmp/demo-build/documents
+cp vercel.json /tmp/demo-build/vercel.json
+
+# 3. Run Vercel buildCommand (verifies child_photos.txt removal)
+(cd /tmp/demo-build && sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")")
+
+# 4. Verify Node serverless modules load cleanly
+(cd /tmp/demo-build && for f in middleware.js api/*.js api/auth/*.js; do
+  node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
+done)
+
+# 5. Verify SQLite+FTS5 research CLI on demo dataset
+FAMILY_TREE_DATA=demo python3 research.py stats
+
+# 6. Run Playwright smoke tests (requires playwright + chromium)
+python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
+```
+
+## Architecture Overview
+
+- `privacy_rules.py` — Shared `site.json` / `site_rules.json` loader, 50-state allowlist, living-person PII/city detectors, under-13 classifier.
+- `build.py` — Validates `people.json` + `sources.json` and generates `TREE.md`, `PEOPLE.md`, and fallback `index.html`.
+- `explorer.py` — Compiles the single-file interactive SPA (`explorer.html`), renders `login.html`, writes `child_photos.txt`, and exports privacy-safe `api/_tree_data.json` + `api/_config.json`.
+- `check_integrity.py` — Reference, reciprocity, privacy, URL-scheme, and monotonic `--base` anti-overwrite guard.
+- `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `person`, `sql`, `stats`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`).
+- `sync.py` — Syncs `middleware.js` and `api/*.js` from the engine into a consumer data repo and rebuilds views.
+- `middleware.js` + `api/` — Optional Vercel Edge auth middleware (HMAC-SHA256 cookies, Resend 6-digit OTP) and streaming read-only AI Historian (`/api/ask`).

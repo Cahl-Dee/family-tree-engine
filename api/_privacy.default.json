@@ -1,0 +1,102 @@
+{
+ "en": {
+  "title": "Data privacy",
+  "link": "Data privacy",
+  "intro": "This is a private family project. Here is what it keeps, who can see it, and how to change it.",
+  "sections": [
+   {
+    "h": "Who can see it",
+    "items": [
+     "The tree is behind a sign-in. Only family members {admin_name} has explicitly given access to can get in, using a one-time code sent to their email (no passwords).",
+     "Search engines are asked not to index the site, and the files behind it are kept in a private repository."
+    ]
+   },
+   {
+    "h": "Living family members",
+    "items": [
+     "We limit what we show: names and how people are related, and sometimes a birth year, birthplace (state and country only, never town or city), wedding date, school or career notes, and photos. Children under 13 are shown only by name and how they are related: no photos, ages, places, schools, activities or stories.",
+     "Profiles do not show full birthdays, street addresses, phone numbers or email addresses.",
+     "Records about relatives who have passed away can be more detailed, such as old census addresses and certificates."
+    ]
+   },
+   {
+    "h": "Where the information comes from",
+    "items": [
+     "Primarily public resources, such as FamilySearch, Ancestry.com, census, civil and church records, obituaries, memorials and news.",
+     "The rest is what family members have shared: photos, documents, lists and memories."
+    ]
+   },
+   {
+    "h": "The Ask chat",
+    "items": [
+     "Your question, the conversation and the matching tree information are sent to an outside AI service to write the answer. Configure your AI provider for zero data retention and no training.",
+     "The site does not save your chats. Ask works from the same tree information as the site. AI can make mistakes."
+    ]
+   },
+   {
+    "h": "Also good to know",
+    "items": [
+     "No ads and no tracking tools, and family information is not sold.",
+     "Signing in sets one cookie that lasts up to 60 days, and your display choices are saved in your own browser.",
+     "Please keep what you see here in the family: do not forward sign-in codes or post screenshots publicly."
+    ]
+   },
+   {
+    "h": "Want something hidden or removed?",
+    "items": [
+     "Just reach out to {admin_name} to hide, remove or correct anything about you or your children, no reason needed."
+    ]
+   }
+  ]
+ },
+ "es": {
+  "title": "Privacidad de datos",
+  "link": "Privacidad de datos",
+  "intro": "Este es un proyecto familiar privado. Aquí se explica qué guarda, quién puede verlo y cómo cambiarlo.",
+  "sections": [
+   {
+    "h": "Quién puede verlo",
+    "items": [
+     "El árbol está protegido con inicio de sesión. Solo pueden entrar los familiares a quienes {admin_name} ha dado acceso expresamente, con un código de un solo uso enviado a su correo (sin contraseñas).",
+     "Se pide a los buscadores que no indexen el sitio, y sus archivos se guardan en un repositorio privado."
+    ]
+   },
+   {
+    "h": "Familiares vivos",
+    "items": [
+     "Limitamos lo que se muestra: nombres y parentescos y, a veces, año de nacimiento, lugar de nacimiento (solo estado y país, nunca ciudad o pueblo), fecha de boda, notas de estudios o trabajo y fotos. De los menores de 13 años solo se muestran el nombre y el parentesco: sin fotos, edades, lugares, escuelas, actividades ni anécdotas.",
+     "Los perfiles no muestran cumpleaños completos, direcciones, teléfonos ni correos.",
+     "Los registros de familiares fallecidos pueden ser más detallados, como direcciones de censos antiguos y certificados."
+    ]
+   },
+   {
+    "h": "De dónde viene la información",
+    "items": [
+     "Principalmente de fuentes públicas, como FamilySearch, Ancestry.com, censos, registros civiles y de iglesias, obituarios, memoriales y noticias.",
+     "El resto es lo que la familia ha compartido: fotos, documentos, listas y recuerdos."
+    ]
+   },
+   {
+    "h": "El chat (Preguntar)",
+    "items": [
+     "Tu pregunta, la conversación y la información del árbol relacionada se envían a un servicio externo de IA para redactar la respuesta.",
+     "El sitio no guarda tus conversaciones. El chat usa la misma información del árbol que el sitio. La IA puede equivocarse."
+    ]
+   },
+   {
+    "h": "También conviene saber",
+    "items": [
+     "No hay anuncios ni herramientas de rastreo, y la información familiar no se vende.",
+     "Al iniciar sesión se guarda una cookie de hasta 60 días, y tus preferencias quedan en tu propio navegador.",
+     "Por favor, que lo que veas aquí quede en la familia: no reenvíes códigos de acceso ni publiques capturas de pantalla."
+    ]
+   },
+   {
+    "h": "¿Quieres ocultar o quitar algo?",
+    "items": [
+     "Solo avísale a {admin_name} para ocultar, eliminar o corregir cualquier cosa sobre ti o tus hijos, sin necesidad de dar motivos."
+    ]
+   }
+  ]
+ }
+}

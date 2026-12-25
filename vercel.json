@@ -1,0 +1,16 @@
+{
+  "framework": null,
+  "git": { "deploymentEnabled": { "main": true, "**": false } },
+  "buildCommand": "mkdir -p public && cp explorer.html public/index.html && cp login.html public/login.html && ([ ! -d documents ] || cp -r documents public/documents) && ([ ! -d ancestry/media ] || (mkdir -p public/ancestry && cp -r ancestry/media public/ancestry/media)) && ([ ! -s child_photos.txt ] || python3 -c \"import pathlib; pub=pathlib.Path('public').resolve(); [p.unlink() for line in pathlib.Path('child_photos.txt').read_text().splitlines() if line.strip() and (p:=(pub/line.strip()).resolve()).is_relative_to(pub) and p.is_file()]\")",
+  "outputDirectory": "public",
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "Cache-Control", "value": "private, no-store" },
+      { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "X-Frame-Options", "value": "DENY" }
+    ] }
+  ]
+}

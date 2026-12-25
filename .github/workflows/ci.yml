@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run integrity check on demo dataset
+        run: python3 check_integrity.py --data demo
+
+      - name: Build demo site and sync runtime files
+        run: |
+          mkdir -p /tmp/demo-build
+          python3 sync.py --data demo --out /tmp/demo-build
+          cp -r demo/documents /tmp/demo-build/documents
+          cp vercel.json /tmp/demo-build/vercel.json
+
+      - name: Run Vercel build command on demo output
+        working-directory: /tmp/demo-build
+        run: sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")"
+
+      - name: Check server modules load cleanly
+        working-directory: /tmp/demo-build
+        run: |
+          for f in middleware.js api/*.js api/auth/*.js; do
+            node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
+          done
+
+      - name: Run Playwright smoke tests
+        run: |
+          pip install playwright==1.56.0
+          playwright install --with-deps chromium
+          python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt

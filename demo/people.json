@@ -1,0 +1,247 @@
+[
+  {
+    "id": "leo_alder",
+    "name": "Leo Alder",
+    "gen": 0,
+    "living": true,
+    "under13": true,
+    "photo": "documents/sample_child_photo.png",
+    "parents": [
+      {"id": "sam_alder", "status": "confirmed"},
+      {"id": "elena_morales", "status": "confirmed"}
+    ],
+    "sources": ["src_family_note", "src_child_photo"]
+  },
+  {
+    "id": "maya_alder",
+    "name": "Maya Alder",
+    "gen": 0,
+    "born": "2006",
+    "birthplace": "Boston, Massachusetts, United States",
+    "living": true,
+    "adult": true,
+    "parents": [
+      {"id": "sam_alder", "status": "confirmed"},
+      {"id": "elena_morales", "status": "confirmed"}
+    ],
+    "notes": ["University student studying architecture."],
+    "sources": ["src_family_note"]
+  },
+  {
+    "id": "sam_alder",
+    "name": "Sam Alder",
+    "gen": 1,
+    "born": "1978",
+    "birthplace": "Chicago, Illinois, United States",
+    "living": true,
+    "parents": [
+      {"id": "arthur_alder", "status": "confirmed"},
+      {"id": "claire_rossi", "status": "confirmed"}
+    ],
+    "spouses": [
+      {"id": "elena_morales", "status": "confirmed"}
+    ],
+    "notes": ["Software engineer and family historian."],
+    "careers": [
+      {
+        "role": "Software Engineer",
+        "org": "Northstar Systems",
+        "years": "2010–present",
+        "place": "Illinois, United States",
+        "summary": "Builds open-source web tools and mapping software.",
+        "confidence": "confirmed",
+        "source": "src_sam_profile"
+      }
+    ],
+    "sources": ["src_family_note", "src_sam_profile"]
+  },
+  {
+    "id": "elena_morales",
+    "name": "Elena Morales",
+    "gen": 1,
+    "born": "1980",
+    "birthplace": "Austin, Texas, United States",
+    "living": true,
+    "parents": [
+      {"id": "carlos_morales", "status": "confirmed"},
+      {"id": "lucia_vega", "status": "confirmed"}
+    ],
+    "spouses": [
+      {"id": "sam_alder", "status": "confirmed"}
+    ],
+    "notes": ["Botanist and illustrator."],
+    "sources": ["src_family_note"]
+  },
+  {
+    "id": "arthur_alder",
+    "name": "Arthur Alder",
+    "gen": 2,
+    "born": "14 May 1948",
+    "birthplace": "Chicago, Illinois, United States",
+    "died": "2019",
+    "buried": "Oakwood Cemetery, Chicago, Illinois",
+    "parents": [
+      {"id": "heinrich_alder", "status": "confirmed"},
+      {"id": "anna_klein", "status": "confirmed"}
+    ],
+    "spouses": [
+      {"id": "claire_rossi", "status": "confirmed"}
+    ],
+    "notes": ["Machinist and avid woodworker."],
+    "careers": [
+      {
+        "role": "Master Machinist",
+        "org": "Midwest Tool & Die",
+        "years": "1972–2013",
+        "place": "Chicago, Illinois, United States",
+        "summary": "Worked for four decades building precision dies and mentoring apprentices.",
+        "confidence": "confirmed",
+        "source": "src_arthur_obit"
+      }
+    ],
+    "news": [
+      {
+        "title": "Local Craftsman Honored for 40 Years at Midwest Tool & Die",
+        "publication": "Chicago Neighborhood Chronicle",
+        "date": "2013",
+        "url": "https://example.org/news/arthur-alder-2013",
+        "summary": "Profiled upon retirement for mentoring young machinists.",
+        "confidence": "confirmed",
+        "source": "src_arthur_news"
+      }
+    ],
+    "sources": ["src_arthur_obit", "src_arthur_news"]
+  },
+  {
+    "id": "claire_rossi",
+    "name": "Claire Rossi",
+    "gen": 2,
+    "born": "1951",
+    "birthplace": "New York, New York, United States",
+    "living": true,
+    "parents": [
+      {"id": "marco_rossi", "status": "confirmed"},
+      {"id": "giulia_ferrari", "status": "confirmed"}
+    ],
+    "spouses": [
+      {"id": "arthur_alder", "status": "confirmed"}
+    ],
+    "notes": ["Retired librarian."],
+    "sources": ["src_family_note"]
+  },
+  {
+    "id": "carlos_morales",
+    "name": "Carlos Morales",
+    "gen": 2,
+    "born": "1950",
+    "birthplace": "Mexico City, Mexico",
+    "living": true,
+    "parents": [
+      {"id": "mateo_morales", "status": "confirmed"}
+    ],
+    "spouses": [
+      {"id": "lucia_vega", "status": "confirmed"}
+    ],
+    "notes": ["Civil engineer."],
+    "sources": ["src_family_note"]
+  },
+  {
+    "id": "lucia_vega",
+    "name": "Lucía Vega",
+    "gen": 2,
+    "born": "1952",
+    "birthplace": "Madrid, Spain",
+    "living": true,
+    "parents": [],
+    "spouses": [
+      {"id": "carlos_morales", "status": "confirmed"}
+    ],
+    "notes": ["Music teacher."],
+    "sources": ["src_family_note"]
+  },
+  {
+    "id": "heinrich_alder",
+    "name": "Heinrich Alder",
+    "gen": 3,
+    "born": "3 March 1915",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1988",
+    "parents": [
+      {"id": "friedrich_alder", "status": "probable"}
+    ],
+    "spouses": [
+      {"id": "anna_klein", "status": "confirmed"}
+    ],
+    "other_names": [
+      {"name": "Henry Alder", "where": "1940 U.S. Census"}
+    ],
+    "notes": ["Emigrated from Bavaria to Illinois in 1936."],
+    "sources": ["src_1940_census", "src_sample_cert"]
+  },
+  {
+    "id": "anna_klein",
+    "name": "Anna Klein",
+    "gen": 3,
+    "born": "1918",
+    "birthplace": "Frankfurt, Germany",
+    "died": "1996",
+    "parents": [],
+    "spouses": [
+      {"id": "heinrich_alder", "status": "confirmed"}
+    ],
+    "notes": ["Married Heinrich Alder in Chicago."],
+    "sources": ["src_1940_census"]
+  },
+  {
+    "id": "marco_rossi",
+    "name": "Marco Rossi",
+    "gen": 3,
+    "born": "12 October 1920",
+    "birthplace": "Naples, Italy",
+    "died": "1999",
+    "parents": [],
+    "spouses": [
+      {"id": "giulia_ferrari", "status": "confirmed"}
+    ],
+    "notes": ["Baker in Brooklyn after arriving from Naples."],
+    "sources": ["src_rossi_manifest"]
+  },
+  {
+    "id": "giulia_ferrari",
+    "name": "Giulia Ferrari",
+    "gen": 3,
+    "born": "1924",
+    "birthplace": "Florence, Italy",
+    "died": "2008",
+    "parents": [],
+    "spouses": [
+      {"id": "marco_rossi", "status": "confirmed"}
+    ],
+    "notes": ["Seamstress and family storyteller."],
+    "sources": ["src_rossi_manifest"]
+  },
+  {
+    "id": "mateo_morales",
+    "name": "Mateo Morales",
+    "gen": 3,
+    "born": "1922",
+    "birthplace": "Mexico City, Mexico",
+    "died": "2001",
+    "parents": [],
+    "spouses": [],
+    "notes": ["Printer and bookbinder in Mexico City."],
+    "sources": ["src_morales_civil"]
+  },
+  {
+    "id": "friedrich_alder",
+    "name": "Friedrich Alder",
+    "gen": 4,
+    "born": "c. 1885",
+    "birthplace": "Bavaria, Germany",
+    "died": "1954",
+    "parents": [],
+    "spouses": [],
+    "notes": ["Recorded in Bavarian parish index."],
+    "sources": ["src_sample_cert"]
+  }
+]

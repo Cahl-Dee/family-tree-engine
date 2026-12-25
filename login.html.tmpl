@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Sign in — __TITLE_EN__</title>
+<style>
+:root{color-scheme:light dark;--bg:#f8f7f2;--card:#fffefb;--ink:#1f211d;--mut:#6b6d65;--line:#1f211d1f;--ac:#2e4a46;--aci:#fff;--err:#b4572f;--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Source Serif 4",Georgia,serif}
+@media(prefers-color-scheme:dark){:root{--bg:#141513;--card:#1e201d;--ink:#ecebe4;--mut:#a2a49b;--line:#ecebe426;--ac:#a9cfc6;--aci:#10201d;--err:#e58b67}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px}
+.card{width:min(400px,100%);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 26px;box-shadow:0 12px 40px #00000018;display:grid;gap:16px;animation:cardIn 320ms cubic-bezier(0.22,1,0.36,1) both}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lang{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;transition:border-color 150ms ease,transform 120ms ease}
+.lang:hover{border-color:var(--ac)}.lang:active{transform:scale(.94)}
+h1{font:italic 500 26px var(--serif);margin:0;line-height:1.2}
+p{margin:0;color:var(--mut);font-size:14.5px}
+form{display:grid;gap:12px;animation:stepIn 220ms cubic-bezier(0.22,1,0.36,1) both}
+label{display:grid;gap:6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+input{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:12px 14px;font:16px system-ui,sans-serif;transition:border-color 150ms ease,box-shadow 150ms ease}
+input:focus{outline:2px solid var(--ac);outline-offset:1px}
+#code{font-size:24px;letter-spacing:8px;text-align:center;font-weight:600}
+button[type=submit]{border:0;border-radius:999px;padding:12px 18px;font:500 15px system-ui,sans-serif;cursor:pointer;background:var(--ac);color:var(--aci);transition:transform 140ms cubic-bezier(0.22,1,0.36,1),opacity 150ms ease,filter 150ms ease}
+button[type=submit]:hover:not(:disabled){filter:brightness(1.07)}
+button[type=submit]:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.55;cursor:default}
+.link{border:0;background:none;color:var(--mut);padding:4px 0;font-size:13.5px;text-align:left;cursor:pointer;transition:color 150ms ease}
+.link:hover{color:var(--ink)}
+.msg{font-size:13.5px;color:var(--err);min-height:1.2em;transition:opacity 180ms ease}
+.msg.ok{color:var(--ac)}
+[hidden]{display:none!important}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes stepIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<main class="card">
+  <div>
+    <div class="top">
+      <h1 id="title">__TITLE_EN__</h1>
+      <button type="button" class="lang" id="langbtn" aria-label="Switch language">ES</button>
+    </div>
+    <p id="sub" style="margin-top:6px"></p>
+  </div>
+  <form id="f-email">
+    <label><span id="l-email">Email address</span>
+      <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required autofocus>
+    </label>
+    <button id="b-send" type="submit">Send sign-in code</button>
+  </form>
+  <form id="f-code" hidden>
+    <label><span id="l-code">6-digit code</span>
+      <input id="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required>
+    </label>
+    <button id="b-verify" type="submit">Sign in</button>
+    <button id="b-back" type="button" class="link">&larr; Use a different email</button>
+  </form>
+  <div class="msg" id="msg" role="alert"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let lang='en';
+try{const sv=localStorage.getItem('ft_lang');if(sv==='es'||sv==='en')lang=sv;else{const nl=(navigator.languages&&navigator.languages[0])||navigator.language||'en';if(/^es\b/i.test(nl))lang='es'}}catch{}
+const TITLE_EN=__TITLE_EN_JSON__,TITLE_ES=__TITLE_ES_JSON__;
+const T={
+  en:{title:TITLE_EN,docTitle:`Sign in — ${TITLE_EN}`,sub:"Enter your email and we'll send you a 6-digit sign-in code.",sent:e=>`We sent a 6-digit code to ${e}.`,lEmail:'Email address',phEmail:'you@example.com',send:'Send sign-in code',sending:'Sending…',lCode:'6-digit code',verify:'Sign in',verifying:'Signing in…',back:'← Use a different email',errSend:'Could not send code.',errCode:'Invalid code.',btn:'ES'},
+  es:{title:TITLE_ES,docTitle:`Iniciar sesión — ${TITLE_ES}`,sub:'Ingresa tu correo y te enviaremos un código de 6 dígitos.',sent:e=>`Enviamos un código de 6 dígitos a ${e}.`,lEmail:'Correo electrónico',phEmail:'tu@correo.com',send:'Enviar código',sending:'Enviando…',lCode:'Código de 6 dígitos',verify:'Entrar',verifying:'Verificando…',back:'← Usar otro correo',errSend:'No pudimos enviar el código.',errCode:'Código incorrecto.',btn:'EN'}
+};
+let curEmail='';
+const setMsg=(t,ok)=>{$('msg').textContent=t||'';$('msg').classList.toggle('ok',!!ok)};
+function applyLang(){
+  const t=T[lang];document.documentElement.lang=lang;document.title=t.docTitle;
+  $('title').textContent=t.title;$('langbtn').textContent=t.btn;
+  $('sub').textContent=$('f-code').hidden?t.sub:t.sent(curEmail);
+  $('l-email').textContent=t.lEmail;$('email').placeholder=t.phEmail;
+  $('b-send').textContent=t.send;$('l-code').textContent=t.lCode;
+  $('b-verify').textContent=t.verify;$('b-back').textContent=t.back;
+}
+$('langbtn').onclick=()=>{lang=lang==='en'?'es':'en';try{localStorage.setItem('ft_lang',lang)}catch{}applyLang()};
+applyLang();
+$('f-email').onsubmit=async e=>{
+  e.preventDefault();setMsg('');
+  curEmail=$('email').value.trim();
+  $('b-send').disabled=true;$('b-send').textContent=T[lang].sending;
+  try{
+    const r=await fetch('/api/auth/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:curEmail})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||T[lang].errSend);
+    $('f-email').hidden=true;$('f-code').hidden=false;
+    $('sub').textContent=T[lang].sent(curEmail);
+    $('code').value='';$('code').focus();
+  }catch(err){setMsg(err.message)}
+  finally{$('b-send').disabled=false;$('b-send').textContent=T[lang].send}
+};
+$('f-code').onsubmit=async e=>{
+  e.preventDefault();setMsg('');
+  const code=$('code').value.replace(/\D/g,'');
+  $('b-verify').disabled=true;$('b-verify').textContent=T[lang].verifying;
+  try{
+    const r=await fetch('/api/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:curEmail,code})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||T[lang].errCode);
+    if(d.pid){try{if(!localStorage.getItem('ft_me'))localStorage.setItem('ft_me',d.pid)}catch{}}
+    location.replace('/');
+  }catch(err){setMsg(err.message);$('b-verify').disabled=false;$('b-verify').textContent=T[lang].verify}
+};
+$('code').oninput=()=>{if($('code').value.replace(/\D/g,'').length===6)$('f-code').requestSubmit()};
+$('b-back').onclick=()=>{$('f-code').hidden=true;$('f-email').hidden=false;$('sub').textContent=T[lang].sub;setMsg('');$('email').focus()};
+</script>
+</body>
+</html>
