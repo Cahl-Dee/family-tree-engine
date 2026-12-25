@@ -438,7 +438,7 @@ if anc_trees_p.exists() and anc_man_p.exists():
             u=rec.get('local_path','')
             if not u or not (DATA/u).exists(): continue
             tkey=rec.get('tree','')
-            pid=anc_rec_to_pid.get((tkey,rec.get('id',''))) or anc_name_to_pid.get((tkey,(rec.get('person') or '').strip().lower()),'')
+            pid=rec.get('person_id') or anc_rec_to_pid.get((tkey,rec.get('id',''))) or anc_name_to_pid.get((tkey,(rec.get('person') or '').strip().lower()),'')
             title=f"{rec.get('person','')} — {rec.get('title','Record')}".strip(' —')
             if pid and pid in N and not N[pid].get('lv'):
                 seen_u={x['u'] for x in N[pid].get('med',[])}
@@ -721,6 +721,7 @@ nav{justify-self:center}
 .cell.gap rect{fill:none;stroke-dasharray:3 5;stroke-opacity:.35}
 .edge{fill:none;stroke:var(--edge);stroke-width:1.3;stroke-opacity:.42;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .edge.spouse{stroke:var(--ac);stroke-width:2;stroke-opacity:.75}
+.edge.desc{stroke:var(--ac);stroke-width:1.5;stroke-opacity:.72}
 .edge.fam{stroke:var(--ac);stroke-width:1.25;stroke-dasharray:4 3;stroke-opacity:.68}
 .famgrp{fill:color-mix(in srgb,var(--ac) 7%,var(--bg));stroke:var(--ac);stroke-width:1.1;stroke-opacity:.35;stroke-dasharray:4 4;vector-effect:non-scaling-stroke;filter:drop-shadow(0 6px 18px #00000022)}
 .famhdr{fill:var(--mut);font:600 10px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;pointer-events:none}
@@ -733,8 +734,11 @@ nav{justify-self:center}
 .pcard text{text-anchor:start}.pcard .pn{fill:var(--ink);font-family:var(--serif);font-size:13.5px;font-weight:500}.pcard .pm{fill:var(--mut);font-family:system-ui,sans-serif;font-size:11px}
 .pcard:hover rect{filter:drop-shadow(0 4px 12px #0000001e)}
 .expbtn{cursor:pointer}.expbtn rect{fill:var(--card);stroke:var(--edge);stroke-width:1.1;stroke-opacity:.65;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;transition:fill 160ms ease,stroke 160ms ease,stroke-width 160ms ease,transform 180ms var(--ease-spring)}
-.expbtn text{fill:var(--ink);font:600 11px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.expbtn.closed rect{fill:var(--ac);stroke:var(--ac);stroke-opacity:1}.expbtn.closed text{fill:var(--aci)}
+.expbtn text{fill:var(--ink);font:600 10.5px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill 160ms ease}
+.expbtn.closed rect{fill:var(--ac);stroke:var(--ac);stroke-opacity:1;filter:drop-shadow(0 2px 5px #0000001e)}.expbtn.closed text{fill:var(--aci)}
+.expbtn.desc.closed rect{fill:color-mix(in srgb,var(--ac) 13%,var(--card));stroke:var(--ac);stroke-width:1.25;stroke-opacity:.88;filter:none}.expbtn.desc.closed text{fill:var(--ac)}
+.expbtn.desc.closed:hover rect{fill:var(--ac);stroke-opacity:1}.expbtn.desc.closed:hover text{fill:var(--aci)}
+.expbtn.desc:not(.closed) rect{fill:var(--ac);stroke:var(--ac);stroke-opacity:1}.expbtn.desc:not(.closed) text{fill:var(--aci)}
 .expbtn:hover rect{stroke:var(--ac);stroke-opacity:1;stroke-width:1.8;transform:scale(1.1)}
 .expbtn:active rect{transform:scale(.94)}
 .hub{cursor:pointer}.hub circle{fill:var(--card);stroke:var(--line);vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;transition:stroke 200ms ease,stroke-width 200ms ease,transform 220ms var(--ease-spring),filter 200ms ease}.hub:hover circle{stroke:var(--ac);stroke-width:2;transform:scale(1.04);filter:drop-shadow(0 4px 14px #00000018)}.hub text{text-anchor:middle;fill:var(--ink);font:500 15px var(--serif);pointer-events:none}
@@ -744,16 +748,22 @@ nav{justify-self:center}
 .line{display:inline-block;width:26px;border-top:2px solid var(--edge)}.line.probable{border-top-style:dashed}.line.unproven{border-top:3px dotted #b4572f}.line.public{border-top:2px dotted var(--mut)}
 .tag{display:inline-block;font-size:11.5px;border:1px solid var(--edge);border-radius:999px;padding:0 8px;white-space:nowrap}
 .tag.probable{border-style:dashed}.tag.unproven{border:1.5px dotted #b4572f;color:#b4572f}.tag.public{border-style:dotted;color:var(--mut)}
-#panel{position:fixed;z-index:9;top:10px;right:10px;bottom:10px;width:400px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 40px #0000002b;overflow:auto;padding:18px 20px 28px;display:block;overscroll-behavior:contain;overflow-wrap:anywhere;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
-body.ask-open #panel{right:422px;width:390px}
+#panel{position:fixed;z-index:9;top:10px;right:10px;bottom:10px;width:min(500px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 40px #0000002b;overflow:auto;padding:0 22px 28px;display:block;overscroll-behavior:contain;overflow-wrap:anywhere;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
+body.ask-open #panel{right:522px;width:min(460px,calc(100vw - 542px))}
 #panel.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);transition:transform 320ms var(--ease-out),opacity 220ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s}
 .panel-inner{animation:panelBodyIn 220ms var(--ease-out) both}
 #panel h2{font-size:27px}#panel h3{font-size:18px;margin:22px 0 6px}
-.bar{display:flex;justify-content:space-between;position:sticky;top:-18px;background:var(--card);margin:-18px -20px 6px;padding:12px 14px 6px;z-index:1}
-.ib{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:var(--card);transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,transform 120ms var(--ease-out),color var(--dur-fast) ease}
+.bar{display:flex;align-items:center;gap:8px;position:sticky;top:0;height:58px;background:var(--card);margin:0 -22px 6px;padding:10px 14px;z-index:3}
+.bar.stuck:not(:has(~ .ptabs)){box-shadow:inset 0 -1px 0 var(--line)}
+.bar-t{flex:1;min-width:0;text-align:left;padding:0 2px;opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
+.bar.stuck .bar-t{opacity:1;transform:none;pointer-events:auto}
+.bar-t:hover .bar-n{color:var(--ac)}
+.bar-n{display:block;font:500 17px/1.2 var(--serif);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color var(--dur-fast) ease}
+.bar-s{display:block;font-size:11.5px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:38px;height:38px;flex-shrink:0;border:1px solid var(--line);border-radius:50%;background:var(--card);transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,transform 120ms var(--ease-out),color var(--dur-fast) ease}
 .ib:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ink) 6%,var(--card))}
 .ib:active{transform:scale(.92)}
-.ib.cp{margin-left:auto;margin-right:8px;display:inline-flex;align-items:center;justify-content:center;gap:5px}.ib.cp.done{width:auto;border-radius:999px;padding:0 13px;font-size:13px;background:var(--ac);color:var(--aci);border-color:var(--ac)}
+.ib.cp{display:inline-flex;align-items:center;justify-content:center;gap:5px}.ib.cp.done{width:auto;border-radius:999px;padding:0 13px;font-size:13px;background:var(--ac);color:var(--aci);border-color:var(--ac)}
 .asme{display:block;padding:6px 0 0;font-size:13px;color:var(--ac);text-align:left;text-decoration:underline;text-underline-offset:3px;transition:opacity var(--dur-fast) ease}.asme:hover{opacity:.78}
 .act{border:1px solid var(--line);border-radius:999px;padding:8px 16px;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease,border-color var(--dur-fast) ease,transform 120ms var(--ease-out)}.act:hover{border-color:var(--ac)}.act:active{transform:scale(.96)}.act.on{background:var(--ac);color:var(--aci);border-color:var(--ac)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mut{color:var(--mut)}.sm{font-size:13px}
@@ -889,20 +899,24 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .ff-ico{width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--ac) 14%,var(--bg));border:1px solid var(--line);display:grid;place-items:center;font-size:22px;flex-shrink:0}
 .ff-h{font:500 20px/1.25 var(--serif);color:var(--ink)}
 .ff-p{font-size:14px;line-height:1.5;color:var(--mut);margin-top:3px}
-.ff-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px}
-.ff-nav{display:flex;align-items:center;gap:5px}
+.ff-ft{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;min-height:36px;padding-top:4px}
+.ff-ft .act{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;padding:7px 14px;font-size:13.5px}
+.ff-ft .act .ff-act-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff-ft .act .ff-act-arr{flex-shrink:0}
+.ff-nav{display:flex;align-items:center;gap:5px;flex-shrink:0;margin-left:auto}
 .ff-nav button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 11px;font-size:13px;color:var(--ink);transition:border-color var(--dur-fast) ease,transform 120ms var(--ease-out)}
 .ff-nav button:hover{border-color:var(--ac)}
 .ff-nav button:active{transform:scale(.95)}
 .ff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
 .ff-grid .ff-card{padding:14px 16px}.ff-grid .ff-h{font-size:17px}
 #ffbtn .sp{color:var(--ac);font-size:13.5px;line-height:1}
-#ffpop{position:fixed;z-index:8;left:50%;bottom:70px;width:min(380px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 95%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;padding:15px 16px;box-shadow:0 10px 36px #0000002e;display:grid;gap:10px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:bottom center;transform:translateX(-50%) translateY(10px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
+#ffpop{position:fixed;z-index:8;left:50%;bottom:70px;width:min(480px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 95%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;padding:15px 16px;box-shadow:0 10px 36px #0000002e;display:grid;gap:10px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:bottom center;transform:translateX(-50%) translateY(10px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
 #ffpop.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(-50%) translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 250ms var(--ease-out),visibility 0s}
 #ffpop .ff-h{font-size:17.5px}#ffpop .ff-p{font-size:13.5px}
+@media(max-width:520px){.ff-ft{flex-direction:column;align-items:flex-start;gap:10px}.ff-nav{align-self:flex-end}}
 .trail{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}
 .trail .chip{margin:0;padding:3px 9px;font-size:12.5px}.trail .arr{color:var(--mut);font-size:12px}
-.ptabs{display:flex;gap:4px;margin:16px -20px 14px;padding:0 20px;border-bottom:1px solid var(--line);position:sticky;top:40px;background:var(--card);z-index:1}
+.ptabs{display:flex;gap:4px;margin:16px -22px 14px;padding:0 22px;border-bottom:1px solid var(--line);position:sticky;top:57px;background:var(--card);z-index:2}
 .ptabs button{padding:9px 10px 10px;font-size:13.5px;font-weight:500;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color var(--dur-fast) ease,border-color 200ms var(--ease-out)}
 .ptabs button:hover{color:var(--ink)}
 .ptabs button.on{color:var(--ink);border-bottom-color:var(--ac)}
@@ -939,9 +953,9 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 #lb #lb-prev{left:14px}#lb #lb-next{right:14px}
 #askbtn{display:inline-flex;align-items:center;gap:5px}
 #askbtn .sp{color:var(--ac);font-size:13.5px;line-height:1}#askbtn.on .sp{color:inherit}
-#askpanel{position:fixed;z-index:10;top:10px;right:10px;bottom:10px;width:400px;max-width:calc(100vw - 20px);background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 44px #00000033;display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
+#askpanel{position:fixed;z-index:10;top:10px;right:10px;bottom:10px;width:min(500px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 44px #00000033;display:flex;flex-direction:column;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
 #askpanel.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);transition:transform 320ms var(--ease-out),opacity 220ms var(--ease-out),visibility 0s}
-@media(max-width:1059px){body.ask-open #panel{right:10px;width:400px}}
+@media(max-width:1159px){body.ask-open #panel{right:10px;width:min(500px,calc(100vw - 20px))}}
 .ask-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
 .ask-hd h2{font-size:20px;display:flex;align-items:center;gap:6px}
 .ask-hd .ask-sub{font-size:12px;color:var(--mut)}
@@ -1545,7 +1559,7 @@ function renderOpts(){
   const co=COLOR_OPTS.find(([k])=>k===colorBy),cl=co?tr(co[1],co[2]):tr('Branch','Rama');
   $('optlbl').textContent=innerWidth<580?tr('Display','Vista'):`${cl} · ${cur>=st.maxG?tr('All','Todo'):cur+tr(' gen',' gen.')}`;
   if($('opt-gaps'))$('opt-gaps').innerHTML=`<button data-gp="1" class="${showGaps?'on':''}">${tr('Show ? markers','Mostrar ?')}</button><button data-gp="0" class="${!showGaps?'on':''}">${tr('Hide','Ocultar')}</button>`;
-  if($('opt-br-wrap')){$('opt-br-wrap').hidden=layout!=='tree';const on=famExp.size>0;$('opt-fam').innerHTML=`<button data-fm="0" class="${!on?'on':''}">${tr('Direct line','Línea directa')}</button><button data-fm="1" class="${on?'on':''}">${tr('Show siblings & cousins','Mostrar hermanos y primos')}</button>`}
+  if($('opt-br-wrap')){$('opt-br-wrap').hidden=layout!=='tree';const on=descExp.size>0||famExp.size>0;$('opt-fam').innerHTML=`<button data-fm="0" class="${!on?'on':''}">${tr('Direct line','Línea directa')}</button><button data-fm="1" class="${on?'on':''}">${tr('Show children & siblings','Mostrar hijos y hermanos')}</button>`}
 }
 function renderLegend(animate){
   const el=$('legend');
@@ -1651,37 +1665,52 @@ function fan(anim=true){const out=[],xs=[0],ys=[0];let deepest=1;
   const hub=`<g class="hub" data-tap data-i="${esc(focus)}" tabindex="0" role="button" aria-label="${esc(N[focus].n)}"><circle r="${R0-4}"/><text y="${ln?-2:5}">${esc(first(focus))}</text>${ln?`<text y="17" style="font-size:12px">${esc(ln)}</text>`:''}</g>`;
   $('fan').innerHTML=`<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#b4572f" stroke-opacity=".35" stroke-width="3"/></pattern></defs><g id="fang"${anim&&!REDUCED()?' class="fan-anim"':''}>${out.join('')}${hub}</g>`;place();
   renderLegend()}
-let focusPos=null,treeExp=null,treeExpFor=null,famExp=new Set(),descExp=new Set(),cardPos=new Map();
+let focusPos=null,treeExp=null,treeExpFor=null,famExp=new Set(),descExp=new Set(),cardPos=new Map(),lastPedIds=new Set();
 function initTreeExp(depth){
   treeExp=new Set();famExp=new Set();descExp=new Set();treeExpFor=focus;
   const walk=(id,g,seen)=>{if(g>=depth)return;treeExp.add(id);for(const [p] of N[id].pa){if(!p||seen.has(p))continue;seen.add(p);walk(p,g+1,seen);seen.delete(p)}};
   walk(focus,0,new Set([focus]));
+}
+function revealNewNodes(anchorId,prev,prevKeys){
+  const next=cardPos.get(anchorId);
+  if(prev&&next){T.x+=(prev.x-next.x)*T.k;T.y+=(prev.y-next.y)*T.k;place()}
+  if(!prevKeys)return;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,nNew=0;
+  for(const [k,p] of cardPos){
+    if(prevKeys.has(k))continue;
+    nNew++;x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x+206);y1=Math.max(y1,p.y+62);
+  }
+  if(!nNew)return;
+  const W=$('fan').clientWidth||innerWidth,H=$('fan').clientHeight||innerHeight;
+  const padL=28,padR=28,padT=W<860?100:76,padB=W<860?118:86;
+  const sx0=x0*T.k+T.x,sx1=x1*T.k+T.x,sy0=y0*T.k+T.y,sy1=y1*T.k+T.y;
+  let dx=0,dy=0;
+  if(sx0<padL)dx=padL-sx0;else if(sx1>W-padR)dx=(W-padR)-sx1;
+  if(sy0<padT)dy=padT-sy0;else if(sy1>H-padB)dy=(H-padB)-sy1;
+  if(Math.abs(dx)>8||Math.abs(dy)>8)animateFanTo({x:T.x+dx,y:T.y+dy,k:T.k},260);
 }
 function toggleBranch(id){
   if(!treeExp)initTreeExp(Math.min(3,gens));
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(treeExp.has(id))treeExp.delete(id);else treeExp.add(id);
   visCountries=new Map();pedigree(false,prevKeys);mark();
-  const next=cardPos.get(id);
-  if(prev&&next){T.x+=(prev.x-next.x)*T.k;T.y+=(prev.y-next.y)*T.k;place()}
+  revealNewNodes(id,prev,prevKeys);
 }
 function toggleFam(id){
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(famExp.has(id))famExp.delete(id);else famExp.add(id);
-  visCountries=new Map();pedigree(false,prevKeys);mark();
-  const next=cardPos.get(id);
-  if(prev&&next){T.x+=(prev.x-next.x)*T.k;T.y+=(prev.y-next.y)*T.k;place()}
+  visCountries=new Map();pedigree(false,prevKeys);renderOpts();mark();
+  revealNewNodes(id,prev,prevKeys);
 }
 function toggleDesc(id){
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(descExp.has(id))descExp.delete(id);else descExp.add(id);
-  visCountries=new Map();pedigree(false,prevKeys);mark();
-  const next=cardPos.get(id);
-  if(prev&&next){T.x+=(prev.x-next.x)*T.k;T.y+=(prev.y-next.y)*T.k;place()}
+  visCountries=new Map();pedigree(false,prevKeys);renderOpts();mark();
+  revealNewNodes(id,prev,prevKeys);
 }
 function pedigree(anim=true,prevKeys=null){
-  // Clean left-to-right collapsible pedigree chart with optional sibling/aunt/uncle/cousin expansion and ? research frontier cards
-  const CW=206,CH=62,XG=78,YG=16;
+  // Bidirectional left-to-right pedigree + expandable children/descendants chart with ? research frontier cards
+  const CW=206,CH=62,XG=78,YG=16,SP_GAP=10;
   if(!treeExp||treeExpFor!==focus)initTreeExp(Math.min(3,gens));
   const pedIds=new Set();
   const build=(id,g,seen,slot,st)=>{
@@ -1706,14 +1735,8 @@ function pedigree(anim=true,prevKeys=null){
     return {id,g,slot,st,ch,canExp,isExp,x:g*(CW+XG),y:0};
   };
   const root=build(focus,0,new Set([focus]),0,'confirmed');
-  // Identify siblings & their descendants (aunts, uncles, cousins) per pedigree node
-  const collOf=new Map(),collCount=new Map();
-  const countDesc=(cid,seen)=>{
-    if(seen.has(cid))return 0;seen.add(cid);
-    let c=1;
-    for(const [k] of (kids[cid]||[]))if(!pedIds.has(k))c+=countDesc(k,seen);
-    return c;
-  };
+  lastPedIds=new Set(pedIds);
+
   const byAge=(a,b)=>{
     const ba=N[a]?.b||9999,bb=N[b]?.b||9999;
     if(ba!==bb)return ba-bb;
@@ -1721,23 +1744,20 @@ function pedigree(anim=true,prevKeys=null){
     if(!Number.isNaN(da)&&!Number.isNaN(db)&&da!==db)return da-db;
     return 0;
   };
-  const collectColl=(node)=>{
-    if(node.id){
-      const sbSet=new Set();
-      N[node.id].pa.forEach(([p])=>(kids[p]||[]).forEach(([cid])=>{if(cid!==node.id&&!pedIds.has(cid))sbSet.add(cid)}));
-      (N[node.id].sb||[]).forEach(cid=>{if(cid!==node.id&&!pedIds.has(cid))sbSet.add(cid)});
-      const ks=[...sbSet].sort(byAge);
-      if(ks.length){
-        collOf.set(node.id,ks);
-        collCount.set(node.id,ks.length);
-      }
+  // Fallback explicit-sibling tracking ONLY for parentless nodes with manual sb links
+  const orphanSibs=new Map();
+  const collectOrphanSibs=(node)=>{
+    if(node.id&&!N[node.id].pa.length){
+      const ks=(N[node.id].sb||[]).filter(cid=>cid!==node.id&&!pedIds.has(cid)).sort(byAge);
+      if(ks.length)orphanSibs.set(node.id,ks);
     }
-    node.ch.forEach(collectColl);
+    node.ch.forEach(collectOrphanSibs);
   };
-  collectColl(root);
+  collectOrphanSibs(root);
 
   let nextY=0,maxG=0,minCol=0;
   const flat=[],collCards=[],collEdges=[],collGroups=[];
+  const expandedOwner=new Set();
   cardPos=new Map();
   const colOcc=new Map(),placedColl=new Set();
   const reserveSpan=(col,y0,y1)=>{(colOcc.get(col)||colOcc.set(col,[]).get(col)).push([y0,y1])};
@@ -1753,34 +1773,33 @@ function pedigree(anim=true,prevKeys=null){
     }
     return Math.max(nextY,...spans.map(([,b])=>b+YG));
   };
-  const placeCollateral=(node)=>{
-    const ks=(collOf.get(node.id)||[]).filter(sid=>!placedColl.has(sid)&&!pedIds.has(sid));
-    if(!ks.length||!famExp.has(node.id))return;
-    // Start a clean, contiguous band strictly below the current bottom of the chart
-    const HDR_H=22,PAD=12,SP_GAP=10;
-    nextY=Math.max(nextY,node.y+CH+YG)+10+HDR_H;
-    const grpTop=nextY-HDR_H;
-    let grpMinCol=node.g,grpMaxCol=node.g;
-    const sibYs=[];
+  const sharedCoParent=(pid,kidIds)=>{
+    if(!kidIds.length)return null;
+    const cands=N[kidIds[0]].pa.map(p=>p[0]).filter(p=>p&&p!==pid&&N[p]);
+    return cands.find(co=>kidIds.every(k=>N[k].pa.some(p=>p[0]===co)))||null;
+  };
 
-    // Recursive bottom-up layout for each collateral person + optional spouse + descendants (growing left)
-    const layoutColl=(pid,colG)=>{
+  // Layout a list of children (and recursively their spouses + expanded descendants) into a local coordinate frame
+  const buildDescBlock=(rootKids,startColG,slot,edgeCls,isNeutral=false,subOverrides=null)=>{
+    const items=[],bEdges=[],topYs=[],occSpans=[];
+    let curY=0,bMinCol=startColG,bMaxCol=startColG;
+    const walk=(pid,colG)=>{
       if(placedColl.has(pid)||pedIds.has(pid))return null;
       placedColl.add(pid);
-      minCol=Math.min(minCol,colG);
-      grpMinCol=Math.min(grpMinCol,colG);
-      grpMaxCol=Math.max(grpMaxCol,colG);
+      bMinCol=Math.min(bMinCol,colG);
+      bMaxCol=Math.max(bMaxCol,colG);
       const x=colG*(CW+XG);
       const sp=N[pid].sp.map(s=>s[0]).find(s=>!pedIds.has(s)&&!placedColl.has(s));
       if(sp)placedColl.add(sp);
       const myKids=(kids[pid]||[]).map(k=>k[0]).filter(k=>!pedIds.has(k)&&!placedColl.has(k)).sort(byAge);
       const isDescOpen=myKids.length>0&&descExp.has(pid);
       const unitH=sp?(CH*2+SP_GAP):CH;
-      const startY=nextY;
+      const startY=curY;
       const kidRes=[];
       if(isDescOpen){
+        expandedOwner.add(pid);
         for(const k of myKids){
-          const kr=layoutColl(k,colG-1);
+          const kr=walk(k,colG-1);
           if(kr)kidRes.push(kr);
         }
       }
@@ -1788,61 +1807,136 @@ function pedigree(anim=true,prevKeys=null){
       if(kidRes.length){
         const mid=(kidRes[0].cy+kidRes.at(-1).cy)/2-CH/2;
         y=Math.max(startY,mid);
-        // Ensure parent + spouse unit doesn't push past nextY without advancing nextY
-        nextY=Math.max(nextY,y+unitH+YG);
+        curY=Math.max(curY,y+unitH+YG);
       }else{
         y=startY;
-        nextY=y+unitH+YG;
+        curY=y+unitH+YG;
       }
-      reserveSpan(colG,y,y+unitH);
-      if(!cardPos.has(pid))cardPos.set(pid,{x,y});
-      const descMeta=myKids.length?{open:isDescOpen,cnt:myKids.reduce((s,k)=>s+countDesc(k,new Set()),0)}:null;
-      collCards.push({id:pid,x,y,slot:node.slot,sub:rel(pid)||life(N[pid]),desc:descMeta});
+      occSpans.push([colG,y,y+unitH]);
+      const baseSub=rel(pid)||life(N[pid]);
+      const sub=(subOverrides&&subOverrides.get(pid))||baseSub;
+      items.push({id:pid,x,y,slot,np:isNeutral,sub});
       if(sp){
         const sy=y+CH+SP_GAP;
-        collCards.push({id:sp,x,y:sy,slot:node.slot,sub:tr('married to ','casado/a con ')+first(pid)});
-        collEdges.push(`<path class="edge spouse" d="M${(x+CW/2).toFixed(1)} ${(y+CH).toFixed(1)} V${sy.toFixed(1)}"/>`);
+        items.push({id:sp,x,y:sy,slot,np:isNeutral,sub:tr('married to ','casado/a con ')+first(pid),spouseOf:pid});
+        bEdges.push({cls:'edge spouse',pts:[[x+CW/2,y+CH],[x+CW/2,sy]],v:true});
       }
       if(kidRes.length){
-        // Dedicated child-branch rail on the LEFT side of parent (offset from pedigree rails!)
-        const rx=x-24;
-        const pCy=y+CH/2;
+        const rx=x-24,pCy=y+CH/2;
         const kMinY=Math.min(pCy,...kidRes.map(k=>k.cy));
         const kMaxY=Math.max(pCy,...kidRes.map(k=>k.cy));
-        collEdges.push(`<path class="edge fam" d="M${x.toFixed(1)} ${pCy.toFixed(1)} H${rx.toFixed(1)}"/>`);
-        if(kMaxY-kMinY>0.5)collEdges.push(`<path class="edge fam" d="M${rx.toFixed(1)} ${kMinY.toFixed(1)} V${kMaxY.toFixed(1)}"/>`);
-        kidRes.forEach(k=>collEdges.push(`<path class="edge fam" d="M${rx.toFixed(1)} ${k.cy.toFixed(1)} H${(k.x+CW).toFixed(1)}"/>`));
+        bEdges.push({cls:edgeCls,d:(dy)=>`M${x.toFixed(1)} ${(pCy+dy).toFixed(1)} H${rx.toFixed(1)}`});
+        if(kMaxY-kMinY>0.5)bEdges.push({cls:edgeCls,d:(dy)=>`M${rx.toFixed(1)} ${(kMinY+dy).toFixed(1)} V${(kMaxY+dy).toFixed(1)}`});
+        kidRes.forEach(k=>bEdges.push({cls:edgeCls,d:(dy)=>`M${rx.toFixed(1)} ${(k.cy+dy).toFixed(1)} H${(k.x+CW).toFixed(1)}`}));
       }
       return {x,y,cy:y+CH/2};
     };
-
-    for(const sid of ks){
-      const r=layoutColl(sid,node.g);
-      if(r)sibYs.push(r.cy);
+    for(const cid of rootKids){
+      const r=walk(cid,startColG);
+      if(r)topYs.push(r.cy);
     }
-    if(!sibYs.length)return;
-    const grpBot=nextY-YG+PAD;
-    nextY=grpBot+YG;
-    // Reserve the entire group box across all columns it spans so no pedigree card can ever land inside it
-    for(let c=grpMinCol;c<=grpMaxCol;c++)reserveSpan(c,grpTop-PAD,grpBot);
-    const gx0=grpMinCol*(CW+XG)-PAD,gx1=grpMaxCol*(CW+XG)+CW+PAD;
-    const glbl=tr(`Siblings & family of ${first(node.id)}`,`Hermanos y familia de ${first(node.id)}`);
-    collGroups.push(`<rect class="famgrp" x="${gx0.toFixed(1)}" y="${(grpTop-6).toFixed(1)}" width="${(gx1-gx0).toFixed(1)}" height="${(grpBot-(grpTop-6)).toFixed(1)}" rx="14"/><text class="famhdr" x="${(gx0+12).toFixed(1)}" y="${(grpTop+10).toFixed(1)}">${esc(glbl)}</text>`);
-    // Branch siblings directly off the shared parent couple bracket (same xm, no duplicate parallel ghost line!)
-    if(node.ch.length){
-      const xm=node.x+CW+24;
-      const startY=Math.max(node.y+CH/2,...node.ch.map(c=>c.y+CH/2));
-      const botY=Math.max(...sibYs);
-      collEdges.push(`<circle cx="${xm.toFixed(1)}" cy="${startY.toFixed(1)}" r="2.8" fill="var(--ac)" opacity=".85"/>`);
-      collEdges.push(`<path class="edge fam" d="M${xm.toFixed(1)} ${startY.toFixed(1)} V${botY.toFixed(1)}"/>`);
-      sibYs.forEach(sy=>collEdges.push(`<path class="edge fam" d="M${(node.x+CW).toFixed(1)} ${sy.toFixed(1)} H${xm.toFixed(1)}"/>`));
-    }else{
-      const xm=node.x+CW+22;
-      const botY=Math.max(...sibYs);
-      collEdges.push(`<path class="edge fam" d="M${(node.x+CW).toFixed(1)} ${(node.y+CH/2).toFixed(1)} H${xm.toFixed(1)} V${botY.toFixed(1)}"/>`);
-      sibYs.forEach(sy=>collEdges.push(`<path class="edge fam" d="M${(node.x+CW).toFixed(1)} ${sy.toFixed(1)} H${xm.toFixed(1)}"/>`));
+    return {items,bEdges,topYs,occSpans,h:Math.max(0,curY-YG),minCol:bMinCol,maxCol:bMaxCol};
+  };
+
+  const commitBlock=(blk,dy)=>{
+    minCol=Math.min(minCol,blk.minCol);
+    for(const [c,y0,y1] of blk.occSpans)reserveSpan(c,y0+dy,y1+dy);
+    for(const it of blk.items){
+      const y=it.y+dy;
+      if(!cardPos.has(it.id))cardPos.set(it.id,{x:it.x,y});
+      collCards.push({...it,y});
+    }
+    for(const e of blk.bEdges){
+      if(e.v){
+        const [[x0,y0],[x1,y1]]=e.pts;
+        collEdges.push(`<path class="${e.cls}" d="M${x0.toFixed(1)} ${(y0+dy).toFixed(1)} V${(y1+dy).toFixed(1)}"/>`);
+      }else{
+        collEdges.push(`<path class="${e.cls}" d="${e.d(dy)}"/>`);
+      }
+    }
+    return blk.topYs.map(y=>y+dy);
+  };
+
+  // Expand children of a pedigree node's parents, cleanly grouping full vs. half-siblings by co-parent
+  const placeParentKids=(childNode)=>{
+    const isNeutralKids=(childNode.g===0)||(childNode.g===1&&focus!==PARTNER);
+    for(const pNode of childNode.ch){
+      if(!pNode.id||!descExp.has(pNode.id))continue;
+      const myKids=(kids[pNode.id]||[]).map(k=>k[0]).filter(k=>!pedIds.has(k)&&!placedColl.has(k)).sort(byAge);
+      if(!myKids.length)continue;
+      expandedOwner.add(pNode.id);
+      const visCoId=(childNode.ch.find(c=>c.id&&c.id!==pNode.id)||{}).id||null;
+      const byCo=new Map();
+      for(const k of myKids){
+        const co=(N[k].pa.find(([pid])=>pid&&pid!==pNode.id&&N[pid])||[])[0]||'';
+        if(!byCo.has(co))byCo.set(co,[]);
+        byCo.get(co).push(k);
+      }
+      // Order: shared with visible pedigree co-parent first, then other known co-parents, then unknown co-parent
+      const groups=[...byCo.entries()].sort(([a],[b])=>(a===visCoId?-1:b===visCoId?1:(a?0:1)-(b?0:1)));
+      const HDR_H=22,PAD=12;
+      for(const [coKey,gKids] of groups){
+        const blk=buildDescBlock(gKids,childNode.g,pNode.slot,'edge fam',isNeutralKids);
+        if(!blk.topYs.length)continue;
+        nextY=Math.max(nextY,childNode.y+CH+YG,...childNode.ch.map(c=>c.y+CH+YG))+10+HDR_H;
+        const grpTop=nextY-HDR_H;
+        const kidYs=commitBlock(blk,nextY);
+        const grpBot=nextY+blk.h+PAD;
+        nextY=grpBot+YG;
+        for(let c=blk.minCol;c<=blk.maxCol;c++)reserveSpan(c,grpTop-PAD,grpBot);
+        const hasLeftPill=blk.items.some(it=>it.x===blk.minCol*(CW+XG)&&!it.spouseOf&&(kids[it.id]||[]).some(([k])=>!pedIds.has(k)&&!placedColl.has(k)));
+        const gx0=blk.minCol*(CW+XG)-(hasLeftPill?32:PAD),gx1=blk.maxCol*(CW+XG)+CW+PAD;
+        const isSharedVis=Boolean(visCoId&&coKey===visCoId);
+        const glbl=coKey&&N[coKey]
+          ?tr(`Children of ${first(pNode.id)} & ${first(coKey)}`,`Hijos de ${first(pNode.id)} y ${first(coKey)}`)
+          :(groups.length>1
+            ?tr(`Other children of ${first(pNode.id)}`,`Otros hijos de ${first(pNode.id)}`)
+            :tr(`Children of ${first(pNode.id)}`,`Hijos de ${first(pNode.id)}`));
+        collGroups.push(`<rect class="famgrp" x="${gx0.toFixed(1)}" y="${(grpTop-6).toFixed(1)}" width="${(gx1-gx0).toFixed(1)}" height="${(grpBot-(grpTop-6)).toFixed(1)}" rx="14"/><text class="famhdr" x="${(gx0+12).toFixed(1)}" y="${(grpTop+10).toFixed(1)}">${esc(glbl)}</text>`);
+        const kRight=childNode.x+CW;
+        if(isSharedVis||!visCoId){
+          // Shared with both visible parents (or sole visible parent): branch cleanly off the couple bracket xm
+          const xm=childNode.x+CW+24;
+          const startY=Math.max(childNode.y+CH/2,...childNode.ch.map(c=>c.y+CH/2));
+          const botY=Math.max(startY,...kidYs);
+          collEdges.push(`<circle cx="${xm.toFixed(1)}" cy="${startY.toFixed(1)}" r="2.8" fill="var(--ac)" opacity=".85"/>`);
+          if(botY-startY>0.5)collEdges.push(`<path class="edge fam" d="M${xm.toFixed(1)} ${startY.toFixed(1)} V${botY.toFixed(1)}"/>`);
+          kidYs.forEach(ky=>collEdges.push(`<path class="edge fam" d="M${xm.toFixed(1)} ${ky.toFixed(1)} H${kRight.toFixed(1)}"/>`));
+        }else{
+          // Half-sibling set (belongs only to pNode, not the other parent on the bracket): branch from pNode's own left edge
+          const rx=pNode.x-22,pCy=pNode.y+CH/2,topY=Math.min(pCy,...kidYs),botY=Math.max(pCy,...kidYs);
+          collEdges.push(`<path class="edge fam" d="M${pNode.x.toFixed(1)} ${pCy.toFixed(1)} H${rx.toFixed(1)}"/>`);
+          collEdges.push(`<circle cx="${rx.toFixed(1)}" cy="${pCy.toFixed(1)}" r="2.6" fill="var(--ac)" opacity=".85"/>`);
+          if(botY-topY>0.5)collEdges.push(`<path class="edge fam" d="M${rx.toFixed(1)} ${topY.toFixed(1)} V${botY.toFixed(1)}"/>`);
+          kidYs.forEach(ky=>collEdges.push(`<path class="edge fam" d="M${rx.toFixed(1)} ${ky.toFixed(1)} H${kRight.toFixed(1)}"/>`));
+        }
+      }
     }
   };
+
+  // Fallback for parentless nodes with manual sb sibling links
+  const placeOrphanSibs=(node)=>{
+    const ks=(orphanSibs.get(node.id)||[]).filter(sid=>!placedColl.has(sid)&&!pedIds.has(sid));
+    if(!ks.length||!famExp.has(node.id))return;
+    const HDR_H=22,PAD=12;
+    const isNeutralSib=(node.g===0)||(node.g===1&&focus!==PARTNER);
+    const blk=buildDescBlock(ks,node.g,node.slot,'edge fam',isNeutralSib);
+    if(!blk.topYs.length)return;
+    nextY=Math.max(nextY,node.y+CH+YG)+10+HDR_H;
+    const grpTop=nextY-HDR_H;
+    const sibYs=commitBlock(blk,nextY);
+    const grpBot=nextY+blk.h+PAD;
+    nextY=grpBot+YG;
+    for(let c=blk.minCol;c<=blk.maxCol;c++)reserveSpan(c,grpTop-PAD,grpBot);
+    const hasLeftPill=blk.items.some(it=>it.x===blk.minCol*(CW+XG)&&!it.spouseOf&&(kids[it.id]||[]).some(([k])=>!pedIds.has(k)&&!placedColl.has(k)));
+    const gx0=blk.minCol*(CW+XG)-(hasLeftPill?32:PAD),gx1=blk.maxCol*(CW+XG)+CW+PAD;
+    const glbl=tr(`Siblings of ${first(node.id)}`,`Hermanos de ${first(node.id)}`);
+    collGroups.push(`<rect class="famgrp" x="${gx0.toFixed(1)}" y="${(grpTop-6).toFixed(1)}" width="${(gx1-gx0).toFixed(1)}" height="${(grpBot-(grpTop-6)).toFixed(1)}" rx="14"/><text class="famhdr" x="${(gx0+12).toFixed(1)}" y="${(grpTop+10).toFixed(1)}">${esc(glbl)}</text>`);
+    const xm=node.x+CW+22,botY=Math.max(...sibYs);
+    collEdges.push(`<path class="edge fam" d="M${(node.x+CW).toFixed(1)} ${(node.y+CH/2).toFixed(1)} H${xm.toFixed(1)} V${botY.toFixed(1)}"/>`);
+    sibYs.forEach(sy=>collEdges.push(`<path class="edge fam" d="M${(node.x+CW).toFixed(1)} ${sy.toFixed(1)} H${xm.toFixed(1)}"/>`));
+  };
+
   const layoutNode=(node)=>{
     maxG=Math.max(maxG,node.g);
     if(!node.ch.length){
@@ -1858,15 +1952,71 @@ function pedigree(anim=true,prevKeys=null){
     }
     flat.push(node);
     if(node.id&&!cardPos.has(node.id))cardPos.set(node.id,{x:node.x,y:node.y});
-    if(node.id)placeCollateral(node);
+    if(node.id){placeParentKids(node);placeOrphanSibs(node)}
   };
   layoutNode(root);
   focusPos={x:root.x,y:root.y+CH/2};
 
+  // Expand Focus's own children directly to the LEFT (Column -1, -2, ...) centered right beside Focus!
+  const placeDirectKids=(parentId,px,py,slot)=>{
+    if(!descExp.has(parentId))return;
+    const myKids=(kids[parentId]||[]).map(k=>k[0]).filter(k=>!pedIds.has(k)&&!placedColl.has(k)).sort(byAge);
+    if(!myKids.length)return;
+    expandedOwner.add(parentId);
+    // If Focus has children with multiple partners (half-siblings), annotate each child's other parent cleanly
+    const coMap=new Map();
+    for(const k of myKids){
+      const co=(N[k].pa.find(([pid])=>pid&&pid!==parentId&&N[pid])||[])[0]||'';
+      coMap.set(k,co);
+    }
+    const distinctCos=new Set(coMap.values());
+    let subOverrides=null;
+    if(distinctCos.size>1){
+      subOverrides=new Map();
+      for(const [k,co] of coMap){
+        subOverrides.set(k,co?tr(`with ${first(co)}`,`con ${first(co)}`):tr('other parent unknown','otro progenitor desc.'));
+      }
+    }
+    const blk=buildDescBlock(myKids,-1,slot,'edge desc',true,subOverrides);
+    if(!blk.topYs.length)return;
+    let dy=(py+CH/2)-blk.h/2;
+    const collides=(shift)=>blk.occSpans.some(([c,y0,y1])=>(colOcc.get(c)||[]).some(([a,b])=>y0+shift<b+YG-1&&y1+shift+YG-1>a));
+    if(collides(dy)){
+      let maxB=0;
+      for(let c=blk.minCol;c<=blk.maxCol;c++)for(const [,b] of (colOcc.get(c)||[]))maxB=Math.max(maxB,b);
+      dy=Math.max(dy,maxB+YG);
+    }
+    const kidYs=commitBlock(blk,dy);
+    const rx=px-24,pCy=py+CH/2,kMinY=Math.min(pCy,...kidYs),kMaxY=Math.max(pCy,...kidYs);
+    const kRight=-1*(CW+XG)+CW;
+    collEdges.push(`<path class="edge desc" d="M${px.toFixed(1)} ${pCy.toFixed(1)} H${rx.toFixed(1)}"/>`);
+    if(kMaxY-kMinY>0.5)collEdges.push(`<path class="edge desc" d="M${rx.toFixed(1)} ${kMinY.toFixed(1)} V${kMaxY.toFixed(1)}"/>`);
+    kidYs.forEach(ky=>collEdges.push(`<path class="edge desc" d="M${rx.toFixed(1)} ${ky.toFixed(1)} H${kRight.toFixed(1)}"/>`));
+  };
+  placeDirectKids(focus,root.x,root.y,0);
+
+  // Show spouse neatly below the focus card in Column 0 when available
+  let spCard=null;
+  const spId=N[focus].sp.length?N[focus].sp[0][0]:null;
+  if(spId&&N[spId]&&!pedIds.has(spId)&&!placedColl.has(spId)){
+    const sx=root.x,sy=freeY(0,root.y+CH+14);reserve(0,sy);
+    if(!cardPos.has(spId))cardPos.set(spId,{x:sx,y:sy});
+    spCard={id:spId,x:sx,y:sy};
+    placeDirectKids(spId,sx,sy,4);
+  }
+
   const edges=[],nodes=[],clips=[],toggles=[];
-  const gTitle=g=>lang==='es'?(g===0?'Inicio':g===1?'Padres':g===2?'Abuelos':g===3?'Bisabuelos':g===4?'Tatarabuelos':`Gen. ${g}`):(g===0?'Focus':g===1?'Parents':g===2?'Grandparents':g===3?'Great-grandparents':`${g-2}× Great`);
-  const minY=Math.min(...flat.map(n=>n.y));
-  for(let g=0;g<=maxG;g++){
+  const gTitle=g=>{
+    if(g<0){
+      if(lang==='es')return g===-1?'Hijos':g===-2?'Nietos':g===-3?'Bisnietos':`${-g-2}º tataran.`;
+      return g===-1?'Children':g===-2?'Grandchildren':g===-3?'Great-grand.':`${-g-2}× Great-grand.`;
+    }
+    return lang==='es'?(g===0?'Inicio':g===1?'Padres':g===2?'Abuelos':g===3?'Bisabuelos':g===4?'Tatarabuelos':`Gen. ${g}`):(g===0?'Focus':g===1?'Parents':g===2?'Grandparents':g===3?'Great-grandparents':`${g-2}× Great`);
+  };
+  const allYs=[...flat.map(n=>n.y),...collCards.map(c=>c.y),...(spCard?[spCard.y]:[])];
+  const minY=Math.min(...allYs);
+  const startColHdr=Math.floor(minCol);
+  for(let g=startColHdr;g<=maxG;g++){
     edges.push(`<text class="genlbl" x="${(g*(CW+XG)+CW/2).toFixed(1)}" y="${(minY-18).toFixed(1)}">${gTitle(g)}</text>`);
   }
   const wrap=(name,maxCh)=>{
@@ -1883,6 +2033,31 @@ function pedigree(anim=true,prevKeys=null){
     for(const [k,d] of u)if(d>0&&g+d<=gens)c++;
     return c;
   };
+  const countDesc=(cid,seen)=>{
+    if(seen.has(cid))return 0;seen.add(cid);
+    let c=1;
+    for(const [k] of (kids[cid]||[]))if(!pedIds.has(k)&&!placedColl.has(k))c+=countDesc(k,seen);
+    return c;
+  };
+  const addDescToggle=(id,x,y,dl,isNew)=>{
+    const isOpen=expandedOwner.has(id);
+    if(isOpen){
+      const bw=22,bh=22,bx=x-16,by=y+CH/2-bh/2;
+      toggles.push(`<g class="expbtn desc${isNew?' node-new':''}" style="--d:${dl}ms" data-tap data-desc="${esc(id)}" tabindex="0" role="button" aria-label="${esc(tr(`Collapse children of ${dispName(id)}`,`Ocultar hijos de ${dispName(id)}`))}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><title>${tr('Hide children','Ocultar hijos')}</title><rect width="${bw}" height="${bh}" rx="${bh/2}"/><text x="${(bw/2).toFixed(1)}" y="${(bh/2).toFixed(1)}">−</text></g>`);
+      return;
+    }
+    const rem=(kids[id]||[]).map(k=>k[0]).filter(k=>!pedIds.has(k)&&!placedColl.has(k));
+    if(!rem.length)return;
+    const tot=rem.reduce((s,k)=>s+countDesc(k,new Set()),0);
+    const lbl=`‹ +${tot}`;
+    const bw=Math.max(34,Math.round(lbl.length*6.6+12)),bh=22;
+    const bx=x-(bw-6),by=y+CH/2-bh/2;
+    const tip=tot>rem.length
+      ?tr(`Show ${rem.length} child${rem.length===1?'':'ren'} (${tot} descendants)`,`Mostrar ${rem.length} hijo${rem.length===1?'/a':'s'} (${tot} descendientes)`)
+      :tr(`Show ${rem.length} child${rem.length===1?'':'ren'}`,`Mostrar ${rem.length} hijo${rem.length===1?'/a':'s'}`);
+    toggles.push(`<g class="expbtn desc closed${isNew?' node-new':''}" style="--d:${dl}ms" data-tap data-desc="${esc(id)}" tabindex="0" role="button" aria-label="${esc(tr(`Expand children of ${dispName(id)}`,`Mostrar hijos de ${dispName(id)}`))}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><title>${esc(tip)}</title><rect width="${bw}" height="${bh}" rx="${bh/2}"/><text x="${(bw/2).toFixed(1)}" y="${(bh/2).toFixed(1)}">${lbl}</text></g>`);
+  };
+
   let clipId=0;
   const drawCard=(id,x,y,fill,subtitle,metaAttrs='',extraCls='',dl=0)=>{
     const n2=N[id],hasImg=Boolean(n2.img);
@@ -1909,7 +2084,8 @@ function pedigree(anim=true,prevKeys=null){
       const ys=node.ch.map(c=>c.y+CH/2);
       const eCls=prevKeys&&node.ch.some(c=>c.id&&!prevKeys.has(c.id))?' node-new':'';
       edges.push(`<path class="edge${eCls}" style="--d:${dl}ms" d="M${x0.toFixed(1)} ${y0.toFixed(1)} H${xm.toFixed(1)}"/>`);
-      if(ys.length>1)edges.push(`<path class="edge${eCls}" style="--d:${dl}ms" d="M${xm.toFixed(1)} ${Math.min(...ys).toFixed(1)} V${Math.max(...ys).toFixed(1)}"/>`);
+      const vMin=Math.min(y0,...ys),vMax=Math.max(y0,...ys);
+      if(vMax-vMin>0.5)edges.push(`<path class="edge${eCls}" style="--d:${dl}ms" d="M${xm.toFixed(1)} ${vMin.toFixed(1)} V${vMax.toFixed(1)}"/>`);
       for(const c of node.ch){
         edges.push(`<path class="edge${prevKeys&&c.id&&!prevKeys.has(c.id)?' node-new':''}" style="--d:${dl}ms" d="M${xm.toFixed(1)} ${(c.y+CH/2).toFixed(1)} H${c.x.toFixed(1)}"/>`);
       }
@@ -1923,13 +2099,15 @@ function pedigree(anim=true,prevKeys=null){
     const fill=node.g===0&&colorBy==='branch'?'var(--card)':cellFill(node.id,node.st,col,isNeutral);
     drawCard(node.id,node.x,node.y,fill,undefined,`data-col="${col}" data-st="${esc(node.st||'')}"${isNeutral?' data-np="1"':''}${node.g===0?' data-root="1"':''}`,isNew?' node-new':'',dl);
     if(node.canExp){
-      const lbl=node.isExp?'−':`+${hiddenCount(node.id,node.g)}`;
-      const bw=node.isExp?22:Math.max(28,lbl.length*7+12),bh=22;
+      const hc=hiddenCount(node.id,node.g);
+      const lbl=node.isExp?'−':`+${hc} ›`;
+      const bw=node.isExp?22:Math.max(34,Math.round(lbl.length*6.6+12)),bh=22;
       const bx=node.x+CW-(node.isExp?11:10),by=node.y+CH/2-bh/2;
-      toggles.push(`<g class="expbtn${node.isExp?'':' closed'}${isNew?' node-new':''}" style="--d:${dl}ms" data-tap data-exp="${esc(node.id)}" tabindex="0" role="button" aria-label="${node.isExp?'Collapse':'Expand'} ancestors of ${esc(dispName(node.id))}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><title>${node.isExp?'Collapse branch':'Expand '+lbl+' ancestors'}</title><rect width="${bw}" height="${bh}" rx="${bh/2}"/><text x="${(bw/2).toFixed(1)}" y="${(bh/2).toFixed(1)}">${lbl}</text></g>`);
+      toggles.push(`<g class="expbtn${node.isExp?'':' closed'}${isNew?' node-new':''}" style="--d:${dl}ms" data-tap data-exp="${esc(node.id)}" tabindex="0" role="button" aria-label="${esc(node.isExp?tr(`Collapse ancestors of ${dispName(node.id)}`,`Ocultar antepasados de ${dispName(node.id)}`):tr(`Expand ancestors of ${dispName(node.id)}`,`Mostrar antepasados de ${dispName(node.id)}`))}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><title>${node.isExp?tr('Collapse ancestors','Ocultar antepasados'):tr(`Expand ${hc} ancestor${hc===1?'':'s'}`,`Mostrar ${hc} antepasado${hc===1?'':'s'}`)}</title><rect width="${bw}" height="${bh}" rx="${bh/2}"/><text x="${(bw/2).toFixed(1)}" y="${(bh/2).toFixed(1)}">${lbl}</text></g>`);
     }
-    if(collCount.has(node.id)){
-      const isOpen=famExp.has(node.id),cnt=collCount.get(node.id);
+    addDescToggle(node.id,node.x,node.y,dl,isNew);
+    if(orphanSibs.has(node.id)){
+      const isOpen=famExp.has(node.id),cnt=orphanSibs.get(node.id).length;
       const lbl=isOpen?tr('− siblings','− hermanos'):(cnt===1?tr('+1 sibling','+1 hermano/a'):`+${cnt} ${tr('siblings','hermanos')}`);
       const bw=lbl.length*6.4+14,bh=20;
       const bx=node.x+10,by=node.y+CH-bh/2;
@@ -1938,21 +2116,17 @@ function pedigree(anim=true,prevKeys=null){
   }
   collCards.forEach(cc=>{
     const col=focus===PARTNER?4:Math.min(3,cc.slot);
-    const fill=cellFill(cc.id,'confirmed',col,false);
+    const isNp=Boolean(cc.np);
+    const fill=cellFill(cc.id,'confirmed',col,isNp);
     const isNew=prevKeys&&!prevKeys.has(cc.id);
-    drawCard(cc.id,cc.x,cc.y,fill,cc.sub,`data-col="${col}" data-st="confirmed"`,isNew?' node-new':'',60);
-    if(cc.desc){
-      const isOpen=cc.desc.open,lbl=isOpen?'−':`+${cc.desc.cnt}`;
-      const bw=isOpen?22:Math.max(28,lbl.length*7+12),bh=22;
-      const bx=cc.x-(isOpen?11:bw-10),by=cc.y+CH/2-bh/2;
-      toggles.push(`<g class="expbtn${isOpen?'':' closed'}${isNew?' node-new':''}" style="--d:60ms" data-tap data-desc="${esc(cc.id)}" tabindex="0" role="button" aria-label="${isOpen?tr('Collapse','Ocultar'):tr('Expand','Mostrar')} ${tr('children of','hijos de')} ${esc(dispName(cc.id))}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><title>${isOpen?tr('Hide children','Ocultar hijos'):tr(`Show ${cc.desc.cnt} descendant${cc.desc.cnt===1?'':'s'}`,`Mostrar ${cc.desc.cnt} descendiente${cc.desc.cnt===1?'':'s'}`)}</title><rect width="${bw}" height="${bh}" rx="${bh/2}"/><text x="${(bw/2).toFixed(1)}" y="${(bh/2).toFixed(1)}">${lbl}</text></g>`);
+    drawCard(cc.id,cc.x,cc.y,fill,cc.sub,`data-col="${col}" data-st="confirmed"${isNp?' data-np="1"':''}`,isNew?' node-new':'',60);
+    if(!cc.spouseOf||expandedOwner.has(cc.id)||(kids[cc.id]||[]).some(([k])=>!pedIds.has(k)&&!placedColl.has(k)&&!(kids[cc.spouseOf]||[]).some(([pk])=>pk===k))){
+      addDescToggle(cc.id,cc.x,cc.y,60,isNew);
     }
   });
-  // Show spouse neatly below the focus card in Column 0 when available
-  let maxY=Math.max(nextY,...flat.map(n=>n.y+CH));
-  const spId=N[focus].sp.length?N[focus].sp[0][0]:null;
-  if(spId&&N[spId]&&!pedIds.has(spId)&&!placedColl.has(spId)){
-    const sx=root.x,sy=freeY(0,root.y+CH+14);reserve(0,sy);
+  let maxY=Math.max(nextY,...flat.map(n=>n.y+CH),...collCards.map(c=>c.y+CH));
+  if(spCard){
+    const {id:sid,x:sx,y:sy}=spCard;
     const col0Spans=(colOcc.get(0)||[]).filter(([a,b])=>a!==root.y&&a!==sy);
     const clearBetween=(yA,yB)=>!col0Spans.some(([a,b])=>b>Math.min(yA,yB)&&a<Math.max(yA,yB));
     let spPath;
@@ -1960,11 +2134,13 @@ function pedigree(anim=true,prevKeys=null){
     else if(sy<root.y&&clearBetween(sy+CH,root.y))spPath=`M${(sx+CW/2).toFixed(1)} ${root.y.toFixed(1)} V${(sy+CH).toFixed(1)}`;
     else{const lx=sx-18;minCol=Math.min(minCol,-0.15);spPath=`M${sx.toFixed(1)} ${(root.y+CH/2).toFixed(1)} H${lx.toFixed(1)} V${(sy+CH/2).toFixed(1)} H${sx.toFixed(1)}`}
     edges.push(`<path class="edge spouse" style="--d:0ms" d="${spPath}"/>`);
-    const sfill=colorBy==='branch'?'var(--card)':cellFill(spId,'confirmed',4,true);
-    drawCard(spId,sx,sy,sfill,N[focus].sp[0][2]==='divorced'?tr('Former spouse (divorced)','Ex cónyuge (divorciados)'):tr('Spouse','Cónyuge'),'data-col="4" data-st="confirmed" data-np="1" data-root="1"','',0);
+    const sfill=colorBy==='branch'?'var(--card)':cellFill(sid,'confirmed',4,true);
+    drawCard(sid,sx,sy,sfill,N[focus].sp[0][2]==='divorced'?tr('Former spouse (divorced)','Ex cónyuge (divorciados)'):tr('Spouse','Cónyuge'),'data-col="4" data-st="confirmed" data-np="1" data-root="1"','',0);
+    const spHasOwnKids=expandedOwner.has(sid)||(kids[sid]||[]).some(([k])=>!pedIds.has(k)&&!placedColl.has(k)&&!(kids[focus]||[]).some(([fk])=>fk===k));
+    if(spHasOwnKids)addDescToggle(sid,sx,sy,0,false);
     maxY=Math.max(maxY,sy+CH);
   }
-  const minX=minCol*(CW+XG)-24,maxX=maxG*(CW+XG)+CW+36;
+  const minX=minCol*(CW+XG)-38,maxX=maxG*(CW+XG)+CW+38;
   box={w:Math.max(1,maxX-minX+40),h:Math.max(1,maxY-(minY-32)+20),cx:(minX+maxX)/2,cy:(minY-32+maxY)/2};
   $('fan').innerHTML=`<defs>${clips.join('')}</defs><g id="fang"${anim&&!REDUCED()?' class="tree-anim"':''}>${edges.join('')}${collGroups.join('')}${collEdges.join('')}${nodes.join('')}${toggles.join('')}</g>`;place();
   renderLegend();
@@ -2128,11 +2304,20 @@ const srcItem=k=>{
   }
   return `<div class="src-plain">${esc(s.t)}</div>`;
 };
+function syncPanelBar(){
+  const el=$('panel'),bar=el.querySelector('.bar'),h2=el.querySelector('.ph h2,h2');
+  if(!bar)return;
+  const stuck=h2?(h2.getBoundingClientRect().bottom<=bar.getBoundingClientRect().bottom+4):(el.scrollTop>48);
+  bar.classList.toggle('stuck',stuck);
+  const bt=bar.querySelector('.bar-t');
+  if(bt){bt.tabIndex=stuck?0:-1;bt.setAttribute('aria-hidden',stuck?'false':'true')}
+}
+$('panel').addEventListener('scroll',syncPanelBar,{passive:true});
 let curMed=[];
 function gapPanel(id){
   const n=N[id],el=$('panel');if(!n)return;sel=null;
   const miss=2-n.pa.length;
-  el.innerHTML=`<div class="bar"><span></span><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  el.innerHTML=`<div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${tr('Still searching','Aún buscando')}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
   <h2>${tr('Still searching','Aún buscando')}</h2>
   <div class="mut">${miss===2?tr(`Parents of ${esc(dispName(id))} not yet found`,`Padres de ${esc(dispName(id))} aún sin encontrar`):tr(`1 parent of ${esc(dispName(id))} not yet found`,`1 padre/madre de ${esc(dispName(id))} aún sin encontrar`)}</div>
   <div class="facts"><div><small>${tr('Branch','Rama')}</small><span>${esc(dispName(id))}${rel(id)?' ('+esc(rel(id))+')':''}</span></div>${n.bp||n.bt?`<div><small>${tr('Known era / place','Época / lugar conocido')}</small><span>${esc([life(n),n.bp].filter(Boolean).join(' · '))}</span></div>`:''}</div>
@@ -2148,7 +2333,7 @@ function panel(i){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').hidden=t
   let imgIdx=n.img?curMed.findIndex(m=>m.u===n.img):-1;
   if(n.img&&imgIdx<0){curMed.unshift({u:n.img,t:dispName(i),k:'photo',i});imgIdx=0}
   const pn=parenNote(i);
-  let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
   <div class="ph">${n.img?`<img class="ava" src="${esc(n.img)}" alt="${esc(dispName(i))}" data-lb="p:${imgIdx}">`:''}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${esc([rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):''),life(n)].filter(Boolean).join(' · '))}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
   const facts=[];
   if(n.bd||n.bt||n.bp)facts.push([tr('Born','Nacimiento'),[n.bd||n.bt,n.bp].filter(Boolean).join(' · ')]);
@@ -2156,7 +2341,7 @@ function panel(i){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').hidden=t
   if(n.bur)facts.push([tr('Buried','Sepultura'),n.bur]);
   if(facts.length)h+='<div class="facts">'+facts.map(([k,v])=>`<div><small>${k}</small><span>${esc(v)}</span></div>`).join('')+'</div>';
   const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
-  h+=`<div class="row acts">${n.pa.length?`<button class="act" data-center="${esc(i)}">${tr('Ancestor tree','Su árbol')}</button>`:''}${hasMap?`<button class="act" data-map="${esc(i)}">${tr('Ancestor map','Su mapa')}</button>`:''}<button class="act" data-askp="${esc(i)}" aria-label="${tr('Ask about','Preguntar sobre')} ${esc(dispName(i))}">&#10022; ${tr('Ask','Preguntar')}</button></div>`;
+  h+=`<div class="row acts">${n.pa.length||(kids[i]&&kids[i].length)?`<button class="act" data-center="${esc(i)}">${n.pa.length?tr('Ancestor tree','Su árbol'):tr('View in tree','Ver en árbol')}</button>`:''}${hasMap?`<button class="act" data-map="${esc(i)}">${tr('Ancestor map','Su mapa')}</button>`:''}<button class="act" data-askp="${esc(i)}" aria-label="${tr('Ask about','Preguntar sobre')} ${esc(dispName(i))}">&#10022; ${tr('Ask','Preguntar')}</button></div>`;
   let sH='',fH='',rH='';
   if(curMed.length){
     sH+=`<h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(m.u)}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
@@ -2501,7 +2686,7 @@ function zoomMap(f,cx=innerWidth/2,cy=innerHeight/2,animate=false){const m=$('ma
 gestures($('map'),(dx,dy)=>{M.lon-=dx/(KX*M.k);M.lat+=dy/M.k;schedMap()},(f,cx,cy)=>zoomMap(f,cx,cy,false),stopMapAnim);
 function pinList(k){const p=pins[k];sel=null;const l=[...p.ids].sort((a,b)=>(N[a].b||9999)-(N[b].b||9999)),el=$('panel');
   const wasOpen=el.classList.contains('on');
-  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><span></span><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${esc(p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name)}</h2><div class="mut">${l.length} ${tr('people born here','personas nacidas aquí')}</div>`+
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${esc(p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name)}</h2><div class="mut">${l.length} ${tr('people born here','personas nacidas aquí')}</div>`+
   (p.places.length>1?`<div class="sm mut">${p.places.map(g=>esc(g.name)+' ('+g.ids.length+')').join(', ')}</div><div class="row"><button class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'')+l.slice(0,150).map(i=>per(i)).join('')+(l.length>150?`<p class="mut">${tr(`${l.length-150} more. Narrow with the year filter.`,`${l.length-150} más. Filtra por año para reducir.`)}</p>`:'')+'</div>';
   el.classList.add('on');el.scrollTop=0}
 
@@ -2680,7 +2865,98 @@ function buildFacts(baseId){
     });
   }
 
+  // 12. Family trades & careers breakdown
+  const carAnc=ancList.map(([i])=>i).filter(i=>N[i].cr&&N[i].cr.length);
+  if(carAnc.length>=2){
+    const CATS=[
+      ['farming',tr('farmers & shepherds','agricultores y pastores'),/\b(contadin\w*|braccial\w*|farmer|farm\b|agricult\w*|shepherd|caprar\w*|massar\w*|pastor\w*|herder|laborer)\b/i],
+      ['craft',tr('artisans & craftspeople','artesanos y oficios'),/\b(shoemaker|calzola\w*|weaver|filatric\w*|spinner|mason|murator\w*|fabbricator\w*|tailor|sartor\w*|blacksmith|ferrar\w*|carpenter|stonecutter|scarpellin\w*|dress|seamstress|artisan|craft\w*|wagoner|viatical\w*)\b/i],
+      ['business',tr('business owners & leaders','comerciantes y directivos'),/\b(proprietor|owner|merchant|bank|manager|executive|director|innkeeper|oste|contractor|superintendent|president|founder)\b/i],
+      ['military',tr('military veterans','veteranos militares'),/\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i],
+      ['education',tr('educators & coaches','educadores y entrenadores'),/\b(teacher|educator|professor|coach|faculty|school|instructor)\b/i]
+    ];
+    const counts=CATS.map(([k,lbl,rx])=>[k,lbl,carAnc.filter(i=>N[i].cr.some(c=>rx.test(`${c.role||''} ${c.org||''} ${c.summary||''}`))).length]).filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]);
+    const topTxt=counts.slice(0,2).map(([,lbl,cnt])=>`${cnt} ${lbl}`).join(tr(' and ',' y '));
+    const sampleRoles=[];
+    for(const i of carAnc){const r=N[i].cr[0]&&N[i].cr[0].role;if(r&&!sampleRoles.includes(r)&&sampleRoles.length<3)sampleRoles.push(r)}
+    out.push({
+      k:'careers',ico:'💼',tag:tr('Family trades','Oficios y carreras'),
+      h:tr(`${carAnc.length} ancestors have documented careers`,`${carAnc.length} antepasados tienen oficios o carreras documentados`),
+      p:topTxt
+        ?tr(`Led by ${topTxt} — from historical artisans to modern professionals.`,`Liderado por ${topTxt}, desde artesanos históricos hasta profesionales modernos.`)
+        :tr(`Including ${sampleRoles.join(', ')} across ${posEn} family line.`,`Incluyendo ${sampleRoles.join(', ')} en la línea ${posEs}.`),
+      act:tr(`Browse ${carAnc.length} careers`,`Ver ${carAnc.length} carreras`),attr:`data-flist="careers|${esc(target)}"`
+    });
+  }
+
+  // 13. Earliest documented occupation
+  const oldestCar=carAnc.filter(i=>!N[i].lv&&!N[i].pub&&N[i].b).sort((a,b)=>N[a].b-N[b].b)[0];
+  if(oldestCar){
+    const n=N[oldestCar],c0=n.cr[0],rTxt=rel(oldestCar);
+    out.push({
+      k:'oldest_career',ico:'⚒️',tag:tr('Earliest documented trade','Oficio más antiguo'),img:n.img||'',
+      h:tr(`Earliest known occupation: born ${n.bt}`,`Oficio más antiguo documentado: n. ${n.bt}`),
+      p:tr(`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} worked as ${c0.role}${c0.years?` (${c0.years})`:''} — the earliest recorded trade in ${posEn} line.`,`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} trabajó como ${c0.role}${c0.years?` (${c0.years})`:''}, el oficio más antiguo registrado en la línea ${posEs}.`),
+      act:tr(`View ${first(oldestCar)}`,`Ver a ${first(oldestCar)}`),attr:`data-go="${esc(oldestCar)}"`
+    });
+  }
+
+  // 14. Military service across the family line
+  const MIL_RX=/\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i;
+  const milAnc=carAnc.filter(i=>N[i].cr.some(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`)));
+  if(milAnc.length){
+    const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
+    out.push({
+      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',
+      h:tr(`${milAnc.length} ancestor${milAnc.length===1?'':'s'} served in the military`,`${milAnc.length} antepasado${milAnc.length===1?'':'s'} sirvieron en las fuerzas armadas`),
+      p:tr(`Documented service includes ${topMil}${milAnc.length>2?` and ${milAnc.length-2} more`:''}.`,`El servicio documentado incluye a ${topMil}${milAnc.length>2?` y ${milAnc.length-2} más`:''}.`),
+      act:milAnc.length>1?tr(`See all ${milAnc.length} veterans`,`Ver los ${milAnc.length} veteranos`):tr(`View ${first(milAnc[0])}`,`Ver a ${first(milAnc[0])}`),
+      attr:milAnc.length>1?`data-flist="military|${esc(target)}"`:`data-go="${esc(milAnc[0])}"`
+    });
+  }
+
+  // 15. Ancestors in the news & historical press
+  const newsAnc=ancList.map(([i])=>i).filter(i=>N[i].nw&&N[i].nw.length);
+  if(newsAnc.length){
+    const totNews=newsAnc.reduce((a,i)=>a+N[i].nw.length,0);
+    const earliestNw=[...newsAnc].sort((a,b)=>(N[a].b||9999)-(N[b].b||9999))[0];
+    out.push({
+      k:'news',ico:'📰',tag:tr('In the news','En las noticias'),img:N[earliestNw].img||'',
+      h:tr(`${newsAnc.length} ancestor${newsAnc.length===1?'':'s'} in newspapers & historical press`,`${newsAnc.length} antepasado${newsAnc.length===1?'':'s'} en prensa y registros históricos`),
+      p:tr(`${totNews} article${totNews===1?'':'s'}, obituaries, and court/historical records — including ${dispName(earliestNw)}${N[earliestNw].bt?` (b. ${N[earliestNw].bt})`:''}.`,`${totNews} artículo${totNews===1?'':'s'}, obituarios y registros históricos — incluyendo a ${dispName(earliestNw)}${N[earliestNw].bt?` (n. ${N[earliestNw].bt})`:''}.`),
+      act:newsAnc.length>1?tr(`See all ${newsAnc.length} in the news`,`Ver los ${newsAnc.length} en prensa`):tr(`View ${first(earliestNw)}`,`Ver a ${first(earliestNw)}`),
+      attr:newsAnc.length>1?`data-flist="news|${esc(target)}"`:`data-go="${esc(earliestNw)}"`
+    });
+  }
+
   return out;
+}
+function factListPanel(kind,tid){
+  const target=tid&&N[tid]?tid:me||ROOT;
+  const u=anc[target]||(anc[target]=up(target));
+  const ancIds=[...u.entries()].filter(([,d])=>d>0).sort((a,b)=>a[1]-b[1]||(N[a[0]].b||9999)-(N[b[0]].b||9999)).map(([i])=>i);
+  const MIL_RX=/\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i;
+  let title='',subTxt='',rows=[];
+  if(kind==='careers'){
+    const list=ancIds.filter(i=>N[i].cr&&N[i].cr.length);
+    title=tr(`Careers in ${first(target)}'s line`,`Carreras en la línea de ${first(target)}`);
+    subTxt=tr(`${list.length} ancestors with documented occupations`,`${list.length} antepasados con oficios documentados`);
+    rows=list.map(i=>per(i,null,null,N[i].cr.map(c=>c.role).filter(Boolean).slice(0,2).join(' · ')));
+  }else if(kind==='military'){
+    const list=ancIds.filter(i=>N[i].cr&&N[i].cr.some(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`)));
+    title=tr(`Military service in ${first(target)}'s line`,`Servicio militar en la línea de ${first(target)}`);
+    subTxt=tr(`${list.length} documented veterans`,`${list.length} veteranos documentados`);
+    rows=list.map(i=>{const mc=N[i].cr.find(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`))||N[i].cr[0];return per(i,null,null,[mc.role,mc.years].filter(Boolean).join(' · '))});
+  }else if(kind==='news'){
+    const list=ancIds.filter(i=>N[i].nw&&N[i].nw.length);
+    title=tr(`In the news (${first(target)}'s line)`,`En las noticias (línea de ${first(target)})`);
+    subTxt=tr(`${list.length} ancestors in newspapers & historical press`,`${list.length} antepasados en prensa y registros históricos`);
+    rows=list.map(i=>per(i,null,null,N[i].nw[0]&&N[i].nw[0].title?N[i].nw[0].title:''));
+  }
+  if(!rows.length)return;
+  const el=$('panel'),wasOpen=el.classList.contains('on');
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><span></span><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${esc(title)}</h2><div class="mut" style="margin-bottom:10px">${esc(subTxt)}</div>`+rows.join('')+'</div>';
+  el.classList.add('on');el.scrollTop=0;
 }
 function ffCardHtml(f,idx,total,compact){
   const vis=f.img?`<img class="ff-ava" src="${esc(f.img)}" alt="" loading="lazy">`:`<div class="ff-ico" aria-hidden="true">${f.ico}</div>`;
@@ -2688,7 +2964,7 @@ function ffCardHtml(f,idx,total,compact){
   return `<div class="ff-card">
     <div class="ff-top"><span class="ff-tag">${f.ico} ${esc(f.tag)}</span>${total>1?`<span class="ff-cnt">${idx+1} / ${total}</span>`:''}</div>
     <div class="ff-body">${vis}<div><div class="ff-h">${esc(f.h)}</div><div class="ff-p">${esc(f.p)}</div></div></div>
-    <div class="ff-ft">${f.act?`<button class="act" ${f.attr}>${esc(f.act)} &rarr;</button>`:'<span></span>'}${nav}</div>
+    <div class="ff-ft">${f.act?`<button class="act" ${f.attr} title="${esc(f.act)}"><span class="ff-act-lbl">${esc(f.act)}</span><span class="ff-act-arr" aria-hidden="true">&rarr;</span></button>`:''}${nav}</div>
   </div>`;
 }
 function renderFfBtn(){
@@ -2858,6 +3134,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
     return;
   }
   if(d.fsearch){toggleFfPop(false);const [tid,term]=d.fsearch.includes('|')?d.fsearch.split('|'):[null,d.fsearch];searchLine=tid&&N[tid]?tid:null;search(true,term);return}
+  if(d.flist){toggleFfPop(false);const [kind,tid]=d.flist.split('|');factListPanel(kind,tid);return}
   if(t.id==='s-clr'){searchLine=null;hits();$('q').focus();return}
   if(t.id==='gal-clr'){galLine=null;records();return}
   if(t.id==='tl-clr'){tlLine=null;tlMaxYr=null;tlConfOnly=false;timeline();return}
@@ -2886,15 +3163,16 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(d.tab){toggleOpts(false);if(d.rm){rmode=d.rm;built.r=0}return go(d.tab)}if(t.id==='home'){toggleOpts(false);setFocus(homeFocus());go('tree');return}if(t.id==='open'){toggleOpts(false);return search(true)}if(t.id==='fit')return fit(true);
   if(d.ly){layout=d.ly;try{localStorage.setItem('ft_layout',layout)}catch{}drawChart(true);renderOpts();fit(false);mark();return}
   if(d.cb){colorBy=d.cb;try{localStorage.setItem('ft_color',colorBy)}catch{}recolorChart();renderOpts();mark();return}
-  if(d.fm!==undefined){if(d.fm==='0'){famExp.clear();descExp.clear()}else if(treeExp)treeExp.forEach(k=>famExp.add(k));drawChart(true);renderOpts();fit(true);mark();return}
+  if(d.fm!==undefined){if(d.fm==='0'){famExp.clear();descExp.clear()}else{lastPedIds.forEach(k=>descExp.add(k))}drawChart(true);renderOpts();fit(true);mark();return}
   if(d.copy){const u=location.origin+location.pathname+'#tree/'+encodeURIComponent(d.copy);if(navigator.clipboard)navigator.clipboard.writeText(u).catch(()=>{});t.innerHTML=`&#10003; <span>${tr('Copied','Copiado')}</span>`;t.classList.add('done');setTimeout(()=>{t.innerHTML=LINK_ICO;t.classList.remove('done')},1400);return}
-  if(d.pt){$('panel').querySelectorAll('[data-pt]').forEach(b=>b.classList.toggle('on',b.dataset.pt===d.pt));$('panel').querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==d.pt);return}
+  if(d.top!==undefined){$('panel').scrollTo({top:0,behavior:REDUCED()?'auto':'smooth'});return}
+  if(d.pt){$('panel').querySelectorAll('[data-pt]').forEach(b=>b.classList.toggle('on',b.dataset.pt===d.pt));$('panel').querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==d.pt);syncPanelBar();return}
   if(d.me){setMe(d.me);return}
   if(d.fc){setFocus(d.fc);go('tree');return}
   if(d.gn){gens=+d.gn;drawChart(false);renderOpts();fit(true);mark();return}
   if(d.z){const [w,f]=d.z.split(':');return w==='fan'?zoomFan(+f,innerWidth/2,innerHeight/2,true):zoomMap(+f,innerWidth/2,innerHeight/2,true)}
   if(d.go){toggleOpts(false);toggleFfPop(false);if(innerWidth<1060)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
-  if(d.center){toggleFfPop(false);setFocus(d.center);return go('tree')}
+  if(d.center){toggleFfPop(false);const cid=d.center,kidsOnly=!N[cid].pa.length&&kids[cid]&&kids[cid].length;if(kidsOnly){layout='tree';try{localStorage.setItem('ft_layout',layout)}catch{}}setFocus(cid);if(kidsOnly){initTreeExp(Math.min(3,gens));descExp.add(cid)}return go('tree')}
   if(d.map){toggleFfPop(false);onlyId=d.map;mapBranch='one';mapMinYr=1500;mapMaxYr=2000;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
   if(d.zpin!==undefined){const p=pins[+d.zpin],la=p.places.map(g=>g.ll[0]),lo=p.places.map(g=>g.ll[1]),m=$('map');$('panel').classList.remove('on');
     const target={lat:(Math.min(...la)+Math.max(...la))/2,lon:(Math.min(...lo)+Math.max(...lo))/2,k:Math.min(6000,Math.max(M.k*1.8,.55*Math.min(m.clientWidth/((Math.max(...lo)-Math.min(...lo))*KX||1),m.clientHeight/(Math.max(...la)-Math.min(...la)||1))))};return animateMapTo(target,400)}
@@ -2906,7 +3184,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(d.jump){const ky=+d.jump;let c=$('c'+ky);if(!c){const idx=tlEv.findIndex(e=>Math.floor(e[0]/100)*100===ky);if(idx>=0){tlLim=Math.max(tlLim,idx+60);renderTlRows();c=$('c'+ky)}}if(c){c.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1250)}return}});
 /* search (lazy index so initial page load doesn't run BFS on 1,100+ people) */
 let _hay=null;
-function getHay(){if(!_hay)_hay=ids.map(i=>[i,fold(N[i].n+' '+(N[i].on||[]).map(o=>o.name).join(' ')+' '+N[i].bp+' '+(N[i].b||''))]);return _hay}
+function getHay(){if(!_hay)_hay=ids.map(i=>[i,fold(N[i].n+' '+(N[i].on||[]).map(o=>o.name).join(' ')+' '+N[i].bp+' '+(N[i].b||'')+' '+(N[i].cr||[]).map(c=>(c.role||'')+' '+(c.org||'')).join(' '))]);return _hay}
 let hitIdx=0,searchLine=null;
 function quickJumps(){const s=[ROOT];N[ROOT].pa.forEach(([p])=>{s.push(p);N[p].pa.forEach(([g])=>s.push(g))});ids.filter(i=>N[i].img&&!s.includes(i)).slice(0,5).forEach(i=>s.push(i));return s}
 function hits(){const words=fold($('q').value.trim()).split(/\s+/).filter(Boolean);hitIdx=0;
