@@ -617,15 +617,23 @@ SITE_JS = {
     'overviewSubEs': SITE.get('overview_subtitle_es') or "Explora la historia familiar y los registros de {first}.",
     'defaultRegion': SITE.get('default_region') or 'World',
     'regions': SITE.get('map_regions') or {
-        'Europe': [-11, 31, 35, 61],
-        'US': [-126, -66, 24, 50],
-        'SouthAmerica': [-82, -34, -56, 13],
+        'NorthAmerica': [-130, -60, 14, 62],
+        'SouthAmerica': [-82, -34, -56, 14],
+        'Europe': [-11, 35, 35, 65],
+        'MiddleEast': [26, 62, 12, 42],
+        'Africa': [-20, 52, -36, 36],
+        'Asia': [60, 148, -10, 56],
+        'Oceania': [110, 180, -48, 0],
         'World': [-168, 180, -56, 76],
     },
     'regionLabels': SITE.get('map_region_labels') or {
-        'Europe': ['Europe', 'Europa'],
-        'US': ['North America', 'Norteamérica'],
+        'NorthAmerica': ['North America', 'Norteamérica'],
         'SouthAmerica': ['South America', 'Sudamérica'],
+        'Europe': ['Europe', 'Europa'],
+        'MiddleEast': ['Middle East', 'Medio Oriente'],
+        'Africa': ['Africa', 'África'],
+        'Asia': ['Asia', 'Asia'],
+        'Oceania': ['Oceania', 'Oceanía'],
         'World': ['World', 'Mundo'],
     },
     'extraCountries': RULES.get('country_patterns_by_code') or {},
@@ -1168,7 +1176,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
    <div class="og-h"><span class="og-l" id="l-mborn">Born between</span><span class="og-val" id="m-yrval"></span></div>
    <div class="gspark" id="m-spark" aria-hidden="true"></div>
    <div class="drange"><div class="dr-track"></div><div class="dr-fill" id="dr-fill"></div><input type="range" id="yrmin" min="1500" max="2000" step="25" value="1500" aria-label="Born from year"><input type="range" id="yrmax" min="1500" max="2000" step="25" value="2000" aria-label="Born to year"></div>
-   <div class="gscale"><span>1500</span><span>1750</span><span>2000</span></div>
+   <div class="gscale" id="m-yrscale"><span>1500</span><span>1750</span><span>2000</span></div>
   </div>
   <div class="og"><div class="og-l" id="l-msh">Places shown</div><div class="seg-row" id="m-front"></div></div>
   <div class="og"><div class="og-l" id="l-mlay">Map layers</div><div class="seg-row wrap" id="m-layers"></div></div>
@@ -2721,9 +2729,9 @@ function timeline(){const allEv=[];
   renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)))}
 
 /* ---------- places ---------- */
-const REG=C.regions||{Europe:[-11,31,35,61],US:[-126,-66,24,50],SouthAmerica:[-82,-34,-56,13],World:[-168,180,-56,76]};
-const REG_LBL=C.regionLabels||{Europe:['Europe','Europa'],US:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],World:['World','Mundo']};
-let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=1500,mapMaxYr=2000,mapFrontier=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
+const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-56,76]};
+const REG_LBL=C.regionLabels||{NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']};
+let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapFrontier=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
 let showArcs=true,showHeat=true,showPhotoPins=true;
 let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null;
 const KX=Math.cos(44*Math.PI/180); // one projection for every region
@@ -2768,23 +2776,59 @@ function mapSet(){
   if(!anc[id])anc[id]=up(id);
   return anc[id];
 }
+function mapYearBounds(){
+  const set=mapSet();
+  let minB=Infinity,maxB=-Infinity;
+  ids.forEach(i=>{
+    const n=N[i];
+    if(!n.ll||!n.b)return;
+    if(set&&!set.has(i))return;
+    if(mapFrontier&&(n.pub||n.pa.length>=2))return;
+    if(n.b<minB)minB=n.b;
+    if(n.b>maxB)maxB=n.b;
+  });
+  if(!isFinite(minB))return {lo:1500,hi:2000,start:1550,step:10};
+  const spanRaw=Math.max(1,maxB-minB);
+  const step=spanRaw<=25?1:spanRaw<=80?5:10;
+  const lo=Math.floor(minB/step)*step;
+  const hi=Math.max(lo+step,Math.ceil(maxB/step)*step);
+  const start=Math.min(hi,Math.ceil(minB/step)*step);
+  return {lo,hi,start,step};
+}
+function clampMapYears(){
+  const {lo,hi,start}=mapYearBounds();
+  if(tlActive){
+    stopTimeLapse(false);
+    mapMinYr=null;
+    mapMaxYr=mapMaxYr===null?start:Math.max(start,Math.min(hi,mapMaxYr));
+    return;
+  }
+  if(mapMinYr!==null&&(mapMinYr<=lo||mapMinYr>hi))mapMinYr=null;
+  if(mapMaxYr!==null&&(mapMaxYr>=hi||mapMaxYr<lo))mapMaxYr=null;
+  if(mapMinYr!==null&&mapMaxYr!==null&&mapMinYr>mapMaxYr){mapMinYr=null;mapMaxYr=null}
+}
 function syncMapDock(){
   if($('mjourbtn')){$('mjourbtn').classList.toggle('on',showArcs);$('mjourbtn').setAttribute('aria-pressed',String(showArcs))}
   if($('mplaybtn')){$('mplaybtn').classList.toggle('on',tlActive);$('mplaybtn').setAttribute('aria-pressed',String(tlActive))}
 }
 function renderMapOpts(shownCount){
-  const bs=mapBranches();
+  const bs=mapBranches(),{lo,hi,step}=mapYearBounds();
+  const effMin=mapMinYr===null?lo:Math.max(lo,Math.min(hi,mapMinYr));
+  const effMax=mapMaxYr===null?hi:Math.max(lo,Math.min(hi,mapMaxYr));
   $('m-branch').innerHTML=bs.map(([k,l])=>`<button data-mb="${esc(k)}" class="${mapBranch===k?'on':''}">${esc(l)}</button>`).join('');
-  $('yrmin').value=mapMinYr;$('yrmax').value=mapMaxYr;
-  const p0=(mapMinYr-1500)/500*100,p1=(mapMaxYr-1500)/500*100;
+  $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=step;$('yrmin').value=effMin;
+  $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=step;$('yrmax').value=effMax;
+  const span=Math.max(1,hi-lo);
+  const p0=(effMin-lo)/span*100,p1=(effMax-lo)/span*100;
   $('dr-fill').style.left=p0+'%';$('dr-fill').style.width=Math.max(0,p1-p0)+'%';
-  const set=mapSet();
-  const buckets=[];for(let y=1500;y<2000;y+=50)buckets.push([y,0]);
-  ids.forEach(i=>{const n=N[i];if(!n.ll||(set&&!set.has(i)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-1500)/50)));buckets[idx][1]++});
-  const peak=Math.max(1,...buckets.map(b=>b[1]));
-  const yrFiltered=mapMinYr>1500||mapMaxYr<2000;
-  $('m-spark').innerHTML=buckets.map(([y,c])=>`<i class="${!yrFiltered||(y+49>=mapMinYr&&y<=mapMaxYr)?'on':''}" style="height:${c?Math.max(14,Math.round(Math.sqrt(c/peak)*100)):6}%" title="${y}–${y+49}: ${c} ${tr('births','nacimientos')}"></i>`).join('');
-  const yrTxt=!yrFiltered?tr('All years','Todos los años'):mapMinYr===mapMaxYr?String(mapMinYr):`${mapMinYr} – ${mapMaxYr}`;
+  if($('m-yrscale'))$('m-yrscale').innerHTML=`<span>${lo}</span><span>${Math.round((lo+hi)/2)}</span><span>${hi}</span>`;
+  const set=mapSet(),nb=12,bSpan=Math.max(1,Math.ceil((hi-lo)/nb));
+  const buckets=[];for(let k=0;k<nb;k++){const y0=lo+k*bSpan,y1=Math.min(hi,y0+bSpan-1);if(y0<=hi)buckets.push([y0,y1,0])}
+  ids.forEach(i=>{const n=N[i];if(!n.ll||(set&&!set.has(i))||(mapFrontier&&(n.pub||n.pa.length>=2)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-lo)/bSpan)));buckets[idx][2]++});
+  const peak=Math.max(1,...buckets.map(b=>b[2]));
+  const yrFiltered=mapMinYr!==null||mapMaxYr!==null;
+  $('m-spark').innerHTML=buckets.map(([y0,y1,c])=>`<i class="${!yrFiltered||(y1>=effMin&&y0<=effMax)?'on':''}" style="height:${c?Math.max(14,Math.round(Math.sqrt(c/peak)*100)):6}%" title="${y0}–${y1}: ${c} ${tr('births','nacimientos')}"></i>`).join('');
+  const yrTxt=!yrFiltered?tr('All years','Todos los años'):effMin===effMax?String(effMin):`${effMin} – ${effMax}`;
   $('m-yrval').textContent=yrTxt+(shownCount!==undefined?` · ${shownCount} ${tr('people','personas')}`:'');
   const active=mapBranch!=='all'||yrFiltered||mapFrontier;
   if($('m-front'))$('m-front').innerHTML=`<button data-mf="0" class="${!mapFrontier?'on':''}">${tr('All places','Todos los lugares')}</button><button data-mf="1" class="${mapFrontier?'on':''}">${tr('Research frontier (?)','Aún buscando (?)')}</button>`;
@@ -2794,7 +2838,7 @@ function renderMapOpts(shownCount){
   syncMapDock();
   const parts=[];
   if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)parts.push(nm)}
-  if(yrFiltered)parts.push(`${mapMinYr}–${mapMaxYr}`);
+  if(yrFiltered)parts.push(`${effMin}–${effMax}`);
   if(mapFrontier)parts.push(tr('Frontier','Aún buscando'));
   $('moptlbl').textContent=parts.length?parts.join(' · '):tr('Filters','Filtros');
 }
@@ -2813,7 +2857,7 @@ function animateMapTo(target,dur=420,onDone){
   };
   mapAnimRaf=requestAnimationFrame(step);
 }
-function region(name,animate=true){curReg=name;const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
+function region(name,animate=true){if(!REG[name])name=Object.keys(REG)[0];curReg=name;const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
   const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min(W/((b-a)*KX),(H-200)/(d-c))});
   document.querySelectorAll('#regions button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));
   requestAnimationFrame(()=>syncSlider($('regions'),!animate));
@@ -2873,8 +2917,8 @@ function drawMap(moving=false,animPins=false){
   }
   if(moving)hideMapHover();
   $('world').setAttribute('transform',`translate(${sx(0)} ${sy(0)}) scale(${M.k})`);
-  const set=mapSet(),yrFiltered=mapMinYr>1500||mapMaxYr<2000;
-  const shown=ids.filter(i=>{if(set&&!set.has(i))return false;if(mapFrontier&&(N[i].pub||N[i].pa.length>=2))return false;if(!yrFiltered)return true;const y=N[i].b;if(!y)return false;return (mapMinYr<=1500||y>=mapMinYr)&&(mapMaxYr>=2000||y<=mapMaxYr)});
+  const set=mapSet(),yrFiltered=mapMinYr!==null||mapMaxYr!==null;
+  const shown=ids.filter(i=>{if(set&&!set.has(i))return false;if(mapFrontier&&(N[i].pub||N[i].pa.length>=2))return false;if(!yrFiltered)return true;const y=N[i].b;if(!y)return false;return (mapMinYr===null||y>=mapMinYr)&&(mapMaxYr===null||y<=mapMaxYr)});
   const by={};let mapped=0;
   shown.forEach(i=>{const n=N[i];if(!n.ll)return;mapped++;const k=n.ll.join();(by[k]=by[k]||{ll:n.ll,name:n.pl,ids:[]}).ids.push(i)});
   const placeCount=Object.keys(by).length;
@@ -2977,8 +3021,13 @@ function drawMap(moving=false,animPins=false){
 
   renderMapOpts(mapped);
   if(tlActive){
-    $('mt-yr').textContent=String(mapMaxYr);
-    $('mt-scrub').value=String(mapMaxYr);
+    const {hi,start,step}=mapYearBounds();
+    const cur=mapMaxYr===null?hi:Math.max(start,Math.min(hi,mapMaxYr));
+    $('mt-scrub').min=String(start);
+    $('mt-scrub').max=String(hi);
+    $('mt-scrub').step=String(step);
+    $('mt-yr').textContent=String(cur);
+    $('mt-scrub').value=String(cur);
     $('mt-cnt').textContent=`${mapped.toLocaleString()} ${tr('people','personas')}`;
   }
   $('mapnote').innerHTML=`<div class="leg-h">${mapFrontier?tr('Still searching','Aún buscando'):tr('Birthplaces','Lugares de nacimiento')}</div><span style="color:var(--ink)">${mapped.toLocaleString()} ${mapFrontier?tr('open leads','líneas abiertas'):tr('people','personas')} ${tr('in','en')} ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}</span>${mapBranch==='one'&&onlyId?`<span>${tr(`Showing ${esc(dispName(onlyId))} and ancestors`,`Mostrando a ${esc(dispName(onlyId))} y antepasados`)}</span>`:''}<div class="leg-tip">${showArcs&&!mapFrontier?tr('Hover pins to trace journeys · Tap to explore','Pasa sobre un punto para ver rutas · Toca para explorar'):tr('Tap any pin to see who was born there','Toca cualquier punto para ver quién nació allí')}</div>`;
@@ -3011,25 +3060,29 @@ function stopTimeLapse(restore=false){
   }
 }
 function playTimeLapse(){
+  const {hi,start,step}=mapYearBounds();
   if(!tlActive){
     tlSaved=[mapMinYr,mapMaxYr];
     tlActive=true;
     $('maptime').classList.add('on');
-    mapMinYr=1500;
-    if(mapMaxYr>=2000||mapMaxYr<1560)mapMaxYr=1550;
+    mapMinYr=null;
+    if(mapMaxYr===null||mapMaxYr>=hi||mapMaxYr<start)mapMaxYr=start;
   }
-  if(mapMaxYr>=2000)mapMaxYr=1550;
+  if(mapMaxYr===null||mapMaxYr>=hi)mapMaxYr=start;
   tlPlaying=true;
   $('mt-play').innerHTML='&#9646;&#9646;';
   syncMapDock();
   drawMap(false,false);
   if(tlTimer)clearInterval(tlTimer);
+  const ticks=Math.max(1,Math.ceil((hi-start)/step));
+  const intervalMs=Math.round(Math.max(85,Math.min(260,11000/ticks)));
   tlTimer=setInterval(()=>{
     if(view!=='places'){stopTimeLapse(false);return}
-    if(mapMaxYr>=2000){stopTimeLapse(false);return}
-    mapMaxYr=Math.min(2000,mapMaxYr+10);
+    const b=mapYearBounds();
+    if(mapMaxYr===null||mapMaxYr>=b.hi){stopTimeLapse(false);return}
+    mapMaxYr=Math.min(b.hi,mapMaxYr+b.step);
     drawMap(false,false);
-  },200);
+  },intervalMs);
 }
 function flyToPlace(lat,lon,name){
   $('panel').classList.remove('on');
@@ -3496,7 +3549,7 @@ function render(){const [v,p]=state();if(v!==view){if(view==='places'){hideMapHo
     document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===v);b.setAttribute('aria-current',b.dataset.tab===v?'page':'false')});
     requestAnimationFrame(()=>syncSlider($('tabs')));
     if(v==='records'&&!built.r){records();built.r=1}if(v==='timeline'&&!built.t){timeline();built.t=1}if(v==='overview'&&!built.o){overview();built.o=1}
-    if(v==='tree'){drawChart(true);kin();renderOpts();fit(false)}if(v==='places'){if(!built.m){built.m=1;drawMap(false,false);region('Europe',false)}else{drawMap(false,true);requestAnimationFrame(()=>syncSlider($('regions'),true))}}}
+    if(v==='tree'){drawChart(true);kin();renderOpts();fit(false)}if(v==='places'){if(!built.m){built.m=1;drawMap(false,false);region(curReg,false)}else{drawMap(false,true);requestAnimationFrame(()=>syncSlider($('regions'),true))}}}
   if(p)panel(p);else{$('panel').classList.remove('on');sel=null;mark()}}
 addEventListener('hashchange',render);
 function setFocus(i){focus=i;view='';built.t=0;renderOpts()}
@@ -3536,7 +3589,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(t.id==='tl-clr'){tlLine=null;tlMaxYr=null;tlConfOnly=false;timeline();return}
   if(d.galLine){toggleFfPop(false);rmode='gal';gkind='all';galLine=d.galLine;built.r=0;return go('records')}
   if(d.tlFilter){toggleFfPop(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlLine=tid&&N[tid]?tid:null;tkind=tk||'all';tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode=tlConfOnly?'doc':'all';built.t=0;return go('timeline')}
-  if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=1500;mapMaxYr=2000;mapFrontier=false;built.m=1;go('places');
+  if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapFrontier=false;built.m=1;go('places');
     setTimeout(()=>{
       const set=mapSet(),matchId=ids.find(i=>(!set||set.has(i))&&N[i].pl===pl&&N[i].ll);
       if(matchId){M.lat=N[matchId].ll[0];M.lon=N[matchId].ll[1];M.k=120}
@@ -3554,11 +3607,11 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(d.fly){const [coords,nm]=d.fly.split('|');const [la,lo]=coords.split(',').map(Number);flyToPlace(la,lo,nm);return}
   if(t.id==='mebtn')return toggleMePop();
   if(t.id==='mfit')return region(curReg,true);
-  if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=1500;mapMaxYr=2000;mapFrontier=false;onlyId=null;drawMap(false,true);return}
-  if(d.mf!==undefined){mapFrontier=d.mf==='1';drawMap(false,true);return}
+  if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=null;mapMaxYr=null;mapFrontier=false;onlyId=null;drawMap(false,true);return}
+  if(d.mf!==undefined){mapFrontier=d.mf==='1';clampMapYears();drawMap(false,true);return}
   if(d.gp!==undefined){showGaps=d.gp==='1';try{localStorage.setItem('ft_gaps',showGaps?'1':'0')}catch{}drawChart(false);renderOpts();mark();return}
-  if(d.mb){mapBranch=d.mb;$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;drawMap(false,true);return}
-  if(d.msel){onlyId=d.msel;mapBranch='one';$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;drawMap(false,true);fitMapPins(true);return}
+  if(d.mb){mapBranch=d.mb;$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);return}
+  if(d.msel){onlyId=d.msel;mapBranch='one';$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);fitMapPins(true);return}
   if(t.id==='lb-x')return closeLb();if(t.id==='lb-prev')return stepLb(-1);if(t.id==='lb-next')return stepLb(1);
   if(t.id==='lb-zi')return zoomLb(1.5);if(t.id==='lb-zo')return zoomLb(1/1.5);if(t.id==='lb-zr')return resetLb();
   if(t.id==='x')return go(view);if(t.id==='bk')return depth>0?(depth--,history.back()):go(view);
@@ -3575,7 +3628,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(d.z){const [w,f]=d.z.split(':');return w==='fan'?zoomFan(+f,innerWidth/2,innerHeight/2,true):zoomMap(+f,innerWidth/2,innerHeight/2,true)}
   if(d.go){toggleOpts(false);toggleFfPop(false);if(innerWidth<1060)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
   if(d.center){toggleFfPop(false);const cid=d.center,kidsOnly=!N[cid].pa.length&&kids[cid]&&kids[cid].length;if(kidsOnly){layout='tree';try{localStorage.setItem('ft_layout',layout)}catch{}}setFocus(cid);if(kidsOnly){initTreeExp(Math.min(3,gens));descExp.add(cid)}return go('tree')}
-  if(d.map){toggleFfPop(false);onlyId=d.map;mapBranch='one';mapMinYr=1500;mapMaxYr=2000;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
+  if(d.map){toggleFfPop(false);onlyId=d.map;mapBranch='one';mapMinYr=null;mapMaxYr=null;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
   if(d.zpin!==undefined){const p=pins[+d.zpin],la=p.places.map(g=>g.ll[0]),lo=p.places.map(g=>g.ll[1]),m=$('map');$('panel').classList.remove('on');
     const target={lat:(Math.min(...la)+Math.max(...la))/2,lon:(Math.min(...lo)+Math.max(...lo))/2,k:Math.min(6000,Math.max(M.k*1.8,.55*Math.min(m.clientWidth/((Math.max(...lo)-Math.min(...lo))*KX||1),m.clientHeight/(Math.max(...la)-Math.min(...la)||1))))};return animateMapTo(target,400)}
   if(d.rm){rmode=d.rm;return records()}
@@ -3641,8 +3694,8 @@ function mapHits(){
 }
 $('mq').oninput=mapHits;
 $('mqx').onclick=()=>{$('mq').value='';mapHits();$('mq').focus()};
-$('yrmin').oninput=e=>{mapMinYr=+e.target.value;if(mapMinYr>mapMaxYr)mapMaxYr=mapMinYr;schedMap()};
-$('yrmax').oninput=e=>{mapMaxYr=+e.target.value;if(mapMaxYr<mapMinYr)mapMinYr=mapMaxYr;schedMap()};
+$('yrmin').oninput=e=>{const {lo,hi}=mapYearBounds(),v=+e.target.value;mapMinYr=v<=lo?null:v;if(mapMaxYr!==null&&v>mapMaxYr)mapMaxYr=v>=hi?null:v;schedMap()};
+$('yrmax').oninput=e=>{const {lo,hi}=mapYearBounds(),v=+e.target.value;mapMaxYr=v>=hi?null:v;if(mapMinYr!==null&&v<mapMinYr)mapMinYr=v<=lo?null:v;schedMap()};
 $('mt-scrub').oninput=e=>{stopTimeLapse(false);mapMaxYr=+e.target.value;schedMap()};
 renderRegions();
 $('regions').onclick=e=>{if(e.target.dataset&&e.target.dataset.reg)region(e.target.dataset.reg,true)};
