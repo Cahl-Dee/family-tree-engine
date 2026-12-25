@@ -102,6 +102,14 @@ def main():
             )
             if living_info:
                 _open_profile(page, living_info['id'])
+                if not page.locator('#panel [data-privacy]').count():
+                    problems.append(f"living {living_info['id']} missing inline data privacy link at width {width}")
+                else:
+                    page.click('#panel [data-privacy]')
+                    if not page.is_visible('#priv'):
+                        problems.append(f"living {living_info['id']} inline data privacy link did not open dialog at width {width}")
+                    page.keyboard.press('Escape')
+                    page.wait_for_function("!document.getElementById('priv').classList.contains('on')")
                 if living_info['cr'] and page.locator('#panel .career-card').count() != living_info['cr']:
                     problems.append(f"living {living_info['id']} career card count mismatch at width {width}")
                 if living_info['nw'] and page.locator('#panel .news-card').count() != living_info['nw']:
