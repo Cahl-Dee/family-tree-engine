@@ -1078,9 +1078,10 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .ff-nav button:active{transform:scale(.95)}
 .ff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
 .ff-grid .ff-card{padding:14px 16px}.ff-grid .ff-h{font-size:17px}
-#ffbtn .sp{color:var(--ac);font-size:13.5px;line-height:1}
-#ffpop{position:fixed;z-index:8;left:50%;bottom:70px;width:min(480px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 95%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;padding:15px 16px;box-shadow:0 10px 36px #0000002e;display:grid;gap:10px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:bottom center;transform:translateX(-50%) translateY(10px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
-#ffpop.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(-50%) translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 250ms var(--ease-out),visibility 0s}
+#ffbtn{display:inline-flex;align-items:center;gap:5px}
+#ffbtn .ico{color:var(--ac)}#ffbtn.on .ico{color:inherit}
+#ffpop{position:fixed;z-index:10;top:calc(max(12px,env(safe-area-inset-top)) + 52px);right:14px;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;padding:15px 16px;box-shadow:0 12px 40px #00000033;display:grid;gap:10px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:top right;transform:translateY(-8px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
+#ffpop.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 250ms var(--ease-out),visibility 0s}
 #ffpop .ff-h{font-size:17.5px}#ffpop .ff-p{font-size:13.5px}
 @media(max-width:520px){.ff-ft{flex-direction:column;align-items:flex-start;gap:10px}.ff-nav{align-self:flex-end}}
 .trail{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}
@@ -1191,7 +1192,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 @media(max-width:860px){
  .kbd,.s-lbl{display:none}
  #open{padding:7px 11px}
- #askbtn .ask-lbl{display:none}
+ #askbtn .ask-lbl,#ffbtn .ff-lbl{display:none}
+ #ffpop{top:calc(max(10px,env(safe-area-inset-top)) + 52px);left:10px;right:10px;width:auto}
  #askpanel{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;height:82vh;border-radius:22px 22px 0 0;z-index:11;transform:translateY(100%)}
  #askpanel.on{transform:translateY(0)}
  .ask-ft textarea{font-size:16px}
@@ -1209,7 +1211,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  nav .pill{justify-content:space-between;width:100%}nav .pill button{padding:7px 8px;font-size:13px;flex:1;justify-content:center;text-align:center}
  .dock{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 56px)}
  .zoombar{display:none}
- #opts,#mapopts,#ffpop{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 110px)}
+ #opts,#mapopts{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 110px)}
  .tools{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 56px);gap:6px}.tools .pill button,.tools .pill select{padding:5px 9px;font-size:13px}
  #v-tree .legend{top:62px;bottom:auto;left:10px;right:10px;display:flex;align-items:center;gap:8px;padding:5px 8px}
  #v-tree .legend .leg-hd{margin:0;flex-shrink:0}
@@ -1237,7 +1239,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <div class="pill h-l"><button id="home">Family Tree</button></div>
  <nav><div class="pill" id="tabs"></div></nav>
  <div class="h-r">
-  <div class="pill"><button id="open" aria-label="Search"><svg class="ico" style="width:16px;height:16px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg><span class="s-lbl" id="srchlbl">Search</span><kbd class="kbd">/</kbd></button><button id="askbtn" aria-expanded="false" aria-controls="askpanel" title="Ask questions about the family tree"><span class="sp">&#10022;</span><span class="ask-lbl" id="asklbl">Ask</span></button></div>
+  <div class="pill"><button id="open" aria-label="Search"><svg class="ico" style="width:16px;height:16px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg><span class="s-lbl" id="srchlbl">Search</span><kbd class="kbd">/</kbd></button><button id="askbtn" aria-expanded="false" aria-controls="askpanel" title="Ask questions about the family tree"><span class="sp">&#10022;</span><span class="ask-lbl" id="asklbl">Ask</span></button><button id="ffbtn" aria-expanded="false" aria-controls="ffpop" aria-label="Fun facts" title="Fun facts"><svg class="ico" style="width:15px;height:15px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11.2c-.3-1.2-1.8-2.2-1.8-4.4a4.3 4.3 0 1 1 8.6 0c0 2.2-1.5 3.2-1.8 4.4"/><path d="M6 11.5h4M6.5 13.8h3"/></svg><span class="ff-lbl" id="ffbtn-lbl">Facts</span></button></div>
   <div class="pill"><button id="mebtn" aria-expanded="false" aria-controls="mepop" title="View as &amp; language settings"><span id="melbl">As: …</span> <span class="chev">&#9662;</span></button></div>
  </div>
 </header>
@@ -1251,9 +1253,9 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <button class="chip" data-privacy="1" id="me-priv" style="margin:0;justify-self:start">Data privacy</button>
  <div id="me-auth" hidden style="border-top:1px solid var(--line);padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="me-email" class="sm mut" style="overflow:hidden;text-overflow:ellipsis"></span><button class="chip" id="signout" style="margin:0;flex-shrink:0">Sign out</button></div>
 </div>
+<div id="ffpop" role="dialog" aria-label="Fun facts"></div>
 <main>
 <section class="view" id="v-tree"><svg class="stage" id="fan" role="group" aria-label="Ancestor chart"></svg><div class="legend" id="legend"></div>
- <div id="ffpop" role="dialog" aria-label="Fun facts"></div>
  <div id="opts" role="dialog" aria-label="Display options">
   <div class="og">
    <div class="og-h"><span class="og-l" id="l-gens">Generations</span><span class="og-val" id="gen-val"></span></div>
@@ -1267,7 +1269,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <div class="dock">
   <div class="pill" id="whodock" role="group" aria-label="Whose tree"></div>
   <div class="pill" id="layout" role="group" aria-label="Chart layout"><button data-ly="radial" class="on"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 12A6 6 0 0 1 14 12"/><path d="M4.5 12A3.5 3.5 0 0 1 11.5 12"/><path d="M8 6v2.5M4.2 7.6l1.7 1.7M11.8 7.6l-1.7 1.7"/><circle cx="8" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg><span id="ly-fan">Fan</span></button><button data-ly="tree"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.2" y="6.2" width="4.2" height="3.6" rx="1"/><rect x="10.6" y="2.2" width="4.2" height="3.6" rx="1"/><rect x="10.6" y="10.2" width="4.2" height="3.6" rx="1"/><path d="M5.4 8h2.6M8 4v8M8 4h2.6M8 12h2.6"/></svg><span id="ly-tree">Classic</span></button></div>
-  <div class="pill"><button id="optbtn" aria-expanded="false" aria-controls="opts"><span class="dot"></span><span id="optlbl">Display</span> <span class="chev">&#9662;</span></button><button id="ffbtn" aria-expanded="false" aria-controls="ffpop"><span class="sp">&#10022;</span><span id="ffbtn-lbl">Facts</span></button></div>
+  <div class="pill"><button id="optbtn" aria-expanded="false" aria-controls="opts"><span class="dot"></span><span id="optlbl">Display</span> <span class="chev">&#9662;</span></button></div>
  </div>
  <div class="zoombar"><div class="pill"><button data-z="fan:0.8" aria-label="Zoom out">&minus;</button><button id="fit">Fit</button><button data-z="fan:1.25" aria-label="Zoom in">+</button></div></div>
 </section>
@@ -1603,6 +1605,7 @@ function rel(i){const base=me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)ret
 function toggleMePop(on){
   const el=$('mepop'),btn=$('mebtn');
   const next=on===undefined?!el.classList.contains('on'):!!on;
+  if(next)toggleFfPop(false);
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
   if(next){$('meq').value='';meHits();$('meq').focus()}
 }
@@ -3572,8 +3575,9 @@ function ffCardHtml(f,idx,total,compact){
   </div>`;
 }
 function renderFfBtn(){
-  const lbl=$('ffbtn-lbl');if(!lbl)return;
-  lbl.textContent=tr('Facts','Datos');
+  const lbl=$('ffbtn-lbl'),btn=$('ffbtn');
+  if(lbl)lbl.textContent=tr('Facts','Datos');
+  if(btn){const t=tr('Fun facts','Datos curiosos');btn.title=t;btn.setAttribute('aria-label',t)}
 }
 function renderFfPop(){
   ffList=buildFacts(me);
@@ -3588,7 +3592,7 @@ function renderFfPop(){
 function toggleFfPop(on){
   const el=$('ffpop'),btn=$('ffbtn');if(!el||!btn)return;
   const next=on===undefined?!el.classList.contains('on'):!!on;
-  if(next){toggleOpts(false);toggleLegMenu(false);toggleMePop(false);renderFfPop()}
+  if(next){toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);renderFfPop()}
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
 }
 function renderOvFacts(){
