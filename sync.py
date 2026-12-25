@@ -14,6 +14,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 
 SYNC_FILES = [
     "middleware.js",
+    "vercel_build.py",
     "api/_auth.js",
     "api/_tree.js",
     "api/ask.js",
