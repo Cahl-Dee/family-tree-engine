@@ -8,7 +8,7 @@
     "h": "Who can see it",
     "items": [
      "The tree is behind a sign-in. Only family members {admin_name} has explicitly given access to can get in, using a one-time code sent to their email (no passwords).",
-     "Search engines are asked not to index the site, and the files behind it are kept in a private repository."
+     "Search engines cannot access any family data: the sign-in blocks them from seeing anything behind it, we also ask them not to index the sign-in page, and the files behind the site are kept in a private repository."
     ]
    },
    {
@@ -58,7 +58,7 @@
     "h": "Quién puede verlo",
     "items": [
      "El árbol está protegido con inicio de sesión. Solo pueden entrar los familiares a quienes {admin_name} ha dado acceso expresamente, con un código de un solo uso enviado a su correo (sin contraseñas).",
-     "Se pide a los buscadores que no indexen el sitio, y sus archivos se guardan en un repositorio privado."
+     "Los buscadores no pueden acceder a ningún dato familiar: el inicio de sesión les impide ver lo que hay detrás, además les pedimos que no indexen la página de inicio de sesión, y los archivos del sitio se guardan en un repositorio privado."
     ]
    },
    {
