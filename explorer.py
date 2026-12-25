@@ -1114,7 +1114,6 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .cell:focus-visible path,.cell:focus-visible rect,.hub:focus-visible circle{stroke:var(--ac);stroke-width:3;stroke-opacity:1}
 .pin:focus-visible circle{stroke:var(--ink);stroke-width:3}
 .ph{display:flex;gap:14px;align-items:center;margin-top:4px}
-.ava-wrap{position:relative;flex-shrink:0;display:inline-flex}
 .ava{width:68px;height:68px;border-radius:50%;object-fit:cover;object-position:50% 22%;border:2px solid var(--line);flex-shrink:0;cursor:zoom-in;background:var(--bg);transition:transform 220ms var(--ease-out),border-color 180ms ease,box-shadow 220ms ease}
 .ava:hover{transform:scale(1.05);border-color:var(--ac);box-shadow:0 4px 16px #00000022}
 .ava-sm{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:50% 22%;border:1px solid var(--line);flex-shrink:0;background:var(--bg)}
@@ -1122,7 +1121,6 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .ava-ph{display:inline-grid;place-items:center;background:radial-gradient(circle at 38% 28%,color-mix(in srgb,var(--ac) 7%,var(--card)),color-mix(in srgb,var(--ac) 16%,var(--bg)) 88%);border-color:color-mix(in srgb,var(--ac) 26%,var(--line));color:color-mix(in srgb,var(--ac) 62%,var(--mut));overflow:hidden}
 .ava.ava-ph{cursor:default}.ava.ava-ph:hover{transform:none;border-color:color-mix(in srgb,var(--ac) 26%,var(--line));box-shadow:none}
 .ava-ph svg{width:100%;height:100%;display:block}
-.ava-flag{position:absolute;right:-3px;bottom:-3px;width:24px;height:24px;border-radius:50%;background:var(--card);border:1.5px solid var(--line);box-shadow:0 2px 6px #00000024;display:grid;place-items:center;font-size:13.5px;line-height:1;cursor:default}
 .bflag{display:inline-block;margin-left:5px;font-size:.92em;line-height:1;vertical-align:-.04em}
 .bflag-lead{display:inline-block;margin-right:5px;font-size:1em;line-height:1;vertical-align:-.06em}
 .per-l{display:flex;align-items:center;gap:10px;min-width:0}
@@ -1846,6 +1844,13 @@ function flagHtml(n,lead=false){
   if(!bf)return '';
   const lbl=tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`);
   return `<span class="${lead?'bflag-lead':'bflag'}" title="${esc(lbl)}" aria-label="${esc(lbl)}">${bf.flag}</span>`;
+}
+function lifeFlagHtml(n){
+  const l=life(n),bf=birthFlag(n);
+  if(!bf)return esc(l);
+  if(n.bt)return flagHtml(n,true)+esc(l);
+  const bornTag=`${tr('born','n.')}${flagHtml(n)}`;
+  return l?`${esc(l)} · ${bornTag}`:bornTag;
 }
 function cellFill(id,st,branchCol,isNeutralParent){
   const n=N[id];
@@ -2687,11 +2692,21 @@ function pedigree(anim=true,prevKeys=null){
   const drawCard=(id,x,y,fill,subtitle,col,st,np,isRoot)=>{
     const n2=N[id],bf=birthFlag(n2);
     const maxCh=19,ls=wrap(dispName(id),maxCh);
-    const yrs=subtitle!==undefined?subtitle:(n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'')+(n2.pl?` · ${n2.pl}`:''));
-    const rawMeta=bf?(yrs?`${bf.flag} ${yrs}`:bf.flag):yrs;
+    let rawMeta='';
+    if(subtitle!==undefined){
+      const isLifeSub=subtitle===life(n2);
+      if(isLifeSub&&bf&&n2.bt)rawMeta=`${bf.flag} ${subtitle}`;
+      else if(subtitle&&subtitle.length<=10&&n2.bt)rawMeta=`${subtitle} · ${bf?bf.flag+' ':''}${tr('born','n.')} ${n2.bt}`;
+      else rawMeta=subtitle;
+    }else if(n2.lv){
+      rawMeta=n2.bt?`${bf?bf.flag+' ':''}${tr('born','n.')} ${n2.bt}`:(bf?`${tr('born','n.')} ${bf.flag}`:'');
+    }else{
+      const yrs=([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'')+(n2.pl?` · ${n2.pl}`:'');
+      rawMeta=bf?(n2.b?`${bf.flag} ${yrs}`:(yrs?`${yrs} · ${tr('born','n.')} ${bf.flag}`:`${tr('born','n.')} ${bf.flag}`)):yrs;
+    }
     const maxMeta=bf?maxCh+4:maxCh+5;
     const meta=rawMeta.length>maxMeta?rawMeta.slice(0,maxMeta-1)+'…':rawMeta;
-    const title=`${dispName(id)}${rel(id)?' ('+rel(id)+')':''}${bf?' · '+bf.name:''}`;
+    const title=`${dispName(id)}${rel(id)?' ('+rel(id)+')':''}${bf?' · '+tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`):''}`;
     const card={id,of:null,gap:false,x,y,w:CW,h:CH,col,st:st||'',np:Boolean(np),isRoot:Boolean(isRoot),fill,lines:ls,meta,imgUrl:n2.img||'',title};
     pedCards.push(card);gridInsert(pedCardGrid,card,x,y,x+CW,y+CH);
   };
@@ -3324,9 +3339,10 @@ $('lb').onclick=e=>{if(e.target===$('lb'))closeLb()};
 
 /* ---------- person panel ---------- */
 const sub=i=>[rel(i),life(N[i])].filter(Boolean).join(' · ');
+const subHtml=i=>[rel(i)?esc(rel(i)):'',lifeFlagHtml(N[i])].filter(Boolean).join(' · ');
 const sibs=i=>ids.filter(k=>k!==i&&((N[i].sb||[]).includes(k)||N[k].pa.some(([p])=>N[i].pa.some(([q])=>q===p))));
 function kin(){}
-const per=(i,st,of,extra)=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(i))}${flagHtml(N[i])}<small>${esc([sub(i),extra].filter(Boolean).join(' · '))}</small>${of&&dispName(of)===dispName(i)?`<small>${tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.')}</small>`:''}</span></span>${st?tag(st):''}</button>`;
+const per=(i,st,of,extra)=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(i))}<small>${[subHtml(i),extra?esc(extra):''].filter(Boolean).join(' · ')}</small>${of&&dispName(of)===dispName(i)?`<small>${tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.')}</small>`:''}</span></span>${st?tag(st):''}</button>`;
 const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
 const REC_RX=new RegExp('familysearch\\.org\\/ark|antenati|^documents\\/|^ancestry\\/media\\/|ancestry\\.com\\/search\\/collections|justia\\.com|courtlistener\\.com|casetext\\.com|case\\.law'+(EXTRA_REC_DOM.length?'|'+EXTRA_REC_DOM.join('|'):''));
 const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
@@ -3400,11 +3416,12 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   curMed=(n.med||[]).map(m=>({...m,i}));
   let imgIdx=n.img?curMed.findIndex(m=>m.u===n.img):-1;
   if(n.img&&imgIdx<0){curMed.unshift({u:n.img,t:dispName(i),k:'photo',i});imgIdx=0}
-  const pn=parenNote(i),bf=birthFlag(n);
+  const pn=parenNote(i);
   const avaEl=n.img?`<img class="ava" src="${esc(th(n.img))}" alt="${esc(dispName(i))}" data-lb="p:${imgIdx}" decoding="async">`:`<span class="ava ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
-  const avaBadge=bf?`<span class="ava-flag" title="${esc(tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`))}" aria-label="${esc(tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`))}">${bf.flag}</span>`:'';
+  const relSub=rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):'');
+  const hdrSub=[relSub?esc(relSub):'',lifeFlagHtml(n)].filter(Boolean).join(' · ');
   let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
-  <div class="ph"><div class="ava-wrap">${avaEl}${avaBadge}</div><div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${esc([rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):''),life(n)].filter(Boolean).join(' · '))}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
+  <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
   const facts=[];
   if(n.bd||n.bt||n.bp){
     const bpPart=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
@@ -3547,7 +3564,8 @@ function renderTlRows(){
   const snip=notes=>{if(!notes||!notes.length)return '';const raw=notes[0].replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1').replace(/\s+/g,' ').trim();if(raw.length<=150)return raw;const cut=raw.slice(0,150).replace(/\s+\S*$/,'');return cut+'…'};
   const slice=tlEv.slice(0,tlLim);
   $('tlrows').innerHTML=slice.map(([y,i,what,t,loc],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button>${what==='born'?flagHtml(n):''}</h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${loc?' · '+esc(loc):''}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    const locPart=loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):'');
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -4588,7 +4606,7 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
     const early=l=>l.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];const e=early(conf),top=Object.entries(pl).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
     const pic=all.map(k=>N[k].img).find(Boolean);
     const hasM=all.some(k=>N[k].ll);
-    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(N[i].n)}</button>${flagHtml(N[i])}</h3><div class="sm mut">${esc(rel(i))}</div></div></div>
+    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(N[i].n)}</button></h3><div class="sm mut">${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</div></div></div>
     <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(N[e].n)}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
   const sides=[],seenSide=new Set();
   if(me!==ROOT&&N[me]&&N[me].pa.length){sides.push(card(me,4,sides.length));seenSide.add(me)}
@@ -4609,8 +4627,8 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
   <div id="ov-ff"></div>
   ${featGal.length?`<h3 style="margin:20px 0 6px;font-size:22px">${tr('Family photos &amp; original certificates','Fotos familiares y actas originales')}</h3><p class="sm mut">${tr(`Tap any photo or scan to view full size, or open the Records tab to browse all ${GAL.length}.`,`Toca cualquier foto o documento para ampliarlo, o abre la pestaña Registros para ver los ${GAL.length}.`)}</p><div class="mstrip">${featGal.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="mcard" data-lb="f:${idx}"><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><span>${esc(xt)}</span></button>`}).join('')}</div>`:''}
   <h3 style="margin:22px 0 6px;font-size:22px">${tr('Explore by family branch','Explorar por rama familiar')}</h3><div class="grid">${sides.join('')}</div>
-  <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[i].n)}${flagHtml(N[i])}<small>${esc(rel(i))}</small></span></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
-  ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[p].n)}${flagHtml(N[p])}<small>${tr('parent of','padre/madre de')} ${esc(N[i].n)}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}
+  <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[i].n)}<small>${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</small></span></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
+  ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[p].n)}<small>${[`${tr('parent of','padre/madre de')} ${esc(N[i].n)}`,lifeFlagHtml(N[p])].filter(Boolean).join(' · ')}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}
   <p class="priv-ft"><button class="priv-link" data-privacy="1"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span>${tr('Data privacy','Privacidad de datos')}</span></button></p>`;
   $('overview').querySelectorAll('[data-cnt]').forEach(el=>animCount(el,+el.dataset.cnt));
   renderOvFacts()}
