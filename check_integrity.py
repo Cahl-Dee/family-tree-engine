@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -30,13 +31,40 @@ from privacy_rules import (
 )
 
 
+_EXT_RE = re.compile(r"\.[^.]+$")
+_VALID_STATUSES = frozenset(CONFIDENCE_VALUES)
+
+
 def load_json(path: pathlib.Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def git_show_json(repo_root: pathlib.Path, ref: str, relpath: str):
-    out = subprocess.check_output(["git", "show", f"{ref}:{relpath}"], cwd=repo_root, text=True)
-    return json.loads(out)
+def git_show_json_batch(repo_root: pathlib.Path, ref: str, relpaths: list[str]) -> dict[str, object]:
+    """Fetch multiple JSON blobs from git in a single subprocess via git cat-file --batch."""
+    specs = "".join(f"{ref}:{rp}\n" for rp in relpaths).encode("utf-8")
+    proc = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        input=specs,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=repo_root,
+        check=True,
+    )
+    buf = proc.stdout
+    pos = 0
+    results: dict[str, object] = {}
+    for rp in relpaths:
+        nl = buf.index(b"\n", pos)
+        header = buf[pos:nl].decode("utf-8", errors="replace")
+        pos = nl + 1
+        parts = header.split()
+        if len(parts) >= 2 and parts[1] == "missing":
+            raise subprocess.CalledProcessError(128, ["git", "cat-file", "--batch"], output=f"{ref}:{rp} missing")
+        size = int(parts[2])
+        payload = buf[pos : pos + size]
+        pos += size + 1  # trailing newline after object body
+        results[rp] = json.loads(payload.decode("utf-8"))
+    return results
 
 
 def git_ls_tree(repo_root: pathlib.Path, ref: str, prefix: str = ""):
@@ -59,7 +87,9 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         errors.append("sources.json must be a non-empty dict")
         return people, sources
 
-    by_id = {}
+    by_id: dict[str, dict] = {}
+    spouse_sets: dict[str, set[str]] = {}
+    sibling_sets: dict[str, set[str]] = {}
     for p in people:
         pid = p.get("id")
         if not pid:
@@ -68,92 +98,155 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         if pid in by_id:
             errors.append(f"Duplicate person id: {pid}")
         by_id[pid] = p
+        spouses = p.get("spouses")
+        if spouses:
+            spouse_sets[pid] = {x["id"] for x in spouses}
+        siblings = p.get("siblings")
+        if siblings:
+            sibling_sets[pid] = set(siblings)
+
+    private_src_cache: dict[str, bool] = {}
+
+    def _is_private_src(src_id: str) -> bool:
+        cached = private_src_cache.get(src_id)
+        if cached is not None:
+            return cached
+        sdata = sources[src_id]
+        res = (
+            is_private_site_source(src_id, sdata.get("title", ""), rules)
+            or "private_archive" in (sdata.get("url", "") + sdata.get("local_file", "")).lower()
+        )
+        private_src_cache[src_id] = res
+        return res
+
+    data_dir_str = str(data_dir)
+    exists_cache: dict[str, bool] = {}
+    isfile_cache: dict[str, bool] = {}
+
+    def _local_exists(rel_path: str) -> bool:
+        cached = exists_cache.get(rel_path)
+        if cached is not None:
+            return cached
+        res = os.path.exists(os.path.join(data_dir_str, rel_path))
+        exists_cache[rel_path] = res
+        return res
+
+    def _local_isfile(rel_path: str) -> bool:
+        cached = isfile_cache.get(rel_path)
+        if cached is not None:
+            return cached
+        res = os.path.isfile(os.path.join(data_dir_str, rel_path))
+        isfile_cache[rel_path] = res
+        return res
+
+    kid_ids: set[str] = set()
 
     for p in people:
         pid = p["id"]
         for rel_field in ("parents", "spouses"):
-            for rel in p.get(rel_field, []):
-                if rel["id"] not in by_id:
-                    errors.append(f"{pid}.{rel_field} references unknown id: {rel['id']}")
-                if rel.get("status") not in ("confirmed", "probable", "unproven"):
-                    errors.append(f"{pid}.{rel_field}({rel['id']}) has invalid status: {rel.get('status')}")
-        for sib in p.get("siblings", []):
-            if sib not in by_id:
-                errors.append(f"{pid}.siblings references unknown id: {sib}")
-        for sid in p.get("sources", []):
+            rels = p.get(rel_field)
+            if rels:
+                for rel in rels:
+                    rid = rel["id"]
+                    if rid not in by_id:
+                        errors.append(f"{pid}.{rel_field} references unknown id: {rid}")
+                    if rel.get("status") not in _VALID_STATUSES:
+                        errors.append(f"{pid}.{rel_field}({rid}) has invalid status: {rel.get('status')}")
+        siblings = p.get("siblings")
+        if siblings:
+            for sib in siblings:
+                if sib not in by_id:
+                    errors.append(f"{pid}.siblings references unknown id: {sib}")
+        for sid in p.get("sources", ()):
             if sid not in sources:
                 errors.append(f"{pid}.sources references unknown source id: {sid}")
-        for on in p.get("other_names", []):
-            if not isinstance(on, dict) or not on.get("name"):
-                errors.append(f"{pid}.other_names has malformed entry: {on}")
-        for rel in p.get("spouses", []):
-            other = by_id.get(rel["id"])
-            if other and not any(x["id"] == pid for x in other.get("spouses", [])):
-                errors.append(f"Asymmetric spouse link: {pid} -> {rel['id']} (run `python3 research.py fix-links`)")
-        for sib in p.get("siblings", []):
-            other = by_id.get(sib)
-            if other and pid not in other.get("siblings", []):
-                errors.append(f"Asymmetric sibling link: {pid} -> {sib} (run `python3 research.py fix-links`)")
-        if p.get("living") and MONTH_RE.search(p.get("born", "")):
-            errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({p.get('born')!r})")
+        other_names = p.get("other_names")
+        if other_names:
+            for on in other_names:
+                if not isinstance(on, dict) or not on.get("name"):
+                    errors.append(f"{pid}.other_names has malformed entry: {on}")
+        spouses = p.get("spouses")
+        if spouses:
+            for rel in spouses:
+                rid = rel["id"]
+                if rid in by_id:
+                    other_sp = spouse_sets.get(rid)
+                    if not other_sp or pid not in other_sp:
+                        errors.append(f"Asymmetric spouse link: {pid} -> {rid} (run `python3 research.py fix-links`)")
+        if siblings:
+            for sib in siblings:
+                if sib in by_id:
+                    other_sib = sibling_sets.get(sib)
+                    if not other_sib or pid not in other_sib:
+                        errors.append(f"Asymmetric sibling link: {pid} -> {sib} (run `python3 research.py fix-links`)")
+        born = p.get("born", "")
+        if p.get("living") and born and MONTH_RE.search(born):
+            errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({born!r})")
         if p.get("under13"):
             for forbidden in ("born", "birthplace", "died", "buried", "careers", "news"):
                 if p.get(forbidden):
                     errors.append(f"Privacy violation: under13 person {pid} has forbidden field {forbidden}={p[forbidden]!r}")
-        if is_child_person(p) and (p.get("careers") or p.get("news")):
+        ch = is_child_person(p)
+        if ch:
+            kid_ids.add(pid)
+        careers = p.get("careers")
+        news = p.get("news")
+        if ch and (careers or news):
             errors.append(f"Privacy violation: child/under13 person {pid} cannot have careers or news")
         lv = is_living_privacy(p, rules)
-        for idx, c in enumerate(p.get("careers", [])):
-            if not isinstance(c, dict) or not str(c.get("role") or "").strip():
-                errors.append(f"{pid}.careers[{idx}] has malformed entry: {c}")
-                continue
-            if c.get("confidence") not in CONFIDENCE_VALUES:
-                errors.append(f"{pid}.careers[{idx}] has invalid confidence: {c.get('confidence')!r}")
-            src = c.get("source")
-            if not src or not isinstance(src, str):
-                errors.append(f"{pid}.careers[{idx}] missing required source")
-            elif src not in sources:
-                errors.append(f"{pid}.careers[{idx}] references unknown source: {src}")
-            else:
-                sdata = sources[src]
-                if is_private_site_source(src, sdata.get("title", ""), rules) or "private_archive" in (sdata.get("url", "") + sdata.get("local_file", "")).lower():
+        if careers:
+            for idx, c in enumerate(careers):
+                if not isinstance(c, dict) or not str(c.get("role") or "").strip():
+                    errors.append(f"{pid}.careers[{idx}] has malformed entry: {c}")
+                    continue
+                if c.get("confidence") not in _VALID_STATUSES:
+                    errors.append(f"{pid}.careers[{idx}] has invalid confidence: {c.get('confidence')!r}")
+                src = c.get("source")
+                if not src or not isinstance(src, str):
+                    errors.append(f"{pid}.careers[{idx}] missing required source")
+                elif src not in sources:
+                    errors.append(f"{pid}.careers[{idx}] references unknown source: {src}")
+                elif _is_private_src(src):
                     errors.append(f"{pid}.careers[{idx}] cites private source: {src}")
-            if lv:
-                pl = (c.get("place") or "").strip()
-                if pl and not validate_living_career_place(pl, rules):
-                    errors.append(f"Privacy violation: living {pid}.careers[{idx}].place={pl!r} must be State/Region, Country or bare Country")
-                for fld in ("role", "org", "place", "summary"):
-                    val = str(c.get(fld) or "")
-                    for msg in check_living_pii_text(val, f"{pid}.careers[{idx}].{fld}", rules):
-                        errors.append(f"Privacy violation: living {msg} ({val!r})")
-        for idx, nw in enumerate(p.get("news", [])):
-            if not isinstance(nw, dict) or not str(nw.get("title") or "").strip():
-                errors.append(f"{pid}.news[{idx}] has malformed entry: {nw}")
-                continue
-            if nw.get("confidence") not in CONFIDENCE_VALUES:
-                errors.append(f"{pid}.news[{idx}] has invalid confidence: {nw.get('confidence')!r}")
-            src = nw.get("source")
-            if not src or not isinstance(src, str):
-                errors.append(f"{pid}.news[{idx}] missing required source")
-            elif src not in sources:
-                errors.append(f"{pid}.news[{idx}] references unknown source: {src}")
-            else:
-                sdata = sources[src]
-                if is_private_site_source(src, sdata.get("title", ""), rules) or "private_archive" in (sdata.get("url", "") + sdata.get("local_file", "")).lower():
+                if lv:
+                    pl = (c.get("place") or "").strip()
+                    if pl and not validate_living_career_place(pl, rules):
+                        errors.append(f"Privacy violation: living {pid}.careers[{idx}].place={pl!r} must be State/Region, Country or bare Country")
+                    for fld in ("role", "org", "place", "summary"):
+                        val = c.get(fld)
+                        if val:
+                            val_s = str(val)
+                            for msg in check_living_pii_text(val_s, f"{pid}.careers[{idx}].{fld}", rules):
+                                errors.append(f"Privacy violation: living {msg} ({val_s!r})")
+        if news:
+            for idx, nw in enumerate(news):
+                if not isinstance(nw, dict) or not str(nw.get("title") or "").strip():
+                    errors.append(f"{pid}.news[{idx}] has malformed entry: {nw}")
+                    continue
+                if nw.get("confidence") not in _VALID_STATUSES:
+                    errors.append(f"{pid}.news[{idx}] has invalid confidence: {nw.get('confidence')!r}")
+                src = nw.get("source")
+                if not src or not isinstance(src, str):
+                    errors.append(f"{pid}.news[{idx}] missing required source")
+                elif src not in sources:
+                    errors.append(f"{pid}.news[{idx}] references unknown source: {src}")
+                elif _is_private_src(src):
                     errors.append(f"{pid}.news[{idx}] cites private source: {src}")
-            nu = (nw.get("url") or "").strip()
-            if nu:
-                if "private_archive" in nu.lower():
-                    errors.append(f"{pid}.news[{idx}] url references private_archive: {nu}")
-                elif not nu.startswith(("http://", "https://", "documents/", "ancestry/media/")):
-                    errors.append(f"{pid}.news[{idx}] has invalid url scheme: {nu}")
-                elif nu.startswith(("documents/", "ancestry/media/")) and not (data_dir / nu).exists():
-                    errors.append(f"{pid}.news[{idx}] references missing local file: {nu}")
-            if lv:
-                for fld in ("title", "publication", "summary"):
-                    val = str(nw.get(fld) or "")
-                    for msg in check_living_pii_text(val, f"{pid}.news[{idx}].{fld}", rules):
-                        errors.append(f"Privacy violation: living {msg} ({val!r})")
+                nu = (nw.get("url") or "").strip()
+                if nu:
+                    if "private_archive" in nu.lower():
+                        errors.append(f"{pid}.news[{idx}] url references private_archive: {nu}")
+                    elif not nu.startswith(("http://", "https://", "documents/", "ancestry/media/")):
+                        errors.append(f"{pid}.news[{idx}] has invalid url scheme: {nu}")
+                    elif nu.startswith(("documents/", "ancestry/media/")) and not _local_exists(nu):
+                        errors.append(f"{pid}.news[{idx}] references missing local file: {nu}")
+                if lv:
+                    for fld in ("title", "publication", "summary"):
+                        val = nw.get(fld)
+                        if val:
+                            val_s = str(val)
+                            for msg in check_living_pii_text(val_s, f"{pid}.news[{idx}].{fld}", rules):
+                                errors.append(f"Privacy violation: living {msg} ({val_s!r})")
 
     # Guard against invalid URL schemes or broken local file paths in sources.json
     for sid, s in sources.items():
@@ -167,15 +260,15 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
             elif not u.startswith(("http://", "https://", "documents/", "ancestry/")):
                 errors.append(f"Source {sid} has disallowed url scheme: {u}")
             elif u.startswith(("documents/", "ancestry/")):
-                if ".." in pathlib.PurePosixPath(u).parts or not (data_dir / u).exists():
+                if ".." in u.split("/") or not _local_exists(u):
                     errors.append(f"Broken or unsafe local source path: {sid} -> {u}")
         if "local_file" in s and s["local_file"] is not None:
-            lf = str(s["local_file"]).strip() if isinstance(s["local_file"], str) else ""
+            lf = s["local_file"].strip() if isinstance(s["local_file"], str) else ""
             if not lf:
                 errors.append(f"Source {sid} local_file must be a non-empty string")
             elif "private_archive" in lf.lower():
                 errors.append(f"Source {sid} local_file references private_archive: {lf}")
-            elif ".." in pathlib.PurePosixPath(lf).parts or not (data_dir / lf).is_file():
+            elif ".." in lf.split("/") or not _local_isfile(lf):
                 errors.append(f"Broken or unsafe source local_file: {sid} -> {lf}")
 
     # Guard key engine features against accidental reversion
@@ -200,14 +293,30 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
 
     # Guard thumbs/ against leaking private_archive or shows_child / under13 photos
-    thumbs_dir = data_dir / "thumbs"
-    if thumbs_dir.is_dir():
-        for tf in thumbs_dir.rglob("*"):
-            if tf.is_file() and "private_archive" in tf.relative_to(data_dir).as_posix().lower():
-                errors.append(f"Privacy violation: thumbnail leaks private_archive file: {tf.relative_to(data_dir).as_posix()}")
-        kid_ids = {p["id"] for p in people if is_child_person(p)}
-        adult_photos = {p["photo"].strip() for p in people if p.get("photo") and p.get("id") not in kid_ids}
-        child_assets = {p["photo"].strip() for p in people if p.get("id") in kid_ids and p.get("photo")}
+    thumbs_dir = os.path.join(data_dir_str, "thumbs")
+    if os.path.isdir(thumbs_dir):
+        prefix_len = len(data_dir_str) + 1
+        stack = [thumbs_dir]
+        while stack:
+            cur_dir = stack.pop()
+            with os.scandir(cur_dir) as it:
+                for entry in it:
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append(entry.path)
+                    elif entry.is_file(follow_symlinks=False):
+                        rel_posix = entry.path[prefix_len:].replace(os.sep, "/")
+                        if "private_archive" in rel_posix.lower():
+                            errors.append(f"Privacy violation: thumbnail leaks private_archive file: {rel_posix}")
+        adult_photos: set[str] = set()
+        child_assets: set[str] = set()
+        for p in people:
+            ph = p.get("photo")
+            if ph:
+                ph_s = ph.strip()
+                if p.get("id") in kid_ids:
+                    child_assets.add(ph_s)
+                else:
+                    adult_photos.add(ph_s)
         for s in sources.values():
             if isinstance(s, dict) and s.get("shows_child"):
                 for key in ("url", "local_file"):
@@ -216,8 +325,8 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
                         child_assets.add(val.strip())
         child_assets -= adult_photos
         for asset in sorted(child_assets):
-            thumb_rel = "thumbs/" + re.sub(r"\.[^.]+$", ".jpg", asset)
-            if (data_dir / thumb_rel).is_file():
+            thumb_rel = "thumbs/" + _EXT_RE.sub(".jpg", asset)
+            if os.path.isfile(os.path.join(data_dir_str, thumb_rel)):
                 errors.append(f"Privacy violation: thumbnail exists for child/shows_child photo: {thumb_rel}")
 
     privacy_src = (ENGINE_ROOT / "privacy_rules.py").read_text(encoding="utf-8")
@@ -235,10 +344,14 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         if needle not in build_src:
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
 
-    # Guard against tracked __pycache__ artifacts
+    # Guard against tracked __pycache__ artifacts (targeted pathspec avoids listing all files)
     try:
-        tracked = subprocess.check_output(["git", "ls-files"], cwd=data_dir, text=True).splitlines()
-        bad = [f for f in tracked if "__pycache__/" in f or f.endswith(".pyc")]
+        bad = subprocess.check_output(
+            ["git", "ls-files", "--", "*__pycache__*", "*.pyc"],
+            cwd=data_dir,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).splitlines()
         if bad:
             errors.append(f"Compiled Python files must not be tracked in git: {bad}")
     except (subprocess.CalledProcessError, FileNotFoundError):
@@ -254,8 +367,10 @@ def check_against_base(data_dir: pathlib.Path, base_ref: str, people: list, sour
         ).resolve()
         rel_prefix = data_dir.resolve().relative_to(repo_root).as_posix()
         rel = lambda name: name if rel_prefix == "." else f"{rel_prefix}/{name}"
-        base_people = git_show_json(repo_root, base_ref, rel("people.json"))
-        base_sources = git_show_json(repo_root, base_ref, rel("sources.json"))
+        p_rel, s_rel = rel("people.json"), rel("sources.json")
+        blobs = git_show_json_batch(repo_root, base_ref, [p_rel, s_rel])
+        base_people = blobs[p_rel]
+        base_sources = blobs[s_rel]
     except (subprocess.CalledProcessError, ValueError) as e:
         errors.append(f"Could not read base ref {base_ref!r}: {e}")
         return
@@ -302,16 +417,16 @@ def check_against_base(data_dir: pathlib.Path, base_ref: str, people: list, sour
             errors.append(f"{pid}: all {len(base_on)} other_names (aliases) were wiped compared to {base_ref}")
 
         base_confirmed = {r["id"] for r in bp.get("parents", []) if r.get("status") == "confirmed"}
-        cur_parents = {r["id"]: r.get("status") for r in cp.get("parents", [])}
-        for par_id in sorted(base_confirmed):
-            if par_id not in cur_parents:
-                errors.append(f"{pid}: confirmed parent {par_id} was removed compared to {base_ref}")
+        cur_parents = {r["id"] for r in cp.get("parents", [])}
+        for par_id in sorted(base_confirmed - cur_parents):
+            errors.append(f"{pid}: confirmed parent {par_id} was removed compared to {base_ref}")
 
     try:
         docs_prefix = rel("documents")
         base_docs = git_ls_tree(repo_root, base_ref, docs_prefix)
+        repo_root_str = str(repo_root)
         for doc in sorted(base_docs):
-            if not (repo_root / doc).exists():
+            if not os.path.exists(os.path.join(repo_root_str, doc)):
                 errors.append(f"Document deleted compared to {base_ref}: {doc}")
     except subprocess.CalledProcessError:
         pass

@@ -6,6 +6,7 @@ so privacy rules and site metadata stay in one place with zero drift.
 from __future__ import annotations
 
 import datetime
+from functools import lru_cache
 import json
 import pathlib
 import re
@@ -92,16 +93,133 @@ _TW_PAT = r"(?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)|St\.)(?: (?:[A-Z](?:[a-z
 _CRED_PAT = r"(?:CCC-SLP|SLP|RN|LCSW|LMHC|LMSW|Ph\.?D|M\.?D|D\.?O|M\.?S|M\.?A|M\.?S\.?W|B\.?S|B\.?A|B\.?S\.?E\.?E|M\.?B\.?A|M\.?Ed|Ed\.?D|Psy\.?D|J\.?D|CPA|Esq|Jr|Sr|II|III|IV|DDS|DVM|DPT|OTR|PT|NP|PE|PA-C|FACS|FACP)"
 TOWN_US_RE = re.compile(rf"\b{_TW_PAT}(?: and {_TW_PAT})*,\s*(?:{_ST_PAT})(?!\w)(?!\s*,\s*(?:{_CRED_PAT}|{_ST_PAT})(?!\w))")
 
+_YEAR_RE = re.compile(r"\d{3,4}")
+_HAS_DIGIT_RE = re.compile(r"\d")
+_TODAY_YEAR = datetime.date.today().year
+_KNOWN_REGION_MAPS = {
+    "canada": CA_PROVS_FOLD,
+    "united kingdom": UK_REGIONS_FOLD,
+    "uk": UK_REGIONS_FOLD,
+}
+
+
+@lru_cache(maxsize=4096)
+def _fold_non_ascii(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower()
+
 
 def fold(text: str | None) -> str:
     if not text:
         return ""
-    return "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)).lower()
+    s = text if isinstance(text, str) else str(text)
+    if s.isascii():
+        return s.lower()
+    return _fold_non_ascii(s)
 
 
 def extract_year(s: str | None) -> int | None:
-    m = re.findall(r"\d{3,4}", s or "")
+    if not s:
+        return None
+    if len(s) == 4 and s.isascii() and s.isdigit():
+        return int(s)
+    m = _YEAR_RE.findall(s)
     return int(m[-1]) if m else None
+
+
+class _CompiledRules:
+    __slots__ = (
+        "living_cutoff_year",
+        "living_max_gen",
+        "clean_site_titles",
+        "hidden_site_sources",
+        "hidden_source_prefixes",
+        "hidden_source_title_substrings",
+        "extra_region_states",
+        "extra_region_regexes",
+        "strip_cities_by_country",
+        "city_leak_re",
+    )
+
+    def __init__(self, rules: dict | None) -> None:
+        r = rules or {}
+        self.living_cutoff_year = int(r.get("living_cutoff_year", 1917))
+        self.living_max_gen = int(r.get("living_max_gen", 3))
+        self.clean_site_titles = r.get("clean_site_titles") or {}
+        self.hidden_site_sources = frozenset(r.get("hidden_site_sources") or ())
+        self.hidden_source_prefixes = tuple(r.get("hidden_source_prefixes") or DEFAULT_HIDDEN_PREFIXES)
+        self.hidden_source_title_substrings = tuple(
+            s.lower() for s in (r.get("hidden_source_title_substrings") or DEFAULT_HIDDEN_TITLE_SUBS)
+        )
+
+        extra_states: dict[str, frozenset[str]] = {}
+        extra_regexes: list[tuple[str, frozenset[str], re.Pattern[str]]] = []
+        for ctry_orig, states in (r.get("extra_region_states") or {}).items():
+            st_fold = frozenset(fold(st) for st in states)
+            extra_states[fold(ctry_orig)] = st_fold
+            rx = re.compile(
+                rf"\b([A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+(?:\s+[A-Za-záéíóúñ]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"
+            )
+            extra_regexes.append((ctry_orig, st_fold, rx))
+        self.extra_region_states = extra_states
+        self.extra_region_regexes = tuple(extra_regexes)
+
+        strip_map: dict[str, set[str]] = {}
+        for k, v in (r.get("strip_cities_by_country") or {}).items():
+            fk = fold(k)
+            bucket = strip_map.setdefault(fk, set())
+            for c in v:
+                bucket.add(fold(c))
+        self.strip_cities_by_country = {k: frozenset(v) for k, v in strip_map.items()}
+
+        raw_pat = r.get("city_leak_regex")
+        if raw_pat:
+            self.city_leak_re = re.compile(raw_pat, re.I)
+        else:
+            terms = r.get("city_leak_terms") or ()
+            self.city_leak_re = (
+                re.compile(r"\b(?:" + "|".join(re.escape(t) for t in terms) + r")\b", re.I) if terms else None
+            )
+
+
+_EMPTY_COMPILED_RULES = _CompiledRules(None)
+_RULES_CACHE: dict[int, tuple[tuple, _CompiledRules]] = {}
+
+
+def _rules_fingerprint(r: dict) -> tuple:
+    extra = r.get("extra_region_states")
+    strip = r.get("strip_cities_by_country")
+    terms = r.get("city_leak_terms")
+    hidden = r.get("hidden_site_sources")
+    prefixes = r.get("hidden_source_prefixes")
+    subs = r.get("hidden_source_title_substrings")
+    clean = r.get("clean_site_titles")
+    return (
+        r.get("living_cutoff_year", 1917),
+        r.get("living_max_gen", 3),
+        r.get("city_leak_regex"),
+        id(extra), len(extra) if extra else 0,
+        id(strip), len(strip) if strip else 0,
+        id(terms), len(terms) if terms else 0,
+        id(hidden), len(hidden) if hidden else 0,
+        id(prefixes), len(prefixes) if prefixes else 0,
+        id(subs), len(subs) if subs else 0,
+        id(clean), len(clean) if clean else 0,
+    )
+
+
+def _get_compiled_rules(rules: dict | None) -> _CompiledRules:
+    if not rules:
+        return _EMPTY_COMPILED_RULES
+    key = id(rules)
+    fp = _rules_fingerprint(rules)
+    cached = _RULES_CACHE.get(key)
+    if cached is not None and cached[0] == fp:
+        return cached[1]
+    if len(_RULES_CACHE) >= 64:
+        _RULES_CACHE.clear()
+    compiled = _CompiledRules(rules)
+    _RULES_CACHE[key] = (fp, compiled)
+    return compiled
 
 
 def load_site_and_rules(data_dir: pathlib.Path) -> tuple[dict, dict]:
@@ -117,7 +235,7 @@ def is_child_person(p: dict) -> bool:
         return False
     y = extract_year(p.get("born", ""))
     if y:
-        return datetime.date.today().year - y <= 13
+        return _TODAY_YEAR - y <= 13
     if p.get("under13"):
         return True
     return bool(p.get("living")) and p.get("gen", 1) <= 0
@@ -131,51 +249,42 @@ def is_living_privacy(p: dict, rules: dict | None = None) -> bool:
     born = p.get("born", "") or ""
     if "living" in born.lower():
         return True
-    r = rules or {}
-    cutoff = int(r.get("living_cutoff_year", 1917))
-    max_gen = int(r.get("living_max_gen", 3))
+    cr = _get_compiled_rules(rules)
     y = extract_year(born)
     if y is not None:
-        return y >= cutoff
-    return p.get("gen", 99) <= max_gen
+        return y >= cr.living_cutoff_year
+    return p.get("gen", 99) <= cr.living_max_gen
 
 
 def is_private_site_source(sid: str, title: str = "", rules: dict | None = None) -> bool:
-    r = rules or {}
-    clean_titles = r.get("clean_site_titles") or {}
-    if sid in clean_titles:
+    cr = _get_compiled_rules(rules)
+    if sid in cr.clean_site_titles:
         return False
-    hidden = set(r.get("hidden_site_sources") or [])
-    prefixes = tuple(r.get("hidden_source_prefixes") or DEFAULT_HIDDEN_PREFIXES)
-    subs = tuple(s.lower() for s in (r.get("hidden_source_title_substrings") or DEFAULT_HIDDEN_TITLE_SUBS))
-    if sid in hidden or sid.startswith(prefixes):
+    if sid in cr.hidden_site_sources or sid.startswith(cr.hidden_source_prefixes):
         return True
-    tl = (title or "").lower()
-    return any(sub in tl for sub in subs)
+    if not title:
+        return False
+    tl = title.lower()
+    return any(sub in tl for sub in cr.hidden_source_title_substrings)
 
 
 def build_extra_region_states(rules: dict | None = None) -> dict[str, set[str]]:
-    out: dict[str, set[str]] = {}
-    for ctry, states in ((rules or {}).get("extra_region_states") or {}).items():
-        out[fold(ctry)] = {fold(st) for st in states}
-    return out
+    cr = _get_compiled_rules(rules)
+    return {k: set(v) for k, v in cr.extra_region_states.items()}
 
 
 def build_city_leak_re(rules: dict | None = None):
-    raw_pat = (rules or {}).get("city_leak_regex")
-    if raw_pat:
-        return re.compile(raw_pat, re.I)
-    terms = (rules or {}).get("city_leak_terms") or []
-    if not terms:
-        return None
-    return re.compile(r"\b(?:" + "|".join(re.escape(t) for t in terms) + r")\b", re.I)
+    return _get_compiled_rules(rules).city_leak_re
 
 
 def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
-    parts = [x.strip() for x in (place or "").split(",") if x.strip()]
-    if len(parts) == 1:
+    if not place:
+        return False
+    parts = [x.strip() for x in place.split(",") if x.strip()]
+    n = len(parts)
+    if n == 1:
         return fold(parts[0]) in BARE_COUNTRIES_FOLD
-    if len(parts) == 2:
+    if n == 2:
         reg, ctry = fold(parts[0]), fold(parts[1])
         if ctry in US_COUNTRIES_FOLD and reg in US_ST_FOLD:
             return True
@@ -183,68 +292,85 @@ def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
             return True
         if ctry in ("united kingdom", "uk") and reg in UK_REGIONS_FOLD:
             return True
-        extra = build_extra_region_states(rules)
-        if ctry in extra and reg in extra[ctry]:
+        extra = _get_compiled_rules(rules).extra_region_states
+        st_set = extra.get(ctry)
+        if st_set is not None and reg in st_set:
             return True
     return False
 
 
 def living_place(place: str | None, rules: dict | None = None) -> str:
     """Reduce a living person's place to state/region and country. When unsure, keep only the country."""
-    parts = [x.strip() for x in (place or "").split(",") if x.strip()]
+    if not place:
+        return ""
+    parts = [x.strip() for x in place.split(",") if x.strip()]
     if not parts:
         return ""
-    if fold(parts[-1]) in US_COUNTRIES_FOLD:
+    last = parts[-1]
+    if fold(last) in US_COUNTRIES_FOLD:
         if len(parts) == 1:
             return "United States"
-        parts = parts[:-1]
-        return US_ST[parts[-1]] + ", United States" if parts[-1] in US_ST else "United States"
-    if parts[-1] in US_ST:
-        return US_ST[parts[-1]] + ", United States"
-    country = parts[-1]
+        prev = parts[-2]
+        st = US_ST.get(prev)
+        return f"{st}, United States" if st else "United States"
+    st = US_ST.get(last)
+    if st:
+        return f"{st}, United States"
+    country = last
     if len(parts) == 1:
         return country if fold(country) in BARE_COUNTRIES_FOLD else ""
     ctry, region = fold(country), parts[-2]
-    r = rules or {}
-    cities = {fold(c) for k, v in (r.get("strip_cities_by_country") or {}).items() if fold(k) == ctry for c in v}
-    if fold(region) in cities:
+    cr = _get_compiled_rules(rules)
+    cities = cr.strip_cities_by_country.get(ctry)
+    if cities and fold(region) in cities:
         return f"{parts[-3]}, {country}" if len(parts) >= 3 else country
-    known = {"canada": CA_PROVS_FOLD, "united kingdom": UK_REGIONS_FOLD, "uk": UK_REGIONS_FOLD}.get(ctry, set())
-    known = known | build_extra_region_states(r).get(ctry, set())
+    known = _KNOWN_REGION_MAPS.get(ctry)
+    extra_known = cr.extra_region_states.get(ctry)
+    if known and extra_known:
+        has_known = True
+        in_known = fold(region) in known or fold(region) in extra_known
+    elif known:
+        has_known = True
+        in_known = fold(region) in known
+    elif extra_known:
+        has_known = True
+        in_known = fold(region) in extra_known
+    else:
+        has_known = False
+        in_known = False
     # "Town, Country" must not show the town. "Town, Region, Country" already names the region second.
-    if fold(region) in known or (len(parts) >= 3 and not known):
+    if in_known or (len(parts) >= 3 and not has_known):
         return f"{region}, {country}"
     return country
 
 
 def check_living_pii_text(text: str, label: str, rules: dict | None = None) -> list[str]:
-    errs: list[str] = []
     if not text:
-        return errs
+        return []
+    errs: list[str] = []
     if "private_archive" in text.lower():
         errs.append(f"{label} references private_archive")
-    if EMAIL_RE.search(text):
+    if "@" in text and EMAIL_RE.search(text):
         errs.append(f"{label} contains email address")
-    if PHONE_RE.search(text):
-        errs.append(f"{label} contains phone number")
-    if ZIP_RE.search(text):
-        errs.append(f"{label} contains ZIP code")
-    if STREET_RE.search(text):
-        errs.append(f"{label} contains street address")
-    if MONTH_DAY_RE.search(text) or NUMERIC_DOB_RE.search(text):
-        errs.append(f"{label} contains exact month/day date")
+    if _HAS_DIGIT_RE.search(text):
+        if PHONE_RE.search(text):
+            errs.append(f"{label} contains phone number")
+        if ZIP_RE.search(text):
+            errs.append(f"{label} contains ZIP code")
+        if STREET_RE.search(text):
+            errs.append(f"{label} contains street address")
+        if MONTH_DAY_RE.search(text) or NUMERIC_DOB_RE.search(text):
+            errs.append(f"{label} contains exact month/day date")
     if HEALTH_RE.search(text):
         errs.append(f"{label} contains health/medical details")
-    if TOWN_US_RE.search(text):
-        errs.append(f"{label} contains US city/town + state")
-    extra = build_extra_region_states(rules)
-    for ctry_orig, states in ((rules or {}).get("extra_region_states") or {}).items():
-        st_fold = extra.get(fold(ctry_orig), set())
-        rx = re.compile(rf"\b([A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+(?:\s+[A-Za-záéíóúñ]+){{0,3}}),\s*{re.escape(ctry_orig)}\b")
-        for m in rx.finditer(text):
-            if fold(m.group(1)) not in st_fold:
-                errs.append(f"{label} contains {ctry_orig} city/town ({m.group(0)!r})")
-    city_re = build_city_leak_re(rules)
-    if city_re and city_re.search(text):
+    cr = _get_compiled_rules(rules)
+    if "," in text:
+        if TOWN_US_RE.search(text):
+            errs.append(f"{label} contains US city/town + state")
+        for ctry_orig, st_fold, rx in cr.extra_region_regexes:
+            for m in rx.finditer(text):
+                if fold(m.group(1)) not in st_fold:
+                    errs.append(f"{label} contains {ctry_orig} city/town ({m.group(0)!r})")
+    if cr.city_leak_re and cr.city_leak_re.search(text):
         errs.append(f"{label} contains city/town or local school name")
     return errs

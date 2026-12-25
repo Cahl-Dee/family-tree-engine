@@ -8,6 +8,20 @@ try {
 
 const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 const DEFAULT_MODEL = 'google/gemini-4-neon';
+const PROVIDER_OPTIONS = Object.freeze({
+  gateway: Object.freeze({
+    zeroDataRetention: true,
+    disallowPromptTraining: true,
+  }),
+});
+
+const PRIVACY_TEXT = {};
+for (const langKey of Object.keys(PRIVACY)) {
+  const p = PRIVACY[langKey];
+  if (p && Array.isArray(p.sections)) {
+    PRIVACY_TEXT[langKey] = [p.intro, ...p.sections.map((s) => `${s.h}: ${s.items.join(' ')}`)].join('\n');
+  }
+}
 
 const TOOLS = [
   {
@@ -305,11 +319,13 @@ async function streamGatewayCall(token, payload, onThinking, onDelta) {
     const { done, value } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
+    let start = 0;
     let nl;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      processLine(buf.slice(0, nl));
-      buf = buf.slice(nl + 1);
+    while ((nl = buf.indexOf('\n', start)) >= 0) {
+      processLine(buf.slice(start, nl));
+      start = nl + 1;
     }
+    if (start > 0) buf = buf.slice(start);
   }
   if (buf.trim()) processLine(buf);
   if (streamError) throw new Error(streamError);
@@ -403,7 +419,7 @@ module.exports = async function handler(req, res) {
   const send = (ev) => res.write(`data: ${JSON.stringify(ev)}\n\n`);
 
   const privacy = PRIVACY[lang];
-  const privacyText = [privacy.intro, ...privacy.sections.map((s) => `${s.h}: ${s.items.join(' ')}`)].join('\n');
+  const privacyText = PRIVACY_TEXT[lang] || '';
 
   const systemText = [
     `You are a warm, knowledgeable Family Historian for the ${familyName}.`,
@@ -442,12 +458,13 @@ module.exports = async function handler(req, res) {
   try {
     let anyText = false;
     let totalToolCalls = 0;
+    let usedTools = false;
+    let hasInternal = false;
     const MAX_STEPS = 8;
     const MAX_TOOL_CALLS = 35;
     const TIME_BUDGET_MS = 42000;
     const startedAt = Date.now();
-    const hasTools = () => messages.some((m) => m.role === 'tool' || (m.role === 'assistant' && m.tool_calls?.length));
-    const cleanForApi = (msgs) => msgs.map(({ _internal, ...rest }) => rest);
+    const cleanForApi = (msgs) => (hasInternal ? msgs.map(({ _internal, ...rest }) => rest) : msgs);
 
     const buildPayload = (msgs, allowTools, maxTokens = 12288) => {
       const p = {
@@ -455,17 +472,12 @@ module.exports = async function handler(req, res) {
         messages: cleanForApi(msgs),
         temperature: 0.3,
         max_tokens: maxTokens,
-        providerOptions: {
-          gateway: {
-            zeroDataRetention: true,
-            disallowPromptTraining: true,
-          },
-        },
+        providerOptions: PROVIDER_OPTIONS,
       };
       if (allowTools) {
         p.tools = TOOLS;
         p.tool_choice = 'auto';
-      } else if (hasTools()) {
+      } else if (usedTools) {
         // Keep tools schema declared with tool_choice: 'none' so tool-call history remains valid across providers
         p.tools = TOOLS;
         p.tool_choice = 'none';
@@ -478,7 +490,8 @@ module.exports = async function handler(req, res) {
       const overBudget = totalToolCalls >= MAX_TOOL_CALLS;
       const isFinal = step === MAX_STEPS - 1 || overTime || overBudget;
 
-      if (isFinal && hasTools()) {
+      if (isFinal && usedTools) {
+        hasInternal = true;
         messages.push({
           role: 'user',
           _internal: true,
@@ -502,6 +515,7 @@ module.exports = async function handler(req, res) {
       );
 
       if (!isFinal && toolCalls.length) {
+        usedTools = true;
         messages.push(message);
         for (const tc of toolCalls) {
           totalToolCalls++;
@@ -570,12 +584,7 @@ module.exports = async function handler(req, res) {
           messages: recoveryMsgs,
           temperature: 0.3,
           max_tokens: 12288,
-          providerOptions: {
-            gateway: {
-              zeroDataRetention: true,
-              disallowPromptTraining: true,
-            },
-          },
+          providerOptions: PROVIDER_OPTIONS,
         };
         const { text } = await streamGatewayCall(
           token,
