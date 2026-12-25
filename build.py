@@ -143,9 +143,19 @@ def main():
     m.append("```")
     (out_dir / "TREE.md").write_text("\n".join(m) + "\n", encoding="utf-8")
 
+    SAFE_URL_RE = re.compile(r'^(?:https?://|documents/|ancestry/media/)')
+    safe_url = lambda u: u if (u and SAFE_URL_RE.match(u) and '..' not in u.split('/')) else ''
+
     def link(s):
         x = S[s]
-        return f'[{x["title"]}]({x["url"]})' if x.get("url") else x["title"]
+        lf = safe_url(x.get("local_file", ""))
+        u = safe_url(x.get("url", ""))
+        if lf:
+            out = f'[{x["title"]}]({lf})'
+            if u and u != lf:
+                out += f' ([Original archive]({u}))'
+            return out
+        return f'[{x["title"]}]({u})' if u else x["title"]
 
     o = ["# People", ""]
     for g in sorted({p["gen"] for p in P}):
@@ -183,8 +193,6 @@ def main():
 
     # Fallback HTML
     e = html.escape
-    SAFE_URL_RE = re.compile(r'^(?:https?://|documents/|ancestry/media/)')
-    safe_url = lambda u: u if (u and SAFE_URL_RE.match(u) and '..' not in u.split('/')) else ''
     MD_LINK = re.compile(r'\[([^\]]+)\]\(((?:https?://|documents/|ancestry/media/)(?:[^\s()]+|\([^\s()]*\))+)\)')
 
     def render_note(s):
@@ -241,12 +249,19 @@ def main():
             h += [f"<div class=s>{render_note(n)}</div>" for n in all_notes]
             for s in p["sources"]:
                 x = S[s]
+                xlf = safe_url(x.get("local_file", ""))
                 xu = safe_url(x.get("url", ""))
-                h.append(
-                    f'<div class=s><a href="{e(xu)}" target="_blank" rel="noopener noreferrer">{e(x["title"])}</a></div>'
-                    if xu
-                    else f'<div class=s>{e(x["title"])}</div>'
-                )
+                if xlf:
+                    orig = f' (<a href="{e(xu)}" target="_blank" rel="noopener noreferrer">Original archive &#8599;</a>)' if (xu and xu != xlf) else ""
+                    h.append(
+                        f'<div class=s><a href="{e(xlf)}" target="_blank" rel="noopener noreferrer">{e(x["title"])}</a>{orig}</div>'
+                    )
+                elif xu:
+                    h.append(
+                        f'<div class=s><a href="{e(xu)}" target="_blank" rel="noopener noreferrer">{e(x["title"])}</a></div>'
+                    )
+                else:
+                    h.append(f'<div class=s>{e(x["title"])}</div>')
             h.append("</details>")
         h.append("</div>")
     (out_dir / "index.html").write_text("\n".join(h), encoding="utf-8")

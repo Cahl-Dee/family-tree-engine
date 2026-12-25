@@ -499,18 +499,25 @@ for sk,sv in S.items():
         lst=SRC[sk].setdefault('l',[])
         if lf not in lst: lst.append(lf)
 
-# Auto-attach any local documents/ image referenced in sources.json (e.g. documents/bern/*.png)
+# Auto-attach any local documents/ or local_file image referenced in sources.json (e.g. documents/bern/*.png)
 for pid,n in N.items():
     if n.get('lv'): continue
     seen_u={x['u'] for x in n.get('med',[])}
     for sid in n.get('s',[]):
-        u=SRC.get(sid,{}).get('u','')
-        if re.match(r'^documents/.+\.(jpe?g|png|webp)$',u,re.I) and (DATA/u).exists():
-            t=SRC[sid].get('t','') or pathlib.Path(u).stem
-            if u not in seen_u:
-                seen_u.add(u)
-                n.setdefault('med',[]).append({'u':u,'t':t,'k':'doc'})
-            _add_gal(u,t,'doc',pid)
+        if S.get(sid,{}).get('shows_child'): continue
+        src_obj=SRC.get(sid,{})
+        cands=[]
+        u=src_obj.get('u','')
+        if re.match(r'^documents/.+\.(jpe?g|png|webp)$',u,re.I): cands.append(u)
+        for lf in src_obj.get('l',[]):
+            if re.search(r'\.(jpe?g|png|webp)$',lf,re.I) and lf not in cands: cands.append(lf)
+        for img_u in cands:
+            if (DATA/img_u).exists():
+                t=src_obj.get('t','') or pathlib.Path(img_u).stem
+                if img_u not in seen_u:
+                    seen_u.add(img_u)
+                    n.setdefault('med',[]).append({'u':img_u,'t':t,'k':'doc'})
+                _add_gal(img_u,t,'doc',pid)
 
 for n in N.values():
     n['s']=[k for k in n['s'] if k in SRC]
@@ -561,8 +568,10 @@ for n in N.values():
         n['no']=[re.sub(rf'\b{day} {mon[:3]}[a-z]* {yy}\b',yy,x) for x in n.get('no',[])]
 _dead={k for n in N.values() if not n.get('lv') for k in n.get('s',[])}|{c['source'] for n in N.values() if not n.get('lv') for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() if not n.get('lv') for w in n.get('nw',[]) if w.get('source') in SRC}
 _more=set()
+_lv_lfs=set()
 for k in used:
     if k in SRC and k not in _dead and k not in (RULES.get('living_record_literal_replacements') or {}):
+        _lv_lfs.update(SRC[k].pop('l', []) or [])
         _more.update(_DOB.findall(SRC[k]['t']))
         SRC[k]['t']=state_only_text(_year_only(SRC[k]['t']))
 # Optional dataset-specific living record title year-only scrubbing
@@ -594,8 +603,13 @@ for k in LIVING_RECORDS:
         for old, new in LIVING_RECORD_LITERAL[k]:
             SRC[k]['t'] = SRC[k]['t'].replace(old, new)
         continue
+    _lv_lfs.update(SRC[k].pop('l', []) or [])
     _more.update(_DOB.findall(SRC[k]['t']))
     SRC[k]['t'] = state_only_text(_year_only(SRC[k]['t']))
+if _lv_lfs:
+    GALLERY[:] = [g for g in GALLERY if g['u'] not in _lv_lfs]
+    for n in N.values():
+        if n.get('med'): n['med'] = [m for m in n['med'] if m['u'] not in _lv_lfs]
 for d in _more:
     day, mon, yy = d.split()
     for n in N.values(): n['no'] = [re.sub(rf'\b{day} {mon[:3]}[a-z]* {yy}\b', yy, x) for x in n.get('no', [])]
@@ -2413,11 +2427,11 @@ function kin(){}
 const per=(i,st,of,extra)=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${N[i].img?`<img class="ava-sm" src="${esc(N[i].img)}" alt="" loading="lazy">`:''}<span>${esc(dispName(i))}<small>${esc([sub(i),extra].filter(Boolean).join(' · '))}</small>${of&&dispName(of)===dispName(i)?`<small>${tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.')}</small>`:''}</span></span>${st?tag(st):''}</button>`;
 const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
 const REC_RX=new RegExp('familysearch\\.org\\/ark|antenati|^documents\\/|^ancestry\\/media\\/|ancestry\\.com\\/search\\/collections|justia\\.com|courtlistener\\.com|casetext\\.com|case\\.law'+(EXTRA_REC_DOM.length?'|'+EXTRA_REC_DOM.join('|'):''));
-function kind(k){const u=S[k].u||'';return !u?'Private family sources':REC_RX.test(u)?'Government and church records':k.startsWith('fg_')||/findagrave/.test(u)?'Gravestone memorials':k.startsWith('fs_')||/ancestors\.familysearch|ancestry\.com\/family-tree/.test(u)?'Public family tree (leads, not proof)':'Obituaries, bios and profiles'}
-const ORDER=['Government and church records','Gravestone memorials','Obituaries, bios and profiles','Private family sources','Public family tree (leads, not proof)'];
-const kindLbl=g=>lang!=='es'?g:({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Árbol público (pistas, no prueba)'}[g]||g);
 const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
 const isLocPath=u=>/^(documents\/|ancestry\/media\/)/.test(u||'');
+function kind(k){const s=S[k],u=s.u||'',ls=s.l||[];if(!u&&!ls.length)return 'Private family sources';if(k.startsWith('fg_')||/findagrave/.test(u))return 'Gravestone memorials';if(REC_RX.test(u)||ls.some(isLocPath))return 'Government and church records';if(k.startsWith('fs_')||/ancestors\.familysearch|ancestry\.com\/family-tree/.test(u))return 'Public family tree (leads, not proof)';return 'Obituaries, bios and profiles'}
+const ORDER=['Government and church records','Gravestone memorials','Obituaries, bios and profiles','Private family sources','Public family tree (leads, not proof)'];
+const kindLbl=g=>lang!=='es'?g:({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Árbol público (pistas, no prueba)'}[g]||g);
 const srcMedia=s=>{
   const imgs=(s.l||[]).filter(isImgPath);
   if(!imgs.length&&isLocPath(s.u)&&isImgPath(s.u))imgs.push(s.u);
@@ -2428,10 +2442,9 @@ const link=k=>{
   const s=S[k],{imgs,doc}=srcMedia(s);
   const ext=/^https?:\/\//.test(s.u||'');
   const isPdf=/\.pdf$/i.test(doc);
-  const scanBtn=imgs.length?`<button type="button" class="scan-btn" data-lbs="${esc(k)}">${tr('View scan','Ver doc.')}${imgs.length>1?` (${imgs.length})`:''}</button>`:doc?`<a class="scan-btn" href="${esc(doc)}" target="_blank" rel="noopener noreferrer">${isPdf?tr('View PDF','Ver PDF'):tr('View archive','Ver archivo')} &#8599;</a>`:'';
-  if(ext)return `<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens record','Abrir registro')}">${esc(s.t)} &#8599;</a>${scanBtn}`;
-  if(imgs.length)return `<button type="button" class="nlink" style="text-align:left" data-lbs="${esc(k)}">${esc(s.t)}</button>${scanBtn}`;
-  if(doc)return `<a href="${esc(doc)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens record','Abrir registro')}">${esc(s.t)} &#8599;</a>`;
+  const origBtn=ext?`<a class="scan-btn" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${tr('Original archive','Archivo original')} &#8599;</a>`:'';
+  if(imgs.length)return `<button type="button" class="nlink" style="text-align:left" data-lbs="${esc(k)}" title="${tr('View archived scan','Ver documento archivado')}">${esc(s.t)}${imgs.length>1?` (${imgs.length})`:''}</button>${origBtn}`;
+  if(doc)return `<a href="${esc(doc)}" target="_blank" rel="noopener noreferrer" title="${isPdf?tr('Open archived PDF','Abrir PDF archivado'):tr('Open archived document','Abrir documento archivado')}">${esc(s.t)} &#8599;</a>${origBtn}`;
   return /^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u)?`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens record','Abrir registro')}">${esc(s.t)} &#8599;</a>`:esc(s.t);
 };
 const srcHost=u=>{if(/^documents\/|^ancestry\/media\//.test(u))return tr('Local archived scan','Documento archivado');try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}};
