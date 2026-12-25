@@ -176,7 +176,9 @@ function toolSummary(name, res, lang) {
       return es ? `${res.total_matches} coincidencias` : `${res.total_matches} matches`;
     case 'get_person': {
       const s = (res.sources || []).length;
-      return es ? `${res.name}${s ? ` · ${s} fuentes` : ''}` : `${res.name}${s ? ` · ${s} sources` : ''}`;
+      return es
+        ? (s ? `${s} fuente${s === 1 ? '' : 's'}` : 'Registro leído')
+        : (s ? `${s} source${s === 1 ? '' : 's'}` : 'Record read');
     }
     case 'get_relationship':
       return res.b_relative_to_a || (es ? 'Conexión encontrada' : 'Connected');
