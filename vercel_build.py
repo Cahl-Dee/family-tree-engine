@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Vercel build step: assemble public/ and safely delete any child photos listed in child_photos.txt."""
 import pathlib
+import re
 import shutil
 
 ROOT = pathlib.Path(".").resolve()
@@ -17,6 +18,8 @@ if (ROOT / "documents").is_dir():
 if (ROOT / "ancestry" / "media").is_dir():
     (PUB / "ancestry").mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "ancestry" / "media", PUB / "ancestry" / "media")
+if (ROOT / "thumbs").is_dir():
+    shutil.copytree(ROOT / "thumbs", PUB / "thumbs")
 
 child_list = ROOT / "child_photos.txt"
 if child_list.is_file():
@@ -24,10 +27,11 @@ if child_list.is_file():
         rel = raw.strip()
         if not rel:
             continue
-        target = (PUB / rel).resolve()
-        try:
-            target.relative_to(PUB)
-        except ValueError:
-            continue
-        if target.is_file():
-            target.unlink()
+        for candidate in (PUB / rel, PUB / ("thumbs/" + re.sub(r"\.[^.]+$", ".jpg", rel))):
+            target = candidate.resolve()
+            try:
+                target.relative_to(PUB)
+            except ValueError:
+                continue
+            if target.is_file():
+                target.unlink()

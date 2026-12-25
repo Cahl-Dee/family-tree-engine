@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -192,9 +193,32 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         ("^documents\\/", "explorer.py local documents/ record handling"),
         ("local_file", "explorer.py local_file first-class handling"),
         ("lb-ext", "explorer.py lightbox external archive link"),
+        ("D.TH", "explorer.py thumbnail manifest (D.TH)"),
+        ("const th=", "explorer.py thumbnail helper (th)"),
     ]:
         if needle not in explorer_src:
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
+
+    # Guard thumbs/ against leaking private_archive or shows_child / under13 photos
+    thumbs_dir = data_dir / "thumbs"
+    if thumbs_dir.is_dir():
+        for tf in thumbs_dir.rglob("*"):
+            if tf.is_file() and "private_archive" in tf.relative_to(data_dir).as_posix().lower():
+                errors.append(f"Privacy violation: thumbnail leaks private_archive file: {tf.relative_to(data_dir).as_posix()}")
+        kid_ids = {p["id"] for p in people if is_child_person(p)}
+        adult_photos = {p["photo"].strip() for p in people if p.get("photo") and p.get("id") not in kid_ids}
+        child_assets = {p["photo"].strip() for p in people if p.get("id") in kid_ids and p.get("photo")}
+        for s in sources.values():
+            if isinstance(s, dict) and s.get("shows_child"):
+                for key in ("url", "local_file"):
+                    val = s.get(key)
+                    if isinstance(val, str) and val.strip():
+                        child_assets.add(val.strip())
+        child_assets -= adult_photos
+        for asset in sorted(child_assets):
+            thumb_rel = "thumbs/" + re.sub(r"\.[^.]+$", ".jpg", asset)
+            if (data_dir / thumb_rel).is_file():
+                errors.append(f"Privacy violation: thumbnail exists for child/shows_child photo: {thumb_rel}")
 
     privacy_src = (ENGINE_ROOT / "privacy_rules.py").read_text(encoding="utf-8")
     if '"Washington": "Washington"' not in privacy_src:

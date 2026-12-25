@@ -700,7 +700,37 @@ SITE_JS = {
     'extraRecordDomains': RULES.get('extra_record_domains') or [],
     'medTransEs': RULES.get('media_title_translations_es') or [],
 }
-data = _js_json({'C': SITE_JS, 'P': PRIV, 'N': N, 'S': {k: v for k, v in SRC.items() if k in used}, 'R': rings, 'G': GALLERY})
+_img_ext_re = re.compile(r'\.(?:jpe?g|png|webp)$', re.I)
+def _thumb_rel(u):
+    return 'thumbs/' + re.sub(r'\.[^.]+$', '.jpg', u)
+
+_thumb_cands = set()
+for _n in N.values():
+    if _n.get('img'):
+        _thumb_cands.add(_n['img'])
+    for _m in _n.get('med', []):
+        if _m.get('u'):
+            _thumb_cands.add(_m['u'])
+for _g in GALLERY:
+    if _g.get('u'):
+        _thumb_cands.add(_g['u'])
+for _k in used:
+    _s = SRC.get(_k) or {}
+    if _s.get('u'):
+        _thumb_cands.add(_s['u'])
+    for _lf in _s.get('l', []):
+        _thumb_cands.add(_lf)
+
+TH = sorted(
+    u for u in _thumb_cands
+    if isinstance(u, str)
+    and u not in CHILD_PHOTOS
+    and 'private_archive' not in u.lower()
+    and _img_ext_re.search(u)
+    and _safe_local(u)
+    and (DATA / _thumb_rel(u)).is_file()
+)
+data = _js_json({'C': SITE_JS, 'P': PRIV, 'N': N, 'S': {k: v for k, v in SRC.items() if k in used}, 'R': rings, 'G': GALLERY, 'TH': TH})
 
 H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
@@ -1273,7 +1303,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 <div id="find" role="dialog" aria-modal="true" aria-label="Search"><div><input id="q" placeholder="Search a name, town, or year" autocomplete="off"><div id="hits"></div></div></div>
 <div id="lb" role="dialog" aria-modal="true" aria-label="Image viewer"><div class="lb-top"><span id="lb-cnt" class="sm" style="opacity:.75"></span><div class="lb-z"><button class="lb-btn" id="lb-zo" aria-label="Zoom out">&minus;</button><button class="lb-btn" id="lb-zr" aria-label="Reset zoom">100%</button><button class="lb-btn" id="lb-zi" aria-label="Zoom in">+</button></div><button class="lb-btn" id="lb-x" aria-label="Close">&times; Close</button></div><button class="lb-nav" id="lb-prev" aria-label="Previous">&lsaquo;</button><div id="lb-stage"><img id="lb-img" alt="" draggable="false"></div><button class="lb-nav" id="lb-next" aria-label="Next">&rsaquo;</button><div class="lb-cap"><div id="lb-title" style="font-size:15px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="lb-btn" id="lb-who" hidden></button><a class="lb-btn" id="lb-open" target="_blank" rel="noopener noreferrer">Open original &#8599;</a><a class="lb-btn" id="lb-ext" target="_blank" rel="noopener noreferrer" hidden>Original archive &#8599;</a></div></div></div>
 <script>
-const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],C=D.C||{},$=id=>document.getElementById(id),ids=Object.keys(N);
+const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},$=id=>document.getElementById(id),ids=Object.keys(N);
+const th=u=>TH.has(u)?'thumbs/'+u.replace(/\.[^.]+$/i,'.jpg'):u;
 const safeHref=u=>/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(String(u||''))&&!String(u||'').includes('..')?String(u):'';
 const REDUCED=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const easeOut=t=>1-Math.pow(1-t,3);
@@ -1555,7 +1586,7 @@ function toggleMePop(on){
   if(next){$('meq').value='';meHits();$('meq').focus()}
 }
 function renderMeBtn(){
-  const n=N[me],img=n.img?`<img src="${esc(n.img)}" alt="">`:'';
+  const n=N[me],img=n.img?`<img src="${esc(th(n.img))}" alt="" decoding="async">`:'';
   $('mebtn').innerHTML=`${img}<span id="melbl">${tr('As','Como')}: ${esc(first(me))}</span> <span class="chev">&#9662;</span>`;
   const dm=defaultMe();
   $('me-rst-wrap').hidden=me===dm;
@@ -2278,7 +2309,7 @@ function pedigree(anim=true,prevKeys=null){
     if(hasImg){
       const cid=`av${++clipId}`;
       clips.push(`<clipPath id="${cid}"><circle cx="30" cy="${CH/2}" r="19"/></clipPath>`);
-      imgSvg=`<circle cx="30" cy="${CH/2}" r="20" fill="var(--bg)" stroke="var(--line)" stroke-width="1"/><image href="${esc(n2.img)}" x="11" y="${CH/2-19}" width="38" height="38" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>`;
+      imgSvg=`<circle cx="30" cy="${CH/2}" r="20" fill="var(--bg)" stroke="var(--line)" stroke-width="1"/><image href="${esc(th(n2.img))}" x="11" y="${CH/2-19}" width="38" height="38" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>`;
     }
     const topY=ls.length===1?(meta?26:35):(meta?20:26);
     const tspans=ls.map((l,k)=>`<tspan class="pn" x="${tx}" y="${topY+k*15}">${esc(l)}</tspan>`).join('')+(meta?`<tspan class="pm" x="${tx}" y="${topY+ls.length*15+2}">${esc(meta)}</tspan>`:'');
@@ -2471,7 +2502,7 @@ $('lb').onclick=e=>{if(e.target===$('lb'))closeLb()};
 const sub=i=>[rel(i),life(N[i])].filter(Boolean).join(' · ');
 const sibs=i=>ids.filter(k=>k!==i&&((N[i].sb||[]).includes(k)||N[k].pa.some(([p])=>N[i].pa.some(([q])=>q===p))));
 function kin(){}
-const per=(i,st,of,extra)=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${N[i].img?`<img class="ava-sm" src="${esc(N[i].img)}" alt="" loading="lazy">`:''}<span>${esc(dispName(i))}<small>${esc([sub(i),extra].filter(Boolean).join(' · '))}</small>${of&&dispName(of)===dispName(i)?`<small>${tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.')}</small>`:''}</span></span>${st?tag(st):''}</button>`;
+const per=(i,st,of,extra)=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${N[i].img?`<img class="ava-sm" src="${esc(th(N[i].img))}" alt="" loading="lazy" decoding="async">`:''}<span>${esc(dispName(i))}<small>${esc([sub(i),extra].filter(Boolean).join(' · '))}</small>${of&&dispName(of)===dispName(i)?`<small>${tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.')}</small>`:''}</span></span>${st?tag(st):''}</button>`;
 const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
 const REC_RX=new RegExp('familysearch\\.org\\/ark|antenati|^documents\\/|^ancestry\\/media\\/|ancestry\\.com\\/search\\/collections|justia\\.com|courtlistener\\.com|casetext\\.com|case\\.law'+(EXTRA_REC_DOM.length?'|'+EXTRA_REC_DOM.join('|'):''));
 const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
@@ -2547,7 +2578,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   if(n.img&&imgIdx<0){curMed.unshift({u:n.img,t:dispName(i),k:'photo',i});imgIdx=0}
   const pn=parenNote(i);
   let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
-  <div class="ph">${n.img?`<img class="ava" src="${esc(n.img)}" alt="${esc(dispName(i))}" data-lb="p:${imgIdx}">`:''}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${esc([rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):''),life(n)].filter(Boolean).join(' · '))}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
+  <div class="ph">${n.img?`<img class="ava" src="${esc(th(n.img))}" alt="${esc(dispName(i))}" data-lb="p:${imgIdx}" decoding="async">`:''}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${esc([rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):''),life(n)].filter(Boolean).join(' · '))}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
   const facts=[];
   if(n.bd||n.bt||n.bp)facts.push([tr('Born','Nacimiento'),[n.bd||n.bt,n.bp].filter(Boolean).join(' · ')]);
   if(n.dd||n.dt)facts.push([tr('Died','Fallecimiento'),n.dd||n.dt]);
@@ -2557,7 +2588,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   h+=`<div class="row acts">${n.pa.length||(kids[i]&&kids[i].length)?`<button class="act" data-center="${esc(i)}">${n.pa.length?tr('Ancestor tree','Su árbol'):tr('View in tree','Ver en árbol')}</button>`:''}${hasMap?`<button class="act" data-map="${esc(i)}">${tr('Ancestor map','Su mapa')}</button>`:''}<button class="act" data-askp="${esc(i)}" aria-label="${tr('Ask about','Preguntar sobre')} ${esc(dispName(i))}">&#10022; ${tr('Ask','Preguntar')}</button></div>`;
   let sH='',fH='',rH='';
   if(curMed.length){
-    sH+=`<h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(m.u)}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+    sH+=`<h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
   const evRows=!n.lv&&n.ev?n.ev.filter(e=>e[0]):[];
   if(evRows.length){
@@ -2650,7 +2681,7 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
     const kLbl=k=>k==='photo'?tr('Photo','Foto'):k==='headstone'?tr('Headstone','Lápida'):tr('Scan','Doc.');
     const slice=curGal.slice(0,galLim);
     $('rcnt').textContent=tr(`Showing ${slice.length} of ${curGal.length} items`,`Mostrando ${slice.length} de ${curGal.length} elementos`);
-    $('rlist').innerHTML=slice.length?`<div class="ggrid">`+slice.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="gcard${idx<20?' stagger':''}" style="${idx<20?`--d:${idx*22}ms`:''}" data-lb="g:${idx}"><span class="gc-tag${x.k==='photo'?' photo':''}">${kLbl(x.k)}</span><img src="${esc(x.u)}" alt="${esc(xt)}" loading="lazy" decoding="async"><div class="gc-b"><div class="gc-t">${esc(xt)}</div><div class="gc-m">${x.i&&N[x.i]?esc(dispName(x.i)):(x.k==='photo'?tr('Family photo','Foto familiar'):x.k==='headstone'?tr('Headstone','Lápida'):tr('Historical scan','Documento histórico'))}</div></div></button>`}).join('')+'</div>'+(curGal.length>galLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="galmore">${tr(`Show more (${curGal.length-galLim} remaining)`,`Mostrar más (quedan ${curGal.length-galLim})`)}</button></div>`:''):`<p class="mut">${tr('No photos or scans match that filter.','Ninguna foto o documento coincide con ese filtro.')}</p>`;
+    $('rlist').innerHTML=slice.length?`<div class="ggrid">`+slice.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="gcard${idx<20?' stagger':''}" style="${idx<20?`--d:${idx*22}ms`:''}" data-lb="g:${idx}"><span class="gc-tag${x.k==='photo'?' photo':''}">${kLbl(x.k)}</span><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><div class="gc-b"><div class="gc-t">${esc(xt)}</div><div class="gc-m">${x.i&&N[x.i]?esc(dispName(x.i)):(x.k==='photo'?tr('Family photo','Foto familiar'):x.k==='headstone'?tr('Headstone','Lápida'):tr('Historical scan','Documento histórico'))}</div></div></button>`}).join('')+'</div>'+(curGal.length>galLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="galmore">${tr(`Show more (${curGal.length-galLim} remaining)`,`Mostrar más (quedan ${curGal.length-galLim})`)}</button></div>`:''):`<p class="mut">${tr('No photos or scans match that filter.','Ninguna foto o documento coincide con ese filtro.')}</p>`;
     const gm=$('galmore');if(gm)gm.onclick=()=>{galLim+=60;renderGal()};
   };
   const draw=()=>{const raw=$('rq').value,v=fold(raw.trim());$('rqx').hidden=!raw;galLim=60;
@@ -2677,7 +2708,7 @@ function renderTlRows(){
   const snip=notes=>{if(!notes||!notes.length)return '';const raw=notes[0].replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1').replace(/\s+/g,' ').trim();if(raw.length<=150)return raw;const cut=raw.slice(0,150).replace(/\s+\S*$/,'');return cut+'…'};
   const slice=tlEv.slice(0,tlLim);
   $('tlrows').innerHTML=slice.map(([y,i,what,t,loc],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'&&n.img?`<img class="ava-sm" src="${esc(n.img)}" alt="" loading="lazy" decoding="async">`:''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${loc?' · '+esc(loc):''}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'&&n.img?`<img class="ava-sm" src="${esc(th(n.img))}" alt="" loading="lazy" decoding="async">`:''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${loc?' · '+esc(loc):''}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -2956,7 +2987,7 @@ function showMapHover(k){
   const span=yrs.length?(Math.min(...yrs)===Math.max(...yrs)?String(Math.min(...yrs)):`${Math.min(...yrs)}–${Math.max(...yrs)}`):'';
   const co=originOf(N[p.ids[0]]);
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
-  const faces=p.photos.slice(0,4).map(i=>`<img src="${esc(N[i].img)}" alt="">`).join('');
+  const faces=p.photos.slice(0,4).map(i=>`<img src="${esc(th(N[i].img))}" alt="" decoding="async">`).join('');
   const sample=[...p.ids].sort((a,b)=>!!N[a].pub-!!N[b].pub||(N[a].g-N[b].g)).slice(0,2).map(i=>dispName(i)).join(', ');
   mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(p.places.length>1?p.name+tr(' & nearby',' y alrededores'):p.name)}</span></div>`+
     `<div class="mh-m">${p.ids.length} ${lang==='es'?(p.ids.length===1?'persona':'personas'):(p.ids.length===1?'person':'people')}${span?` · ${span}`:''}</div>`+
@@ -3079,7 +3110,7 @@ function drawMap(moving=false,animPins=false){
       const ir=r-2.2,cntStr=String(p.ids.length),bw=Math.max(18,cntStr.length*6.8+8);
       clipDefs.push(`<clipPath id="pc${k}"><circle r="${ir.toFixed(1)}"/></clipPath>`);
       body=`<circle class="pring" r="${r.toFixed(1)}"/>`+
-        `<image href="${esc(N[p.photos[0]].img)}" x="${(-ir).toFixed(1)}" y="${(-ir).toFixed(1)}" width="${(ir*2).toFixed(1)}" height="${(ir*2).toFixed(1)}" preserveAspectRatio="xMidYMin slice" clip-path="url(#pc${k})"/>`+
+        `<image href="${esc(th(N[p.photos[0]].img))}" x="${(-ir).toFixed(1)}" y="${(-ir).toFixed(1)}" width="${(ir*2).toFixed(1)}" height="${(ir*2).toFixed(1)}" preserveAspectRatio="xMidYMin slice" clip-path="url(#pc${k})"/>`+
         `<g class="pbadge" transform="translate(${(r*0.72).toFixed(1)} ${(-r*0.72).toFixed(1)})"><rect x="${(-bw/2).toFixed(1)}" y="-9" width="${bw.toFixed(1)}" height="18" rx="9"/><text>${cntStr}</text></g>`;
     }else{
       body=`<circle class="pbg" r="${r.toFixed(1)}"/><text class="n" y="4">${p.ids.length}</text>`;
@@ -3183,7 +3214,7 @@ function renderPinList(k){
   const co=originOf(N[l[0]]);
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
   const title=p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name;
-  const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(N[i].img)}" alt="${esc(dispName(i))}" loading="lazy"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
+  const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(th(N[i].img))}" alt="${esc(dispName(i))}" loading="lazy" decoding="async"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
 
   // Build migration connections (arrived from / moved to)
   const pSet=new Set(p.ids),fromMap=new Map(),toMap=new Map();
@@ -3493,7 +3524,7 @@ function factListPanel(kind,tid){
   go(view||'tree',null,{flist:`${kind}:${tid||me||ROOT}`});
 }
 function ffCardHtml(f,idx,total,compact){
-  const vis=f.img?`<img class="ff-ava" src="${esc(f.img)}" alt="" loading="lazy">`:`<div class="ff-ico" aria-hidden="true">${f.ico}</div>`;
+  const vis=f.img?`<img class="ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="ff-ico" aria-hidden="true">${f.ico}</div>`;
   const nav=total>1?`<div class="ff-nav"><button data-ff="-1" aria-label="${tr('Previous fact','Dato anterior')}">&lsaquo;</button><button data-ff="1" aria-label="${tr('Next fact','Siguiente dato')}">&rsaquo;</button><button data-ff="rand" title="${tr('Surprise me','Sorpréndeme')}">&#8635; ${compact?'':tr('Shuffle','Otro')}</button></div>`:'';
   return `<div class="ff-card">
     <div class="ff-top"><span class="ff-tag">${f.ico} ${esc(f.tag)}</span>${total>1?`<span class="ff-cnt">${idx+1} / ${total}</span>`:''}</div>
@@ -3544,7 +3575,7 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
     const early=l=>l.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];const e=early(conf),top=Object.entries(pl).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
     const pic=all.map(k=>N[k].img).find(Boolean);
     const hasM=all.some(k=>N[k].ll);
-    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(pic)}" alt="" loading="lazy">`:''}<div><h3><button data-center="${esc(i)}">${esc(N[i].n)}</button></h3><div class="sm mut">${esc(rel(i))}</div></div></div>
+    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:''}<div><h3><button data-center="${esc(i)}">${esc(N[i].n)}</button></h3><div class="sm mut">${esc(rel(i))}</div></div></div>
     <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(N[e].n)}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
   const sides=[],seenSide=new Set();
   if(me!==ROOT&&N[me]&&N[me].pa.length){sides.push(card(me,4,sides.length));seenSide.add(me)}
@@ -3563,7 +3594,7 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
    <button class="stat stagger" style="--d:110ms" data-rm="src" data-tab="records"><b data-cnt="${srcTot}">${srcTot.toLocaleString()}</b><span>${tr('Cited historical sources','Fuentes históricas citadas')}</span></button>
   </div>
   <div id="ov-ff"></div>
-  ${featGal.length?`<h3 style="margin:20px 0 6px;font-size:22px">${tr('Family photos &amp; original certificates','Fotos familiares y actas originales')}</h3><p class="sm mut">${tr(`Tap any photo or scan to view full size, or open the Records tab to browse all ${GAL.length}.`,`Toca cualquier foto o documento para ampliarlo, o abre la pestaña Registros para ver los ${GAL.length}.`)}</p><div class="mstrip">${featGal.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="mcard" data-lb="f:${idx}"><img src="${esc(x.u)}" alt="${esc(xt)}" loading="lazy"><span>${esc(xt)}</span></button>`}).join('')}</div>`:''}
+  ${featGal.length?`<h3 style="margin:20px 0 6px;font-size:22px">${tr('Family photos &amp; original certificates','Fotos familiares y actas originales')}</h3><p class="sm mut">${tr(`Tap any photo or scan to view full size, or open the Records tab to browse all ${GAL.length}.`,`Toca cualquier foto o documento para ampliarlo, o abre la pestaña Registros para ver los ${GAL.length}.`)}</p><div class="mstrip">${featGal.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="mcard" data-lb="f:${idx}"><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><span>${esc(xt)}</span></button>`}).join('')}</div>`:''}
   <h3 style="margin:22px 0 6px;font-size:22px">${tr('Explore by family branch','Explorar por rama familiar')}</h3><div class="grid">${sides.join('')}</div>
   <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span>${esc(N[i].n)}<small>${esc(rel(i))}</small></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
   ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span>${esc(N[p].n)}<small>${tr('parent of','padre/madre de')} ${esc(N[i].n)}</small></span>${tag(s)}</button>`).join('')}</div></details>`:''}
