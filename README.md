@@ -122,6 +122,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
      "title_es": "Árbol Familiar",
      "family_name": "Your Family Tree",
      "admin_name": "Alex",
+     "admin_name_es": "Alex",
      "root_ids": ["root_person_id"],
      "auth_from_email": "Your Family Tree <onboarding@resend.dev>",
      "overview_subtitle_en": "Explore {first}'s family history and records.",
@@ -129,6 +130,9 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
      "default_region": "World"
    }
    ```
+   Optional `site.json` fields:
+   - `admin_name_es`: Spanish admin label (defaults to `admin_name`, or `"el administrador del sitio"` if `admin_name` is unset).
+   - `welcome`: First-visit intro modal shown once per device (enabled by default). Set `"welcome": false` to disable, or pass an object `{ "version": "1", "en": { "title", "intro", "items", "privacyNote", "cta", "menuLabel" }, "es": { ... } }` to customize any field (supports `{title}`, `{title_es}`, `{admin_name}`, `{admin_name_es}`).
 4. **Sync runtime files, build views (and optional thumbnails), and validate:**
    ```bash
    python3 engine/sync.py --data . --out .

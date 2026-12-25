@@ -55,11 +55,19 @@ def _js_json(obj):
         .replace('\u2029', '\\u2029')
     )
 
-def _subst_admin(obj, admin_name):
-    if isinstance(obj, str): return obj.replace('{admin_name}', admin_name)
-    if isinstance(obj, list): return [_subst_admin(x, admin_name) for x in obj]
-    if isinstance(obj, dict): return {k: _subst_admin(v, admin_name) for k, v in obj.items()}
+def _subst_vars(obj, mapping, es=False):
+    if isinstance(obj, str):
+        for k, v in mapping.items():
+            obj = obj.replace(k, v)
+        if es:
+            obj = re.sub(r'\ba el\b', 'al', obj)
+        return obj
+    if isinstance(obj, list): return [_subst_vars(x, mapping, es) for x in obj]
+    if isinstance(obj, dict): return {k: _subst_vars(v, mapping, es or k == 'es') for k, v in obj.items()}
     return obj
+
+def _subst_admin(obj, admin_name, es=False):
+    return _subst_vars(obj, {'{admin_name}': admin_name}, es=es)
 
 load = lambda f: json.loads((DATA / f).read_text(encoding='utf-8'))
 SITE, RULES = load_site_and_rules(DATA)
@@ -740,17 +748,75 @@ if _more_re:
         if n.get('no'): n['no'] = [_more_re.sub(_last_year, x) for x in n['no']]
 
 _admin_name = SITE.get('admin_name') or 'the site administrator'
+_admin_name_es = SITE.get('admin_name_es') or SITE.get('admin_name') or 'el administrador del sitio'
 if (DATA / 'privacy.json').exists():
     PRIV = json.loads((DATA / 'privacy.json').read_text(encoding='utf-8'))
 elif (DATA / 'api' / '_privacy.json').exists():
     PRIV = json.loads((DATA / 'api' / '_privacy.json').read_text(encoding='utf-8'))
 else:
-    PRIV = _subst_admin(json.loads((ENGINE_ROOT / 'api' / '_privacy.default.json').read_text(encoding='utf-8')), _admin_name)
+    _priv_raw = json.loads((ENGINE_ROOT / 'api' / '_privacy.default.json').read_text(encoding='utf-8'))
+    PRIV = {
+        k: _subst_admin(v, _admin_name_es if k == 'es' else _admin_name, es=(k == 'es'))
+        for k, v in _priv_raw.items()
+    }
+
+_site_title = SITE.get('title') or 'Family Tree'
+_site_title_es = SITE.get('title_es') or 'Árbol Familiar'
+_WELCOME_DEFAULT = {
+    'v': '1',
+    'en': {
+        'title': 'Welcome to {title}',
+        'intro': "A private, growing archive of our family's photos, records, and stories across generations.",
+        'items': [
+            {'label': 'Make it personal', 'text': 'Open the As: menu to pick yourself and see how everyone connects—or switch languages.'},
+            {'label': 'Tree, Map & Timeline', 'text': 'Tap anyone in Fan or Classic view, explore Places, or browse the Timeline.'},
+            {'label': '✦ Ask the Tree', 'text': 'Tap Ask to chat with the AI historian about relatives, places, or records.'},
+            {'label': 'Help grow it', 'text': 'Spot a fix or have photos to share? Reach out to {admin_name} anytime.'},
+        ],
+        'privacyNote': "Living people's birthdays and addresses are hidden; kids under 13 appear by name only.",
+        'cta': 'Start exploring',
+        'menuLabel': 'Welcome guide',
+    },
+    'es': {
+        'title': 'Bienvenidos a {title_es}',
+        'intro': 'Un archivo privado y en crecimiento con fotos, registros e historias de nuestra familia.',
+        'items': [
+            {'label': 'Hazlo personal', 'text': 'Abre el menú Como: para elegirte y ver cómo se conectan todos, o cambiar de idioma.'},
+            {'label': 'Árbol, Mapa y Cronología', 'text': 'Toca a alguien en Abanico o Clásico, explora Lugares o recorre la Cronología.'},
+            {'label': '✦ Preguntar al árbol', 'text': 'Toca Preguntar para chatear con el historiador con IA sobre familiares o registros.'},
+            {'label': 'Ayuda a crecerlo', 'text': '¿Ves un error o tienes fotos para compartir? Avísale a {admin_name_es} cuando quieras.'},
+        ],
+        'privacyNote': 'Ocultamos fechas y direcciones de personas vivas; menores de 13 años solo muestran nombre.',
+        'cta': 'Comenzar a explorar',
+        'menuLabel': 'Guía de bienvenida',
+    },
+}
+_welcome_cfg = SITE.get('welcome', True)
+if _welcome_cfg is False or (isinstance(_welcome_cfg, dict) and _welcome_cfg.get('enabled') is False):
+    WELCOME = None
+else:
+    _w_vars = {
+        '{title}': _site_title,
+        '{title_es}': _site_title_es,
+        '{admin_name}': _admin_name,
+        '{admin_name_es}': _admin_name_es,
+    }
+    _w = {
+        'v': str((_welcome_cfg.get('version') if isinstance(_welcome_cfg, dict) else None) or _WELCOME_DEFAULT['v']),
+        'en': dict(_WELCOME_DEFAULT['en']),
+        'es': dict(_WELCOME_DEFAULT['es']),
+    }
+    if isinstance(_welcome_cfg, dict):
+        for _lk in ('en', 'es'):
+            if isinstance(_welcome_cfg.get(_lk), dict):
+                _w[_lk].update(_welcome_cfg[_lk])
+    WELCOME = _subst_vars(_w, _w_vars)
 
 SITE_JS = {
-    'title': SITE.get('title') or 'Family Tree',
-    'titleEs': SITE.get('title_es') or 'Árbol Familiar',
+    'title': _site_title,
+    'titleEs': _site_title_es,
     'admin': _admin_name,
+    'adminEs': _admin_name_es,
     'rootIds': SITE.get('root_ids') or [],
     'overviewSubEn': SITE.get('overview_subtitle_en') or "Explore {first}'s family history and records.",
     'overviewSubEs': SITE.get('overview_subtitle_es') or "Explora la historia familiar y los registros de {first}.",
@@ -826,7 +892,7 @@ def _compact_src(v):
 
 _compact_N = {k: _compact_node(v) for k, v in N.items()}
 _compact_S = {k: _compact_src(v) for k, v in SRC.items() if k in used}
-data = _js_json({'C': SITE_JS, 'P': PRIV, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'G': GALLERY, 'TH': TH})
+data = _js_json({'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'G': GALLERY, 'TH': TH})
 
 H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
@@ -913,10 +979,25 @@ nav{justify-self:center}
 #opts,#mapopts{position:fixed;z-index:7;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 54px);width:min(416px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #00000033;padding:14px 16px;display:grid;gap:12px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:bottom center;transform:translateX(-50%) translateY(10px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
 #opts.on,#mapopts.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(-50%) translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 250ms var(--ease-out),visibility 0s}
 .og{display:grid;gap:6px}
-#priv{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0008;opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:opacity 180ms ease,backdrop-filter 220ms ease,visibility 0s linear 200ms}#priv.on{opacity:1;visibility:visible;pointer-events:auto;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);transition:opacity 200ms ease,backdrop-filter 240ms ease,visibility 0s}
-#priv-box{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:20px 22px;overscroll-behavior:contain;box-shadow:0 20px 60px #00000044;transform:translateY(10px) scale(.97);opacity:0;transition:transform 240ms var(--ease-out),opacity 180ms ease}
-#priv.on #priv-box{transform:translateY(0) scale(1);opacity:1}
+#priv,#welcome{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0008;opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:opacity 180ms ease,backdrop-filter 220ms ease,visibility 0s linear 200ms}#priv.on,#welcome.on{opacity:1;visibility:visible;pointer-events:auto;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);transition:opacity 200ms ease,backdrop-filter 240ms ease,visibility 0s}
+#priv-box,#welcome-box{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:20px 22px;overscroll-behavior:contain;box-shadow:0 20px 60px #00000044;transform:translateY(10px) scale(.97);opacity:0;transition:transform 240ms var(--ease-out),opacity 180ms ease}
+#priv.on #priv-box,#welcome.on #welcome-box{transform:translateY(0) scale(1);opacity:1}
 #priv-box h2{font-size:22px;margin:0}#priv-box h3{font:500 16.5px var(--serif);margin:16px 0 4px}#priv-box ul{margin:0;padding-left:18px}#priv-box li{margin:4px 0;font-size:14px;line-height:1.5}
+#welcome-box{width:min(480px,100%);padding:16px 18px}
+#welcome-box .w-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#welcome-box h2{font-size:19px;line-height:1.2;margin:0}
+#welcome-box .w-ctl{display:flex;align-items:center;gap:6px;flex-shrink:0}
+#welcome-box .w-lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--bg);gap:2px}
+#welcome-box .w-lang button{border:0;border-radius:999px;padding:2px 7px;font-size:11.5px;background:transparent;color:var(--mut)}
+#welcome-box .w-lang button.on{background:var(--ac);color:var(--aci)}
+#welcome-box .w-intro{margin:8px 0 10px;font-size:13.5px;line-height:1.4;color:var(--mut)}
+#welcome-box .w-list{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+#welcome-box .w-list li{font-size:13px;line-height:1.38;padding:7px 10px;border-radius:11px;background:var(--bg);border:1px solid var(--line)}
+#welcome-box .w-list strong{color:var(--ink);font-weight:600}
+#welcome-box .w-priv{margin:10px 0 12px;font-size:12px;line-height:1.38;color:var(--mut)}
+#welcome-box .w-priv button{color:var(--ac);text-decoration:underline;text-underline-offset:2px;font-size:12px;padding:0;margin-left:4px}
+#welcome-box .w-cta{width:100%;padding:10px 16px;border-radius:12px;background:var(--ac);color:var(--aci);font-size:14px;font-weight:500;text-align:center;transition:opacity 140ms ease,transform 120ms var(--ease-out)}
+#welcome-box .w-cta:hover{opacity:.92}#welcome-box .w-cta:active{transform:scale(.98)}
 .priv-ft{margin:28px 0 0;text-align:center}
 .priv-link{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:none;border-radius:999px;background:transparent;color:var(--mut);font-size:13px;transition:color var(--dur-fast) ease,background-color var(--dur-fast) ease}
 .priv-link:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
@@ -1371,7 +1452,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <div id="mehits"></div>
  <div id="me-rst-wrap" hidden><button class="chip" id="me-rst-btn" data-me="__ROOT__" style="margin:0">Reset</button></div>
  <div class="og" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px"><div class="og-l" id="l-lang">Language</div><div class="seg-row" id="opt-lang"><button data-lang="en">English</button><button data-lang="es">Español</button></div></div>
- <div class="me-sep"><button class="me-row" data-privacy="1" id="me-priv"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span id="me-priv-lbl">Data privacy</span><span class="me-chev" aria-hidden="true">&#8250;</span></button></div>
+ <div class="me-sep"><button class="me-row" data-welcome="1" id="me-welc" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.2v3.6M8 4.8h.01"/></svg><span id="me-welc-lbl">Welcome guide</span><span class="me-chev" aria-hidden="true">&#8250;</span></button><button class="me-row" data-privacy="1" id="me-priv"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span id="me-priv-lbl">Data privacy</span><span class="me-chev" aria-hidden="true">&#8250;</span></button></div>
  <div id="me-auth" hidden style="border-top:1px solid var(--line);padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="me-email" class="sm mut" style="overflow:hidden;text-overflow:ellipsis"></span><button class="chip" id="signout" style="margin:0;flex-shrink:0">Sign out</button></div>
 </div>
 <main>
@@ -1452,6 +1533,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <div id="hits"></div>
 </aside>
 <div id="priv" role="dialog" aria-modal="true" aria-labelledby="priv-t"><div id="priv-box"></div></div>
+<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-t"><div id="welcome-box"></div></div>
 <div id="lb" role="dialog" aria-modal="true" aria-label="Image viewer"><div class="lb-top"><span id="lb-cnt" class="sm" style="opacity:.75"></span><div class="lb-z"><button class="lb-btn" id="lb-zo" aria-label="Zoom out">&minus;</button><button class="lb-btn" id="lb-zr" aria-label="Reset zoom">100%</button><button class="lb-btn" id="lb-zi" aria-label="Zoom in">+</button></div><button class="lb-btn" id="lb-x" aria-label="Close">&times; Close</button></div><button class="lb-nav" id="lb-prev" aria-label="Previous">&lsaquo;</button><div id="lb-stage"><img id="lb-img" alt="" draggable="false"></div><button class="lb-nav" id="lb-next" aria-label="Next">&rsaquo;</button><div class="lb-cap"><div id="lb-title" style="font-size:15px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="lb-btn" id="lb-who" hidden></button><a class="lb-btn" id="lb-open" target="_blank" rel="noopener noreferrer">Open original &#8599;</a><a class="lb-btn" id="lb-ext" target="_blank" rel="noopener noreferrer" hidden>Original archive &#8599;</a></div></div></div>
 <script>
 const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},$=id=>document.getElementById(id),ids=Object.keys(N);
@@ -3387,7 +3469,7 @@ function renderGapPanel(id){
   <h2>${tr('Still searching','Aún buscando')}</h2>
   <div class="mut">${miss===2?tr(`Parents of ${esc(dispName(id))} not yet found`,`Padres de ${esc(dispName(id))} aún sin encontrar`):tr(`1 parent of ${esc(dispName(id))} not yet found`,`1 padre/madre de ${esc(dispName(id))} aún sin encontrar`)}</div>
   <div class="facts"><div><small>${tr('Branch','Rama')}</small><span>${esc(dispName(id))}${rel(id)?' ('+esc(rel(id))+')':''}</span></div>${n.bp||n.bt?`<div><small>${tr('Known era / place','Época / lugar conocido')}</small><span>${esc([life(n),n.bp].filter(Boolean).join(' · '))}</span></div>`:''}</div>
-  <p style="margin-top:14px">${lang==='es'?`Todavía no hemos encontrado ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong> en los registros. Si tienes historias familiares, fotos antiguas, partidas o nombres que ayuden a continuar esta línea, ¡avísale a ${esc(C.admin||'el administrador del sitio')}!`:`We haven't found ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> in the records yet. If you have family stories, old photos, certificates, or names that could help break through this wall, let ${esc(C.admin||'the site administrator')} know!`}</p>
+  <p style="margin-top:14px">${lang==='es'?`Todavía no hemos encontrado ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong> en los registros. Si tienes historias familiares, fotos antiguas, partidas o nombres que ayuden a continuar esta línea, ¡avísale ${esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '))}!`:`We haven't found ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> in the records yet. If you have family stories, old photos, certificates, or names that could help break through this wall, let ${esc(C.admin||'the site administrator')} know!`}</p>
   <div class="row"><button class="act" data-go="${esc(id)}">${tr(`View ${esc(first(id))}'s profile`,`Ver perfil de ${esc(first(id))}`)}</button></div>`;
   el.classList.add('on');el.scrollTop=0;
 }
@@ -4657,6 +4739,8 @@ function applyLang(){
   $('lb-open').innerHTML=tr('Open original','Abrir original')+' &#8599;';
   $('lb-ext').innerHTML=tr('Original archive','Archivo original')+' &#8599;';
   if($('me-priv-lbl'))$('me-priv-lbl').textContent=tr('Data privacy','Privacidad de datos');
+  if($('me-welc')){const wc=D.W&&D.W[lang==='es'?'es':'en'];$('me-welc').hidden=!D.W;if(wc&&$('me-welc-lbl'))$('me-welc-lbl').textContent=wc.menuLabel||tr('Welcome guide','Guía de bienvenida')}
+  if($('welcome')&&$('welcome').classList.contains('on'))renderWelcome();
   if($('asklbl'))$('asklbl').textContent=tr('Ask','Preguntar');
   if($('ask-t'))$('ask-t').textContent=tr('Ask the Tree','Pregunta al árbol');
   if($('ask-clr'))$('ask-clr').textContent=tr('Clear','Limpiar');
@@ -4862,9 +4946,12 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if($('mapopts').classList.contains('on')&&!e.target.closest('#mapopts')&&!e.target.closest('#moptbtn'))toggleMapOpts(false);
   if($('mepop').classList.contains('on')&&!e.target.closest('#mepop')&&!e.target.closest('#mebtn')&&!e.target.closest('#ff-sw'))toggleMePop(false);
   if(e.target.id==='priv')return togglePrivacy(false);
+  if(e.target.id==='welcome')return toggleWelcome(false);
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.privacy)return togglePrivacy(true);
+  if(d.privacy){if($('welcome')&&$('welcome').classList.contains('on'))toggleWelcome(false);return togglePrivacy(true)}
   if(t.id==='priv-x')return togglePrivacy(false);
+  if(d.welcome)return toggleWelcome(true);
+  if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
   if(d.lang){lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
   if(t.id==='askbtn'){askFocus=null;askOffer=false;return toggleAsk()}
   if(d.askp)return askAbout(d.askp);
@@ -4976,7 +5063,7 @@ $('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(hits,40)};$('q').onkeydown=e=
 addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if($('lb').classList.contains('on')){if(e.key==='Escape')return closeLb();if(e.key==='ArrowLeft')return stepLb(-1);if(e.key==='ArrowRight')return stepLb(1);if(e.key==='='||e.key==='+')return zoomLb(1.4);if(e.key==='-')return zoomLb(1/1.4);if(e.key==='0')return resetLb();return}
   if((e.key==='k'&&(e.metaKey||e.ctrlKey))||(e.key==='/'&&!typing)){e.preventDefault();search(true);return}
-  if(e.key==='Escape'){if($('priv').classList.contains('on'))return togglePrivacy(false);if($('askpanel').classList.contains('on'))toggleAsk(false);else if($('ffpop').classList.contains('on'))toggleFfPop(false);else if($('mepop').classList.contains('on'))toggleMePop(false);else if($('leg-menu')&&$('leg-menu').classList.contains('on'))toggleLegMenu(false);else if($('opts').classList.contains('on'))toggleOpts(false);else if($('mapopts').classList.contains('on'))toggleMapOpts(false);else if($('find').classList.contains('on'))search(false);else if($('panel').classList.contains('on'))go(view);return}
+  if(e.key==='Escape'){if($('welcome')&&$('welcome').classList.contains('on'))return toggleWelcome(false);if($('priv').classList.contains('on'))return togglePrivacy(false);if($('askpanel').classList.contains('on'))toggleAsk(false);else if($('ffpop').classList.contains('on'))toggleFfPop(false);else if($('mepop').classList.contains('on'))toggleMePop(false);else if($('leg-menu')&&$('leg-menu').classList.contains('on'))toggleLegMenu(false);else if($('opts').classList.contains('on'))toggleOpts(false);else if($('mapopts').classList.contains('on'))toggleMapOpts(false);else if($('find').classList.contains('on'))search(false);else if($('panel').classList.contains('on'))go(view);return}
   if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key>='1'&&e.key<='5'){const tb=TABS[+e.key-1];if(tb)go(tb[0]);return}
   if(view==='tree'){if(e.key==='f'||e.key==='F')fit(true);else if(e.key==='='||e.key==='+')zoomFan(1.25,innerWidth/2,innerHeight/2,true);else if(e.key==='-')zoomFan(0.8,innerWidth/2,innerHeight/2,true)}
@@ -5024,13 +5111,21 @@ $('mt-scrub').oninput=e=>{stopTimeLapse(false);mapMaxYr=+e.target.value;schedMap
 renderRegions();
 $('regions').onclick=e=>{if(e.target.dataset&&e.target.dataset.reg)region(e.target.dataset.reg,true)};
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{renderOpts();renderFfBtn();syncAllSliders(true);if(view==='tree')fit(false);if(view==='places'){M=clampMap(M);drawMap(true,false)}},150)});
+function maybeShowWelcome(){
+  if(!D.W)return;
+  const k='ft_welcome_'+(D.W.v||'1');
+  let seen=false;try{seen=!!localStorage.getItem(k)}catch{}
+  if(!seen)toggleWelcome(true);
+}
 if(location.protocol.startsWith('http')){
   fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(d=>{
-    if(!d||!d.email)return;
-    $('me-auth').hidden=false;$('me-email').textContent=d.email;
-    if(d.pid&&N[d.pid]){authPid=d.pid;let saved=null;try{saved=localStorage.getItem('ft_me')}catch{}if(!saved)setMe(d.pid);else renderMeBtn()}
-  }).catch(()=>{});
-}
+    if(d&&d.email){
+      $('me-auth').hidden=false;$('me-email').textContent=d.email;
+      if(d.pid&&N[d.pid]){authPid=d.pid;let saved=null;try{saved=localStorage.getItem('ft_me')}catch{}if(!saved)setMe(d.pid);else renderMeBtn()}
+    }
+    maybeShowWelcome();
+  }).catch(()=>{maybeShowWelcome()});
+}else{maybeShowWelcome()}
 /* ---------- ask the tree (AI family historian) ---------- */
 let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null;
 function askAbout(i){
@@ -5046,6 +5141,24 @@ function personQs(i){
     tr(`What don't we know yet about ${f}'s side?`,`¿Qué no sabemos todavía sobre la rama de ${f}?`),
     tr(`I have information to share about ${nm}`,`Tengo información sobre ${nm}`)
   ].filter(Boolean);
+}
+function renderWelcome(){
+  if(!D.W)return;
+  const w=D.W[lang==='es'?'es':'en']||D.W.en;
+  const items=(w.items||[]).map(it=>typeof it==='string'?`<li>${esc(it)}</li>`:`<li>${it.label?`<strong>${esc(it.label)}:</strong> `:''}${esc(it.text||'')}</li>`).join('');
+  $('welcome-box').innerHTML=
+    `<div class="w-hd"><h2 id="welcome-t">${esc(w.title||'')}</h2><div class="w-ctl"><div class="w-lang" role="group" aria-label="Language"><button data-lang="en" class="${lang!=='es'?'on':''}">EN</button><button data-lang="es" class="${lang==='es'?'on':''}">ES</button></div><button class="ib" id="welcome-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div></div>`+
+    (w.intro?`<p class="w-intro">${esc(w.intro)}</p>`:'')+
+    (items?`<ul class="w-list">${items}</ul>`:'')+
+    (w.privacyNote?`<p class="w-priv">${esc(w.privacyNote)}<button type="button" data-privacy="1">${tr('Data privacy','Privacidad de datos')}</button></p>`:'')+
+    `<button class="w-cta" id="welcome-cta" type="button">${esc(w.cta||tr('Start exploring','Comenzar a explorar'))}</button>`;
+}
+function toggleWelcome(on){
+  if(!D.W)return;
+  if(on){renderWelcome();toggleMePop(false)}
+  else{try{localStorage.setItem('ft_welcome_'+(D.W.v||'1'),'1')}catch{}}
+  $('welcome').classList.toggle('on',on);
+  if(on){$('welcome-box').scrollTop=0;const cta=$('welcome-cta');if(cta)cta.focus()}
 }
 function togglePrivacy(on){
   if(on){const p=D.P[lang==='es'?'es':'en'];
@@ -5297,6 +5410,7 @@ if api_dir.exists():
         'title_es': SITE_JS['titleEs'],
         'family_name': SITE.get('family_name') or SITE_JS['title'],
         'admin_name': _admin_name,
+        'admin_name_es': _admin_name_es,
         'root_ids': SITE_JS['rootIds'],
         'auth_from_email': SITE.get('auth_from_email') or f"{SITE_JS['title']} <onboarding@resend.dev>",
         'country_patterns': RULES.get('country_patterns') or {},

@@ -3,6 +3,7 @@
   "title_es": "Árbol Familiar Alder & Morales (Demo)",
   "family_name": "Alder & Morales demo family tree",
   "admin_name": "the site maintainer",
+  "admin_name_es": "el responsable del sitio",
   "root_ids": ["maya_alder", "sam_alder"],
   "auth_from_email": "Family Tree Demo <onboarding@resend.dev>",
   "overview_subtitle_en": "Explore {first}'s fictional sample tree across Italy, Germany, Spain, Mexico, and the United States.",
