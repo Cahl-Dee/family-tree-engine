@@ -1713,7 +1713,7 @@ function pedigree(anim=true,prevKeys=null){
   const CW=206,CH=62,XG=78,YG=16,SP_GAP=10;
   if(!treeExp||treeExpFor!==focus)initTreeExp(Math.min(3,gens));
   const pedIds=new Set();
-  const build=(id,g,seen,slot,st)=>{
+  const build=(id,g,seen,slot,st,isSpRoot=false)=>{
     pedIds.add(id);
     const ch=[];
     const rawPa=N[id].pa.filter(([p])=>p&&!seen.has(p));
@@ -1724,15 +1724,15 @@ function pedigree(anim=true,prevKeys=null){
         const [p,pst]=N[id].pa[k];
         if(!p||seen.has(p))continue;
         seen.add(p);
-        const sl=g===0?k*2:g===1?slot+k:slot;
-        ch.push(build(p,g+1,seen,sl,pst));
+        const sl=slot===4?4:(g===0?k*2:g===1?slot+k:slot);
+        ch.push(build(p,g+1,seen,sl,pst,false));
         seen.delete(p);
       }
     }
-    if(showGaps&&!N[id].pub&&g<Math.min(4,gens)&&(isExp||rawPa.length===0)&&rawPa.length<2){
+    if(showGaps&&!N[id].pub&&g<Math.min(4,gens)&&(isExp||(!isSpRoot&&rawPa.length===0))&&rawPa.length<2){
       for(let m=rawPa.length;m<2;m++)ch.push({id:null,of:id,g:g+1,slot,st:null,ch:[],canExp:false,isExp:false,x:(g+1)*(CW+XG),y:0});
     }
-    return {id,g,slot,st,ch,canExp,isExp,x:g*(CW+XG),y:0};
+    return {id,g,slot,st,ch,canExp,isExp,isSpRoot,x:g*(CW+XG),y:0};
   };
   const root=build(focus,0,new Set([focus]),0,'confirmed');
   lastPedIds=new Set(pedIds);
@@ -1995,14 +1995,24 @@ function pedigree(anim=true,prevKeys=null){
   };
   placeDirectKids(focus,root.x,root.y,0);
 
-  // Show spouse neatly below the focus card in Column 0 when available
+  // Show spouse neatly below the focus card in Column 0, with full forward (+N ›) ancestor expansion!
   let spCard=null;
   const spId=N[focus].sp.length?N[focus].sp[0][0]:null;
   if(spId&&N[spId]&&!pedIds.has(spId)&&!placedColl.has(spId)){
-    const sx=root.x,sy=freeY(0,root.y+CH+14);reserve(0,sy);
-    if(!cardPos.has(spId))cardPos.set(spId,{x:sx,y:sy});
-    spCard={id:spId,x:sx,y:sy};
-    placeDirectKids(spId,sx,sy,4);
+    const spRoot=build(spId,0,new Set([focus,spId]),4,'confirmed',true);
+    if(spRoot.ch.length){
+      nextY+=18;
+      layoutNode(spRoot);
+    }else{
+      spRoot.y=freeY(0,root.y+CH+14);
+      reserve(0,spRoot.y);
+      nextY=Math.max(nextY,spRoot.y+CH+YG);
+      flat.push(spRoot);
+      if(!cardPos.has(spId))cardPos.set(spId,{x:spRoot.x,y:spRoot.y});
+    }
+    lastPedIds=new Set(pedIds);
+    spCard={id:spId,x:spRoot.x,y:spRoot.y};
+    placeDirectKids(spId,spRoot.x,spRoot.y,4);
   }
 
   const edges=[],nodes=[],clips=[],toggles=[];
@@ -2094,10 +2104,11 @@ function pedigree(anim=true,prevKeys=null){
       nodes.push(`<g class="cell gap pcard" style="--d:${dl}ms" data-tap data-gap="${esc(node.of)}" role="button" aria-label="${esc(tr(`Parent of ${dispName(node.of)} not yet found`,`Padre/madre de ${dispName(node.of)} aún sin encontrar`))}" transform="translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})"><title>${esc(tr(`Parent of ${dispName(node.of)} not yet found — tap for details`,`Padre/madre de ${dispName(node.of)} aún sin encontrar — toca para ver detalles`))}</title><rect width="${CW}" height="${CH}" rx="12"/><text><tspan class="pn" x="14" y="28">${tr('? Still searching','? Aún buscando')}</tspan><tspan class="pm" x="14" y="45">${tr('Parent of ','Padre/madre de ')}${esc(first(node.of))}</tspan></text></g>`);
       continue;
     }
-    const col=focus===PARTNER?4:Math.min(3,node.slot);
-    const isNeutral=(node.g===0)||(node.g===1&&focus!==PARTNER);
+    const col=(node.slot===4||focus===PARTNER)?4:Math.min(3,node.slot);
+    const isNeutral=(node.g===0)||(node.g===1&&focus!==PARTNER&&node.slot!==4);
     const fill=node.g===0&&colorBy==='branch'?'var(--card)':cellFill(node.id,node.st,col,isNeutral);
-    drawCard(node.id,node.x,node.y,fill,undefined,`data-col="${col}" data-st="${esc(node.st||'')}"${isNeutral?' data-np="1"':''}${node.g===0?' data-root="1"':''}`,isNew?' node-new':'',dl);
+    const cardSub=node.isSpRoot?(N[focus].sp[0][2]==='divorced'?tr('Former spouse (divorced)','Ex cónyuge (divorciados)'):tr('Spouse','Cónyuge')):undefined;
+    drawCard(node.id,node.x,node.y,fill,cardSub,`data-col="${col}" data-st="${esc(node.st||'')}"${isNeutral?' data-np="1"':''}${node.g===0?' data-root="1"':''}`,isNew?' node-new':'',dl);
     if(node.canExp){
       const hc=hiddenCount(node.id,node.g);
       const lbl=node.isExp?'−':`+${hc} ›`;
@@ -2105,7 +2116,12 @@ function pedigree(anim=true,prevKeys=null){
       const bx=node.x+CW-(node.isExp?11:10),by=node.y+CH/2-bh/2;
       toggles.push(`<g class="expbtn${node.isExp?'':' closed'}${isNew?' node-new':''}" style="--d:${dl}ms" data-tap data-exp="${esc(node.id)}" tabindex="0" role="button" aria-label="${esc(node.isExp?tr(`Collapse ancestors of ${dispName(node.id)}`,`Ocultar antepasados de ${dispName(node.id)}`):tr(`Expand ancestors of ${dispName(node.id)}`,`Mostrar antepasados de ${dispName(node.id)}`))}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><title>${node.isExp?tr('Collapse ancestors','Ocultar antepasados'):tr(`Expand ${hc} ancestor${hc===1?'':'s'}`,`Mostrar ${hc} antepasado${hc===1?'':'s'}`)}</title><rect width="${bw}" height="${bh}" rx="${bh/2}"/><text x="${(bw/2).toFixed(1)}" y="${(bh/2).toFixed(1)}">${lbl}</text></g>`);
     }
-    addDescToggle(node.id,node.x,node.y,dl,isNew);
+    if(node.isSpRoot){
+      const spHasOwnKids=expandedOwner.has(node.id)||(kids[node.id]||[]).some(([k])=>!pedIds.has(k)&&!placedColl.has(k)&&!(kids[focus]||[]).some(([fk])=>fk===k));
+      if(spHasOwnKids)addDescToggle(node.id,node.x,node.y,dl,isNew);
+    }else{
+      addDescToggle(node.id,node.x,node.y,dl,isNew);
+    }
     if(orphanSibs.has(node.id)){
       const isOpen=famExp.has(node.id),cnt=orphanSibs.get(node.id).length;
       const lbl=isOpen?tr('− siblings','− hermanos'):(cnt===1?tr('+1 sibling','+1 hermano/a'):`+${cnt} ${tr('siblings','hermanos')}`);
@@ -2115,7 +2131,7 @@ function pedigree(anim=true,prevKeys=null){
     }
   }
   collCards.forEach(cc=>{
-    const col=focus===PARTNER?4:Math.min(3,cc.slot);
+    const col=(cc.slot===4||focus===PARTNER)?4:Math.min(3,cc.slot);
     const isNp=Boolean(cc.np);
     const fill=cellFill(cc.id,'confirmed',col,isNp);
     const isNew=prevKeys&&!prevKeys.has(cc.id);
@@ -2126,7 +2142,7 @@ function pedigree(anim=true,prevKeys=null){
   });
   let maxY=Math.max(nextY,...flat.map(n=>n.y+CH),...collCards.map(c=>c.y+CH));
   if(spCard){
-    const {id:sid,x:sx,y:sy}=spCard;
+    const {x:sx,y:sy}=spCard;
     const col0Spans=(colOcc.get(0)||[]).filter(([a,b])=>a!==root.y&&a!==sy);
     const clearBetween=(yA,yB)=>!col0Spans.some(([a,b])=>b>Math.min(yA,yB)&&a<Math.max(yA,yB));
     let spPath;
@@ -2134,11 +2150,6 @@ function pedigree(anim=true,prevKeys=null){
     else if(sy<root.y&&clearBetween(sy+CH,root.y))spPath=`M${(sx+CW/2).toFixed(1)} ${root.y.toFixed(1)} V${(sy+CH).toFixed(1)}`;
     else{const lx=sx-18;minCol=Math.min(minCol,-0.15);spPath=`M${sx.toFixed(1)} ${(root.y+CH/2).toFixed(1)} H${lx.toFixed(1)} V${(sy+CH/2).toFixed(1)} H${sx.toFixed(1)}`}
     edges.push(`<path class="edge spouse" style="--d:0ms" d="${spPath}"/>`);
-    const sfill=colorBy==='branch'?'var(--card)':cellFill(sid,'confirmed',4,true);
-    drawCard(sid,sx,sy,sfill,N[focus].sp[0][2]==='divorced'?tr('Former spouse (divorced)','Ex cónyuge (divorciados)'):tr('Spouse','Cónyuge'),'data-col="4" data-st="confirmed" data-np="1" data-root="1"','',0);
-    const spHasOwnKids=expandedOwner.has(sid)||(kids[sid]||[]).some(([k])=>!pedIds.has(k)&&!placedColl.has(k)&&!(kids[focus]||[]).some(([fk])=>fk===k));
-    if(spHasOwnKids)addDescToggle(sid,sx,sy,0,false);
-    maxY=Math.max(maxY,sy+CH);
   }
   const minX=minCol*(CW+XG)-38,maxX=maxG*(CW+XG)+CW+38;
   box={w:Math.max(1,maxX-minX+40),h:Math.max(1,maxY-(minY-32)+20),cx:(minX+maxX)/2,cy:(minY-32+maxY)/2};
