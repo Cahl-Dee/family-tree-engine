@@ -167,7 +167,8 @@ def main():
                     o.append(f"- {l}: {p[k]}")
             for k, l in (("parents", "Parent"), ("spouses", "Spouse")):
                 for r in p.get(k, []):
-                    o.append(f'- {l}: {by[r["id"]]["name"]}{" (divorced)" if r.get("divorced") else ""} [{r["status"]}]')
+                    tag = " (divorced)" if r.get("divorced") else (" (partner)" if r.get("partner") else "")
+                    o.append(f'- {l}: {by[r["id"]]["name"]}{tag} [{r["status"]}]')
             if p.get("other_names"):
                 o.append("- Also recorded as: " + "; ".join(f'{x["name"]} ({x["where"]})' for x in p["other_names"]))
             if not _is_child(p) and p.get("careers"):
@@ -220,7 +221,8 @@ def main():
                     h.append(f"<div>{k}: {e(p[k])}</div>")
             for k in ("parents", "spouses"):
                 for r in p.get(k, []):
-                    h.append(f'<div>{k[:-1]}: {e(by[r["id"]]["name"])}{" (divorced)" if r.get("divorced") else ""} ({r["status"]})</div>')
+                    tag = " (divorced)" if r.get("divorced") else (" (partner)" if r.get("partner") else "")
+                    h.append(f'<div>{k[:-1]}: {e(by[r["id"]]["name"])}{tag} ({r["status"]})</div>')
             if reduced:
                 h.append("</details>")
                 continue

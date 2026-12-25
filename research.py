@@ -928,6 +928,8 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                 nr = {"id": pid, "status": r.get("status", "confirmed")}
                 if r.get("divorced"):
                     nr["divorced"] = True
+                if r.get("partner"):
+                    nr["partner"] = True
                 o.setdefault("spouses", []).append(nr)
                 summary.append(f"auto-reciprocal spouse: {o['id']} -> {pid}")
         for sib in p.get("siblings", []):
@@ -1159,6 +1161,8 @@ def cmd_fix_links(args: argparse.Namespace) -> None:
                 nr = {"id": pid, "status": r.get("status", "confirmed")}
                 if r.get("divorced"):
                     nr["divorced"] = True
+                if r.get("partner"):
+                    nr["partner"] = True
                 changes.append(f"Add spouse {pid} -> {o['id']}")
                 if not args.dry_run:
                     o.setdefault("spouses", []).append(nr)

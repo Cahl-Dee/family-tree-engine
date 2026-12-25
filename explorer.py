@@ -265,7 +265,7 @@ def exact_date(s):
 
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'bur':p.get('buried',''),
-        'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else []) for r in p.get('spouses',[])],
+        'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
         'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living'))}
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
@@ -564,10 +564,10 @@ for n in N.values():
 # (set "adult": true to override that last case). Images that include a child need "shows_child": true in sources.json.
 _THIS_YEAR=datetime.date.today().year
 def _is_child(p):
-    if p.get('under13'): return True
     if p.get('died') or p.get('adult'): return False
     y=yr(p.get('born',''))
     if y: return _THIS_YEAR-y<=13
+    if p.get('under13'): return True
     return bool(p.get('living')) and p.get('gen',1)<=0
 KIDS_=[p for p in P if _is_child(p)]
 _kid_ids={p['id'] for p in KIDS_}
@@ -2070,7 +2070,9 @@ function pedigree(anim=true,prevKeys=null){
       items.push({id:pid,x,y,slot,np:isNeutral,sub});
       if(sp){
         const sy=y+CH+SP_GAP;
-        items.push({id:sp,x,y:sy,slot,np:isNeutral,sub:tr('married to ','casado/a con ')+first(pid),spouseOf:pid});
+        const spRel=(N[pid].sp||[]).find(x=>x[0]===sp);
+        const spSub=(spRel&&spRel[2]==='partner'?tr('partner of ','pareja de '):tr('married to ','casado/a con '))+first(pid);
+        items.push({id:sp,x,y:sy,slot,np:isNeutral,sub:spSub,spouseOf:pid});
         bEdges.push({cls:'edge spouse',pts:[[x+CW/2,y+CH],[x+CW/2,sy]],v:true});
       }
       if(kidRes.length){
@@ -2379,7 +2381,9 @@ function pedigree(anim=true,prevKeys=null){
     const col=(node.slot===4||focus===PARTNER)?4:Math.min(3,node.slot);
     const isNeutral=(node.g===0)||(node.g===1&&focus!==PARTNER&&node.slot!==4);
     const fill=node.g===0&&colorBy==='branch'?'var(--card)':cellFill(node.id,node.st,col,isNeutral);
-    const cardSub=node.isSpRoot?(node.spouseOf?tr('Spouse of ','Cónyuge de ')+first(node.spouseOf):tr('Spouse','Cónyuge')):undefined;
+    const spEntry=node.isSpRoot?((node.spouseOf?N[node.spouseOf]:N[focus])?.sp||[]).find(x=>x[0]===node.id):null;
+    const isPart=spEntry&&spEntry[2]==='partner';
+    const cardSub=node.isSpRoot?(node.spouseOf?(isPart?tr('Partner of ','Pareja de '):tr('Spouse of ','Cónyuge de '))+first(node.spouseOf):(isPart?tr('Partner','Pareja'):tr('Spouse','Cónyuge'))):undefined;
     drawCard(node.id,node.x,node.y,fill,cardSub,`data-col="${col}" data-st="${esc(node.st||'')}"${isNeutral?' data-np="1"':''}${node.g===0?' data-root="1"':''}`,isNew?' node-new':'',dl);
     if(node.canExp){
       const hc=hiddenCount(node.id,node.g);
@@ -2685,7 +2689,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   const sib=sibs(i),kidList=kids[i]||[];
   const famCnt=n.pa.length+n.sp.length+sib.length+kidList.length;
   fH+=`<h3>${tr('Parents','Padres')} (${n.pa.length})</h3>`+(n.pa.length?n.pa.map(([p,s])=>per(p,s,i)).join(''):`<p class="mut">${tr('No parents found yet.','Aún no se han encontrado padres.')}</p>`);
-  if(n.sp.length)fH+=`<h3>${n.sp.length>1?tr('Spouses','Cónyuges'):(n.sp[0][2]==='divorced'?tr('Former spouse','Ex cónyuge'):tr('Spouse','Cónyuge'))} (${n.sp.length})</h3>`+n.sp.map(([p,s,d])=>per(p,s,null,d==='divorced'?tr('Divorced','Divorciados'):'')).join('');
+  if(n.sp.length){const hasPartner=n.sp.some(x=>x[2]==='partner');const spHead=n.sp.length>1?(hasPartner?tr('Spouses & partners','Cónyuges y parejas'):tr('Spouses','Cónyuges')):(n.sp[0][2]==='divorced'?tr('Former spouse','Ex cónyuge'):(n.sp[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge')));fH+=`<h3>${spHead} (${n.sp.length})</h3>`+n.sp.map(([p,s,d])=>per(p,s,null,d==='divorced'?tr('Divorced','Divorciados'):(d==='partner'?tr('Partner','Pareja'):''))).join('');}
   if(sib.length)fH+=`<h3>${tr('Siblings and half-siblings','Hermanos y medio hermanos')} (${sib.length})</h3>`+sib.map(k=>per(k)).join('');
   if(kidList.length)fH+=`<h3>${tr('Children','Hijos')} (${kidList.length})</h3>`+kidList.map(([k,s])=>per(k,s)).join('');
 
