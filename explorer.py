@@ -882,6 +882,9 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 #maptime input[type=range]{width:min(210px,34vw);accent-color:var(--ac);cursor:pointer;margin:0}
 #maptime .mt-btn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ac);color:var(--aci);font-size:12px;flex-shrink:0;transition:transform 120ms var(--ease-out)}
 #maptime .mt-btn:active{transform:scale(.92)}
+#maptime .mt-spd{height:26px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0;transition:background-color 140ms ease,border-color 140ms ease,transform 120ms var(--ease-out)}
+#maptime .mt-spd:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent)}
+#maptime .mt-spd:active{transform:scale(.94)}
 #maptime .mt-x{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--mut);font-size:17px;flex-shrink:0}
 #maptime .mt-x:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .pfaces{display:flex;gap:8px;overflow-x:auto;padding:8px 0 4px;margin:4px 0 6px;scrollbar-width:none}.pfaces::-webkit-scrollbar{display:none}
@@ -1167,6 +1170,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
   <span class="mt-yr" id="mt-yr">1850</span>
   <input type="range" id="mt-scrub" min="1550" max="2000" step="10" value="2000" aria-label="Time-lapse year">
   <span class="mt-cnt" id="mt-cnt"></span>
+  <button class="mt-spd" id="mt-spd" aria-label="Playback speed" title="Playback speed">1&times;</button>
   <button class="mt-x" id="mt-x" aria-label="Exit time-lapse">&times;</button>
  </div>
  <div class="legend" id="mapnote"></div>
@@ -2736,7 +2740,9 @@ const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14
 const REG_LBL=C.regionLabels||{NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']};
 let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapFrontier=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
 let showArcs=true,showHeat=true,showPhotoPins=true;
-let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null;
+const TL_SPEEDS=[0.5,1,1.5,2];
+let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null,tlSpeed=1;
+try{const sp=+localStorage.getItem('ft_tlspeed');if(TL_SPEEDS.includes(sp))tlSpeed=sp}catch{}
 const KX=Math.cos(44*Math.PI/180); // one projection for every region
 function mapMinK(){
   const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
@@ -3062,8 +3068,27 @@ function stopTimeLapse(restore=false){
     if(view==='places')drawMap(false,true);
   }
 }
-function playTimeLapse(){
+function tlIntervalMs(hi,start,step){
+  const ticks=Math.max(1,Math.ceil((hi-start)/step));
+  const baseMs=Math.min(20000,Math.max(4000,ticks*320));
+  return Math.max(40,Math.round(baseMs/ticks/tlSpeed));
+}
+function syncTlSpeed(){
+  if($('mt-spd')){$('mt-spd').textContent=tlSpeed+'×';$('mt-spd').title=tr('Playback speed','Velocidad de reproducción')+' ('+tlSpeed+'×)'}
+}
+function startTlTimer(){
   const {hi,start,step}=mapYearBounds();
+  if(tlTimer)clearInterval(tlTimer);
+  tlTimer=setInterval(()=>{
+    if(view!=='places'){stopTimeLapse(false);return}
+    const b=mapYearBounds();
+    if(mapMaxYr===null||mapMaxYr>=b.hi){stopTimeLapse(false);return}
+    mapMaxYr=Math.min(b.hi,mapMaxYr+b.step);
+    drawMap(false,false);
+  },tlIntervalMs(hi,start,step));
+}
+function playTimeLapse(){
+  const {hi,start}=mapYearBounds();
   if(!tlActive){
     tlSaved=[mapMinYr,mapMaxYr];
     tlActive=true;
@@ -3074,18 +3099,10 @@ function playTimeLapse(){
   if(mapMaxYr===null||mapMaxYr>=hi)mapMaxYr=start;
   tlPlaying=true;
   $('mt-play').innerHTML='&#9646;&#9646;';
+  syncTlSpeed();
   syncMapDock();
   drawMap(false,false);
-  if(tlTimer)clearInterval(tlTimer);
-  const ticks=Math.max(1,Math.ceil((hi-start)/step));
-  const intervalMs=Math.round(Math.max(85,Math.min(260,11000/ticks)));
-  tlTimer=setInterval(()=>{
-    if(view!=='places'){stopTimeLapse(false);return}
-    const b=mapYearBounds();
-    if(mapMaxYr===null||mapMaxYr>=b.hi){stopTimeLapse(false);return}
-    mapMaxYr=Math.min(b.hi,mapMaxYr+b.step);
-    drawMap(false,false);
-  },intervalMs);
+  startTlTimer();
 }
 function flyToPlace(lat,lon,name){
   $('panel').classList.remove('on');
@@ -3772,6 +3789,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(t.id==='mjourbtn'){showArcs=!showArcs;drawMap(false,false);syncUrl();return}
   if(t.id==='mplaybtn'){if(tlActive)stopTimeLapse(true);else playTimeLapse();return}
   if(t.id==='mt-play'){if(tlPlaying)stopTimeLapse(false);else playTimeLapse();return}
+  if(t.id==='mt-spd'){tlSpeed=TL_SPEEDS[(TL_SPEEDS.indexOf(tlSpeed)+1)%TL_SPEEDS.length];try{localStorage.setItem('ft_tlspeed',String(tlSpeed))}catch{}syncTlSpeed();if(tlPlaying)startTlTimer();return}
   if(t.id==='mt-x'){stopTimeLapse(true);return}
   if(d.ml){if(d.ml==='photos')showPhotoPins=!showPhotoPins;else if(d.ml==='heat')showHeat=!showHeat;else if(d.ml==='arcs')showArcs=!showArcs;drawMap(false,false);syncUrl();return}
   if(d.fly){const [coords,nm]=d.fly.split('|');const [la,lo]=coords.split(',').map(Number);flyToPlace(la,lo,nm);return}
