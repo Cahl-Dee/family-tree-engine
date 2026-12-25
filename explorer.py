@@ -2638,7 +2638,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   }
   if(n.on&&n.on.length)sH+=`<h3>${tr('Also recorded as','También registrado como')}</h3>`+n.on.map(o=>`<div class="sm" style="margin:6px 0"><strong>${esc(o.name)}</strong> <span class="mut">— ${esc(o.where)}</span></div>`).join('');
   if(n.no.length)sH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+n.no.map(t=>`<p>${fmtNote(t)}</p>`).join('');
-  if(n.lv)sH+=`<p class="sm mut" style="margin-top:14px">${tr('Living or presumed living: exact birth dates, street addresses, and contact details are omitted.','Persona viva o presuntamente viva: se omiten fechas exactas de nacimiento, direcciones y datos de contacto.')}</p>`;
+  if(n.lv)sH+=`<p class="sm mut" style="margin-top:14px">${tr('Living or presumed living: exact birth dates, street addresses, and contact details are omitted.','Persona viva o presuntamente viva: se omiten fechas exactas de nacimiento, direcciones y datos de contacto.')} <button type="button" class="nlink" style="display:inline;text-align:left" data-privacy="1">${tr('Learn more about data privacy.','Más sobre privacidad de datos.')}</button></p>`;
 
   const sib=sibs(i),kidList=kids[i]||[];
   const famCnt=n.pa.length+n.sp.length+sib.length+kidList.length;
