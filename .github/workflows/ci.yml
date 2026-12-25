@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -43,6 +46,11 @@ jobs:
           for f in middleware.js api/*.js api/auth/*.js; do
             node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
           done
+
+      - name: Security and privacy regression tests
+        run: |
+          node tests/auth.test.mjs
+          python3 tests/privacy_test.py
 
       - name: Run Playwright smoke tests
         run: |

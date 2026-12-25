@@ -189,6 +189,34 @@ def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
     return False
 
 
+def living_place(place: str | None, rules: dict | None = None) -> str:
+    """Reduce a living person's place to state/region and country. When unsure, keep only the country."""
+    parts = [x.strip() for x in (place or "").split(",") if x.strip()]
+    if not parts:
+        return ""
+    if fold(parts[-1]) in US_COUNTRIES_FOLD:
+        if len(parts) == 1:
+            return "United States"
+        parts = parts[:-1]
+        return US_ST[parts[-1]] + ", United States" if parts[-1] in US_ST else "United States"
+    if parts[-1] in US_ST:
+        return US_ST[parts[-1]] + ", United States"
+    country = parts[-1]
+    if len(parts) == 1:
+        return country if fold(country) in BARE_COUNTRIES_FOLD else ""
+    ctry, region = fold(country), parts[-2]
+    r = rules or {}
+    cities = {fold(c) for k, v in (r.get("strip_cities_by_country") or {}).items() if fold(k) == ctry for c in v}
+    if fold(region) in cities:
+        return f"{parts[-3]}, {country}" if len(parts) >= 3 else country
+    known = {"canada": CA_PROVS_FOLD, "united kingdom": UK_REGIONS_FOLD, "uk": UK_REGIONS_FOLD}.get(ctry, set())
+    known = known | build_extra_region_states(r).get(ctry, set())
+    # "Town, Country" must not show the town. "Town, Region, Country" already names the region second.
+    if fold(region) in known or (len(parts) >= 3 and not known):
+        return f"{region}, {country}"
+    return country
+
+
 def check_living_pii_text(text: str, label: str, rules: dict | None = None) -> list[str]:
     errs: list[str] = []
     if not text:

@@ -1,5 +1,5 @@
 // Vercel Routing Middleware (Web Crypto, zero dependencies)
-// Automatically activates when SESSION_SECRET and ALLOWED_EMAILS are configured in Vercel.
+// Private by default: needs SESSION_SECRET and ALLOWED_EMAILS, or an explicit PUBLIC_SITE=true (e.g. a demo).
 // Fails closed if auth is half-configured (only one of SESSION_SECRET / ALLOWED_EMAILS is set).
 
 const SESSION_COOKIE = 'ft_session';
@@ -60,6 +60,7 @@ async function verifySession(token, secret, allowedSet) {
     const ok = await crypto.subtle.verify('HMAC', key, b64uToBytes(sig), enc.encode(body));
     if (!ok) return false;
     const data = JSON.parse(new TextDecoder().decode(b64uToBytes(body)));
+    if (data.h !== undefined) return false; // a sign-in code token is not a session
     if (typeof data.exp !== 'number' || Date.now() / 1000 > data.exp) return false;
     const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
     if (!email) return false;
@@ -80,6 +81,12 @@ export default async function middleware(request) {
     return new Response('Authentication is misconfigured.', { status: 503 });
   }
   if (!hasSecret && !hasAllowed) {
+    if (process.env.PUBLIC_SITE !== 'true') {
+      return new Response(
+        'This site is private and sign-in is not set up yet. Set SESSION_SECRET and ALLOWED_EMAILS, or PUBLIC_SITE=true to publish it to everyone.',
+        { status: 503 }
+      );
+    }
     return new Response(null, { headers: { 'x-middleware-next': '1' } });
   }
 

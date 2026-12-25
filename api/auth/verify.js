@@ -3,7 +3,9 @@ const {
   SESSION_COOKIE,
   OTP_COOKIE,
   SESSION_TTL_SEC,
+  OTP_DIGITS,
   parseAllowed,
+  otpKey,
   signToken,
   verifyToken,
   parseCookies,
@@ -29,12 +31,12 @@ module.exports = async function handler(req, res) {
   }
   const email = String(body.email || '').trim().toLowerCase();
   const code = String(body.code || '').replace(/\D/g, '');
-  if (!email || code.length !== 6) {
-    return res.status(400).json({ error: 'Please enter the 6-digit code from your email.' });
+  if (!email || code.length !== OTP_DIGITS) {
+    return res.status(400).json({ error: `Please enter the ${OTP_DIGITS}-digit code from your email.` });
   }
 
   const cookies = parseCookies(req.headers.cookie);
-  const otp = verifyToken(cookies[OTP_COOKIE], secret);
+  const otp = verifyToken(cookies[OTP_COOKIE], otpKey(secret));
   if (!otp || otp.email !== email) {
     return res.status(401).json({ error: 'Code expired — please request a new one.' });
   }

@@ -172,7 +172,7 @@ def classify_news_career_tier(p: sqlite3.Row) -> str:
     ctry = p["birth_country"] or ""
     lin = p["lineage"] or ""
     if p["living"] or (dyr and dyr >= 1960) or (byr and byr >= 1910):
-        if ctry == "Venezuela" or lin == "maria":
+        if ctry == "Venezuela":
             return "modern_venezuela"
         return "modern_us"
     if ctry == "USA" or (byr and byr >= 1820 and lin in ("maternal", "paternal", "other")):
@@ -191,7 +191,7 @@ def build_news_career_urls(p: sqlite3.Row) -> dict[str, str]:
     q_exact = f'"{full}"'
     if tier == "modern_venezuela":
         urls["web_news_es"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' Venezuela')}"
-        tsj_suffix = ' (TSJ OR "Gaceta Oficial" OR Inpreabogado OR El Tiempo OR Margarita)'
+        tsj_suffix = ' (TSJ OR "Gaceta Oficial" OR Inpreabogado)'
         urls["tsj_gaceta"] = f"https://www.google.com/search?q={quote_plus(q_exact + tsj_suffix)}"
     elif tier == "modern_us":
         loc_hint = "New York" if any(k in ri.fold(place) for k in ("new york", "brooklyn", "queens", "manhattan", "long island")) else (place.split(",")[-1].strip() if "," in place else "")

@@ -2,7 +2,9 @@ const crypto = require('crypto');
 const {
   OTP_COOKIE,
   OTP_TTL_SEC,
+  OTP_DIGITS,
   parseAllowed,
+  otpKey,
   signToken,
   cookieStr,
   hashOtp,
@@ -42,11 +44,11 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const code = String(crypto.randomInt(100000, 1000000));
+  const code = String(crypto.randomInt(10 ** (OTP_DIGITS - 1), 10 ** OTP_DIGITS));
   const exp = Math.floor(Date.now() / 1000) + OTP_TTL_SEC;
   const otpToken = signToken(
     { email, h: hashOtp(email, code, exp, secret), exp },
-    secret
+    otpKey(secret)
   );
 
   const siteTitle = String(SITE.title || 'Family Tree');
@@ -67,7 +69,7 @@ module.exports = async function handler(req, res) {
       subject: `Your ${siteTitle} sign-in code: ${code}`,
       html: `<div style="font-family:Georgia,serif;max-width:460px;margin:24px auto;color:#1f211d;line-height:1.5">
         <h2 style="font-weight:500;margin:0 0 12px">${safeTitleHtml}</h2>
-        <p style="font-family:system-ui,sans-serif;font-size:15px">Enter this 6-digit code to sign in:</p>
+        <p style="font-family:system-ui,sans-serif;font-size:15px">Enter this ${OTP_DIGITS}-digit code to sign in:</p>
         <div style="font-family:system-ui,monospace;font-size:32px;letter-spacing:6px;font-weight:600;padding:16px 20px;background:#f4f2ec;border-radius:12px;text-align:center;margin:16px 0">${code}</div>
         <p style="font-family:system-ui,sans-serif;font-size:13px;color:#6b6d65">This code expires in 10 minutes. If you didn't request it, you can ignore this email.</p>
       </div>`,
