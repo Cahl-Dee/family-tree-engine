@@ -3515,7 +3515,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(t.id==='askbtn'){askFocus=null;askOffer=false;return toggleAsk()}
   if(d.askp)return askAbout(d.askp);
   if(t.id==='ask-x')return toggleAsk(false);
-  if(t.id==='ask-clr'){askMsgs=[];askFocus=null;askOffer=false;renderAsk();$('ask-in').focus();return}
+  if(t.id==='ask-clr'){if(askAbort){askAbort.abort();askAbort=null}askBusy=false;$('ask-send').disabled=false;askMsgs=[];askFocus=null;askOffer=false;renderAsk();$('ask-in').focus();return}
   if(d.askq){sendAsk(d.askq);return}
   if(t.id==='ffbtn')return toggleFfPop();
   if(t.id==='ff-x')return toggleFfPop(false);
@@ -3655,7 +3655,7 @@ if(location.protocol.startsWith('http')){
   }).catch(()=>{});
 }
 /* ---------- ask the tree (AI family historian) ---------- */
-let askMsgs=[],askBusy=false,askFocus=null,askOffer=false;
+let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null;
 function askAbout(i){
   askFocus=i;askOffer=true;
   toggleAsk(true);
@@ -3800,20 +3800,35 @@ function renderAsk(){
 async function sendAsk(text){
   const q=String(text||'').trim();
   if(!q||askBusy)return;
+  // Build clean history skipping failed user/assistant pairs so retries don't send broken turns
+  const history=[];
+  for(let i=0;i<askMsgs.length;i++){
+    const m=askMsgs[i];
+    if(m.role==='user'){
+      const nx=askMsgs[i+1];
+      if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push({role:'user',text:m.text},{role:'model',text:nx.text});i++}
+    }
+  }
+  history.push({role:'user',text:q});
   askMsgs.push({role:'user',text:q});
-  const history=askMsgs.filter(m=>!m.err).map(m=>({role:m.role,text:m.text}));
   const live={role:'model',text:'',steps:[],thinking:'',streaming:true};
   askMsgs.push(live);
   askBusy=true;askOffer=false;
+  const ctrl=new AbortController();
+  askAbort=ctrl;
   $('ask-in').value='';$('ask-in').style.height='';$('ask-send').disabled=true;
   renderAsk();
   try{
     const resp=await fetch('/api/ask',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({me,lang,focus:askFocus,messages:history})
+      body:JSON.stringify({me,lang,focus:askFocus,messages:history}),
+      signal:ctrl.signal
     });
     const ct=resp.headers.get('content-type')||'';
+    if(resp.status===401||(resp.redirected&&resp.url.includes('/login'))){
+      throw new Error(tr('Your session expired. Please sign in again.','Tu sesión venció. Inicia sesión de nuevo.'));
+    }
     if(!resp.ok){
       const d=await resp.json().catch(()=>({}));
       throw new Error(d.error||`HTTP ${resp.status}`);
@@ -3843,15 +3858,24 @@ async function sendAsk(text){
         while((nl=buf.indexOf('\n'))>=0){handle(buf.slice(0,nl));buf=buf.slice(nl+1)}
       }
       if(buf.trim())handle(buf);
-    }else{
+    }else if(ct.includes('application/json')){
       const data=await resp.json().catch(()=>({}));
       live.text=data.reply||'';
+    }else{
+      throw new Error(tr('Unexpected response from assistant. Please refresh and try again.','Respuesta inesperada del asistente. Recarga e intenta de nuevo.'));
+    }
+    if(!live.text&&!live.err){
+      live.err=true;
+      live.text=tr('The connection closed before an answer finished. Please try again.','La conexión se cerró antes de terminar la respuesta. Intenta de nuevo.');
     }
   }catch(err){
+    if(err&&err.name==='AbortError')return;
     live.err=true;
     live.text=location.protocol==='file:'?tr('The AI assistant works on the live hosted site (needs /api/ask).','El asistente funciona en el sitio publicado (requiere /api/ask).'):(err.message||tr('Could not reach the assistant.','No se pudo conectar con el asistente.'));
   }finally{
-    live.streaming=false;askBusy=false;$('ask-send').disabled=false;renderAsk();
+    for(const s of live.steps)s.done=true;
+    live.streaming=false;
+    if(askAbort===ctrl){askAbort=null;askBusy=false;$('ask-send').disabled=false;renderAsk()}
   }
 }
 $('ask-form').onsubmit=e=>{e.preventDefault();sendAsk($('ask-in').value)};

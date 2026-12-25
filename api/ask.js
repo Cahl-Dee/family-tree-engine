@@ -14,11 +14,18 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'search_people',
-      description: 'Search people in the family tree by name, alias, birthplace, country, notes, or birth year range.',
+      description:
+        'Search people in the family tree by name, alias, birthplace, country, notes, life events, burial place, or birth year range. Returns matching snippets from notes/events so you can inspect matches without calling get_person on every result.',
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Name, surname, keyword, or note text to search for.' },
+          query: { type: 'string', description: 'All-words (AND) search for a name, surname, or specific phrase.' },
+          keywords: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'Any-of (OR) list of keywords or phrases for broad thematic searches (e.g. ["war", "military", "army", "veteran", "draft", "fought", "opposing"]). Prefer this over running many separate searches.',
+          },
           place: { type: 'string', description: 'Optional town, region, or country filter.' },
           born_from: { type: 'integer', description: 'Optional minimum birth year.' },
           born_to: { type: 'integer', description: 'Optional maximum birth year.' },
@@ -141,7 +148,8 @@ function toolLabel(name, args, viewerName, lang) {
     case 'get_stats':
       return es ? `Consultando el resumen de ${who}` : `Checking ${who}'s family summary`;
     case 'search_people': {
-      const q = [a.query, a.place].filter(Boolean).join(' · ');
+      const kw = Array.isArray(a.keywords) ? a.keywords.slice(0, 3).join(', ') : '';
+      const q = [a.query, kw, a.place].filter(Boolean).join(' · ');
       return es ? `Buscando familiares${q ? `: «${q}»` : ''}` : `Searching relatives${q ? `: “${q}”` : ''}`;
     }
     case 'get_person':
@@ -211,13 +219,18 @@ async function streamGatewayCall(token, payload, onThinking, onDelta) {
   const ct = resp.headers.get('content-type') || '';
   if (!ct.includes('text/event-stream') || !resp.body) {
     const data = await resp.json().catch(() => ({}));
-    const msg = data?.choices?.[0]?.message || {};
+    if (data?.error) {
+      throw new Error(data.error.message || String(data.error));
+    }
+    const choice = data?.choices?.[0] || {};
+    const msg = choice.message || {};
     const txt = typeof msg.content === 'string' ? msg.content : '';
     if (txt) onDelta(txt);
     return {
       message: msg,
-      text: txt,
+      text: txt.trim(),
       toolCalls: Array.isArray(msg.tool_calls) ? msg.tool_calls : [],
+      finishReason: choice.finish_reason || null,
     };
   }
 
@@ -226,6 +239,8 @@ async function streamGatewayCall(token, payload, onThinking, onDelta) {
   let buf = '';
   let content = '';
   let reasoning = '';
+  let finishReason = null;
+  let streamError = null;
   const tcMap = new Map();
 
   const processLine = (line) => {
@@ -239,7 +254,13 @@ async function streamGatewayCall(token, payload, onThinking, onDelta) {
     } catch {
       return;
     }
-    const delta = obj?.choices?.[0]?.delta;
+    if (obj?.error) {
+      streamError = obj.error.message || (typeof obj.error === 'string' ? obj.error : 'AI Gateway stream error');
+      return;
+    }
+    const choice = obj?.choices?.[0];
+    if (choice?.finish_reason) finishReason = choice.finish_reason;
+    const delta = choice?.delta;
     if (!delta) return;
 
     const rText =
@@ -291,12 +312,18 @@ async function streamGatewayCall(token, payload, onThinking, onDelta) {
     }
   }
   if (buf.trim()) processLine(buf);
+  if (streamError) throw new Error(streamError);
 
-  const toolCalls = [...tcMap.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  const toolCalls = [...tcMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([idx, v]) => {
+      if (!v.id) v.id = `call_${idx}_${Date.now()}`;
+      return v;
+    });
   const message = { role: 'assistant', content: content || null };
   if (reasoning) message.reasoning_content = reasoning;
   if (toolCalls.length) message.tool_calls = toolCalls;
-  return { message, text: content.trim(), toolCalls };
+  return { message, text: content.trim(), toolCalls, finishReason };
 }
 
 module.exports = async function handler(req, res) {
@@ -386,6 +413,7 @@ module.exports = async function handler(req, res) {
     `Rules:`,
     `- ALWAYS use the provided tools to look up facts before answering. Never invent dates, places, names, or stories.`,
     `- Be efficient with tool calls: get_stats already includes documented_arrivals, countries, top_towns, oldest_confirmed_ancestor, oldest_photographed_ancestor, and longest_lived_ancestor in one call.`,
+    `- For broad thematic questions (e.g., military conflicts, occupations, immigration, cemeteries), use search_people with the keywords array (OR search) and read the returned match_snippets first. Only call get_person on the specific people whose snippets need deeper context — do NOT call get_person on dozens of people at once.`,
     `- Whenever you mention a specific person from the tree, format their name as [[id|Display Name]] (for example [[person_id|Jane Doe]]) so the app turns them into clickable profile chips. Do NOT wrap [[id|Name]] inside bold asterisks.`,
     `- Be honest about evidence quality: distinguish confirmed records from probable links or unchecked public-tree entries (especially anything before 1550).`,
     `- Use clean, readable Markdown: short paragraphs, bullet points, or clear subheadings (###) when listing multiple people.`,
@@ -413,15 +441,20 @@ module.exports = async function handler(req, res) {
 
   try {
     let anyText = false;
-    const MAX_STEPS = 7;
+    let totalToolCalls = 0;
+    const MAX_STEPS = 8;
+    const MAX_TOOL_CALLS = 35;
+    const TIME_BUDGET_MS = 42000;
+    const startedAt = Date.now();
+    const hasTools = () => messages.some((m) => m.role === 'tool' || (m.role === 'assistant' && m.tool_calls?.length));
+    const cleanForApi = (msgs) => msgs.map(({ _internal, ...rest }) => rest);
 
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const isFinal = step === MAX_STEPS - 1;
-      const payload = {
+    const buildPayload = (msgs, allowTools, maxTokens = 12288) => {
+      const p = {
         model,
-        messages,
+        messages: cleanForApi(msgs),
         temperature: 0.3,
-        max_tokens: 4096,
+        max_tokens: maxTokens,
         providerOptions: {
           gateway: {
             zeroDataRetention: true,
@@ -429,16 +462,40 @@ module.exports = async function handler(req, res) {
           },
         },
       };
-      if (!isFinal) {
-        payload.tools = TOOLS;
-        payload.tool_choice = 'auto';
+      if (allowTools) {
+        p.tools = TOOLS;
+        p.tool_choice = 'auto';
+      } else if (hasTools()) {
+        // Keep tools schema declared with tool_choice: 'none' so tool-call history remains valid across providers
+        p.tools = TOOLS;
+        p.tool_choice = 'none';
+      }
+      return p;
+    };
+
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const overTime = Date.now() - startedAt > TIME_BUDGET_MS;
+      const overBudget = totalToolCalls >= MAX_TOOL_CALLS;
+      const isFinal = step === MAX_STEPS - 1 || overTime || overBudget;
+
+      if (isFinal && hasTools()) {
+        messages.push({
+          role: 'user',
+          _internal: true,
+          content:
+            lang === 'es'
+              ? 'Ya consultaste suficientes registros. No llames más herramientas; redacta ahora una respuesta clara y completa basada en los registros que ya obtuviste.'
+              : 'You have reached the record-lookup limit for this question. Do not call any more tools; write a clear, complete answer now using the records you already retrieved.',
+        });
       }
 
+      let stepDeltaSent = false;
       const { message, text, toolCalls } = await streamGatewayCall(
         token,
-        payload,
+        buildPayload(messages, !isFinal),
         (t) => send({ type: 'thinking', text: t }),
         (t) => {
+          stepDeltaSent = true;
           anyText = true;
           send({ type: 'delta', text: t });
         }
@@ -447,14 +504,20 @@ module.exports = async function handler(req, res) {
       if (!isFinal && toolCalls.length) {
         messages.push(message);
         for (const tc of toolCalls) {
+          totalToolCalls++;
           const fnName = tc?.function?.name;
           let args = {};
-          try {
-            args = tc?.function?.arguments ? JSON.parse(tc.function.arguments) : {};
-          } catch {}
+          let parseErr = null;
+          if (tc?.function?.arguments) {
+            try {
+              args = JSON.parse(tc.function.arguments);
+            } catch (e) {
+              parseErr = `Invalid JSON arguments for ${fnName}: ${e.message}`;
+            }
+          }
           const lbl = toolLabel(fnName, args, viewerName, lang);
           send({ type: 'tool_start', id: tc.id || fnName, label: lbl });
-          const result = runTool(fnName, args, viewerId);
+          const result = parseErr ? { error: parseErr } : runTool(fnName, args, viewerId);
           send({ type: 'tool_done', id: tc.id || fnName, label: lbl, summary: toolSummary(fnName, result, lang) });
           messages.push({
             role: 'tool',
@@ -462,14 +525,74 @@ module.exports = async function handler(req, res) {
             content: JSON.stringify(result),
           });
         }
+        // Reset anyText if the model only streamed a brief preamble before calling tools
+        if (stepDeltaSent) {
+          send({ type: 'delta', text: '\n\n' });
+          anyText = false;
+        }
         continue;
       }
 
-      if (!anyText && text) {
+      if (!stepDeltaSent && text) {
         anyText = true;
         send({ type: 'delta', text });
       }
       break;
+    }
+
+    // Recovery pass: if the model exhausted reasoning tokens or returned empty content,
+    // synthesize via a clean plain-chat call (no tool schema / tool-call history quirks)
+    if (!anyText) {
+      const gathered = [];
+      let gatheredChars = 0;
+      for (const m of messages) {
+        if (m.role === 'tool' && m.content) {
+          const chunk = String(m.content).slice(0, 3500);
+          if (gatheredChars + chunk.length > 42000) break;
+          gathered.push(chunk);
+          gatheredChars += chunk.length;
+        }
+      }
+      const cleanHistory = messages.filter(
+        (m) => m.role === 'system' || (m.role === 'user' && !m._internal) || (m.role === 'assistant' && !m.tool_calls && m.content)
+      );
+      const recoveryPrompt = gathered.length
+        ? (lang === 'es'
+            ? `Con base únicamente en estos registros del árbol ya consultados, responde de forma clara y directa a la pregunta del usuario:\n\n${gathered.join('\n---\n')}`
+            : `Using only these family tree records already retrieved, answer the user's question clearly and directly:\n\n${gathered.join('\n---\n')}`)
+        : (lang === 'es'
+            ? 'Por favor responde directamente a la pregunta del usuario en un formato claro y conciso.'
+            : 'Please answer the user’s question directly and concisely.');
+      const recoveryMsgs = [...cleanHistory, { role: 'user', content: recoveryPrompt }];
+      try {
+        const plainPayload = {
+          model,
+          messages: recoveryMsgs,
+          temperature: 0.3,
+          max_tokens: 12288,
+          providerOptions: {
+            gateway: {
+              zeroDataRetention: true,
+              disallowPromptTraining: true,
+            },
+          },
+        };
+        const { text } = await streamGatewayCall(
+          token,
+          plainPayload,
+          (t) => send({ type: 'thinking', text: t }),
+          (t) => {
+            anyText = true;
+            send({ type: 'delta', text: t });
+          }
+        );
+        if (!anyText && text) {
+          anyText = true;
+          send({ type: 'delta', text });
+        }
+      } catch {
+        // Fall through to graceful fallback message below
+      }
     }
 
     if (!anyText) {
