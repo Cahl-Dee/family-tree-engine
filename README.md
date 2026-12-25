@@ -11,13 +11,29 @@ Compile plain JSON and archived document scans into a single-file interactive ex
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg)](https://www.python.org/)
 [![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero-4a5568.svg)](#quick-start-try-the-demo)
 
-[Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Data Schema](#data-schema) · [Hosting & Security](#hosting-on-vercel)
+[Launch With an Agent](#launch-your-own-with-an-ai-agent) · [Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Hosting & Security](#hosting-on-vercel)
 
 <br>
 
 ![Fan chart of the fictional demo family](docs/screenshots/fan-chart.jpg)
 
 </div>
+
+---
+
+## Launch Your Own With an AI Agent
+
+Want to spin up a private family tree site right away? Copy and paste this prompt into your AI coding agent (Antigravity, Claude Code, Codex, Cursor, etc.):
+
+```text
+Help me launch my own private family tree site using https://github.com/Cahl-Dee/family-tree-engine.
+
+1. Create a new PRIVATE local Git repository for my family's data (never put real personal info in the public engine repo) and add https://github.com/Cahl-Dee/family-tree-engine.git as a git submodule at engine/.
+2. Read engine/README.md, engine/AGENTS.md, and engine/SECURITY.md so you follow the exact schema, build workflow, and privacy rules (living people: birth year + state/country only; children under 13: name & relationships only, zero photos).
+3. Ask me a few quick setup questions: our family name, who the starting root person(s) should be, whether I have any existing notes/GEDCOM/Ancestry/FamilySearch exports to seed the tree, and whether I want private Vercel hosting with passwordless email sign-in and the optional AI Historian.
+4. Initialize site.json, people.json, sources.json, and documents/ with our initial family members, run `python3 engine/sync.py --data . --out .` and `python3 engine/check_integrity.py --data .`, and open the generated explorer.html so I can preview my tree right away.
+5. If I want to deploy to Vercel, guide me through setting SESSION_SECRET, ALLOWED_EMAILS, RESEND_API_KEY, and optional AI_GATEWAY_API_KEY while keeping the repo and site private.
+```
 
 ---
 
