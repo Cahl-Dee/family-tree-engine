@@ -65,9 +65,28 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for width in (1280, 390):
-            page = browser.new_page(viewport={'width': width, 'height': 800})
+            vp_h = 667 if width == 390 else 800
+            page = browser.new_page(viewport={'width': width, 'height': vp_h})
             page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
             url = (public / 'index.html').resolve().as_uri()
+            page.goto(f'{url}#tree')
+            # 0. Welcome modal: opens on first visit, fits without scrolling (EN & ES), persists dismissal
+            if page.evaluate("() => Boolean(typeof D !== 'undefined' && D.W)"):
+                page.wait_for_selector('#welcome.on')
+                for lc in ('en', 'es'):
+                    page.click(f'#welcome-box .w-lang button[data-lang="{lc}"]')
+                    overflow = page.evaluate("() => { const b = document.getElementById('welcome-box'); return b.scrollHeight - b.clientHeight; }")
+                    if overflow > 1:
+                        problems.append(f'welcome modal scrolled ({overflow}px overflow) in {lc} at {width}x{vp_h}')
+                es_text = page.locator('#welcome-box').inner_text()
+                if 'the site administrator' in es_text or 'the site maintainer' in es_text:
+                    problems.append(f'welcome modal leaked English admin_name in Spanish at width {width}')
+                page.click('#welcome-box .w-lang button[data-lang="en"]')
+                page.click('#welcome-cta')
+                page.wait_for_function("!document.getElementById('welcome').classList.contains('on')")
+                page.reload()
+                if page.evaluate("() => document.getElementById('welcome').classList.contains('on')"):
+                    problems.append(f'welcome modal reopened after dismissal at width {width}')
             for tab in ('tree', 'records', 'timeline', 'places', 'overview'):
                 page.goto(f'{url}#{tab}')
                 if not page.is_visible(f'#v-{tab}'):
