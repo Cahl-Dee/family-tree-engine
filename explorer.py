@@ -2437,7 +2437,7 @@ function recolorChart(){
   });
   renderLegend(true);
 }
-function drawChart(anim=true){visCountries=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
+function drawChart(anim=true){treeDirty=false;visCountries=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
 let placeRaf=0,fanAnimRaf=0;
 function stopFanAnim(){if(fanAnimRaf){cancelAnimationFrame(fanAnimRaf);fanAnimRaf=0}}
 function place(){const g=$('fang');if(g)g.style.transform=`translate3d(${T.x.toFixed(1)}px,${T.y.toFixed(1)}px,0) scale(${T.k.toFixed(4)})`}
@@ -3643,7 +3643,7 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
 
 /* ---------- navigation ---------- */
 const TABS=[['tree','Tree','Árbol'],['records','Records','Registros'],['timeline','Timeline','Cronología'],['places','Places','Lugares'],['overview','Overview','Resumen']];
-let view='',depth=0,activePlace=null,activeFlist=null,activeGap=null,activePt=null,urlSyncTm=0;const built={};
+let view='',depth=0,activePlace=null,activeFlist=null,activeGap=null,activePt=null,urlSyncTm=0,treeDirty=false;const built={};
 function renderTabs(){
   $('tabs').innerHTML=TABS.map(([k,en,es])=>`<button data-tab="${k}" class="${view===k?'on':''}" aria-current="${view===k?'page':'false'}">${esc(tr(en,es))}</button>`).join('');
   requestAnimationFrame(()=>syncSlider($('tabs'),true));
@@ -3792,9 +3792,11 @@ function render(){
     const qCb=qs.get('cb');if(['branch','confidence','country','media'].includes(qCb))colorBy=qCb;
     if(qs.has('g')){const g=+qs.get('g');if(g>=1&&g<=20)gens=g}
     if(qs.has('gaps'))showGaps=qs.get('gaps')!=='0';
-    if(viewChanged||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||gens!==prevG||showGaps!==prevGaps){
+    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||gens!==prevG||showGaps!==prevGaps){
+      const needFit=viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy;
       if(focus!==prevFocus)treeExp=null;
-      drawChart(true);kin();renderOpts();if(viewChanged||focus!==prevFocus||layout!==prevLy)fit(false);
+      treeDirty=false;
+      drawChart(true);kin();renderOpts();if(needFit)fit(false);
     }
   }else if(v==='records'){
     const nRm=qs.get('rm')==='src'?'src':'gal';
@@ -3876,7 +3878,7 @@ function render(){
   }
 }
 addEventListener('hashchange',render);
-function setFocus(i){focus=i;treeExp=null;built.t=0;renderOpts()}
+function setFocus(i){focus=i;treeExp=null;treeDirty=true;built.t=0;renderOpts()}
 function tap(t){toggleOpts(false);toggleLegMenu(false);if(t.dataset.exp)return toggleBranch(t.dataset.exp);if(t.dataset.fam)return toggleFam(t.dataset.fam);if(t.dataset.desc)return toggleDesc(t.dataset.desc);if(t.dataset.gap)return gapPanel(t.dataset.gap);if(t.dataset.pin!==undefined)pinList(+t.dataset.pin);else go('tree',t.dataset.i)}
 document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');if(lbEl){const [src,ix]=lbEl.dataset.lb.split(':');const list=src==='p'?curMed:src==='g'?curGal:featGal;return openLb(list,+ix)}
   const lbsEl=e.target.closest('[data-lbs]');if(lbsEl){const k=lbsEl.dataset.lbs,s=S[k];if(s){const {imgs}=srcMedia(s);if(imgs.length){const eu=/^https?:\/\//.test(s.u||'')?s.u:'';return openLb(imgs.map(u=>{const g=GAL.find(x=>x.u===u);return {u,t:s.t,eu:eu||(g&&g.eu)||''}}),0)}}}
