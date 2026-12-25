@@ -1,6 +1,9 @@
 {
   "framework": null,
   "git": { "deploymentEnabled": { "main": true, "**": false } },
+  "functions": {
+    "api/ask.js": { "maxDuration": 60 }
+  },
   "buildCommand": "python3 vercel_build.py",
   "outputDirectory": "public",
   "headers": [

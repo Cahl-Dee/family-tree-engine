@@ -15,6 +15,43 @@ const fold = (s) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
+const STOP_WORDS = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'from', 'any', 'did', 'was', 'were']);
+
+function tokenize(s, dropStop = false) {
+  const words = fold(s)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!dropStop) return words;
+  const filtered = words.filter((w) => !STOP_WORDS.has(w));
+  return filtered.length ? filtered : words;
+}
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasWordPrefix(hay, word) {
+  return new RegExp(`(?:^|[^a-z0-9])${escapeRe(word)}`).test(hay);
+}
+
+// Match a normalized word at a word start boundary with light singular/plural tolerance
+// (e.g. "war" matches "war"/"wars"/"wartime" but not "Edward"; "sides" matches "side")
+function wordMatches(hay, word) {
+  if (!word) return true;
+  if (hasWordPrefix(hay, word)) return true;
+  if (word.length > 4 && word.endsWith('ies') && hasWordPrefix(hay, word.slice(0, -3) + 'y')) return true;
+  if (word.length > 4 && word.endsWith('es') && hasWordPrefix(hay, word.slice(0, -2))) return true;
+  if (word.length > 3 && word.endsWith('s') && hasWordPrefix(hay, word.slice(0, -1))) return true;
+  return false;
+}
+
+function phraseMatches(hay, phrase) {
+  const words = tokenize(phrase, true);
+  return words.length > 0 && words.every((w) => wordMatches(hay, w));
+}
+
 const cleanName = (id) => (N[id] ? N[id].n.replace(/\s*\(.*?\)/g, '').trim() || N[id].n : '');
 const first = (id) => cleanName(id).split(/\s+/)[0] || '';
 
@@ -153,8 +190,22 @@ function resolveId(raw) {
   const q = fold(s);
   const exact = IDS.find((i) => fold(cleanName(i)) === q || fold(N[i].n) === q);
   if (exact) return exact;
-  const partial = IDS.filter((i) => fold(N[i].n).includes(q)).sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
-  return partial[0] || null;
+  const exactAlias = IDS.find((i) => (N[i].on || []).some((o) => fold(o.name) === q));
+  if (exactAlias) return exactAlias;
+  const partial = IDS.filter(
+    (i) => fold(N[i].n).includes(q) || (N[i].on || []).some((o) => fold(o.name).includes(q))
+  ).sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
+  if (partial[0]) return partial[0];
+  // Token-based fallback so omitting a middle name still resolves cleanly
+  const words = tokenize(s);
+  if (words.length >= 2) {
+    const tokenHits = IDS.filter((i) => {
+      const hay = fold([N[i].n, ...(N[i].on || []).map((o) => o.name)].join(' '));
+      return words.every((w) => hay.includes(w));
+    }).sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
+    if (tokenHits[0]) return tokenHits[0];
+  }
+  return null;
 }
 
 function summaryOf(id, viewer) {
@@ -176,35 +227,113 @@ function summaryOf(id, viewer) {
   return out;
 }
 
-function searchPeople({ query, place, born_from, born_to, limit = 15 }, viewer) {
+function extractSnippets(n, matchTerms) {
+  if (!matchTerms.length) return [];
+  const snippets = [];
+  const push = (txt) => {
+    const clean = String(txt || '').trim();
+    if (!clean) return;
+    snippets.push(clean.length > 260 ? clean.slice(0, 257) + '...' : clean);
+  };
+  for (const note of n.no || []) {
+    const fn = fold(note);
+    if (matchTerms.some((t) => phraseMatches(fn, t))) push(note);
+    if (snippets.length >= 3) break;
+  }
+  if (snippets.length < 3 && !n.lv) {
+    for (const ev of n.ev || []) {
+      const line = [ev[0], ev[1], ev[2], ev[3]].filter(Boolean).join(' · ');
+      const fe = fold(line);
+      if (matchTerms.some((t) => phraseMatches(fe, t))) push(`Event: ${line}`);
+      if (snippets.length >= 3) break;
+    }
+    if (snippets.length < 3 && n.bur) {
+      const fb = fold(n.bur);
+      if (matchTerms.some((t) => phraseMatches(fb, t))) push(`Buried: ${n.bur}`);
+    }
+  }
+  return snippets;
+}
+
+function searchPeople({ query, keywords, place, born_from, born_to, limit = 15 }, viewer) {
   const lim = Math.min(30, Math.max(1, Number(limit) || 15));
-  const qWords = fold(query || '').split(/\s+/).filter(Boolean);
-  const pWords = fold(place || '').split(/\s+/).filter(Boolean);
+  const qWords = tokenize(query || '', true);
+  const kwList = Array.isArray(keywords)
+    ? keywords.map((k) => String(k || '').trim()).filter(Boolean)
+    : [];
+  const pWords = tokenize(place || '');
   const b0 = born_from ? Number(born_from) : null;
   const b1 = born_to ? Number(born_to) : null;
+
+  const buildHay = (n) =>
+    fold(
+      [
+        n.n,
+        (n.on || []).map((o) => o.name).join(' '),
+        n.bp || '',
+        n.pl || '',
+        originOf(n),
+        n.lv ? '' : n.bur || '',
+        (n.no || []).join(' '),
+        n.lv ? '' : (n.ev || []).map((e) => e.join(' ')).join(' '),
+        n.b || '',
+        n.lv ? '' : n.d || '',
+      ].join(' ')
+    );
+
+  const filterBase = (n) => {
+    if (b0 && (!n.b || n.b < b0)) return false;
+    if (b1 && (!n.b || n.b > b1)) return false;
+    if (pWords.length) {
+      const pHay = fold((n.bp || '') + ' ' + (n.pl || '') + ' ' + originOf(n) + ' ' + (n.lv ? '' : n.bur || ''));
+      if (!pWords.every((w) => wordMatches(pHay, w))) return false;
+    }
+    return true;
+  };
 
   const hits = [];
   for (const id of IDS) {
     const n = N[id];
-    if (b0 && (!n.b || n.b < b0)) continue;
-    if (b1 && (!n.b || n.b > b1)) continue;
-    if (pWords.length) {
-      const pHay = fold((n.bp || '') + ' ' + (n.pl || '') + ' ' + originOf(n));
-      if (!pWords.every((w) => pHay.includes(w))) continue;
-    }
-    if (qWords.length) {
-      const hay = fold(
-        [n.n, (n.on || []).map((o) => o.name).join(' '), n.bp || '', n.pl || '', (n.no || []).join(' '), n.b || ''].join(' ')
-      );
-      if (!qWords.every((w) => hay.includes(w))) continue;
-    }
+    if (!filterBase(n)) continue;
+    const hay = buildHay(n);
+    if (qWords.length && !qWords.every((w) => wordMatches(hay, w))) continue;
+    if (kwList.length && !kwList.some((kw) => phraseMatches(hay, kw))) continue;
     hits.push(id);
   }
-  hits.sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
+
+  // If strict AND query returned 0 hits on a multi-word query, fall back to ranked partial matches
+  let matchMode = 'exact';
+  if (!hits.length && qWords.length >= 2 && !kwList.length) {
+    const scored = [];
+    for (const id of IDS) {
+      const n = N[id];
+      if (!filterBase(n)) continue;
+      const hay = buildHay(n);
+      const count = qWords.filter((w) => wordMatches(hay, w)).length;
+      if (count > 0) scored.push([id, count]);
+    }
+    if (scored.length) {
+      matchMode = 'partial';
+      scored.sort((a, b) => b[1] - a[1] || !!N[a[0]].pub - !!N[b[0]].pub || (N[a[0]].g || 99) - (N[b[0]].g || 99));
+      for (const [id] of scored) hits.push(id);
+    }
+  } else {
+    hits.sort((a, b) => !!N[a].pub - !!N[b].pub || (N[a].g || 99) - (N[b].g || 99));
+  }
+
+  const snippetTerms = [...(kwList.length ? kwList : []), ...(qWords.length ? qWords : [])];
   return {
     total_matches: hits.length,
     showing: Math.min(hits.length, lim),
-    people: hits.slice(0, lim).map((id) => summaryOf(id, viewer)),
+    match_mode: matchMode,
+    people: hits.slice(0, lim).map((id) => {
+      const out = summaryOf(id, viewer);
+      if (snippetTerms.length) {
+        const snips = extractSnippets(N[id], snippetTerms);
+        if (snips.length) out.match_snippets = snips;
+      }
+      return out;
+    }),
   };
 }
 
@@ -261,12 +390,14 @@ function getRelationship({ person_a, person_b }) {
   const a = resolveId(person_a);
   const b = resolveId(person_b);
   if (!a || !b) return { error: `Could not resolve ${!a ? person_a : person_b}` };
+  const path = shortestPath(a, b);
+  const fallback = path ? 'connected through extended family' : 'no recorded family link in the tree';
   return {
     person_a: { id: a, name: cleanName(a) },
     person_b: { id: b, name: cleanName(b) },
-    b_relative_to_a: relationLabel(b, a) || 'connected through extended family',
-    a_relative_to_b: relationLabel(a, b) || 'connected through extended family',
-    path_a_to_b: shortestPath(a, b),
+    b_relative_to_a: relationLabel(b, a) || fallback,
+    a_relative_to_b: relationLabel(a, b) || fallback,
+    path_a_to_b: path,
   };
 }
 
@@ -374,7 +505,7 @@ function getStats({ id }, viewer) {
 
 function searchSources({ query, limit = 12 }, viewer) {
   const lim = Math.min(25, Math.max(1, Number(limit) || 12));
-  const words = fold(query || '').split(/\s+/).filter(Boolean);
+  const words = tokenize(query || '', true);
   const who = {};
   for (const id of IDS) {
     for (const k of N[id].s || []) {
@@ -384,10 +515,11 @@ function searchSources({ query, limit = 12 }, viewer) {
   const matches = Object.keys(S).filter((k) => {
     const s = S[k];
     const hay = fold(s.t + ' ' + (s.u || '') + ' ' + (who[k] || []).map((i) => N[i].n).join(' '));
-    return words.every((w) => hay.includes(w));
+    return words.every((w) => wordMatches(hay, w));
   });
   return {
     total_matches: matches.length,
+    showing: Math.min(matches.length, lim),
     sources: matches.slice(0, lim).map((k) => ({
       id: k,
       title: S[k].t,
