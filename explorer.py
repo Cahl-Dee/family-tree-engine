@@ -879,9 +879,10 @@ nav{justify-self:center}
 .scroll{overflow:auto;padding:82px 16px 120px}.col{max-width:760px;margin:0 auto}
 .stage{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .stage.panning{cursor:grabbing}
-.stage-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transform-origin:0 0;will-change:transform}
 .stage-cv.panning{cursor:grabbing}
 .stage-cv.hover{cursor:pointer}
+#v-tree{overflow:hidden}
 #fan,#map{position:absolute;inset:0;pointer-events:none}
 #tree-tip{position:fixed;z-index:9;pointer-events:none;background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:12.5px;color:var(--ink);box-shadow:0 6px 20px #00000024;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translate(-50%,calc(-100% - 10px));transition:opacity 110ms ease}
 #tree-tip.on{opacity:1}
@@ -2022,7 +2023,7 @@ function getHatch(ctx){
   x.beginPath();x.moveTo(-2,14);x.lineTo(14,-2);x.moveTo(-2,2);x.lineTo(2,-2);x.moveTo(10,14);x.lineTo(14,10);x.stroke();
   return _hatchPat=ctx.createPattern(c,'repeat');
 }
-try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{readTheme();if(view==='tree')schedPlace();if(view==='places')schedMap()})}catch{}
+try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{readTheme();if(fanSectors.length)buildFanBase();if(view==='tree')schedPlace();if(view==='places')schedMap()})}catch{}
 
 const _imgCache=new Map();
 function getPortrait(url,onLoad){
@@ -2063,15 +2064,29 @@ function drawAvPh(ctx,cx,cy,r,thm){
 }
 
 /* ---------- Fan & Pedigree Canvas2D state ---------- */
-let fanRad=[],fanRings=[],fanCells=[],fanHub=null;
+let fanRad=[],fanRings=[],fanCells=[],fanSectors=[],fanHub=null,fanBaseCv=null,fanBaseBox=null;
 let pedGenHdrs=[],pedGroups=[],pedEdges=[],pedDots=[],pedCards=[],pedToggles=[],pedCardGrid=null,pedToggleGrid=null;
-let hoverTree=null;
-const PED_CELL=360;
+let hoverTree=null,snapT=null,snapPad={x:0,y:0,W:0,H:0},snapLayout='',settleTimer=0;
+const PED_CELL=360,FAN_SEC_N=8,FAN_SEC_STEP=(A1-A0)/FAN_SEC_N;
 function gridInsert(grid,item,x0,y0,x1,y1){
   const gx0=Math.floor(x0/PED_CELL),gx1=Math.floor(x1/PED_CELL),gy0=Math.floor(y0/PED_CELL),gy1=Math.floor(y1/PED_CELL);
   for(let gx=gx0;gx<=gx1;gx++)for(let gy=gy0;gy<=gy1;gy++){
     const k=gx+','+gy;let b=grid.get(k);if(!b){b=[];grid.set(k,b)}b.push(item);
   }
+}
+function syncTreeCanvas(){
+  const cv=$('fan-cv'),stage=$('fan');
+  const W=(stage&&stage.clientWidth)||innerWidth,H=(stage&&stage.clientHeight)||innerHeight;
+  const padX=Math.round(W*0.08),padY=Math.round(H*0.08);
+  const cw=W+2*padX,ch=H+2*padY;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const pw=Math.round(cw*dpr),ph=Math.round(ch*dpr);
+  if(cv.width!==pw||cv.height!==ph){
+    cv.width=pw;cv.height=ph;
+    cv.style.left=-padX+'px';cv.style.top=-padY+'px';
+    cv.style.width=cw+'px';cv.style.height=ch+'px';
+  }
+  return {W,H,padX,padY,cw,ch,dpr};
 }
 function fanLabelLayout(name,years,r0,r1,a0,a1){
   const mid=(a0+a1)/2,r=(r0+r1)/2,high=r*(a1-a0)*Math.PI/180,w=r1-r0;
@@ -2089,9 +2104,84 @@ function fanLabelLayout(name,years,r0,r1,a0,a1){
   let lines=cands[0],fs=sizeOf(lines);
   for(let i=1;i<cands.length;i++){const s=sizeOf(cands[i]);if(s>fs*(i===2?1.3:1.03)){lines=cands[i];fs=s}}
   if(fs<(gens>16?3.2:2.4))return null;
+  fs=Math.max(2.5,Math.round(fs*2)/2); // quantize to 0.5px steps to avoid CoreText/Skia glyph atlas thrash
   const yrLine=years&&high>fs*(lines.length+1.3)?years:'';
-  const flip=Math.cos(mid*Math.PI/180)<0,rotRad=(flip?mid+180:mid)*Math.PI/180,tx=flip?-r:r;
-  return {lines,yrLine,fs,rotRad,tx};
+  const midRad=mid*Math.PI/180,flip=Math.cos(midRad)<0,rotRad=(flip?mid+180:mid)*Math.PI/180;
+  return {lines,yrLine,fs,yrFs:Math.max(2,Math.round(fs*0.74*2)/2),cx:r*Math.cos(midRad),cy:r*Math.sin(midRad),cos:Math.cos(rotRad),sin:Math.sin(rotRad)};
+}
+function buildFanSectors(){
+  fanSectors=Array.from({length:fanRad.length},()=>[]);
+  for(let g=1;g<fanRings.length;g++){
+    const ring=fanRings[g];
+    if(!ring||!ring.length)continue;
+    const secs=Array.from({length:FAN_SEC_N},()=>null);
+    for(let i=0;i<ring.length;i++){
+      const c=ring[i];
+      const si=Math.max(0,Math.min(FAN_SEC_N-1,Math.floor((((c.a0+c.a1)*0.5)-A0)/FAN_SEC_STEP)));
+      let s=secs[si];
+      if(!s){s=secs[si]={bx0:Infinity,by0:Infinity,bx1:-Infinity,by1:-Infinity,fills:new Map(),strokePath:new Path2D(),hatchPath:null,gapPath:null,cells:[],arcSum:0}}
+      if(c.bx0<s.bx0)s.bx0=c.bx0;if(c.by0<s.by0)s.by0=c.by0;if(c.bx1>s.bx1)s.bx1=c.bx1;if(c.by1>s.by1)s.by1=c.by1;
+      s.cells.push(c);
+      s.arcSum+=(c.a1r-c.a0r);
+      const wp=new Path2D();
+      wp.arc(0,0,c.r1,c.a0r,c.a1r);
+      wp.arc(0,0,c.r0,c.a1r,c.a0r,true);
+      wp.closePath();
+      if(c.gap){
+        if(!s.gapPath)s.gapPath=new Path2D();
+        s.gapPath.addPath(wp);
+      }else{
+        let fp=s.fills.get(c.fill);
+        if(!fp){fp=new Path2D();s.fills.set(c.fill,fp)}
+        fp.addPath(wp);
+        s.strokePath.addPath(wp);
+        if(c.stCls==='unproven'){
+          if(!s.hatchPath)s.hatchPath=new Path2D();
+          s.hatchPath.addPath(wp);
+        }
+      }
+    }
+    const list=[];
+    for(let si=0;si<FAN_SEC_N;si++){
+      const s=secs[si];
+      if(!s)continue;
+      s.avgArcRad=s.arcSum/s.cells.length;
+      list.push(s);
+    }
+    fanSectors[g]=list;
+  }
+  buildFanBase();
+}
+function buildFanBase(){
+  // Pre-render all fan wedges (fills + strokes + hub) ONCE into a 2048px offscreen bitmap so active pan/zoom is a single <1ms drawImage!
+  if(!box.w||!box.h||!fanSectors.length){fanBaseCv=null;return}
+  const pad=12,bw=box.w+pad*2,bh=box.h+pad*2;
+  const sc=Math.min(2048/bw,2048/bh,2);
+  const cw=Math.max(1,Math.ceil(bw*sc)),ch=Math.max(1,Math.ceil(bh*sc));
+  if(!fanBaseCv)fanBaseCv=document.createElement('canvas');
+  fanBaseCv.width=cw;fanBaseCv.height=ch;
+  const x0=box.cx-bw/2,y0=box.cy-bh/2;
+  fanBaseBox={x0,y0,bw,bh,sc};
+  const ctx=fanBaseCv.getContext('2d');
+  const thm=getTheme();
+  ctx.setTransform(sc,0,0,sc,-x0*sc,-y0*sc);
+  ctx.clearRect(x0,y0,bw,bh);
+  const sw=Math.min(2.0,Math.max(0.7,1.0/sc));
+  for(let g=1;g<fanSectors.length;g++){
+    const secs=fanSectors[g];if(!secs||!secs.length)continue;
+    const midR=(fanRad[g-1]+fanRad[g])*0.5;
+    for(let si=0;si<secs.length;si++){
+      const s=secs[si];
+      for(const [fillKey,path] of s.fills){ctx.fillStyle=colOf(fillKey);ctx.fill(path)}
+      if(s.hatchPath){ctx.fillStyle=getHatch(ctx);ctx.fill(s.hatchPath)}
+      if(midR*s.avgArcRad*sc>=1.4){ctx.strokeStyle=thm.bg;ctx.lineWidth=sw;ctx.stroke(s.strokePath)}
+      if(s.gapPath){
+        ctx.fillStyle=thm.dark?'rgba(236,235,228,0.03)':'rgba(31,33,29,0.03)';
+        ctx.fill(s.gapPath);
+        ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=thm.line;ctx.lineWidth=sw;ctx.stroke(s.gapPath);ctx.restore();
+      }
+    }
+  }
 }
 function wedgeBBox(r0,r1,a0,a1){
   const D2R=Math.PI/180;
@@ -2137,9 +2227,10 @@ function fan(anim=true){
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   box={w:x1-x0,h:y1-y0,cx:(x0+x1)/2,cy:(y0+y1)/2};
   fanHub={id:focus,r:R0-4,fn:first(focus),ln:last(focus)};
-  hoverTree=null;hideTreeTip();
+  buildFanSectors();
+  hoverTree=null;snapT=null;hideTreeTip();
   $('fang').innerHTML=`<g class="hub" data-i="${esc(focus)}"></g>`;
-  place();
+  place(false);
   renderLegend();
 }
 let focusPos=null,treeExp=null,treeExpFor=null,famExp=new Set(),descExp=new Set(),cardPos=new Map(),lastPedIds=new Set();
@@ -2676,80 +2767,157 @@ function pedigree(anim=true,prevKeys=null){
   }
   const minX=minCol*(CW+XG)-38,maxX=maxG*(CW+XG)+CW+38;
   box={w:Math.max(1,maxX-minX+40),h:Math.max(1,maxY-(minY-32)+20),cx:(minX+maxX)/2,cy:(minY-32+maxY)/2};
-  hoverTree=null;hideTreeTip();
+  hoverTree=null;snapT=null;hideTreeTip();
   $('fang').innerHTML=`<g class="hub" data-i="${esc(focus)}"></g>`;
-  place();
+  place(false);
   renderLegend();
 }
 
 /* ---------- HiDPI Canvas2D Tree Renderer & Spatial Hit-Testing ---------- */
-function renderFanCanvas(){
+function renderFanCanvas(activeGesture=false){
   const cv=$('fan-cv');if(!cv)return;
-  const {W,H,dpr}=syncCanvas(cv);
+  const {W,H,padX,padY,cw,ch,dpr}=syncTreeCanvas();
   const ctx=cv.getContext('2d');
   const thm=getTheme();
+  const ox=T.x+padX,oy=T.y+padY,k=T.k;
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,W,H);
-  ctx.translate(T.x,T.y);
-  ctx.scale(T.k,T.k);
-  const vx0=-T.x/T.k,vy0=-T.y/T.k,vx1=(W-T.x)/T.k,vy1=(H-T.y)/T.k;
-  // Compute min/max distance from origin (0,0) to viewport rect for ring culling
+  ctx.clearRect(0,0,cw,ch);
+  ctx.translate(ox,oy);
+  ctx.scale(k,k);
+  const vx0=-ox/k,vy0=-oy/k,vx1=(cw-ox)/k,vy1=(ch-oy)/k;
   const cxCl=Math.max(vx0,Math.min(0,vx1)),cyCl=Math.max(vy0,Math.min(0,vy1));
   const minD=Math.hypot(cxCl,cyCl);
   const maxD=Math.max(Math.hypot(vx0,vy0),Math.hypot(vx1,vy0),Math.hypot(vx0,vy1),Math.hypot(vx1,vy1));
-  const invK=1/T.k;
+  const invK=1/k;
   const strokeW=Math.min(2.2,Math.max(0.7,1.0*invK));
   let selCell=null,hovCell=null;
+  const labelCands=[];
 
-  for(let g=1;g<fanRings.length;g++){
-    if(fanRad[g]<minD||fanRad[g-1]>maxD)continue;
-    const ring=fanRings[g];
-    for(let i=0;i<ring.length;i++){
-      const c=ring[i];
-      if(c.bx1<vx0||c.bx0>vx1||c.by1<vy0||c.by0>vy1)continue;
-      const pxH=c.r*(c.a1r-c.a0r)*T.k;
-      ctx.beginPath();
-      ctx.arc(0,0,c.r1,c.a0r,c.a1r);
-      ctx.arc(0,0,c.r0,c.a1r,c.a0r,true);
-      ctx.closePath();
-      if(c.gap){
-        ctx.fillStyle=thm.dark?'rgba(236,235,228,0.03)':'rgba(31,33,29,0.03)';
-        ctx.fill();
-        if(pxH>=2){ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=thm.line;ctx.lineWidth=strokeW;ctx.stroke();ctx.restore()}
-      }else{
-        ctx.fillStyle=colOf(c.fill);
-        ctx.fill();
-        if(c.stCls==='unproven'){ctx.fillStyle=getHatch(ctx);ctx.fill()}
-        if(pxH>=1.8){
-          ctx.strokeStyle=thm.bg;
-          ctx.lineWidth=strokeW;
-          ctx.stroke();
+  // 1. Fast path during active pan/zoom: single GPU/blit drawImage of pre-rendered wedges (<1ms!), vector Path2D on settle!
+  if(activeGesture&&fanBaseCv&&fanBaseBox){
+    ctx.drawImage(fanBaseCv,fanBaseBox.x0,fanBaseBox.y0,fanBaseBox.bw,fanBaseBox.bh);
+    for(let g=1;g<fanSectors.length;g++){
+      if(fanRad[g]<minD||fanRad[g-1]>maxD)continue;
+      const secs=fanSectors[g];if(!secs||!secs.length)continue;
+      const midR=(fanRad[g-1]+fanRad[g])*0.5;
+      for(let si=0;si<secs.length;si++){
+        const s=secs[si];
+        if(s.bx1<vx0||s.bx0>vx1||s.by1<vy0||s.by0>vy1)continue;
+        if(midR*s.avgArcRad*k<7.5&&g>4)continue;
+        const cells=s.cells;
+        for(let ci=0;ci<cells.length;ci++){
+          const c=cells[ci];
+          if(!c.gap&&c.p===sel)selCell=c;
+          const lb=c.lbl;
+          if(!lb||lb.fs*k<7.0)continue;
+          if(c.r*(c.a1r-c.a0r)*k<9.5)continue;
+          if(c.bx1<vx0||c.bx0>vx1||c.by1<vy0||c.by0>vy1)continue;
+          labelCands.push(c);
         }
       }
-      if(!c.gap&&c.p===sel)selCell=c;
-      if(hoverTree&&hoverTree.cell===c)hovCell=c;
-      const lb=c.lbl;
-      if(lb&&lb.fs*T.k>=4.4&&pxH>=6.5){
-        ctx.save();
-        ctx.rotate(lb.rotRad);
-        ctx.translate(lb.tx,0);
-        ctx.textAlign='center';
-        ctx.textBaseline='middle';
-        const ls=lb.lines,nTot=ls.length+(lb.yrLine?1:0),fs=lb.fs,lh=fs*1.08;
-        ctx.font=`500 ${fs.toFixed(2)}px ${thm.sans}`;
-        ctx.fillStyle=c.gap?thm.mut:thm.ink;
-        for(let k=0;k<ls.length;k++){
-          ctx.fillText(ls[k],0,(k-(nTot-1)/2)*lh);
+    }
+  }else{
+    // Crisp vector Path2D sector fills & strokes on settle
+    for(let g=1;g<fanSectors.length;g++){
+      if(fanRad[g]<minD||fanRad[g-1]>maxD)continue;
+      const secs=fanSectors[g];
+      if(!secs||!secs.length)continue;
+      const midR=(fanRad[g-1]+fanRad[g])*0.5;
+      for(let si=0;si<secs.length;si++){
+        const s=secs[si];
+        if(s.bx1<vx0||s.bx0>vx1||s.by1<vy0||s.by0>vy1)continue;
+        for(const [fillKey,path] of s.fills){
+          ctx.fillStyle=colOf(fillKey);
+          ctx.fill(path);
         }
-        if(lb.yrLine){
-          ctx.font=`400 ${(fs*0.74).toFixed(2)}px ${thm.sans}`;
-          ctx.fillStyle=thm.mut;
-          ctx.fillText(lb.yrLine,0,(ls.length-(nTot-1)/2)*lh);
+        if(s.hatchPath){ctx.fillStyle=getHatch(ctx);ctx.fill(s.hatchPath)}
+        const avgPxH=midR*s.avgArcRad*k;
+        if(avgPxH>=1.8){
+          ctx.strokeStyle=thm.bg;
+          ctx.lineWidth=strokeW;
+          ctx.stroke(s.strokePath);
         }
-        ctx.restore();
+        if(s.gapPath){
+          ctx.fillStyle=thm.dark?'rgba(236,235,228,0.03)':'rgba(31,33,29,0.03)';
+          ctx.fill(s.gapPath);
+          if(avgPxH>=2){ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=thm.line;ctx.lineWidth=strokeW;ctx.stroke(s.gapPath);ctx.restore()}
+        }
+        const cells=s.cells;
+        const mayLabel=midR*s.avgArcRad*k>=5.0||g<=5;
+        for(let ci=0;ci<cells.length;ci++){
+          const c=cells[ci];
+          if(!c.gap&&c.p===sel)selCell=c;
+          if(hoverTree&&hoverTree.cell===c)hovCell=c;
+          if(!mayLabel)continue;
+          const lb=c.lbl;
+          if(!lb)continue;
+          const sFs=lb.fs*k;
+          if(sFs<6.2)continue;
+          const pxH=c.r*(c.a1r-c.a0r)*k;
+          if(pxH<8.5)continue;
+          if(c.bx1<vx0||c.bx0>vx1||c.by1<vy0||c.by0>vy1)continue;
+          labelCands.push(c);
+        }
       }
     }
   }
+
+  // 2. Quantized, font-batched, smooth-fade text pass (capped during active gestures, full on settle!)
+  if(labelCands.length){
+    const maxLabels=activeGesture?55:500;
+    if(labelCands.length>maxLabels){
+      labelCands.sort((a,b)=>(b.lbl.fs-a.lbl.fs)||(a.g-b.g));
+      labelCands.length=maxLabels;
+    }
+    const nameBuckets=new Map(),yrBuckets=new Map();
+    for(let i=0;i<labelCands.length;i++){
+      const c=labelCands[i],lb=c.lbl;
+      const fk=lb.fs+(c.gap?1000:0);
+      let nb=nameBuckets.get(fk);if(!nb){nb=[];nameBuckets.set(fk,nb)}nb.push(c);
+      if(!activeGesture&&lb.yrLine&&lb.yrFs*k>=5.8){
+        let yb=yrBuckets.get(lb.yrFs);if(!yb){yb=[];yrBuckets.set(lb.yrFs,yb)}yb.push(c);
+      }
+    }
+    const sk=k*dpr;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(const [fk,list] of nameBuckets){
+      const isGap=fk>=1000,fs=isGap?fk-1000:fk;
+      ctx.font=`500 ${fs}px ${thm.sans}`;
+      ctx.fillStyle=isGap?thm.mut:thm.ink;
+      const sFs=fs*k,alphaFs=Math.min(1,(sFs-6.2)/2.8);
+      for(let i=0;i<list.length;i++){
+        const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
+        const al=Math.min(alphaFs,(pxH-8.5)/3.5);
+        if(al<=0.02)continue;
+        ctx.globalAlpha=al;
+        const a=lb.cos*sk,b=lb.sin*sk;
+        ctx.setTransform(a,b,-b,a,(ox+lb.cx*k)*dpr,(oy+lb.cy*k)*dpr);
+        const ls=lb.lines,nTot=ls.length+(lb.yrLine?1:0),lh=fs*1.08;
+        for(let li=0;li<ls.length;li++)ctx.fillText(ls[li],0,(li-(nTot-1)/2)*lh);
+      }
+    }
+    if(yrBuckets.size){
+      ctx.fillStyle=thm.mut;
+      for(const [yfs,list] of yrBuckets){
+        ctx.font=`400 ${yfs}px ${thm.sans}`;
+        for(let i=0;i<list.length;i++){
+          const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
+          const al=Math.min(1,(lb.fs*k-6.2)/2.8,(pxH-8.5)/3.5);
+          if(al<=0.02)continue;
+          ctx.globalAlpha=al;
+          const a=lb.cos*sk,b=lb.sin*sk;
+          ctx.setTransform(a,b,-b,a,(ox+lb.cx*k)*dpr,(oy+lb.cy*k)*dpr);
+          const ls=lb.lines,nTot=ls.length+1,lh=lb.fs*1.08;
+          ctx.fillText(lb.yrLine,0,(ls.length-(nTot-1)/2)*lh);
+        }
+      }
+    }
+    ctx.globalAlpha=1;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.translate(ox,oy);
+    ctx.scale(k,k);
+  }
+
   for(const hi of [hovCell,selCell]){
     if(!hi)continue;
     ctx.beginPath();
@@ -2767,26 +2935,28 @@ function renderFanCanvas(){
     ctx.strokeStyle=(hoverTree&&hoverTree.kind==='hub')||sel===fanHub.id?thm.ac:thm.line;
     ctx.lineWidth=((hoverTree&&hoverTree.kind==='hub')||sel===fanHub.id?2.5:1.5)*Math.max(1,invK*0.6);
     ctx.stroke();
-    if(hr*T.k>=12){
+    if(hr*k>=12){
       ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=thm.ink;
       ctx.font=`500 16px ${thm.serif}`;
       ctx.fillText(fanHub.fn,0,fanHub.ln?-7:0);
       if(fanHub.ln){ctx.font=`400 12px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(fanHub.ln,0,12)}
     }
   }
+  snapT={x:T.x,y:T.y,k:T.k};snapPad={x:padX,y:padY,W,H};snapLayout='radial';
+  cv.style.transform='';
 }
 
 function renderPedCanvas(){
   const cv=$('fan-cv');if(!cv)return;
-  const {W,H,dpr}=syncCanvas(cv);
+  const {W,H,padX,padY,cw,ch,dpr}=syncTreeCanvas();
   const ctx=cv.getContext('2d');
   const thm=getTheme();
+  const ox=T.x+padX,oy=T.y+padY,k=T.k;
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,W,H);
-  ctx.translate(T.x,T.y);
-  ctx.scale(T.k,T.k);
-  const vx0=-T.x/T.k-24,vy0=-T.y/T.k-24,vx1=(W-T.x)/T.k+24,vy1=(H-T.y)/T.k+24;
-  const k=T.k;
+  ctx.clearRect(0,0,cw,ch);
+  ctx.translate(ox,oy);
+  ctx.scale(k,k);
+  const vx0=-ox/k-24,vy0=-oy/k-24,vx1=(cw-ox)/k+24,vy1=(ch-oy)/k+24;
 
   // 1. Sibling / family group containers
   for(let i=0;i<pedGroups.length;i++){
@@ -2927,6 +3097,8 @@ function renderPedCanvas(){
       }
     }
   }
+  snapT={x:T.x,y:T.y,k:T.k};snapPad={x:padX,y:padY,W,H};snapLayout='tree';
+  cv.style.transform='';
 }
 
 function hitFan(wx,wy){
@@ -2973,8 +3145,8 @@ function hitPed(wx,wy){
   return null;
 }
 function hitTreeAt(clientX,clientY){
-  const cv=$('fan-cv');if(!cv)return null;
-  const r=cv.getBoundingClientRect();
+  const stage=$('fan')||$('fan-cv');if(!stage)return null;
+  const r=stage.getBoundingClientRect();
   const wx=(clientX-r.left-T.x)/T.k,wy=(clientY-r.top-T.y)/T.k;
   return layout==='tree'?hitPed(wx,wy):hitFan(wx,wy);
 }
@@ -2999,30 +3171,57 @@ function recolorChart(){
       const c=fanCells[i];if(c.gap)continue;
       c.fill=cellFill(c.p,c.st,c.col,c.np);
     }
+    buildFanSectors();
   }
-  place();
+  place(false);
   renderLegend(true);
 }
 function drawChart(anim=true){treeDirty=false;visCountries=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
-let placeRaf=0,fanAnimRaf=0;
+let placeRaf=0,placeFastFlag=false,fanAnimRaf=0;
 function stopFanAnim(){if(fanAnimRaf){cancelAnimationFrame(fanAnimRaf);fanAnimRaf=0}}
-function place(){if(layout==='tree')renderPedCanvas();else renderFanCanvas()}
-function schedPlace(){if(!placeRaf)placeRaf=requestAnimationFrame(()=>{placeRaf=0;place()})}
+function schedSettle(){clearTimeout(settleTimer);settleTimer=setTimeout(()=>{settleTimer=0;if(view==='tree')place(false)},75)}
+function place(activeGesture=false){
+  if(!activeGesture){clearTimeout(settleTimer);settleTimer=0}
+  if(layout==='tree')renderPedCanvas();else renderFanCanvas(activeGesture);
+}
+function placeFast(){
+  const cv=$('fan-cv'),stage=$('fan');
+  const W=(stage&&stage.clientWidth)||innerWidth,H=(stage&&stage.clientHeight)||innerHeight;
+  if(cv&&snapT&&snapLayout===layout&&snapPad.W===W&&snapPad.H===H){
+    const s=T.k/snapT.k;
+    const tx=T.x-snapT.x*s+snapPad.x*(1-s);
+    const ty=T.y-snapT.y*s+snapPad.y*(1-s);
+    const xL=-snapPad.x+tx,xR=xL+(W+2*snapPad.x)*s;
+    const yT=-snapPad.y+ty,yB=yT+(H+2*snapPad.y)*s;
+    if(s<=1.45&&s>=0.68&&xL<=0.5&&xR>=W-0.5&&yT<=0.5&&yB>=H-0.5){
+      cv.style.transform=`translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,0) scale(${s.toFixed(5)})`;
+      schedSettle();
+      return;
+    }
+  }
+  place(true);
+  schedSettle();
+}
+function schedPlace(fast=false){
+  if(!fast)placeFastFlag=false;
+  else if(!placeRaf)placeFastFlag=true;
+  if(!placeRaf)placeRaf=requestAnimationFrame(()=>{const f=placeFastFlag;placeRaf=0;placeFastFlag=false;if(f)placeFast();else place(false)});
+}
 function animateFanTo(target,dur=320){
   stopFanAnim();
-  if(REDUCED()||dur<=0){T={...target};place();return}
-  const W=$('fan-cv').clientWidth||innerWidth,H=$('fan-cv').clientHeight||innerHeight;
+  if(REDUCED()||dur<=0){T={...target};place(false);return}
+  const W=$('fan').clientWidth||innerWidth,H=$('fan').clientHeight||innerHeight;
   const k0=T.k,k1=target.k,wx0=(W/2-T.x)/k0,wy0=(H/2-T.y)/k0,wx1=(W/2-target.x)/k1,wy1=(H/2-target.y)/k1;
   const t0=performance.now();
   const step=now=>{
     const p=Math.min(1,(now-t0)/dur),e=easeOut(p);
     const k=k0*Math.pow(k1/k0,e),wx=wx0+(wx1-wx0)*e,wy=wy0+(wy1-wy0)*e;
-    T.k=k;T.x=W/2-wx*k;T.y=H/2-wy*k;place();
-    if(p<1)fanAnimRaf=requestAnimationFrame(step);else fanAnimRaf=0;
+    T.k=k;T.x=W/2-wx*k;T.y=H/2-wy*k;
+    if(p<1){placeFast();fanAnimRaf=requestAnimationFrame(step)}else{fanAnimRaf=0;place(false)}
   };
   fanAnimRaf=requestAnimationFrame(step);
 }
-function fit(animate=false){const W=$('fan-cv').clientWidth||innerWidth,H=$('fan-cv').clientHeight||innerHeight,small=W<860,top=small?112:76,bot=small?122:82,side=small?12:28;
+function fit(animate=false){const W=$('fan').clientWidth||innerWidth,H=$('fan').clientHeight||innerHeight,small=W<860,top=small?112:76,bot=small?122:82,side=small?12:28;
   const fullK=Math.min((W-2*side)/box.w,(H-top-bot)/box.h,2.2);
   let target;
   if(layout==='tree'&&focusPos&&fullK<0.62){
@@ -3032,9 +3231,9 @@ function fit(animate=false){const W=$('fan-cv').clientWidth||innerWidth,H=$('fan
     const k=layout==='tree'?Math.min(fullK,1.15):fullK;
     target={k,x:W/2-box.cx*k,y:top+(H-top-bot)/2-box.cy*k};
   }
-  if(animate)animateFanTo(target,340);else{stopFanAnim();T=target;place()}}
-function zoomFan(f,cx=innerWidth/2,cy=innerHeight/2,animate=false){const k=Math.max(.03,Math.min(40,T.k*f));f=k/T.k;const target={x:cx-(cx-T.x)*f,y:cy-(cy-T.y)*f,k};if(animate)animateFanTo(target,220);else{stopFanAnim();T=target;schedPlace()}}
-gestures($('fan-cv'),(dx,dy)=>{hideTreeTip();T.x+=dx;T.y+=dy;schedPlace()},(f,cx,cy)=>{hideTreeTip();zoomFan(f,cx,cy,false)},stopFanAnim,e=>{
+  if(animate)animateFanTo(target,340);else{stopFanAnim();T=target;place(false)}}
+function zoomFan(f,cx=innerWidth/2,cy=innerHeight/2,animate=false){const k=Math.max(.03,Math.min(40,T.k*f));f=k/T.k;const target={x:cx-(cx-T.x)*f,y:cy-(cy-T.y)*f,k};if(animate)animateFanTo(target,220);else{stopFanAnim();T=target;schedPlace(true)}}
+gestures($('fan-cv'),(dx,dy)=>{hideTreeTip();T.x+=dx;T.y+=dy;schedPlace(true)},(f,cx,cy)=>{hideTreeTip();zoomFan(f,cx,cy,false)},stopFanAnim,e=>{
   const hit=hitTreeAt(e.clientX,e.clientY);
   if(!hit)return;
   toggleOpts(false);toggleLegMenu(false);hideTreeTip();
