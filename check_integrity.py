@@ -191,6 +191,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
         ("def exact_date", "explorer.py exact_date helper"),
         ("^documents\\/", "explorer.py local documents/ record handling"),
         ("local_file", "explorer.py local_file first-class handling"),
+        ("lb-ext", "explorer.py lightbox external archive link"),
     ]:
         if needle not in explorer_src:
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
@@ -249,12 +250,23 @@ def check_against_base(data_dir: pathlib.Path, base_ref: str, people: list, sour
     if dropped_sources:
         errors.append(f"Sources dropped compared to {base_ref}: {', '.join(dropped_sources)}")
 
+    def _local_asset(src_obj) -> str:
+        if not isinstance(src_obj, dict):
+            return ""
+        lf = src_obj.get("local_file")
+        if isinstance(lf, str) and lf.strip():
+            return lf.strip()
+        u = src_obj.get("url")
+        if isinstance(u, str) and u.strip().startswith(("documents/", "ancestry/media/")):
+            return u.strip()
+        return ""
+
     for sid, bs in base_sources.items():
-        base_lf = bs.get("local_file") if isinstance(bs, dict) else None
-        if base_lf and sid in sources:
-            cur_lf = sources[sid].get("local_file") if isinstance(sources[sid], dict) else None
-            if not cur_lf:
-                errors.append(f"Source {sid} local_file ({base_lf}) was dropped compared to {base_ref}")
+        base_local = _local_asset(bs)
+        if base_local and sid in sources:
+            cur_local = _local_asset(sources[sid])
+            if not cur_local:
+                errors.append(f"Source {sid} local asset ({base_local}) was dropped compared to {base_ref}")
 
     for pid, bp in base_p.items():
         cp = cur_p.get(pid)

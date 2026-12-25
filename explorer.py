@@ -306,9 +306,42 @@ ANC_MEDIA_TREES = set(RULES.get('ancestry_media_trees') or [])
 ANC_PLACE_REGEX_FIXES = [tuple(x) for x in RULES.get('ancestry_place_regex_fixes', [])]
 GALLERY = []
 _gal_seen = set()
-def _add_gal(u, t, k, pid=''):
-    if u in _gal_seen or not _safe_local(u): return
-    _gal_seen.add(u); GALLERY.append({'u': u, 't': t, 'k': k, 'i': pid})
+def _ext_http(u):
+    u = (u or '').strip() if isinstance(u, str) else ''
+    return u if u.startswith(('http://', 'https://')) else ''
+
+_local_ext_url = {}
+for _sk, _sv in S.items():
+    if _sk not in SRC or _sv.get('shows_child'): continue
+    _eu = _ext_http(SRC[_sk].get('u'))
+    _lf = (_sv.get('local_file') or '').strip() if isinstance(_sv.get('local_file'), str) else ''
+    if _eu and _lf and _lf not in _local_ext_url:
+        _local_ext_url[_lf] = _eu
+
+def _add_gal(u, t, k, pid='', eu=''):
+    if not _safe_local(u): return
+    eu = _ext_http(eu) or _local_ext_url.get(u, '')
+    if u in _gal_seen:
+        if eu:
+            for g in GALLERY:
+                if g['u'] == u and not g.get('eu'):
+                    g['eu'] = eu
+                    break
+        return
+    _gal_seen.add(u)
+    item = {'u': u, 't': t, 'k': k, 'i': pid}
+    if eu: item['eu'] = eu
+    GALLERY.append(item)
+
+def _add_med(n, u, t, k, eu=''):
+    eu = _ext_http(eu) or _local_ext_url.get(u, '')
+    for m in n.get('med', []):
+        if m['u'] == u:
+            if eu and not m.get('eu'): m['eu'] = eu
+            return
+    item = {'u': u, 't': t, 'k': k}
+    if eu: item['eu'] = eu
+    n.setdefault('med', []).append(item)
 
 # Attach local family portraits from people.json (living and deceased)
 for p in P:
@@ -318,8 +351,7 @@ for p in P:
         if not n.get('img'):
             n['img'] = u
         title = f"{n['n']} — Family portrait"
-        if u not in {x['u'] for x in n.get('med', [])}:
-            n.setdefault('med', []).append({'u': u, 't': title, 'k': 'photo'})
+        _add_med(n, u, title, 'photo')
         _add_gal(u, title, 'photo', pid)
 
 # Attach optional local documents/ scans from site_rules.json
@@ -328,7 +360,7 @@ for pid, docs in DOC_LINKS.items():
     if pid in N and not N[pid].get('lv'):
         for u, t in docs:
             if _safe_local(u):
-                N[pid].setdefault('med', []).append({'u': u, 't': t, 'k': 'doc'})
+                _add_med(N[pid], u, t, 'doc')
                 _add_gal(u, t, 'doc', pid)
 
 anc_trees_p=DATA/'ancestry'/'ancestry_trees_full.json'
@@ -397,7 +429,7 @@ if anc_trees_p.exists() and anc_man_p.exists():
                     if u not in seen_u:
                         seen_u.add(u)
                         kind_str='photo' if is_photo else 'doc'
-                        n.setdefault('med',[]).append({'u':u,'t':ct,'k':kind_str})
+                        _add_med(n,u,ct,kind_str)
                         _add_gal(u,ct,kind_str,pid)
             # Dated life milestones (Arrival, Marriage, Residence, Military) + Burial -> Facts box
             for f in ap.get('facts',[]):
@@ -453,11 +485,14 @@ if anc_trees_p.exists() and anc_man_p.exists():
             tkey=rec.get('tree','')
             pid=rec.get('person_id') or anc_rec_to_pid.get((tkey,rec.get('id',''))) or anc_name_to_pid.get((tkey,(rec.get('person') or '').strip().lower()),'')
             title=f"{rec.get('person','')} — {rec.get('title','Record')}".strip(' —')
+            sk=rec.get('source_key','')
+            if sk in S and (S[sk].get('shows_child') or is_private_site_source(sk, S[sk].get('title', ''))):
+                eu=''
+            else:
+                eu=_ext_http(SRC.get(sk,{}).get('u')) or _ext_http(rec.get('url')) or _local_ext_url.get(u,'')
             if pid and pid in N and not N[pid].get('lv'):
-                seen_u={x['u'] for x in N[pid].get('med',[])}
-                if u not in seen_u:
-                    N[pid].setdefault('med',[]).append({'u':u,'t':title,'k':'doc'})
-            _add_gal(u,title,'doc',pid)
+                _add_med(N[pid],u,title,'doc',eu)
+            _add_gal(u,title,'doc',pid,eu)
 
 # Living people: no exact birth/baptism dates on the site, only the year.
 _MON=r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*'
@@ -479,14 +514,16 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         if raw_pids and not pids: continue
         if allow_lv and k=='doc':
             t=state_only_text(_year_only(t))
+        sk=it.get('source_key','')
+        if sk in S and (S[sk].get('shows_child') or is_private_site_source(sk, S[sk].get('title', ''))):
+            eu=''
+        else:
+            eu=_ext_http(SRC.get(sk,{}).get('u')) or _ext_http(it.get('url')) or _local_ext_url.get(u,'')
         for pid in pids:
             if k=='photo' and not N[pid].get('img'):
                 N[pid]['img']=u
-            seen_u={x['u'] for x in N[pid].get('med',[])}
-            if u not in seen_u:
-                N[pid].setdefault('med',[]).append({'u':u,'t':t,'k':k})
-        _add_gal(u,t,k,pids[0] if pids else '')
-        sk=it.get('source_key','')
+            _add_med(N[pid],u,t,k,eu)
+        _add_gal(u,t,k,pids[0] if pids else '',eu)
         if sk in SRC:
             lst=SRC[sk].setdefault('l',[])
             if u not in lst: lst.append(u)
@@ -514,10 +551,9 @@ for pid,n in N.items():
         for img_u in cands:
             if (DATA/img_u).exists():
                 t=src_obj.get('t','') or pathlib.Path(img_u).stem
-                if img_u not in seen_u:
-                    seen_u.add(img_u)
-                    n.setdefault('med',[]).append({'u':img_u,'t':t,'k':'doc'})
-                _add_gal(img_u,t,'doc',pid)
+                eu=_ext_http(src_obj.get('u')) or _local_ext_url.get(img_u,'')
+                _add_med(n,img_u,t,'doc',eu)
+                _add_gal(img_u,t,'doc',pid,eu)
 
 for n in N.values():
     n['s']=[k for k in n['s'] if k in SRC]
@@ -569,9 +605,11 @@ for n in N.values():
 _dead={k for n in N.values() if not n.get('lv') for k in n.get('s',[])}|{c['source'] for n in N.values() if not n.get('lv') for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() if not n.get('lv') for w in n.get('nw',[]) if w.get('source') in SRC}
 _more=set()
 _lv_lfs=set()
+_lv_eus={_ext_http(v.get('url')) for v in S.values() if v.get('shows_child') and _ext_http(v.get('url'))}
 for k in used:
     if k in SRC and k not in _dead and k not in (RULES.get('living_record_literal_replacements') or {}):
         _lv_lfs.update(SRC[k].pop('l', []) or [])
+        if _ext_http(SRC[k].get('u')): _lv_eus.add(_ext_http(SRC[k].get('u')))
         _more.update(_DOB.findall(SRC[k]['t']))
         SRC[k]['t']=state_only_text(_year_only(SRC[k]['t']))
 # Optional dataset-specific living record title year-only scrubbing
@@ -604,12 +642,19 @@ for k in LIVING_RECORDS:
             SRC[k]['t'] = SRC[k]['t'].replace(old, new)
         continue
     _lv_lfs.update(SRC[k].pop('l', []) or [])
+    if _ext_http(SRC[k].get('u')): _lv_eus.add(_ext_http(SRC[k].get('u')))
     _more.update(_DOB.findall(SRC[k]['t']))
     SRC[k]['t'] = state_only_text(_year_only(SRC[k]['t']))
 if _lv_lfs:
     GALLERY[:] = [g for g in GALLERY if g['u'] not in _lv_lfs]
     for n in N.values():
         if n.get('med'): n['med'] = [m for m in n['med'] if m['u'] not in _lv_lfs]
+if _lv_eus:
+    for g in GALLERY:
+        if g.get('eu') in _lv_eus: g.pop('eu', None)
+    for n in N.values():
+        for m in n.get('med', []):
+            if m.get('eu') in _lv_eus: m.pop('eu', None)
 for d in _more:
     day, mon, yy = d.split()
     for n in N.values(): n['no'] = [re.sub(rf'\b{day} {mon[:3]}[a-z]* {yy}\b', yy, x) for x in n.get('no', [])]
@@ -1226,7 +1271,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 </aside>
 <div id="priv" role="dialog" aria-modal="true" aria-labelledby="priv-t"><div id="priv-box"></div></div>
 <div id="find" role="dialog" aria-modal="true" aria-label="Search"><div><input id="q" placeholder="Search a name, town, or year" autocomplete="off"><div id="hits"></div></div></div>
-<div id="lb" role="dialog" aria-modal="true" aria-label="Image viewer"><div class="lb-top"><span id="lb-cnt" class="sm" style="opacity:.75"></span><div class="lb-z"><button class="lb-btn" id="lb-zo" aria-label="Zoom out">&minus;</button><button class="lb-btn" id="lb-zr" aria-label="Reset zoom">100%</button><button class="lb-btn" id="lb-zi" aria-label="Zoom in">+</button></div><button class="lb-btn" id="lb-x" aria-label="Close">&times; Close</button></div><button class="lb-nav" id="lb-prev" aria-label="Previous">&lsaquo;</button><div id="lb-stage"><img id="lb-img" alt="" draggable="false"></div><button class="lb-nav" id="lb-next" aria-label="Next">&rsaquo;</button><div class="lb-cap"><div id="lb-title" style="font-size:15px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="lb-btn" id="lb-who" hidden></button><a class="lb-btn" id="lb-open" target="_blank" rel="noopener noreferrer">Open original &#8599;</a></div></div></div>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Image viewer"><div class="lb-top"><span id="lb-cnt" class="sm" style="opacity:.75"></span><div class="lb-z"><button class="lb-btn" id="lb-zo" aria-label="Zoom out">&minus;</button><button class="lb-btn" id="lb-zr" aria-label="Reset zoom">100%</button><button class="lb-btn" id="lb-zi" aria-label="Zoom in">+</button></div><button class="lb-btn" id="lb-x" aria-label="Close">&times; Close</button></div><button class="lb-nav" id="lb-prev" aria-label="Previous">&lsaquo;</button><div id="lb-stage"><img id="lb-img" alt="" draggable="false"></div><button class="lb-nav" id="lb-next" aria-label="Next">&rsaquo;</button><div class="lb-cap"><div id="lb-title" style="font-size:15px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="lb-btn" id="lb-who" hidden></button><a class="lb-btn" id="lb-open" target="_blank" rel="noopener noreferrer">Open original &#8599;</a><a class="lb-btn" id="lb-ext" target="_blank" rel="noopener noreferrer" hidden>Original archive &#8599;</a></div></div></div>
 <script>
 const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],C=D.C||{},$=id=>document.getElementById(id),ids=Object.keys(N);
 const safeHref=u=>/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(String(u||''))&&!String(u||'').includes('..')?String(u):'';
@@ -2396,6 +2441,8 @@ function showLb(dir=0){resetLb();const it=lbList[lbIdx],img=$('lb-img'),ttl=medT
   $('lb-cnt').textContent=lbList.length>1?tr(`${lbIdx+1} of ${lbList.length}`,`${lbIdx+1} de ${lbList.length}`):'';
   $('lb-prev').hidden=lbList.length<2;$('lb-next').hidden=lbList.length<2;
   $('lb-open').href=safeHref(it.u)||'#';
+  const extEl=$('lb-ext'),eu=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
+  if(eu){extEl.href=eu;extEl.hidden=false;extEl.innerHTML=tr('Original archive','Archivo original')+' &#8599;'}else{extEl.hidden=true;extEl.removeAttribute('href')}
   const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+N[it.i].n;w.dataset.go=it.i}else w.hidden=true}
 function closeLb(){$('lb').classList.remove('on','zoomed','dragging','live');clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb()}
 function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d)}
@@ -3564,6 +3611,7 @@ function applyLang(){
   $('q').placeholder=tr('Search a name, town, or year','Buscar un nombre, lugar o año');
   $('lb-x').innerHTML='&times; '+tr('Close','Cerrar');
   $('lb-open').innerHTML=tr('Open original','Abrir original')+' &#8599;';
+  $('lb-ext').innerHTML=tr('Original archive','Archivo original')+' &#8599;';
   if($('me-priv'))$('me-priv').textContent=tr('Data privacy','Privacidad de datos');
   if($('asklbl'))$('asklbl').textContent=tr('Ask','Preguntar');
   if($('ask-t'))$('ask-t').textContent=tr('Ask the Tree','Pregunta al árbol');
@@ -3762,7 +3810,7 @@ addEventListener('hashchange',render);
 function setFocus(i){focus=i;treeExp=null;built.t=0;renderOpts()}
 function tap(t){toggleOpts(false);if(t.dataset.exp)return toggleBranch(t.dataset.exp);if(t.dataset.fam)return toggleFam(t.dataset.fam);if(t.dataset.desc)return toggleDesc(t.dataset.desc);if(t.dataset.gap)return gapPanel(t.dataset.gap);if(t.dataset.pin!==undefined)pinList(+t.dataset.pin);else go('tree',t.dataset.i)}
 document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');if(lbEl){const [src,ix]=lbEl.dataset.lb.split(':');const list=src==='p'?curMed:src==='g'?curGal:featGal;return openLb(list,+ix)}
-  const lbsEl=e.target.closest('[data-lbs]');if(lbsEl){const k=lbsEl.dataset.lbs,s=S[k];if(s){const {imgs}=srcMedia(s);if(imgs.length)return openLb(imgs.map(u=>({u,t:s.t})),0)}}
+  const lbsEl=e.target.closest('[data-lbs]');if(lbsEl){const k=lbsEl.dataset.lbs,s=S[k];if(s){const {imgs}=srcMedia(s);if(imgs.length){const eu=/^https?:\/\//.test(s.u||'')?s.u:'';return openLb(imgs.map(u=>{const g=GAL.find(x=>x.u===u);return {u,t:s.t,eu:eu||(g&&g.eu)||''}}),0)}}}
   if($('opts').classList.contains('on')&&!e.target.closest('#opts')&&!e.target.closest('#optbtn'))toggleOpts(false);
   if($('mapopts').classList.contains('on')&&!e.target.closest('#mapopts')&&!e.target.closest('#moptbtn'))toggleMapOpts(false);
   if($('mepop').classList.contains('on')&&!e.target.closest('#mepop')&&!e.target.closest('#mebtn')&&!e.target.closest('#ff-sw'))toggleMePop(false);
