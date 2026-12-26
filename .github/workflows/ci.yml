@@ -53,6 +53,7 @@ jobs:
           playwright install --with-deps chromium
           node tests/auth.test.mjs
           node tests/ask.test.mjs
+          python3 tests/geocoder_test.py
           python3 tests/name_format_test.py
           python3 tests/privacy_test.py
 

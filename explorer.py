@@ -12,11 +12,16 @@ import datetime, html as _html, importlib.util, json, os, pathlib, re, sys, unic
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
+from geocoder import DEFAULT_GEO, Geocoder, collect_effective_birthplaces
 from privacy_rules import US_ST, is_private_site_source as _is_private_src, living_place, load_site_and_rules
 
 args = sys.argv[1:]
 DATA = pathlib.Path('.')
 OUT = None
+DO_GEOCODE = False
+if '--geocode' in args:
+    args.remove('--geocode')
+    DO_GEOCODE = True
 if '--data' in args:
     i = args.index('--data'); DATA = pathlib.Path(args[i+1]); del args[i:i+2]
 if '--out' in args:
@@ -197,47 +202,12 @@ if not admin1_file.exists() and _eng_admin1.exists():
     admin1_file = _eng_admin1
 admin1 = json.loads(admin1_file.read_text(encoding='utf-8')) if admin1_file.exists() else []
 
-# ---------- geocoder: (keyword, lat, lon), most specific first. Town centers, approximate. ----------
-DEFAULT_GEO = [
-    ('Rome', 41.903, 12.496), ('Naples', 40.852, 14.268), ('Milan', 45.464, 9.19), ('Florence', 43.77, 11.256), ('Palermo', 38.116, 13.361), ('Sicily', 37.6, 14.0), ('Italy', 42.5, 12.8),
-    ('Zurich', 47.377, 8.542), ('Geneva', 46.204, 6.143), ('Basel', 47.559, 7.588), ('Bern', 46.948, 7.447), ('Switzerland', 46.8, 8.2),
-    ('Berlin', 52.52, 13.405), ('Munich', 48.135, 11.582), ('Hamburg', 53.551, 9.994), ('Frankfurt', 50.111, 8.682), ('Bavaria', 48.9, 11.4), ('Prussia', 52.5, 13.4), ('Germany', 51.0, 10.0),
-    ('Amsterdam', 52.368, 4.904), ('Netherlands', 52.1, 5.3),
-    ('Paris', 48.857, 2.352), ('Lyon', 45.764, 4.836), ('France', 47.5, 3.0),
-    ('London', 51.507, -0.128), ('Edinburgh', 55.953, -3.188), ('Dublin', 53.35, -6.26), ('Ireland', 53.4, -8.0), ('England', 52.0, -1.0), ('Scotland', 56.5, -4.2), ('United Kingdom', 54.0, -2.0),
-    ('Madrid', 40.417, -3.704), ('Barcelona', 41.387, 2.169), ('Spain', 40.4, -3.7),
-    ('Lisbon', 38.722, -9.139), ('Portugal', 39.5, -8.0),
-    ('Warsaw', 52.23, 21.012), ('Krakow', 50.065, 19.945), ('Poland', 52.0, 19.0),
-    ('Caracas', 10.488, -66.879), ('Venezuela', 7.5, -66.0),
-    ('Mexico City', 19.433, -99.133), ('Mexico', 23.6, -102.5),
-    ('Toronto', 43.653, -79.383), ('Montreal', 45.502, -73.567), ('Canada', 56.1, -106.3),
-    ('Brooklyn', 40.678, -73.944), ('Manhattan', 40.783, -73.971), ('Queens', 40.728, -73.795), ('Bronx', 40.845, -73.865),
-    ('New York', 40.713, -74.006), ('Boston', 42.36, -71.059), ('Chicago', 41.878, -87.63), ('Philadelphia', 39.953, -75.165),
-    ('San Francisco', 37.775, -122.419), ('Los Angeles', 34.052, -118.244), ('Seattle', 47.606, -122.332), ('Austin', 30.267, -97.743),
-    ('California', 36.7, -119.4), ('Texas', 31.0, -100.0), ('Florida', 27.9, -81.5), ('Illinois', 40.0, -89.0),
-    ('New Jersey', 40.1, -74.5), ('Massachusetts', 42.3, -71.8), ('Pennsylvania', 41.2, -77.2), ('Ohio', 40.4, -82.9),
-    ('Virginia', 37.4, -78.7), ('Connecticut', 41.6, -72.7), ('Maryland', 39.0, -76.6), ('United States', 39.8, -98.6),
-]
-G = [tuple(x) for x in RULES.get('geocoder', [])] + DEFAULT_GEO
-_G_ITEMS = [[k.lower(), None, [a, o], k] for k, a, o in G]
-_GEO_CACHE = {}
+# ---------- geocoder: cache -> site_rules.json -> world Admin-1 gazetteer -> DEFAULT_GEO -> country ----------
+GEOCODER = Geocoder(DATA, RULES)
+if DO_GEOCODE:
+    GEOCODER.geocode_missing([eff for _, eff in collect_effective_birthplaces(DATA, RULES)])
 def geo(s):
-    if not s: return None, None
-    res = _GEO_CACHE.get(s)
-    if res is not None: return res
-    sl = s.lower()
-    for item in _G_ITEMS:
-        if item[0] in sl:
-            rx = item[1]
-            if rx is None:
-                rx = re.compile(r'(?<!\w)' + re.escape(item[3]), re.I)
-                item[1] = rx
-            if rx.search(s):
-                res = (item[2], item[3])
-                _GEO_CACHE[s] = res
-                return res
-    _GEO_CACHE[s] = (None, None)
-    return None, None
+    return GEOCODER.geo(s)
 
 _YR_RE = re.compile(r'\d{3,4}')
 _WHEN_C_RE = re.compile(r'\s*(?:c\d|c\.|about|abt|circa|from)', re.I)
