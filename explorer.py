@@ -1331,11 +1331,11 @@ nav{justify-self:center}
 .legend .leg-h{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:1px}
 .legend .leg-tip{font-size:11px;color:var(--mut);margin-top:2px;padding-top:5px;border-top:1px solid var(--line)}
 .legend .leg-items span{display:flex;align-items:center;gap:8px}
-.legend .leg-items button.leg-f{display:flex;align-items:center;gap:7px;width:100%;padding:3px 6px;margin:-2px -6px;border-radius:8px;border:1px solid transparent;text-align:left;font-size:12.5px;color:var(--ink);transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,opacity var(--dur-fast) ease}
+.legend .leg-items button.leg-f{display:flex;align-items:center;gap:7px;width:calc(100% + 12px);padding:3px 6px;margin:-2px -6px;border-radius:8px;border:1px solid transparent;text-align:left;font-size:12.5px;white-space:nowrap;color:var(--ink);transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,opacity var(--dur-fast) ease}
 .legend .leg-items button.leg-f:hover{background:color-mix(in srgb,var(--ac) 11%,transparent)}
 .legend .leg-items button.leg-f.on{background:color-mix(in srgb,var(--ac) 16%,transparent);border-color:color-mix(in srgb,var(--ac) 45%,transparent);font-weight:600}
 .legend .leg-items button.leg-f.dim{opacity:.46}
-.legend .leg-items .leg-cnt{margin-left:auto;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.legend .leg-items .leg-cnt{margin-left:auto;padding-left:8px;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
 .legend .leg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:5px;border-top:1px solid var(--line);font-size:11.5px}
 .legend .leg-foot button{color:var(--ac);font-weight:600;padding:2px 4px;border-radius:6px}
 .legend .leg-foot button:hover{background:color-mix(in srgb,var(--ac) 12%,transparent)}
