@@ -1251,7 +1251,7 @@ H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 --c0:#e3d8c6;--c1:#cfe4cd;--c2:#ccdce8;--c3:#eccfce;--c4:#ddd5ea;--edge:#4b4a42;
 --st-conf:#bfe2d0;--st-prob:#ebd7a7;--st-pub:#d7dbe2;--st-unp:#ecc5bc;
 --co-us:#ccdce8;--co-it:#cfe4cd;--co-ch:#eccfce;--co-de:#e5d7b8;--co-nl:#f2d1b3;--co-fr:#d6d4ec;--co-pl:#ebd0dc;--co-gb:#c6e2df;--co-pt:#d9e2be;--co-ve:#f0dfb8;--co-at:#e6d4d8;--co-be:#e8dcb9;--co-unk:#e7e5de;
---md-photo:#f0c49b;--md-scan:#bfe2d0;--md-rec:#ccdce8;--md-tree:#e4e2db;
+--md-photo:#f0c49b;--md-scan:#bfe2d0;--md-grave:#d9d4e6;--md-rec:#ccdce8;--md-tree:#e4e2db;
 --cr-farming:#cfe4cd;--cr-craft:#e5d3b3;--cr-business:#ccdce8;--cr-military:#ecc5bc;--cr-education:#ddd2ec;--cr-healthcare:#bee3dc;--cr-stem:#c6d9ee;--cr-arts:#f2d1b3;--cr-other:#dcdad0;--cr-none:#efede6;
 --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Source Serif 4",Georgia,serif;
 --ease-out:cubic-bezier(0.22,1,0.36,1);--ease-spring:cubic-bezier(0.34,1.35,0.64,1);--ease-in-out:cubic-bezier(0.4,0,0.2,1);
@@ -1260,7 +1260,7 @@ H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 --c0:#4d4435;--c1:#304a33;--c2:#2e4355;--c3:#543535;--c4:#41385a;--edge:#d5d3c8;
 --st-conf:#255343;--st-prob:#634d22;--st-pub:#2b313a;--st-unp:#613029;
 --co-us:#2c455c;--co-it:#2d4d35;--co-ch:#5a3335;--co-de:#574829;--co-nl:#694225;--co-fr:#3d3a61;--co-pl:#5c3347;--co-gb:#264f4c;--co-pt:#43502b;--co-ve:#5e4e26;--co-at:#55353d;--co-be:#594b28;--co-unk:#272925;
---md-photo:#7c4a22;--md-scan:#255343;--md-rec:#2c455c;--md-tree:#282a26;
+--md-photo:#7c4a22;--md-scan:#255343;--md-grave:#443b57;--md-rec:#2c455c;--md-tree:#282a26;
 --cr-farming:#2c4d35;--cr-craft:#594626;--cr-business:#2b445b;--cr-military:#5f332d;--cr-education:#443760;--cr-healthcare:#24524c;--cr-stem:#284160;--cr-arts:#694225;--cr-other:#3b3d37;--cr-none:#20221f}}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}a{color:var(--ac)}
@@ -2416,18 +2416,40 @@ function careerProfile(n){
   for(const item of dedup){if(!cats.includes(item.cat))cats.push(item.cat)}
   return n._crp={primary:cats[0]||'none',secondary:cats[1]||null,cats,roles:dedup};
 }
+function mediaProfile(n){
+  if(!n)return {keys:['tree'],secondary:null,photoCnt:0,docCnt:0,graveCnt:0,srcCnt:0};
+  if(n._mdp)return n._mdp;
+  const med=n.med||[];
+  const photoMed=med.filter(m=>m.k==='photo').length;
+  const photoCnt=photoMed||(n.img?1:0);
+  const docCnt=med.filter(m=>m.k==='doc').length;
+  const graveCnt=med.filter(m=>m.k==='headstone').length;
+  const srcCnt=(!n.pub&&n.s)?n.s.length:0;
+  const keys=[];
+  if(photoCnt)keys.push('photo');
+  if(docCnt)keys.push('doc');
+  if(graveCnt)keys.push('grave');
+  if(srcCnt)keys.push('cited');
+  if(!keys.length)keys.push('tree');
+  const secondary=(keys.length>1&&(keys[1]==='doc'||keys[1]==='grave'))?keys[1]:null;
+  return n._mdp={keys,secondary,photoCnt,docCnt,graveCnt,srcCnt};
+}
+function mediaColorOf(k){
+  return k==='photo'?'var(--md-photo)':k==='doc'?'var(--md-scan)':k==='grave'?'var(--md-grave)':k==='cited'?'var(--md-rec)':'var(--md-tree)';
+}
+function mediaTip(n){
+  const m=mediaProfile(n),parts=[];
+  if(m.photoCnt)parts.push(m.photoCnt===1?tr('1 photo','1 foto'):tr(`${m.photoCnt} photos`,`${m.photoCnt} fotos`));
+  if(m.docCnt)parts.push(m.docCnt===1?tr('1 scan','1 documento'):tr(`${m.docCnt} scans`,`${m.docCnt} documentos`));
+  if(m.graveCnt)parts.push(m.graveCnt===1?tr('1 headstone','1 lápida'):tr(`${m.graveCnt} headstones`,`${m.graveCnt} lápidas`));
+  if(m.srcCnt)parts.push(m.srcCnt===1?tr('1 source','1 fuente'):tr(`${m.srcCnt} sources`,`${m.srcCnt} fuentes`));
+  return parts.length?parts.join(' · '):tr('Tree / index only','Solo árbol / índice');
+}
 function cellLegKeys(id,st,branchCol,isNeutralParent){
   const n=N[id];if(!n)return [];
   if(colorBy==='confidence')return [cls(st||(n.pub?'public tree':'confirmed'))];
   if(colorBy==='country')return [originOf(n)];
-  if(colorBy==='media'){
-    const hasPhoto=Boolean(n.img)||(n.med||[]).some(m=>m.k==='photo');
-    const hasScan=(n.med||[]).some(m=>m.k==='doc'||m.k==='headstone');
-    if(hasPhoto)return ['photo'];
-    if(hasScan)return ['scan'];
-    if(!n.pub&&n.s&&n.s.length)return ['rec'];
-    return ['tree'];
-  }
+  if(colorBy==='media')return mediaProfile(n).keys;
   if(colorBy==='career'){
     const crp=careerProfile(n);
     return crp.cats.length?crp.cats:['none'];
@@ -2508,9 +2530,7 @@ function cellFill(id,st,branchCol,isNeutralParent){
     return k==='confirmed'?'var(--st-conf)':k==='probable'?'var(--st-prob)':k==='public'?'var(--st-pub)':'var(--st-unp)';
   }
   if(colorBy==='country')return `var(--co-${k||'unk'})`;
-  if(colorBy==='media'){
-    return k==='photo'?'var(--md-photo)':k==='scan'?'var(--md-scan)':k==='rec'?'var(--md-rec)':'var(--md-tree)';
-  }
+  if(colorBy==='media')return mediaColorOf(k);
   if(colorBy==='career'){
     if(legFilter==='none')return 'var(--cr-other)';
     return `var(--cr-${k||'none'})`;
@@ -2522,7 +2542,7 @@ const COLOR_OPTS=[
   ['branch','Branch','Rama','Family branch','Rama familiar'],
   ['confidence','Confidence','Confianza','Confidence','Confianza'],
   ['country','Country','País','Birth country','País de nacimiento'],
-  ['media','Photos & scans','Fotos y docs','Photos & scans','Fotos y documentos'],
+  ['media','Records','Registros','Records & photos','Registros y fotos'],
   ...(HAS_CAREERS?[['career','Career','Carrera','Career category','Categoría laboral']]:[])
 ];
 const genStatsCache=new Map();
@@ -2624,13 +2644,14 @@ function renderLegend(animate){
   }
   if(colorBy==='media'){
     const defs=[
-      ['photo','var(--md-photo)',tr('Photo','Foto')],
-      ['scan','var(--md-scan)',tr('Document scan / headstone','Documento / lápida')],
-      ['rec','var(--md-rec)',tr('Cited records','Registros citados')],
-      ['tree','var(--md-tree)',tr('Tree / index only','Solo árbol / índice')]
+      ['photo','var(--md-photo)','📷 '+esc(tr('Photo','Foto'))],
+      ['doc','var(--md-scan)','📄 '+esc(tr('Document scan','Documento escaneado'))],
+      ['grave','var(--md-grave)','🪦 '+esc(tr('Headstone','Lápida'))],
+      ['cited','var(--md-rec)','📑 '+esc(tr('Cited source','Fuente citada'))],
+      ['tree','var(--md-tree)',esc(tr('Tree / index only','Solo árbol / índice'))]
     ];
-    const rows=defs.filter(([k])=>visLeg.has(k)).map(([k,v,l])=>rowBtn(k,v,esc(l),visLeg.get(k)));
-    setLeg(rows.join(''),`<button type="button" data-tab="records">${esc(tr('Records →','Registros →'))}</button>`);
+    const rows=defs.filter(([k])=>visLeg.has(k)).map(([k,v,l])=>rowBtn(k,v,l,visLeg.get(k)));
+    setLeg(rows.join(''),`<button type="button" data-rec-jump="${esc(focus)}|${esc(legFilter||'')}">${esc(tr('Browse records →','Ver registros →'))}</button>`);
     return;
   }
   if(colorBy==='career'){
@@ -2676,7 +2697,7 @@ function readTheme(){
     sans:'system-ui,-apple-system,"Segoe UI",sans-serif',map:{}};
   for(const k of ['bg','card','ink','mut','line','ac','aci','land','sea','edge','c0','c1','c2','c3','c4',
     'st-conf','st-prob','st-pub','st-unp','co-us','co-it','co-ch','co-de','co-nl','co-fr','co-pl','co-gb',
-    'co-pt','co-ve','co-at','co-be','co-unk','md-photo','md-scan','md-rec','md-tree',
+    'co-pt','co-ve','co-at','co-be','co-unk','md-photo','md-scan','md-grave','md-rec','md-tree',
     'cr-farming','cr-craft','cr-business','cr-military','cr-education','cr-healthcare','cr-stem','cr-arts','cr-other','cr-none']){
     _thm.map['var(--'+k+')']=g('--'+k)||_thm.card;
   }
@@ -2811,17 +2832,16 @@ function buildFanSectors(){
         let fp=s.fills.get(c.fill);
         if(!fp){fp=new Path2D();s.fills.set(c.fill,fp)}
         fp.addPath(wp);
-        if(colorBy==='career'&&!legFilter&&c.p){
-          const sec=careerProfile(N[c.p]).secondary;
-          if(sec){
+        if((colorBy==='career'||colorBy==='media')&&!legFilter&&c.p){
+          const secKey=colorBy==='career'?(careerProfile(N[c.p]).secondary?`var(--cr-${careerProfile(N[c.p]).secondary})`:null):(mediaProfile(N[c.p]).secondary?mediaColorOf(mediaProfile(N[c.p]).secondary):null);
+          if(secKey){
             const sr0=c.r1-Math.max(4,(c.r1-c.r0)*0.17);
             const sp=new Path2D();
             sp.arc(0,0,c.r1,c.a0r,c.a1r);
             sp.arc(0,0,sr0,c.a1r,c.a0r,true);
             sp.closePath();
-            const sk=`var(--cr-${sec})`;
-            let sfp=s.fills.get(sk);
-            if(!sfp){sfp=new Path2D();s.fills.set(sk,sfp)}
+            let sfp=s.fills.get(secKey);
+            if(!sfp){sfp=new Path2D();s.fills.set(secKey,sfp)}
             sfp.addPath(sp);
           }
         }
@@ -3748,12 +3768,12 @@ function renderPedCanvas(){
         ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=isHov?thm.ac:thm.line;ctx.lineWidth=isHov?1.8:1.2;ctx.stroke();ctx.restore();
       }else{
         ctx.fillStyle=colOf(c.fill);ctx.fill();
-        if(colorBy==='career'&&!legFilter){
-          const sec=careerProfile(N[c.id]).secondary;
-          if(sec){
+        if((colorBy==='career'||colorBy==='media')&&!legFilter){
+          const secKey=colorBy==='career'?(careerProfile(N[c.id]).secondary?`var(--cr-${careerProfile(N[c.id]).secondary})`:null):(mediaProfile(N[c.id]).secondary?mediaColorOf(mediaProfile(N[c.id]).secondary):null);
+          if(secKey){
             ctx.save();
             rrect(ctx,c.x,c.y,c.w,c.h,12);ctx.clip();
-            ctx.fillStyle=colOf(`var(--cr-${sec})`);
+            ctx.fillStyle=colOf(secKey);
             ctx.fillRect(c.x+c.w-7,c.y,7,c.h);
             ctx.restore();
             rrect(ctx,c.x,c.y,c.w,c.h,12);
@@ -3839,10 +3859,10 @@ function hitFan(wx,wy){
     if(ang<c.a0)hi=mid-1;
     else if(ang>c.a1)lo=mid+1;
     else{
-      const crTip=(!c.gap&&colorBy==='career')?careerProfile(N[c.p]).roles.slice(0,2).map(r=>r.role).join(' · '):'';
+      const extraTip=c.gap?'':(colorBy==='career'?careerProfile(N[c.p]).roles.slice(0,2).map(r=>r.role).join(' · '):colorBy==='media'?mediaTip(N[c.p]):'');
       const title=c.gap
         ?tr(`Parent of ${dispName(c.of)} not yet found`,`Padre/madre de ${dispName(c.of)} aún sin encontrar`)
-        :`${dispName(c.p)}${rel(c.p)?' ('+rel(c.p)+')':''}${crTip?' · '+crTip:''}`;
+        :`${dispName(c.p)}${rel(c.p)?' ('+rel(c.p)+')':''}${extraTip?' · '+extraTip:''}`;
       return {kind:c.gap?'gap':'cell',id:c.p,of:c.of,cell:c,title};
     }
   }
@@ -3862,8 +3882,8 @@ function hitPed(wx,wy){
     if(cb)for(let i=cb.length-1;i>=0;i--){
       const c=cb[i];
       if(wx>=c.x&&wx<=c.x+c.w&&wy>=c.y&&wy<=c.y+c.h){
-        const crTip=(!c.gap&&colorBy==='career')?careerProfile(N[c.id]).roles.slice(0,2).map(r=>r.role).join(' · '):'';
-        return {kind:c.gap?'gap':'card',id:c.id,of:c.of,card:c,title:crTip?`${c.title} · ${crTip}`:c.title};
+        const extraTip=c.gap?'':(colorBy==='career'?careerProfile(N[c.id]).roles.slice(0,2).map(r=>r.role).join(' · '):colorBy==='media'?mediaTip(N[c.id]):'');
+        return {kind:c.gap?'gap':'card',id:c.id,of:c.of,card:c,title:extraTip?`${c.title} · ${extraTip}`:c.title};
       }
     }
   }
@@ -6102,6 +6122,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(t.id==='gal-clr'){galLine=null;records();syncUrl();return}
   if(t.id==='tl-clr'){tlLine=null;tlMaxYr=null;tlConfOnly=false;timeline();syncUrl();return}
   if(d.galLine){toggleFfPop(false);rmode='gal';gkind='all';galLine=d.galLine;built.r=0;return go('records')}
+  if(d.recJump){toggleFfPop(false);const [tid,rf]=d.recJump.split('|');if(rf==='cited'){rmode='src';gkind='all';galLine=null}else{rmode='gal';gkind=rf==='photo'?'photo':rf==='doc'?'doc':rf==='grave'?'headstone':'all';galLine=tid&&N[tid]?tid:null}built.r=0;return go('records')}
   if(d.tlFilter){toggleFfPop(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlLine=tid&&N[tid]?tid:null;tkind=tk==='arrived'?'migrated':(tk||'all');tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode='all';built.t=0;return go('timeline')}
   if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapFrontier=false;go('places',null,{place:pl});return}
   if(t.id==='leg-cb-btn')return toggleLegMenu();
