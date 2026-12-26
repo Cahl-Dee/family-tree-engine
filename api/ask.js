@@ -43,6 +43,8 @@ const TOOLS = [
           place: { type: 'string', description: 'Optional town, region, or country filter.' },
           born_from: { type: 'integer', description: 'Optional minimum birth year.' },
           born_to: { type: 'integer', description: 'Optional maximum birth year.' },
+          living_only: { type: 'boolean', description: 'If true, return only living people.' },
+          deceased_only: { type: 'boolean', description: 'If true, return only deceased people.' },
           limit: { type: 'integer', description: 'Max results (default 15, max 30).' },
         },
       },
@@ -81,21 +83,29 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'get_ancestors',
-      description: 'List ancestors of a person, optionally filtered by country, town, or confirmed records only, and sorted by generation, birth_year, or lifespan, along with country and town counts.',
+      description:
+        'List ancestors of a person, with optional filters (country, town, confirmed_only, born_from/born_to, has_photo, has_career, has_news, has_migration, missing_parents for brick walls) and sorting (generation, birth_year, lifespan, children).',
       parameters: {
         type: 'object',
         properties: {
           id: { type: 'string', description: 'Person ID or name (defaults to the active viewer).' },
-          max_generations: { type: 'integer', description: 'How many generations up to walk (default 8, or 45 when sort_by is lifespan or birth_year).' },
+          max_generations: { type: 'integer', description: 'How many generations up to walk (default 8, or 45 when filtering/sorting).' },
           country: { type: 'string', description: 'Optional country name filter (e.g. Italy, Germany, United States).' },
           town: { type: 'string', description: 'Optional town name filter.' },
           confirmed_only: { type: 'boolean', description: 'If true, only follow confirmed record links.' },
+          born_from: { type: 'integer', description: 'Optional minimum birth year.' },
+          born_to: { type: 'integer', description: 'Optional maximum birth year.' },
+          has_photo: { type: 'boolean', description: 'If true, only ancestors with archived portraits.' },
+          has_career: { type: 'boolean', description: 'If true, only ancestors with documented careers/occupations.' },
+          has_news: { type: 'boolean', description: 'If true, only ancestors with newspaper/historical press entries.' },
+          has_migration: { type: 'boolean', description: 'If true, only ancestors with documented migration/arrival events.' },
+          missing_parents: { type: 'boolean', description: 'If true, only documented (non-public-tree) ancestors with no recorded parents yet (brick walls).' },
           sort_by: {
             type: 'string',
-            enum: ['generation', 'birth_year', 'lifespan'],
-            description: 'Sort order: "generation" (default), "birth_year" (earliest first), or "lifespan" (longest documented lifespans first, excluding living/public-tree/before-after bounds).',
+            enum: ['generation', 'birth_year', 'lifespan', 'children'],
+            description: 'Sort order: "generation" (default), "birth_year" (earliest first), "lifespan" (longest documented lifespans first), or "children" (most recorded children first).',
           },
-          limit: { type: 'integer', description: 'Max ancestors to return (default 30).' },
+          limit: { type: 'integer', description: 'Max ancestors to return (default 30, max 50).' },
         },
       },
     },
@@ -119,7 +129,8 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'get_stats',
-      description: 'Get high-level summary stats for a person: ancestor counts, date_coverage (how many ancestors have birth/death dates vs missing dates), countries, top towns, oldest verified ancestor, oldest photo, longest_lived_ancestor, top_longest_lived (top 8), and immigrant arrivals.',
+      description:
+        'Get comprehensive summary stats for a person in one call: ancestor counts, verified_before_1776, date_coverage, countries, top_towns, top_first_names, top_surnames, namesakes, oldest_confirmed_ancestor, oldest_photographed_ancestor, photographed_ancestors_count, longest_lived_ancestor, top_longest_lived, documented_migrations, careers_summary (including military_veterans), and news_summary.',
       parameters: {
         type: 'object',
         properties: {
@@ -181,11 +192,22 @@ function toolLabel(name, args, viewerName, lang) {
           ? (es ? 'por longevidad' : 'by lifespan')
           : a.sort_by === 'birth_year'
           ? (es ? 'más antiguos' : 'earliest')
+          : a.sort_by === 'children'
+          ? (es ? 'por número de hijos' : 'by family size')
           : '';
-      const f = [a.confirmed_only ? (es ? 'confirmados' : 'verified') : '', a.town || a.country || '', sortLbl].filter(Boolean).join(', ');
+      const flags = [
+        a.confirmed_only ? (es ? 'confirmados' : 'verified') : '',
+        a.town || a.country || '',
+        a.has_photo ? (es ? 'con foto' : 'with photos') : '',
+        a.has_career ? (es ? 'con oficios' : 'with careers') : '',
+        a.has_news ? (es ? 'en prensa' : 'in the news') : '',
+        a.has_migration ? (es ? 'migraciones' : 'migrations') : '',
+        a.missing_parents ? (es ? 'sin padres registrados' : 'brick walls') : '',
+        sortLbl,
+      ].filter(Boolean).join(', ');
       return es
-        ? `Revisando antepasados de ${who}${f ? ` (${f})` : ''}`
-        : `Checking ${who}'s ancestors${f ? ` (${f})` : ''}`;
+        ? `Revisando antepasados de ${who}${flags ? ` (${flags})` : ''}`
+        : `Checking ${who}'s ancestors${flags ? ` (${flags})` : ''}`;
     }
     case 'get_descendants':
       return es ? `Buscando descendientes de ${who}` : `Checking descendants of ${who}`;
@@ -446,7 +468,7 @@ module.exports = async function handler(req, res) {
     `Language: Reply in ${lang === 'es' ? 'Spanish' : 'English'} (or match whichever language the user writes in).`,
     `Rules:`,
     `- ALWAYS use the provided tools to look up facts before answering. Never invent dates, places, names, or stories.`,
-    `- Be efficient with tool calls: get_stats already includes documented_arrivals, countries, top_towns, oldest_confirmed_ancestor, oldest_photographed_ancestor, longest_lived_ancestor, top_longest_lived, and date_coverage (how many ancestors have both dates vs missing dates) in one call. For ranking ancestors by lifespan or earliest birth year, use get_ancestors with sort_by ("lifespan" or "birth_year") rather than looping over countries or towns.`,
+    `- Be efficient with tool calls: get_stats already includes documented_migrations, countries, top_towns, top_first_names, top_surnames, namesakes, verified_before_1776, oldest_confirmed_ancestor, oldest_photographed_ancestor, photographed_ancestors_count, longest_lived_ancestor, top_longest_lived, date_coverage, careers_summary (including military_veterans), and news_summary in one call. For filtered or ranked ancestor lists (lifespan, birth_year, children, has_photo, has_career, has_news, has_migration, missing_parents, born_from/born_to), use get_ancestors rather than looping over countries or towns.`,
     `- For broad thematic questions (e.g., military conflicts, occupations, immigration, cemeteries), use search_people with the keywords array (OR search) and read the returned match_snippets first. Only call get_person on the specific people whose snippets need deeper context — do NOT call get_person on dozens of people at once.`,
     `- Whenever you mention a specific person from the tree, format their name as [[id|Display Name]] (for example [[person_id|Jane Doe]]) so the app turns them into clickable profile chips. Do NOT wrap [[id|Name]] inside bold asterisks.`,
     `- Be honest about evidence quality: distinguish confirmed records from probable links or unchecked public-tree entries (especially anything before 1550).`,

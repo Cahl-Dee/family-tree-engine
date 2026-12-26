@@ -694,6 +694,18 @@ function getPeopleIndex() {
     if (n.no && n.no.length) {
       for (let j = 0; j < n.no.length; j++) parts.push(n.no[j]);
     }
+    if (n.cr && n.cr.length) {
+      for (let j = 0; j < n.cr.length; j++) {
+        const c = n.cr[j];
+        parts.push(`${c.role || ''} ${c.org || ''} ${c.years || ''} ${c.summary || ''}`);
+      }
+    }
+    if (n.nw && n.nw.length) {
+      for (let j = 0; j < n.nw.length; j++) {
+        const w = n.nw[j];
+        parts.push(`${w.title || ''} ${w.publication || ''} ${w.date || ''} ${w.summary || ''}`);
+      }
+    }
     if (!n.lv && n.ev && n.ev.length) {
       for (let j = 0; j < n.ev.length; j++) parts.push(n.ev[j].join(' '));
     }
@@ -772,6 +784,22 @@ function extractSnippets(n, matchTerms) {
       if (snippets.length >= 3) break;
     }
   }
+  if (snippets.length < 3 && n.cr && n.cr.length) {
+    for (let i = 0; i < n.cr.length; i++) {
+      const c = n.cr[i];
+      const line = [c.role, c.org, c.years, c.summary].filter(Boolean).join(' · ');
+      if (anyTermMatches(fold(line))) push(`Career: ${line}`);
+      if (snippets.length >= 3) break;
+    }
+  }
+  if (snippets.length < 3 && n.nw && n.nw.length) {
+    for (let i = 0; i < n.nw.length; i++) {
+      const w = n.nw[i];
+      const line = [w.date, w.publication, w.title, w.summary].filter(Boolean).join(' · ');
+      if (anyTermMatches(fold(line))) push(`News: ${line}`);
+      if (snippets.length >= 3) break;
+    }
+  }
   if (snippets.length < 3 && !n.lv) {
     const evs = n.ev;
     if (evs && evs.length) {
@@ -789,7 +817,7 @@ function extractSnippets(n, matchTerms) {
   return snippets;
 }
 
-function searchPeople({ query, keywords, place, born_from, born_to, limit = 15 }, viewer) {
+function searchPeople({ query, keywords, place, born_from, born_to, living_only = false, deceased_only = false, limit = 15 }, viewer) {
   const lim = Math.min(30, Math.max(1, Number(limit) || 15));
   const qWords = tokenize(query || '', true);
   const kwList = Array.isArray(keywords)
@@ -798,6 +826,8 @@ function searchPeople({ query, keywords, place, born_from, born_to, limit = 15 }
   const pWords = tokenize(place || '');
   const b0 = born_from ? Number(born_from) : null;
   const b1 = born_to ? Number(born_to) : null;
+  const wantLiving = Boolean(living_only);
+  const wantDeceased = Boolean(deceased_only);
 
   const pIdx = getPeopleIndex();
   const { ranked, birthYears, fullIndex, placeIndex } = pIdx;
@@ -862,30 +892,36 @@ function searchPeople({ query, keywords, place, born_from, born_to, limit = 15 }
     }
   }
 
-  // Apply birth year filter
+  // Apply birth year & living/deceased filters
+  const needsFilter = Boolean(b0 || b1 || wantLiving || wantDeceased);
+  const passesFilter = (idx) => {
+    const n = N[ranked[idx]];
+    if (wantLiving && !n.lv) return false;
+    if (wantDeceased && n.lv) return false;
+    if (b0 || b1) {
+      const by = birthYears[idx];
+      if (b0 && (!by || by < b0)) return false;
+      if (b1 && (!by || by > b1)) return false;
+    }
+    return true;
+  };
   let hitIndices;
   if (candidates === null) {
-    if (!b0 && !b1) {
+    if (!needsFilter) {
       hitIndices = null; // all ranked people match!
     } else {
       hitIndices = [];
       for (let i = 0; i < ranked.length; i++) {
-        const by = birthYears[i];
-        if (b0 && (!by || by < b0)) continue;
-        if (b1 && (!by || by > b1)) continue;
-        hitIndices.push(i);
+        if (passesFilter(i)) hitIndices.push(i);
       }
     }
-  } else if (!b0 && !b1) {
+  } else if (!needsFilter) {
     hitIndices = candidates;
   } else {
     hitIndices = [];
     for (let i = 0; i < candidates.length; i++) {
       const idx = candidates[i];
-      const by = birthYears[idx];
-      if (b0 && (!by || by < b0)) continue;
-      if (b1 && (!by || by > b1)) continue;
-      hitIndices.push(idx);
+      if (passesFilter(idx)) hitIndices.push(idx);
     }
   }
 
@@ -901,11 +937,7 @@ function searchPeople({ query, keywords, place, born_from, born_to, limit = 15 }
       for (let j = 0; j < list.length; j++) {
         const idx = list[j];
         if (baseSet && !baseSet.has(idx)) continue;
-        if (b0 || b1) {
-          const by = birthYears[idx];
-          if (b0 && (!by || by < b0)) continue;
-          if (b1 && (!by || by > b1)) continue;
-        }
+        if (needsFilter && !passesFilter(idx)) continue;
         scores.set(idx, (scores.get(idx) || 0) + 1);
       }
     }
@@ -1001,7 +1033,17 @@ function getPerson({ id }, viewer) {
     spouses: (n.sp || EMPTY_ARR).map(([sp, st]) => ({ id: sp, name: cleanName(sp), status: st })),
     siblings: [...sibSet].map((s) => ({ id: s, name: cleanName(s) })),
     children: (kids.get(pid) || EMPTY_ARR).map(([c, st]) => ({ id: c, name: cleanName(c), status: st })),
-    life_events: n.lv ? [] : (n.ev || EMPTY_ARR).map(([y, type, date, loc]) => ({ year: y, type, date, location: loc })),
+    life_events: n.lv
+      ? []
+      : (n.ev || EMPTY_ARR).map(([y, type, date, loc, orig]) => ({
+          year: y,
+          type,
+          date,
+          location: loc,
+          ...(orig ? { origin: orig } : {}),
+        })),
+    careers: n.cr || [],
+    news: n.nw || [],
     notes: n.no || [],
     has_portrait: Boolean(n.hasImg),
     media_count: n.medCnt || 0,
@@ -1075,12 +1117,71 @@ function getAncIndex(pid, confirmedOnly) {
   return cacheSet(sortedAncCache, key, { bfs, sorted }, 512);
 }
 
-function getAncestors({ id, max_generations, country, town, confirmed_only = false, sort_by = 'generation', limit = 30 }, viewer) {
+const BROAD_PL = new Set([
+  'Italy', 'Switzerland', 'Germany', 'United States', 'New York', 'Venezuela', 'Netherlands',
+  'France', 'England', 'United Kingdom', 'Scotland', 'Ireland', 'Spain', 'Canada', 'Mexico',
+  'Portugal', 'Poland', 'Prussia', 'Bavaria', 'Hesse', 'Saxony', 'California', 'Texas',
+  'Florida', 'Illinois', 'New Jersey', 'Massachusetts',
+  ...(Array.isArray(SITE.broad_places) ? SITE.broad_places : []),
+]);
+
+const SKIP_FIRST_NAMES = new Set([
+  'unknown', 'private', 'n.n.', 'infant', 'unnamed', 'child', 'mrs', 'mrs.', 'mr', 'mr.',
+  'miss', 'dr', 'frau', 'ehefrau', 'herr', 'freiherr', 'von', 'van', 'de', 'di', '[...]',
+]);
+
+const MIL_RX = /\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i;
+
+function lastNameOf(id) {
+  const n = N[id];
+  if (!n) return '';
+  if (n.ln !== undefined) return n.ln;
+  const words = cleanName(id).replace(/"[^"]*"\s*/g, '').trim().split(/\s+/);
+  return words.length > 1 ? words[words.length - 1] : '';
+}
+
+function hasMigrationEvent(n) {
+  if (!n || n.lv || !n.ev || !n.ev.length) return false;
+  for (let i = 0; i < n.ev.length; i++) {
+    const ft = n.ev[i][1];
+    if (ft === 'Migration' || ft === 'Arrival') return true;
+  }
+  return false;
+}
+
+function getAncestors(
+  {
+    id,
+    max_generations,
+    country,
+    town,
+    confirmed_only = false,
+    born_from,
+    born_to,
+    has_photo = false,
+    has_career = false,
+    has_news = false,
+    has_migration = false,
+    missing_parents = false,
+    sort_by = 'generation',
+    limit = 30,
+  },
+  viewer
+) {
   const pid = resolveId(id || viewer || DEFAULT_ROOT);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
   const { bfs, sorted } = getAncIndex(pid, Boolean(confirmed_only));
-  const sortMode = sort_by === 'lifespan' || sort_by === 'birth_year' ? sort_by : 'generation';
-  const defaultMaxG = sortMode === 'generation' ? 8 : 45;
+  const sortMode =
+    sort_by === 'lifespan' || sort_by === 'birth_year' || sort_by === 'children' ? sort_by : 'generation';
+  const b0 = born_from ? Number(born_from) : null;
+  const b1 = born_to ? Number(born_to) : null;
+  const fPhoto = Boolean(has_photo);
+  const fCareer = Boolean(has_career);
+  const fNews = Boolean(has_news);
+  const fMig = Boolean(has_migration);
+  const fBrick = Boolean(missing_parents);
+  const hasRichFilter = Boolean(b0 || b1 || fPhoto || fCareer || fNews || fMig || fBrick);
+  const defaultMaxG = sortMode === 'generation' && !hasRichFilter ? 8 : 45;
   const maxG = Math.min(45, Math.max(1, Number(max_generations) || defaultMaxG));
   const cFilter = country ? fold(country) : '';
   const tFilter = town ? fold(town) : '';
@@ -1089,15 +1190,28 @@ function getAncestors({ id, max_generations, country, town, confirmed_only = fal
   const byTown = {};
   let totalMatching = 0;
 
+  const matchesEntry = (entry) => {
+    if (cFilter && entry[3].indexOf(cFilter) === -1) return false;
+    const n = N[entry[1]];
+    if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) return false;
+    if (b0 && (!n.b || n.b < b0)) return false;
+    if (b1 && (!n.b || n.b > b1)) return false;
+    if (fPhoto && !n.hasImg) return false;
+    if (fCareer && !(n.cr && n.cr.length)) return false;
+    if (fNews && !(n.nw && n.nw.length)) return false;
+    if (fMig && !hasMigrationEvent(n)) return false;
+    if (fBrick && (n.pub || (n.pa && n.pa.length > 0))) return false;
+    return true;
+  };
+
   for (let i = 0; i < bfs.length; i++) {
     const entry = bfs[i];
     if (entry[0] > maxG) break;
-    if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
+    if (!matchesEntry(entry)) continue;
     const n = N[entry[1]];
-    if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
     totalMatching++;
     byCountry[entry[2]] = (byCountry[entry[2]] || 0) + 1;
-    if (n.pl) byTown[n.pl] = (byTown[n.pl] || 0) + 1;
+    if (n.pl && !BROAD_PL.has(n.pl)) byTown[n.pl] = (byTown[n.pl] || 0) + 1;
   }
 
   const relBase = viewer || pid;
@@ -1108,28 +1222,34 @@ function getAncestors({ id, max_generations, country, town, confirmed_only = fal
     for (let i = 0; i < sorted.length && topList.length < lim; i++) {
       const entry = sorted[i];
       if (entry[0] > maxG) break;
-      if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
-      const n = N[entry[1]];
-      if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
+      if (!matchesEntry(entry)) continue;
       topList.push(entry);
     }
     ancestors = new Array(topList.length);
     for (let i = 0; i < topList.length; i++) {
-      ancestors[i] = { generation: topList[i][0], ...summaryOf(topList[i][1], relBase) };
+      const aid = topList[i][1];
+      const item = { generation: topList[i][0], ...summaryOf(aid, relBase) };
+      if (fCareer && N[aid].cr && N[aid].cr.length) item.careers = N[aid].cr.map((c) => c.role).filter(Boolean).slice(0, 3);
+      if (fNews && N[aid].nw && N[aid].nw.length) item.news_count = N[aid].nw.length;
+      ancestors[i] = item;
     }
   } else {
+    const kids = sortMode === 'children' ? getKids() : null;
     const matching = [];
     for (let i = 0; i < bfs.length; i++) {
       const entry = bfs[i];
       if (entry[0] > maxG) break;
-      if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
+      if (!matchesEntry(entry)) continue;
       const n = N[entry[1]];
-      if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
       if (sortMode === 'lifespan') {
         if (n.lv || n.pub) continue;
         const age = calcAge(n);
         if (!age || age.y < 1 || age.y > 112) continue;
         matching.push([entry[0], entry[1], age]);
+      } else if (sortMode === 'children') {
+        const cnt = (kids.get(entry[1]) || EMPTY_ARR).length;
+        if (cnt <= 0) continue;
+        matching.push([entry[0], entry[1], cnt]);
       } else {
         if (!n.b) continue;
         matching.push([entry[0], entry[1], n.b]);
@@ -1142,6 +1262,13 @@ function getAncestors({ id, max_generations, country, town, confirmed_only = fal
         ...summaryOf(aid, relBase),
         age: age.y,
         exact_age: age.exact,
+      }));
+    } else if (sortMode === 'children') {
+      matching.sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+      ancestors = matching.slice(0, lim).map(([gen, aid, cnt]) => ({
+        generation: gen,
+        ...summaryOf(aid, relBase),
+        children_count: cnt,
       }));
     } else {
       matching.sort((a, b) => a[2] - b[2] || a[0] - b[0]);
@@ -1207,9 +1334,20 @@ function getStats({ id }, viewer) {
   let maxG = 0;
   const countries = {};
   const towns = {};
-  const arrivals = [];
+  const firstNames = {};
+  const surnames = {};
+  const migrations = [];
   let oldestConf = null;
   let oldestPic = null;
+  let photographedCount = 0;
+  let totalMedia = N[pid].medCnt || 0;
+  let verifiedBefore1776 = 0;
+  const myFirstFold = fold(first(pid));
+  const namesakes = [];
+  const careerAncs = [];
+  const militaryAncs = [];
+  const newsAncs = [];
+  let totalNewsArticles = 0;
   const longevity = [];
   const coverage = {
     total_ancestors: Math.max(0, all.size - 1),
@@ -1232,13 +1370,40 @@ function getStats({ id }, viewer) {
     const n = N[aid];
     const co = originOf(n);
     if (co !== 'Unknown') countries[co] = (countries[co] || 0) + 1;
-    if (n.pl) towns[n.pl] = (towns[n.pl] || 0) + 1;
-    if (conf.has(aid) && !n.pub && !n.lv && n.b && n.b >= 1550) {
-      if (!oldestConf || n.b < N[oldestConf].b) oldestConf = aid;
+    if (n.pl && !BROAD_PL.has(n.pl)) towns[n.pl] = (towns[n.pl] || 0) + 1;
+
+    const fn = first(aid);
+    if (fn && fn.length > 1 && !SKIP_FIRST_NAMES.has(fn.toLowerCase())) {
+      firstNames[fn] = (firstNames[fn] || 0) + 1;
     }
-    if (n.hasImg && !n.lv && n.b) {
-      if (!oldestPic || n.b < N[oldestPic].b) oldestPic = aid;
+    if (myFirstFold && fn && fold(fn) === myFirstFold) {
+      namesakes.push(aid);
     }
+    const ln = lastNameOf(aid);
+    if (ln && ln.length > 1 && !SKIP_FIRST_NAMES.has(ln.toLowerCase())) {
+      surnames[ln] = (surnames[ln] || 0) + 1;
+    }
+
+    if (conf.has(aid) && !n.pub && !n.lv && n.b) {
+      if (n.b >= 1550 && (!oldestConf || n.b < N[oldestConf].b)) oldestConf = aid;
+      if (n.b < 1776) verifiedBefore1776++;
+    }
+    if (n.hasImg) {
+      photographedCount++;
+      if (!n.lv && n.b && (!oldestPic || n.b < N[oldestPic].b)) oldestPic = aid;
+    }
+    if (n.medCnt) totalMedia += n.medCnt;
+
+    if (n.cr && n.cr.length) {
+      careerAncs.push(aid);
+      const milEntry = n.cr.find((c) => MIL_RX.test(`${c.role || ''} ${c.org || ''} ${c.summary || ''}`));
+      if (milEntry) militaryAncs.push({ id: aid, role: milEntry.role || '', years: milEntry.years || '' });
+    }
+    if (n.nw && n.nw.length) {
+      newsAncs.push(aid);
+      totalNewsArticles += n.nw.length;
+    }
+
     if (n.lv) {
       coverage.living++;
     } else {
@@ -1269,32 +1434,83 @@ function getStats({ id }, viewer) {
     }
     if (!n.lv && n.ev && n.ev.length) {
       for (let j = 0; j < n.ev.length; j++) {
-        const [y, ft, , loc, orig] = n.ev[j];
-        if (y && (ft === 'Migration' || ft === 'Arrival')) arrivals.push({ year: y, id: aid, name: cleanName(aid), from: orig || '', to: loc || '', location: loc || '' });
+        const [y, ft, dt, loc, orig] = n.ev[j];
+        if (y && (ft === 'Migration' || ft === 'Arrival')) {
+          migrations.push({
+            year: y,
+            id: aid,
+            name: cleanName(aid),
+            relation: relationLabel(aid, pid),
+            ...(dt ? { date: dt } : {}),
+            from: orig || '',
+            to: loc || '',
+            location: loc || '',
+          });
+        }
       }
     }
   }
-  arrivals.sort((a, b) => a.year - b.year);
+  migrations.sort((a, b) => a.year - b.year);
   longevity.sort((a, b) => b.age.y - a.age.y || (b.age.exact ? 1 : 0) - (a.age.exact ? 1 : 0));
   const topLongevity = longevity.slice(0, 8).map(({ id: aid, age }) => ({
     ...summaryOf(aid, pid),
     age: age.y,
     exact_age: age.exact,
   }));
+  namesakes.sort((a, b) => (N[a].b || 9999) - (N[b].b || 9999));
+  const earliestCareerId = careerAncs
+    .filter((aid) => !N[aid].lv && !N[aid].pub && N[aid].b)
+    .sort((a, b) => N[a].b - N[b].b)[0] || null;
+  const earliestNewsId = newsAncs.slice().sort((a, b) => (N[a].b || 9999) - (N[b].b || 9999))[0] || null;
+  const topMigrations = migrations.slice(0, 15);
   const res = {
     person: { id: pid, name: cleanName(pid) },
     total_people_in_site: getIds().length,
     ancestors_in_line: Math.max(0, all.size - 1),
     confirmed_ancestors: Math.max(0, conf.size - 1),
+    verified_before_1776: verifiedBefore1776,
     max_generations: maxG,
     date_coverage: coverage,
     countries: Object.entries(countries).sort((a, b) => b[1] - a[1]),
     top_towns: Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    top_first_names: Object.entries(firstNames).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    top_surnames: Object.entries(surnames).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    namesakes: {
+      count: namesakes.length,
+      earliest: namesakes.length ? summaryOf(namesakes[0], pid) : null,
+    },
     oldest_confirmed_ancestor: oldestConf ? summaryOf(oldestConf, pid) : null,
     oldest_photographed_ancestor: oldestPic ? summaryOf(oldestPic, pid) : null,
+    photographed_ancestors_count: photographedCount,
+    total_media_items_in_line: totalMedia,
     longest_lived_ancestor: topLongevity[0] || null,
     top_longest_lived: topLongevity,
-    documented_arrivals: arrivals.slice(0, 12),
+    total_documented_migrations: migrations.length,
+    documented_migrations: topMigrations,
+    documented_arrivals: topMigrations,
+    careers_summary: {
+      ancestors_with_careers: careerAncs.length,
+      military_veterans_count: militaryAncs.length,
+      earliest_documented_career: earliestCareerId
+        ? {
+            ...summaryOf(earliestCareerId, pid),
+            role: N[earliestCareerId].cr[0]?.role || '',
+            years: N[earliestCareerId].cr[0]?.years || '',
+          }
+        : null,
+      military_veterans: militaryAncs.slice(0, 8).map((v) => ({
+        id: v.id,
+        name: cleanName(v.id),
+        relation: relationLabel(v.id, pid),
+        role: v.role,
+        ...(v.years ? { years: v.years } : {}),
+      })),
+    },
+    news_summary: {
+      ancestors_in_news: newsAncs.length,
+      total_articles: totalNewsArticles,
+      earliest_in_news: earliestNewsId ? summaryOf(earliestNewsId, pid) : null,
+    },
   };
   return cacheSet(statsCache, pid, res, 256);
 }

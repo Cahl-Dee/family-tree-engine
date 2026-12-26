@@ -14,11 +14,11 @@ fs.copyFileSync(path.join(root, 'api/_privacy.default.json'), path.join(tmp, 'ap
 const SYNTHETIC = {
   N: {
     alex: { n: 'Alex Rivera', g: 0, lv: 1, b: 1995, bp: 'New York, United States', pl: 'New York', pa: [['sam', 'confirmed'], ['clara', 'confirmed']], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
-    sam: { n: 'Samuel Edward Rivera', g: 1, lv: 0, b: 1960, d: 2020, bp: 'Edwards, Illinois, United States', pl: 'Illinois', pa: [['henrik', 'confirmed']], sp: [], sb: [], no: ['Worked as a civil engineer.'], on: [{ name: 'Sam Rivera' }], s: ['s1'], pub: 0, ev: [] },
-    clara: { n: 'Clara Mendez', g: 1, lv: 0, b: 1924, bd: '15 October 1924', d: 2019, dd: '10 February 2019', bp: 'New York, United States', pl: 'New York', pa: [['bound_anc', 'confirmed'], ['missing_d', 'confirmed']], sp: [], sb: [], no: [], on: [], s: ['s1'], pub: 0, ev: [] },
-    bound_anc: { n: 'Giovanni Bound', g: 2, lv: 0, b: 1717, bt: 'c. 1717', d: 1817, dt: 'before 1817', bp: 'Italy', pl: 'Italy', pa: [], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
-    missing_d: { n: 'Elena MissingDeath', g: 2, lv: 0, b: 1880, bt: '1880', bp: 'Italy', pl: 'Italy', pa: [], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
-    henrik: { n: 'Henrik Bauer', g: 2, lv: 0, b: 1845, d: 1930, bp: 'Prussia, Germany', pl: 'Prussia', bur: 'Oak Hill Cemetery', pa: [], sp: [], sb: [], no: ['Served in the 1866 Austro-Prussian War as a royal guard.'], on: [{ name: 'Heinrich Bauer' }], s: ['s1'], pub: 0, ev: [[1870, 'Arrival', '1870', 'New York']] },
+    sam: { n: 'Samuel Edward Rivera', g: 1, lv: 0, b: 1960, d: 2020, bp: 'Edwards, Illinois, United States', pl: 'Edwards', pa: [['henrik', 'confirmed']], sp: [], sb: [], no: ['Worked as a civil engineer.'], on: [{ name: 'Sam Rivera' }], cr: [{ role: 'Civil Engineer', org: 'Metro Transit', years: '1985-2015', summary: 'Designed bridges.' }], s: ['s1'], pub: 0, ev: [] },
+    clara: { n: 'Clara Mendez', g: 1, lv: 0, b: 1924, bd: '15 October 1924', d: 2019, dd: '10 February 2019', bp: 'Brooklyn, New York, United States', pl: 'Brooklyn', pa: [['bound_anc', 'confirmed'], ['missing_d', 'confirmed']], sp: [], sb: [], no: [], on: [], nw: [{ title: 'Community Baker Honored', publication: 'Brooklyn Eagle', date: '1988', summary: 'Ran a bakery for 40 years.' }], s: ['s1'], pub: 0, ev: [], hasImg: 1, medCnt: 3 },
+    bound_anc: { n: 'Giovanni Bound', g: 2, lv: 0, b: 1717, bt: 'c. 1717', d: 1817, dt: 'before 1817', bp: 'Padula, Italy', pl: 'Padula', pa: [], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
+    missing_d: { n: 'Alex MissingDeath', g: 2, lv: 0, b: 1880, bt: '1880', bp: 'Italy', pl: 'Italy', pa: [], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
+    henrik: { n: 'Henrik Bauer', g: 2, lv: 0, b: 1845, d: 1930, bp: 'Letzlingen, Prussia, Germany', pl: 'Letzlingen', bur: 'Oak Hill Cemetery', pa: [], sp: [], sb: [], no: ['Served in the 1866 Austro-Prussian War as a royal guard.'], on: [{ name: 'Heinrich Bauer' }], cr: [{ role: 'Prussian Army Royal Guard', years: '1866', summary: 'Fought in 1866.' }], s: ['s1'], pub: 0, ev: [[1870, 'Migration', '1870', 'New York, USA', 'Prussia, Germany']], hasImg: 1, medCnt: 2 },
     otto: { n: 'Otto Weber', g: 2, lv: 0, b: 1844, d: 1915, bp: 'Bavaria, Germany', pl: 'Bavaria', pa: [], sp: [], sb: [], no: ['1866 Austro-Prussian War veteran who fought on the opposing side from Henrik Bauer.'], on: [], s: [], pub: 0, ev: [] },
   },
   S: {
@@ -75,6 +75,49 @@ assert.deepEqual(byLife.ancestors.map((a) => a.id), ['clara', 'henrik', 'sam']);
 assert.equal(byLife.ancestors[0].age, 94);
 const byBirth = tree.getAncestors({ id: 'alex', sort_by: 'birth_year' }, 'alex');
 assert.equal(byBirth.ancestors[0].id, 'bound_anc');
+
+// Careers, news, migrations, photos, namesakes, pre-1776, brick walls, living filter
+assert.equal(stats.verified_before_1776, 1);
+assert.equal(stats.photographed_ancestors_count, 2);
+assert.equal(stats.total_media_items_in_line, 5);
+assert.equal(stats.total_documented_migrations, 1);
+assert.equal(stats.documented_migrations[0].from, 'Prussia, Germany');
+assert.equal(stats.namesakes.count, 1);
+assert.equal(stats.namesakes.earliest.id, 'missing_d');
+assert.equal(stats.careers_summary.ancestors_with_careers, 2);
+assert.equal(stats.careers_summary.military_veterans_count, 1);
+assert.equal(stats.careers_summary.earliest_documented_career.id, 'henrik');
+assert.equal(stats.news_summary.ancestors_in_news, 1);
+assert.equal(stats.news_summary.total_articles, 1);
+assert(!stats.top_towns.some(([t]) => t === 'Italy'), 'top_towns must skip broad country placeholders');
+
+const newsSearch = tree.searchPeople({ query: 'bakery' }, 'alex');
+assert.equal(newsSearch.total_matches, 1);
+assert.equal(newsSearch.people[0].id, 'clara');
+assert(newsSearch.people[0].match_snippets.some((s) => s.startsWith('News:')));
+
+const careerSearch = tree.searchPeople({ query: 'Metro Transit' }, 'alex');
+assert.equal(careerSearch.total_matches, 1);
+assert.equal(careerSearch.people[0].id, 'sam');
+assert(careerSearch.people[0].match_snippets.some((s) => s.startsWith('Career:')));
+
+const livingOnly = tree.searchPeople({ living_only: true }, 'alex');
+assert.deepEqual(livingOnly.people.map((p) => p.id), ['alex']);
+
+const claraFull = tree.getPerson({ id: 'clara' }, 'alex');
+assert.equal(claraFull.news.length, 1);
+const henrikFull = tree.getPerson({ id: 'henrik' }, 'alex');
+assert.equal(henrikFull.careers.length, 1);
+assert.equal(henrikFull.life_events[0].origin, 'Prussia, Germany');
+
+assert.equal(tree.getAncestors({ id: 'alex', has_photo: true }, 'alex').total_matching_ancestors, 2);
+assert.equal(tree.getAncestors({ id: 'alex', has_career: true }, 'alex').total_matching_ancestors, 2);
+assert.equal(tree.getAncestors({ id: 'alex', has_news: true }, 'alex').total_matching_ancestors, 1);
+assert.equal(tree.getAncestors({ id: 'alex', has_migration: true }, 'alex').total_matching_ancestors, 1);
+assert.equal(tree.getAncestors({ id: 'alex', missing_parents: true }, 'alex').total_matching_ancestors, 3);
+assert.equal(tree.getAncestors({ id: 'alex', born_to: 1775, confirmed_only: true }, 'alex').total_matching_ancestors, 1);
+const byKids = tree.getAncestors({ id: 'alex', sort_by: 'children' }, 'alex');
+assert(byKids.ancestors.length > 0 && byKids.ancestors[0].children_count >= 1);
 
 // 2. Ask handler loop, budget, recovery pass, and SSE error handling
 process.env.SESSION_SECRET = 'x'.repeat(40);
