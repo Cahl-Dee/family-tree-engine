@@ -3947,7 +3947,7 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
   $('rq').oninput=()=>{clearTimeout(rqt);rqt=setTimeout(draw,80)};$('rqx').onclick=()=>{$('rq').value='';draw();$('rq').focus()};draw();requestAnimationFrame(()=>syncSlider($('records').querySelector('.seg .pill'),true))}
 
 /* ---------- timeline ---------- */
-let tmode='doc',tkind='all',tdir='asc',tlEv=[],tlLim=120,tlLine=null,tlMaxYr=null,tlConfOnly=false;
+let tmode='anc',tkind='all',tdir='asc',tlEv=[],tlLim=120,tlLine=null,tlMaxYr=null,tlConfOnly=false;
 try{const sd=localStorage.getItem('ft_tdir');if(sd==='asc'||sd==='desc')tdir=sd}catch{}
 const documented=i=>!N[i].pub;
 function renderTlRows(){
@@ -4058,8 +4058,8 @@ function timeline(){const allEv=[];
   const meAnc=tmode==='anc'?(anc[me]||(anc[me]=up(me))):null;
   ids.forEach(i=>{const n=N[i];
     if(allowed&&!allowed.has(i))return;
-    if(tmode==='anc'&&(!documented(i)||!meAnc.has(i)))return;
-    if(tmode==='doc'&&!documented(i))return;
+    if(tlConfOnly&&!documented(i))return;
+    if(tmode==='anc'&&!meAnc.has(i))return;
     if(n.b)allEv.push([n.b,i,'born',n.bd||n.bt,n.bp,'']);
     if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{if(y&&(ft==='Marriage'||ft==='Migration'||ft==='Arrival'))allEv.push([y,i,(ft==='Migration'||ft==='Arrival')?'migrated':'married',dt||String(y),loc,orig||''])});
     if(n.d)allEv.push([n.d,i,'died',n.dd||n.dt,'',''])});
@@ -4073,11 +4073,11 @@ function timeline(){const allEv=[];
   if(tlLine&&N[tlLine])fParts.push(tr(`${first(tlLine)}'s line`,`Línea de ${first(tlLine)}`));
   if(tlMaxYr)fParts.push(tr(`Before ${tlMaxYr+1}`,`Antes de ${tlMaxYr+1}`));
   if(tlConfOnly)fParts.push(tr('Verified only','Solo confirmados'));
-  $('timeline').innerHTML=`<div class="seg"><div class="pill"><button data-tm="anc" class="${tmode==='anc'?'on':''}">${tr(`${esc(first(me))}'s ancestors`,`Ancestros de ${esc(first(me))}`)}</button><button data-tm="doc" class="${tmode==='doc'?'on':''}">${tr('Documented family','Familia documentada')}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('All (+ public tree)','Todos (+ árbol público)')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>
+  $('timeline').innerHTML=`<div class="seg"><div class="pill"><button data-tm="anc" class="${tmode==='anc'?'on':''}">${tr(`${esc(first(me))}'s ancestors`,`Ancestros de ${esc(first(me))}`)}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('Everyone','Todos')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>
   ${fParts.length?`<div class="row" style="justify-content:center;margin:0 0 10px"><button class="act on" id="tl-clr">${esc(fParts.join(' · '))} &times;</button></div>`:''}
   <div class="row" style="justify-content:center;margin:0 0 12px">${fBtn('all',tr('All','Todo'))}${fBtn('born',tr('Births','Nacimientos'))}${fBtn('married',tr('Marriages','Matrimonios'))}${fBtn('migrated',tr('Migrations','Migraciones'))}${fBtn('died',tr('Deaths','Fallecimientos'))}</div>
   <div class="sm mut">${lang==='es'?`${tlEv.length.toLocaleString()} evento${tlEv.length===1?'':'s'} en ${ks.length} siglo${ks.length===1?'':'s'}. Toca una barra o usa la barra lateral para saltar.`:`${tlEv.length.toLocaleString()} event${tlEv.length===1?'':'s'} across ${ks.length} centur${ks.length===1?'y':'ies'}. Tap a bar or drag the side scrubber to jump.`}</div><div class="hist">${ks.map((k,ix)=>`<button data-jump="${k}" aria-label="${k}s: ${c[k]} ${tr('events','eventos')}">${c[k]}<i style="height:${Math.max(3,c[k]/max*80)}px;--d:${Math.min(ix*28,280)}ms"></i>${k}s</button>`).join('')}</div>`+
-  (minCent<1550&&tmode==='all'?`<p class="sm mut">${tr('Entries before 1550 are unverified public-tree material.','Los registros anteriores a 1550 provienen de árboles públicos sin verificar.')}</p>`:'')+`<div id="tlrows"></div>`;
+  (minCent<1550?`<p class="sm mut">${tr('Entries before 1550 are unverified public-tree material.','Los registros anteriores a 1550 provienen de árboles públicos sin verificar.')}</p>`:'')+`<div id="tlrows"></div>`;
   renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)))}
 
 /* ---------- places ---------- */
@@ -5196,7 +5196,7 @@ function buildHash(v,p,drawer){
     if(gkind!=='all')qs.set('gk',gkind);
     if(galLine)qs.set('line',galLine);
   }else if(v==='timeline'){
-    if(tmode!=='doc')qs.set('tm',tmode);
+    if(tmode!=='anc')qs.set('tm',tmode);
     if(tkind!=='all')qs.set('tk',tkind);
     if(tdir!=='asc')qs.set('dir',tdir);
     if(tlLine)qs.set('line',tlLine);
@@ -5266,7 +5266,7 @@ function render(){
     if(!built.r){records();built.r=1}
   }else if(v==='timeline'){
     const rawTm=qs.get('tm');
-    const nTm=(rawTm==='all'||rawTm==='anc'||rawTm==='doc')?rawTm:'doc';
+    const nTm=rawTm==='all'?'all':'anc';
     const rawTk=qs.get('tk')||'all';
     const nTk=rawTk==='arrived'?'migrated':rawTk;
     const nDir=qs.get('dir')==='desc'?'desc':(qs.get('dir')==='asc'?'asc':tdir);
@@ -5380,7 +5380,7 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(t.id==='gal-clr'){galLine=null;records();syncUrl();return}
   if(t.id==='tl-clr'){tlLine=null;tlMaxYr=null;tlConfOnly=false;timeline();syncUrl();return}
   if(d.galLine){toggleFfPop(false);rmode='gal';gkind='all';galLine=d.galLine;built.r=0;return go('records')}
-  if(d.tlFilter){toggleFfPop(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlLine=tid&&N[tid]?tid:null;tkind=tk||'all';tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode=tlConfOnly?'doc':'all';built.t=0;return go('timeline')}
+  if(d.tlFilter){toggleFfPop(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlLine=tid&&N[tid]?tid:null;tkind=tk==='arrived'?'migrated':(tk||'all');tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode='all';built.t=0;return go('timeline')}
   if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapFrontier=false;go('places',null,{place:pl});return}
   if(t.id==='leg-cb-btn')return toggleLegMenu();
   if(t.id==='optbtn')return toggleOpts();
