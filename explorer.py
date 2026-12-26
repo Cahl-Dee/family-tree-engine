@@ -4705,9 +4705,22 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       return `<div class="life-ev k-${e.k}"><div class="life-top"><span class="life-kind">${e.lbl}</span>${when}</div>${e.body?`<div class="life-body">${e.body}</div>`:''}${e.sub?`<div class="life-sub">${e.sub}</div>`:''}</div>`;
     }).join('')+'</div>';
   }
-  if(p){const weak=['unproven','public tree','probable','confirmed'].find(s=>p.some(x=>cls(x[1])===cls(s)));
+  if(p){
+    const cnt={confirmed:0,probable:0,public:0,unproven:0};
+    p.forEach(([,st])=>{cnt[cls(st)]=(cnt[cls(st)]||0)+1});
+    const parts=[];
+    if(cnt.confirmed===p.length)parts.push(p.length===1?tr('Confirmed','Confirmado'):tr('All confirmed','Todo confirmado'));
+    else if(cnt.probable===p.length)parts.push(p.length===1?tr('Probable','Probable'):tr('All probable','Todo probable'));
+    else if(cnt.public===p.length)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${tr('Unverified (public tree)','Sin verificar (árbol público)')}</span>`);
+    else if(cnt.unproven===p.length)parts.push(tr('Unproven','Sin confirmar'));
+    else{
+      if(cnt.confirmed)parts.push(`${cnt.confirmed} ${tr('confirmed',cnt.confirmed===1?'confirmado':'confirmados')}`);
+      if(cnt.probable)parts.push(`${cnt.probable} ${tr('probable',cnt.probable===1?'probable':'probables')}`);
+      if(cnt.public)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${cnt.public} ${tr('unverified','sin verificar')}</span>`);
+      if(cnt.unproven)parts.push(`${cnt.unproven} ${tr('unproven','sin confirmar')}`);
+    }
     const allP=allPaths(i,r,12);
-    sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${tr('Weakest link','Vínculo más débil')}: ${tag(weak)}</div>`;
+    sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${parts.join(', ')}</div>`;
     const steps=[[r,null],...p];
     const chipOf=([k])=>`<button class="chip" data-go="${esc(k)}">${esc(shortName(k))}</button>`;
     const shown=steps.length>8?[...steps.slice(0,3),null,...steps.slice(-3)]:steps;
