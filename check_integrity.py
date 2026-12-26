@@ -19,6 +19,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
+from geocoder import audit_birthplaces
 from privacy_rules import (
     CONFIDENCE_VALUES,
     MONTH_RE,
@@ -270,6 +271,9 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
                 errors.append(f"Source {sid} local_file references private_archive: {lf}")
             elif ".." in lf.split("/") or not _local_isfile(lf):
                 errors.append(f"Broken or unsafe source local_file: {sid} -> {lf}")
+
+    # Guard against unmapped or country-fallback birthplaces in people.json
+    errors.extend(audit_birthplaces(data_dir, rules))
 
     # Guard key engine features against accidental reversion
     explorer_src = (ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")

@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Scalable, offline-first place geocoder for family-tree-engine.
+
+Resolution order (offline, deterministic):
+  1. Exact normalized match in <data>/geocode_cache.json
+  2. Keyword match in <data>/site_rules.json["geocoder"] (manual overrides)
+  3. Built-in world Admin-1 + Country gazetteer (engine/gazetteer.json)
+  4. Built-in major cities & historical regions (DEFAULT_GEO)
+  5. Country-level fallback in engine/gazetteer.json
+
+Online mode (--geocode / geocode_missing):
+  Queries OpenStreetMap Nominatim (free, no API key, 1 req/s) for any place
+  that is unmapped, fell back to a country centroid, or has a town-level name
+  that only matched at region level, and saves results to <data>/geocode_cache.json.
+
+Usage:
+  python3 engine/geocoder.py --data . [--dry-run]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
+if str(ENGINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(ENGINE_ROOT))
+
+from privacy_rules import US_ST, is_living_privacy, living_place, load_site_and_rules
+
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+USER_AGENT = "family-tree-engine/1.0 (+https://github.com/Cahl-Dee/family-tree-engine)"
+
+# Major world cities and historical regions for fast zero-config fallback
+DEFAULT_GEO: list[tuple[str, float, float]] = [
+    ("Rome", 41.903, 12.496), ("Naples", 40.852, 14.268), ("Milan", 45.464, 9.19),
+    ("Florence", 43.77, 11.256), ("Palermo", 38.116, 13.361), ("Sicily", 37.6, 14.0), ("Italy", 42.5, 12.8),
+    ("Zurich", 47.377, 8.542), ("Geneva", 46.204, 6.143), ("Basel", 47.559, 7.588),
+    ("Bern", 46.948, 7.447), ("Switzerland", 46.8, 8.2),
+    ("Berlin", 52.52, 13.405), ("Munich", 48.135, 11.582), ("Hamburg", 53.551, 9.994),
+    ("Frankfurt", 50.111, 8.682), ("Bavaria", 48.9, 11.4), ("Prussia", 52.5, 13.4), ("Germany", 51.0, 10.0),
+    ("Amsterdam", 52.368, 4.904), ("Netherlands", 52.1, 5.3),
+    ("Paris", 48.857, 2.352), ("Lyon", 45.764, 4.836), ("France", 47.5, 3.0),
+    ("London", 51.507, -0.128), ("Edinburgh", 55.953, -3.188), ("Dublin", 53.35, -6.26),
+    ("Ireland", 53.4, -8.0), ("England", 52.0, -1.0), ("Scotland", 56.5, -4.2), ("United Kingdom", 54.0, -2.0),
+    ("Madrid", 40.417, -3.704), ("Barcelona", 41.387, 2.169), ("Spain", 40.4, -3.7),
+    ("Lisbon", 38.722, -9.139), ("Portugal", 39.5, -8.0),
+    ("Warsaw", 52.23, 21.012), ("Krakow", 50.065, 19.945), ("Poland", 52.0, 19.0),
+    ("Caracas", 10.488, -66.879), ("Venezuela", 7.5, -66.0),
+    ("Mexico City", 19.433, -99.133), ("Mexico", 23.6, -102.5),
+    ("Toronto", 43.653, -79.383), ("Montreal", 45.502, -73.567), ("Canada", 56.1, -106.3),
+    ("Brooklyn", 40.678, -73.944), ("Manhattan", 40.783, -73.971),
+    ("Queens", 40.728, -73.795), ("Bronx", 40.845, -73.865),
+    ("New York", 40.713, -74.006), ("Boston", 42.36, -71.059), ("Chicago", 41.878, -87.63),
+    ("Philadelphia", 39.953, -75.165), ("San Francisco", 37.775, -122.419),
+    ("Los Angeles", 34.052, -118.244), ("Seattle", 47.606, -122.332), ("Austin", 30.267, -97.743),
+    ("California", 36.7, -119.4), ("Texas", 31.0, -100.0), ("Florida", 27.9, -81.5),
+    ("Illinois", 40.0, -89.0), ("New Jersey", 40.1, -74.5), ("Massachusetts", 42.3, -71.8),
+    ("Pennsylvania", 41.2, -77.2), ("Ohio", 40.4, -82.9), ("Virginia", 37.4, -78.7),
+    ("Connecticut", 41.6, -72.7), ("Maryland", 39.0, -76.6), ("United States", 39.8, -98.6),
+]
+
+_REGION_PREFIX_RE = re.compile(
+    r"^(?:state of |estado(?: de)? |provincia(?: de)? |canton(?: of| de)? |region(?: of| de)? |dept\.?(?: of| de)? |departamento(?: de)? |municipio |edo\.?\s+)",
+    re.I,
+)
+_PAREN_RE = re.compile(r"\s*\(([^)]+)\)")
+_UNKNOWN_PLACES = frozenset({"unknown", "?", "n/a", "none", "unspecified"})
+_LOCALITY_ADDRESSTYPES = frozenset({
+    "city", "town", "village", "hamlet", "suburb", "neighbourhood", "neighborhood",
+    "quarter", "borough", "municipality", "locality", "isolated_dwelling", "city_district",
+})
+
+
+def norm_key(s: str) -> str:
+    """Lowercase, strip accents, collapse whitespace."""
+    s = unicodedata.normalize("NFKD", (s or "").strip())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return " ".join(s.lower().split())
+
+
+def clean_place_key(s: str) -> str:
+    """Whitespace-normalized key preserving case/accents for geocode_cache.json."""
+    return " ".join((s or "").strip().split())
+
+
+def split_place(s: str) -> list[str]:
+    return [p.strip() for p in (s or "").split(",") if p.strip()]
+
+
+_GAZETTEER_SINGLETON = None
+
+
+def _load_gazetteer() -> dict:
+    global _GAZETTEER_SINGLETON
+    if _GAZETTEER_SINGLETON is not None:
+        return _GAZETTEER_SINGLETON
+    gz_path = ENGINE_ROOT / "gazetteer.json"
+    if not gz_path.exists():
+        _GAZETTEER_SINGLETON = {"countries": {}, "country_aliases": {}, "admin1": {}}
+        return _GAZETTEER_SINGLETON
+    raw = json.loads(gz_path.read_text(encoding="utf-8"))
+    countries_norm: dict[str, tuple[str, list[float]]] = {}
+    for name, ll in raw.get("countries", {}).items():
+        countries_norm[norm_key(name)] = (name, ll)
+    for alias, target in raw.get("country_aliases", {}).items():
+        t_entry = countries_norm.get(norm_key(target))
+        if t_entry:
+            countries_norm[norm_key(alias)] = t_entry
+
+    admin1_by_country: dict[str, dict[str, tuple[str, list[float]]]] = {}
+    all_admin1_names: set[str] = set()
+    for c_name, regions in raw.get("admin1", {}).items():
+        c_key = norm_key(c_name)
+        bucket: dict[str, tuple[str, list[float]]] = {}
+        for r_name, ll in regions.items():
+            rk = norm_key(r_name)
+            bucket[rk] = (r_name, ll)
+            all_admin1_names.add(rk)
+        admin1_by_country[c_key] = bucket
+
+    _GAZETTEER_SINGLETON = {
+        "countries": countries_norm,
+        "admin1": admin1_by_country,
+        "all_admin1_names": all_admin1_names,
+    }
+    return _GAZETTEER_SINGLETON
+
+
+class Geocoder:
+    """Multi-layer place geocoder with persistent JSON cache and Nominatim support."""
+
+    def __init__(self, data_dir: pathlib.Path | str | None = None, rules: dict | None = None):
+        self.data_dir = pathlib.Path(data_dir).resolve() if data_dir else None
+        self.rules = rules or {}
+        self.gz = _load_gazetteer()
+        self.cache_path = (self.data_dir / "geocode_cache.json") if self.data_dir else None
+        self.cache_raw: dict[str, dict] = {}
+        self.cache_index: dict[str, dict] = {}
+        if self.cache_path and self.cache_path.exists():
+            try:
+                loaded = json.loads(self.cache_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    self.cache_raw = loaded
+                    for k, v in loaded.items():
+                        if isinstance(v, dict):
+                            self.cache_index[norm_key(k)] = v
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        self._rules_items = [
+            [norm_key(k), None, [float(a), float(o)], k, self._classify_keyword(k)]
+            for k, a, o in self.rules.get("geocoder", [])
+        ]
+        self._default_items = [
+            [norm_key(k), None, [float(a), float(o)], k, self._classify_keyword(k)]
+            for k, a, o in DEFAULT_GEO
+        ]
+        self._memo: dict[str, tuple[list[float] | None, str | None, str | None, str | None]] = {}
+
+    def _classify_keyword(self, k: str) -> str:
+        nk = norm_key(k)
+        if nk in self.gz["countries"]:
+            return "country"
+        if nk in self.gz.get("all_admin1_names", ()):
+            return "region"
+        return "locality"
+
+    def _match_keyword_list(self, s: str, s_norm: str, items: list) -> tuple[list[float], str, str] | None:
+        for item in items:
+            if item[0] in s_norm:
+                rx = item[1]
+                if rx is None:
+                    rx = re.compile(r"(?<!\w)" + re.escape(item[0]) + r"(?!\w)")
+                    item[1] = rx
+                if rx.search(s_norm):
+                    return item[2], item[3], item[4]
+        return None
+
+    def _identify_country(self, parts: list[str]) -> tuple[str | None, list[float] | None, int]:
+        """Return (canonical_country, ll, part_index) if a country is found in parts."""
+        countries = self.gz["countries"]
+        for idx in range(len(parts) - 1, -1, -1):
+            nk = norm_key(parts[idx])
+            hit = countries.get(nk)
+            if hit:
+                return hit[0], hit[1], idx
+        # Also detect US state postal code as last segment (e.g. "Brooklyn, NY")
+        if parts and parts[-1] in US_ST:
+            hit = countries.get("united states")
+            if hit:
+                return hit[0], hit[1], -1
+        return None, None, -1
+
+    def _match_gazetteer_region(self, parts: list[str], country_name: str | None, country_idx: int) -> tuple[list[float], str] | None:
+        if not country_name:
+            return None
+        c_bucket = self.gz["admin1"].get(norm_key(country_name))
+        if not c_bucket:
+            return None
+        # Check segments before the country, left-to-right so sub-regions (e.g. Isla de Margarita) beat broader states
+        search_parts = parts[:country_idx] if country_idx >= 0 else parts
+        for raw_part in search_parts:
+            candidates = [raw_part]
+            stripped = _REGION_PREFIX_RE.sub("", raw_part).strip()
+            if stripped and stripped != raw_part:
+                candidates.append(stripped)
+            if country_name == "United States" and raw_part in US_ST:
+                candidates.append(US_ST[raw_part])
+            for cand in candidates:
+                hit = c_bucket.get(norm_key(cand))
+                if hit:
+                    return hit[1], hit[0]
+        return None
+
+    def resolve(self, s: str) -> tuple[list[float] | None, str | None, str | None, str | None]:
+        """Resolve a place string to (ll, label, level, source).
+
+        level is one of: 'locality', 'region', 'country', or None.
+        source is one of: 'cache', 'rules', 'gazetteer', 'default', or None.
+        """
+        if not s or not isinstance(s, str):
+            return None, None, None, None
+        s_clean = clean_place_key(s)
+        if not s_clean or s_clean.lower() in _UNKNOWN_PLACES:
+            return None, None, None, None
+        cached_res = self._memo.get(s_clean)
+        if cached_res is not None:
+            return cached_res
+
+        s_norm = norm_key(s_clean)
+
+        # 1. Persistent full-string geocode cache
+        ce = self.cache_index.get(s_norm)
+        if ce and not ce.get("unresolved") and ce.get("lat") is not None and ce.get("lon") is not None:
+            res = ([float(ce["lat"]), float(ce["lon"])], ce.get("label") or split_place(s_clean)[0], ce.get("level") or "locality", "cache")
+            self._memo[s_clean] = res
+            return res
+
+        # 2. Manual overrides in site_rules.json["geocoder"]
+        hit = self._match_keyword_list(s_clean, s_norm, self._rules_items)
+        if hit:
+            res = (hit[0], hit[1], hit[2], "rules")
+            self._memo[s_clean] = res
+            return res
+
+        # 3. Built-in world Admin-1 gazetteer (country-scoped, zero name collisions)
+        parts = split_place(s_clean)
+        c_name, c_ll, c_idx = self._identify_country(parts)
+        reg_hit = self._match_gazetteer_region(parts, c_name, c_idx)
+        if reg_hit:
+            res = (reg_hit[0], reg_hit[1], "region", "gazetteer")
+            self._memo[s_clean] = res
+            return res
+
+        # 4. Built-in major cities & historical regions
+        hit = self._match_keyword_list(s_clean, s_norm, self._default_items)
+        if hit:
+            res = (hit[0], hit[1], hit[2], "default")
+            self._memo[s_clean] = res
+            return res
+
+        # 5. Built-in country fallback
+        if c_name and c_ll:
+            res = (c_ll, c_name, "country", "gazetteer")
+            self._memo[s_clean] = res
+            return res
+
+        self._memo[s_clean] = (None, None, None, None)
+        return None, None, None, None
+
+    def geo(self, s: str) -> tuple[list[float] | None, str | None]:
+        """Backwards-compatible (ll, label) lookup."""
+        ll, pl, _, _ = self.resolve(s)
+        return ll, pl
+
+    def needs_geocoding(self, s: str) -> bool:
+        """Return True if a place string would benefit from online Nominatim lookup."""
+        s_clean = clean_place_key(s)
+        if not s_clean or s_clean.lower() in _UNKNOWN_PLACES:
+            return False
+        if norm_key(s_clean) in self.cache_index:
+            return False
+        ll, _, level, _ = self.resolve(s_clean)
+        parts = split_place(s_clean)
+        if ll is None:
+            return True
+        # Specific place fell back to country centroid
+        if len(parts) >= 2 and level == "country":
+            return True
+        # Town-level place (3+ segments) only matched a broad region/state
+        if len(parts) >= 3 and level == "region":
+            return True
+        return False
+
+    @staticmethod
+    def _candidate_queries(place: str) -> list[tuple[str, str]]:
+        """Generate (query, label) candidates from most specific to broader, never bare country."""
+        parts = split_place(place)
+        if not parts:
+            return []
+        out: list[tuple[str, str]] = []
+        seen: set[str] = set()
+
+        def add(q: str, lbl: str):
+            qk = norm_key(q)
+            if qk and qk not in seen:
+                seen.add(qk)
+                out.append((q, lbl.strip()))
+
+        # Handle parentheticals in the leftmost segment, e.g. "Los Hatos (Altagracia), ..."
+        first = parts[0]
+        rest = parts[1:]
+        m = _PAREN_RE.search(first)
+        if m:
+            outer = _PAREN_RE.sub("", first).strip()
+            inner = m.group(1).strip()
+            if outer and inner:
+                add(", ".join([outer, inner] + rest), outer)
+                add(", ".join([inner] + rest), inner)
+                add(", ".join([outer] + rest), outer)
+        add(", ".join(parts), _PAREN_RE.sub("", first).strip() or first)
+
+        # Peel leftmost segments while at least 2 segments remain (avoid bare country)
+        for i in range(1, max(1, len(parts) - 1)):
+            sub = parts[i:]
+            if len(sub) >= 2:
+                lbl = _PAREN_RE.sub("", sub[0]).strip() or sub[0]
+                add(", ".join(sub), lbl)
+        return out
+
+    @staticmethod
+    def _query_nominatim(query: str, timeout: float = 10.0) -> dict | None:
+        url = f"{NOMINATIM_URL}?{urllib.parse.urlencode({'q': query, 'format': 'jsonv2', 'limit': '1'})}"
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+            return None
+        if isinstance(data, list) and data:
+            return data[0]
+        return None
+
+    def geocode_missing(
+        self,
+        places: list[str] | set[str],
+        *,
+        dry_run: bool = False,
+        rate_limit_s: float = 1.05,
+        fetcher=None,
+        verbose: bool = True,
+    ) -> dict[str, dict]:
+        """Resolve all uncached/coarse places via Nominatim and persist to geocode_cache.json."""
+        query_fn = fetcher or self._query_nominatim
+        todo = sorted({clean_place_key(p) for p in places if p and self.needs_geocoding(p)})
+        if not todo:
+            if verbose:
+                print("Geocoder: all places already resolved.")
+            return {}
+
+        added: dict[str, dict] = {}
+        last_call = 0.0
+        for place in todo:
+            hit_entry = None
+            for q, lbl in self._candidate_queries(place):
+                if fetcher is None and last_call > 0:
+                    wait = rate_limit_s - (time.monotonic() - last_call)
+                    if wait > 0:
+                        time.sleep(wait)
+                last_call = time.monotonic()
+                res = query_fn(q)
+                if res and "lat" in res and "lon" in res:
+                    atype = str(res.get("addresstype") or res.get("type") or "").lower()
+                    level = "locality" if (atype in _LOCALITY_ADDRESSTYPES or len(split_place(q)) >= 3) else "region"
+                    hit_entry = {
+                        "lat": round(float(res["lat"]), 4),
+                        "lon": round(float(res["lon"]), 4),
+                        "label": lbl,
+                        "level": level,
+                    }
+                    break
+            if hit_entry is None:
+                hit_entry = {"unresolved": True}
+            added[place] = hit_entry
+            if verbose:
+                if hit_entry.get("unresolved"):
+                    print(f"  [unresolved] {place}")
+                else:
+                    print(f"  [geocoded]   {place} -> {hit_entry['label']} ({hit_entry['lat']}, {hit_entry['lon']})")
+            if not dry_run:
+                self.cache_raw[place] = hit_entry
+                self.cache_index[norm_key(place)] = hit_entry
+                self._memo.pop(place, None)
+
+        if not dry_run and added and self.cache_path:
+            ordered = dict(sorted(self.cache_raw.items(), key=lambda kv: norm_key(kv[0])))
+            self.cache_path.write_text(
+                json.dumps(ordered, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            if verbose:
+                print(f"Saved {len(added)} entries to {self.cache_path}")
+        return added
+
+
+def collect_effective_birthplaces(data_dir: pathlib.Path, rules: dict) -> list[tuple[str, str]]:
+    """Return [(person_id, effective_birthplace)] for all non-under13 people in people.json."""
+    people = json.loads((data_dir / "people.json").read_text(encoding="utf-8"))
+    out: list[tuple[str, str]] = []
+    for p in people:
+        if p.get("under13"):
+            continue
+        bp = (p.get("birthplace") or "").strip()
+        if not bp:
+            continue
+        eff = living_place(bp, rules) if is_living_privacy(p, rules) else bp
+        if eff:
+            out.append((p["id"], eff))
+    return out
+
+
+def audit_birthplaces(data_dir: pathlib.Path, rules: dict, geocoder: Geocoder | None = None) -> list[str]:
+    """Return integrity error messages for unmapped or country-fallback birthplaces in people.json."""
+    gc = geocoder or Geocoder(data_dir, rules)
+    issues: list[str] = []
+    seen_places: dict[str, list[str]] = {}
+    for pid, eff in collect_effective_birthplaces(data_dir, rules):
+        if clean_place_key(eff).lower() in _UNKNOWN_PLACES:
+            continue
+        ll, pl, level, _ = gc.resolve(eff)
+        if ll is None:
+            seen_places.setdefault(f"unmapped|{eff}", []).append(pid)
+        elif "," in eff and level == "country":
+            seen_places.setdefault(f"country|{eff}|{pl}", []).append(pid)
+
+    for key, pids in sorted(seen_places.items()):
+        parts = key.split("|")
+        sample = ", ".join(pids[:3]) + (f" (+{len(pids)-3} more)" if len(pids) > 3 else "")
+        if parts[0] == "unmapped":
+            issues.append(
+                f"Geocoding gap: birthplace {parts[1]!r} ({sample}) could not be mapped "
+                "(run `python3 explorer.py --geocode` or add to site_rules.json)"
+            )
+        else:
+            issues.append(
+                f"Geocoding gap: birthplace {parts[1]!r} ({sample}) fell back to country {parts[2]!r} "
+                "(run `python3 explorer.py --geocode` or add to site_rules.json)"
+            )
+    return issues
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Auto-geocode uncached birthplaces into geocode_cache.json.")
+    ap.add_argument("--data", default=".", help="Directory containing people.json")
+    ap.add_argument("--dry-run", action="store_true", help="Print what would be geocoded without writing cache")
+    args = ap.parse_args()
+    data_dir = pathlib.Path(args.data).resolve()
+    _, rules = load_site_and_rules(data_dir)
+    gc = Geocoder(data_dir, rules)
+    places = [eff for _, eff in collect_effective_birthplaces(data_dir, rules)]
+    gc.geocode_missing(places, dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    main()

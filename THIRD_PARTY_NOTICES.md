@@ -6,6 +6,7 @@ The engine has no runtime dependencies. It bundles this map data:
 | --- | --- | --- |
 | `map_outlines.json` | [Natural Earth](https://www.naturalearthdata.com/) 1:50m countries, simplified from [world-atlas](https://github.com/topojson/world-atlas) | Public domain data, ISC packaging (below) |
 | `map_admin1.json` | [Natural Earth](https://www.naturalearthdata.com/) 1:10m state and province lines, simplified | Public domain |
+| `gazetteer.json` | [Natural Earth](https://www.naturalearthdata.com/) 1:10m states/provinces & 1:110m countries centroids | Public domain |
 
 ## world-atlas
 
