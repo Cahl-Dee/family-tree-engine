@@ -218,7 +218,8 @@ def yr(s):
 def when(s):
     y = yr(s)
     if not y: return ''
-    q = 'c. ' if _WHEN_C_RE.match(s) else ('before ' if s.strip().lower().startswith('before') else '')
+    low = s.strip().lower()
+    q = 'c. ' if _WHEN_C_RE.match(s) else ('before ' if low.startswith('before') else ('after ' if low.startswith('after') else ''))
     return q + str(y)
 
 # Living people are shown with state and country only, never a town or city.
@@ -638,7 +639,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         if ps and ps!=ln and ps!=re.sub(r'\s+(Jr\.?|Sr\.?|II|III|IV|V)$','',ln,flags=re.I): n['ps']=ps
 
 for p in P:
-    N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'bur':p.get('buried',''),
+    N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
         'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[]))}
 for pid,v in M.items():
@@ -660,9 +661,11 @@ for i,n in N.items():
         if x not in n['no']: n['no'].append(x)
     if living(born,died,n['g'],explicit_lv):
         bp=state_only_place(safe_city(n['bp'])); ll,pl=geo(bp)
+        n.pop('dp',None)
         n.update({'lv':1,'b':yr(born),'d':None,'bt':when(born),'dt':'','bd':'','dd':'','bp':bp,'bur':'','ll':ll,'pl':pl})
     else:
         ll,pl=geo(n['bp'])
+        if not n.get('dp'): n.pop('dp',None)
         n.update({'b':yr(born),'d':yr(died),'bt':when(born),'dt':when(died),'bd':exact_date(born),'dd':exact_date(died),'ll':ll,'pl':pl})
         if migs:
             ev_m=[]
@@ -817,14 +820,18 @@ if anc_trees_p.exists() and anc_man_p.exists():
                         kind_str='photo' if is_photo else 'doc'
                         _add_med(n,u,ct,kind_str)
                         _add_gal(u,ct,kind_str,pid)
-            # Dated life milestones (Migration/Arrival, Marriage, Residence, Military) + Burial -> Facts box
+            # Dated life milestones (Migration/Arrival/Immigration, Marriage, Residence, Military) + Burial/Death place
             for f in ap.get('facts',[]):
                 ft=f.get('type','')
-                if ft not in ('Arrival','Marriage','Residence','Burial','Military'): continue
-                if ft=='Arrival' and has_mig: continue
+                if ft not in ('Arrival','Immigration','Marriage','Residence','Burial','Death','Military'): continue
+                if ft in ('Arrival','Immigration') and has_mig: continue
                 dt=_clean_date(f.get('date') or '')
                 pl=_clean_place(f.get('place') or '')
                 ds=_clean_desc(f.get('desc') or '')
+                if ft=='Death':
+                    if not n.get('dp') and pl:
+                        n['dp']=pl
+                    continue
                 if ft=='Burial':
                     if not n.get('bur') and pl:
                         bur_loc=f'{pl}, {ds}' if (ds and ds.lower() not in pl.lower()) else pl
@@ -836,8 +843,9 @@ if anc_trees_p.exists() and anc_man_p.exists():
                     loc=f'{ds}, {pl}'
                 else:
                     loc=pl or ds
-                if ft in ('Arrival','Residence') and not loc: continue
-                if ft=='Arrival':
+                if ft=='Residence' and not loc: continue
+                if ft in ('Arrival','Immigration') and not loc and not n.get('bp'): continue
+                if ft in ('Arrival','Immigration'):
                     ft='Migration'
                     orig=n.get('bp','')
                     key=(ft,y,_loc_key(loc))
@@ -850,6 +858,24 @@ if anc_trees_p.exists() and anc_man_p.exists():
                     ev_map[key]=cand
         if ev_map:
             n['ev']=sorted(ev_map.values(),key=lambda x:(x[0],x[1],x[2]))
+    # Cross-sync Marriage events between single-spouse deceased couples when only one spouse had the fact
+    for pid,n in N.items():
+        if n.get('lv') or len(n['sp'])!=1 or len(n['sp'][0])>2: continue
+        sid=n['sp'][0][0]
+        sn=N.get(sid)
+        if not sn or sn.get('lv') or len(sn['sp'])!=1 or len(sn['sp'][0])>2: continue
+        my_m=[e for e in n.get('ev',[]) if e[1]=='Marriage']
+        if not my_m: continue
+        sp_ev=sn.setdefault('ev',[])
+        sp_my=[e[0] for e in sp_ev if e[1]=='Marriage']
+        added=False
+        for e in my_m:
+            if not any(abs(y-e[0])<=1 for y in sp_my):
+                sp_ev.append(list(e))
+                sp_my.append(e[0])
+                added=True
+        if added:
+            sn['ev']=sorted(sp_ev,key=lambda x:(x[0],x[1],x[2]))
     for n in N.values():
         n.pop('_has_curated_mig',None)
     for mi in AM:
@@ -985,7 +1011,7 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','pl':None,'ll':None,'bur':''})
+    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
@@ -1202,7 +1228,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
+    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -1683,7 +1709,7 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .ava.ava-ph{cursor:default}.ava.ava-ph:hover{transform:none;border-color:color-mix(in srgb,var(--ac) 26%,var(--line));box-shadow:none}
 .ava-ph svg{width:100%;height:100%;display:block}
 .bflag{display:inline-block;margin-left:5px;font-size:.92em;line-height:1;vertical-align:-.04em}
-.bflag-lead{display:inline-block;margin-right:5px;font-size:1em;line-height:1;vertical-align:-.06em}
+.bflag-lead{display:inline-block;margin-right:6px;font-size:1em;line-height:1;vertical-align:-.06em}
 .per-l{display:flex;align-items:center;gap:10px;min-width:0}
 .mstrip{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x proximity}
 .mcard{flex:0 0 132px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);text-align:left;display:flex;flex-direction:column;transition:transform 200ms var(--ease-out),border-color var(--dur-fast) ease,box-shadow 200ms var(--ease-out)}
@@ -1692,10 +1718,36 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .mcard img{width:100%;height:96px;object-fit:cover;object-position:50% 25%;display:block;background:var(--line);transition:transform 320ms var(--ease-out)}
 .mcard:hover img{transform:scale(1.05)}
 .mcard span{font-size:11.5px;line-height:1.25;padding:6px 8px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.life-list{border-left:2px solid var(--line);margin:8px 0 4px 8px;padding-left:14px;display:grid;gap:8px}
-.life-ev{position:relative;font-size:13.5px;line-height:1.4}
-.life-ev::before{content:"";position:absolute;left:-19px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
-.life-ev b{font-weight:600}
+.life-list{position:relative;margin:10px 0 4px 10px;padding-left:18px;display:grid;gap:8px}
+.life-list::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:var(--line);border-radius:1px}
+.life-ev{position:relative;border:1px solid var(--line);border-radius:11px;padding:8px 11px;background:var(--bg);scroll-margin-top:72px;transition:border-color 150ms ease}
+.life-ev::before{content:"";position:absolute;left:-23px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--ac);border:2px solid var(--card);box-sizing:border-box}
+.life-ev.k-born::before{background:#2a855e}
+.life-ev.k-migration::before{background:#2d74ad}
+.life-ev.k-marriage::before{background:#b07818}
+.life-ev.k-child::before{background:var(--ac)}
+.life-ev.k-residence::before,.life-ev.k-spouse_died::before{background:var(--mut)}
+.life-ev.k-career::before{background:#7a5fa8}
+.life-ev.k-military::before{background:#b85c38}
+.life-ev.k-died::before{background:color-mix(in srgb,var(--ink) 62%,var(--mut))}
+.life-ev.k-buried::before{background:var(--bg);border-color:var(--mut)}
+.life-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.life-kind{display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac);line-height:1.35}
+.life-ev.k-born .life-kind{background:color-mix(in srgb,#2a855e 14%,transparent);color:#1f6b4b}
+.life-ev.k-migration .life-kind{background:color-mix(in srgb,#2d74ad 14%,transparent);color:#1e5a8a}
+.life-ev.k-marriage .life-kind{background:color-mix(in srgb,#b07818 15%,transparent);color:#8a5b10}
+.life-ev.k-residence .life-kind,.life-ev.k-spouse_died .life-kind,.life-ev.k-buried .life-kind{background:color-mix(in srgb,var(--mut) 15%,transparent);color:var(--mut)}
+.life-ev.k-career .life-kind{background:color-mix(in srgb,#7a5fa8 15%,transparent);color:#6b4c9a}
+.life-ev.k-military .life-kind{background:color-mix(in srgb,#b85c38 15%,transparent);color:#a84a28}
+.life-ev.k-died .life-kind{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}
+@media(prefers-color-scheme:dark){.life-ev.k-born::before{background:#6cc99e}.life-ev.k-migration::before{background:#7cb6e6}.life-ev.k-marriage::before{background:#e2ba64}.life-ev.k-career::before{background:#b29cd9}.life-ev.k-military::before{background:#e08b67}.life-ev.k-born .life-kind{background:color-mix(in srgb,#6cc99e 18%,transparent);color:#85dbb3}.life-ev.k-migration .life-kind{background:color-mix(in srgb,#7cb6e6 18%,transparent);color:#97c9f0}.life-ev.k-marriage .life-kind{background:color-mix(in srgb,#e2ba64 18%,transparent);color:#edd082}.life-ev.k-career .life-kind{background:color-mix(in srgb,#b29cd9 18%,transparent);color:#c7b4e8}.life-ev.k-military .life-kind{background:color-mix(in srgb,#e08b67 18%,transparent);color:#e89d7c}}
+.life-when{display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap;justify-content:flex-end;font-variant-numeric:tabular-nums;margin-left:auto}
+.life-dt{font-size:13px;font-weight:600;color:var(--ink)}
+.life-age{font-size:11.5px;color:var(--mut)}
+.life-body{margin-top:5px;font-size:13.5px;line-height:1.42;color:var(--ink)}
+.life-sub{margin-top:2px;font-size:12.5px;line-height:1.38;color:var(--mut)}
+.life-link{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ac) 45%,transparent);text-underline-offset:2px;text-align:left;transition:color 140ms ease,text-decoration-color 140ms ease}
+.life-link:hover{color:var(--ac);text-decoration-color:var(--ac)}
 .career-list,.news-list{display:grid;gap:8px;margin:6px 0 4px}
 .career-card{border:1px solid var(--line);border-radius:11px;padding:9px 12px;background:var(--bg)}
 .career-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px}
@@ -2549,7 +2601,7 @@ function gestures(el,move,zoom,onStart,onClick){const pts=new Map();let start=nu
 
 /* ---------- fan & tree charts ---------- */
 const DEF_GENS=innerWidth<760?5:11;
-let focus=ROOT,sel=null,gens=DEF_GENS,layout='radial',colorBy='branch',careerFilter=null,showGaps=true,T={x:0,y:0,k:1},box={w:1,h:1,cx:0,cy:0};
+let focus=ROOT,sel=null,gens=DEF_GENS,layout='radial',colorBy='branch',legFilter=null,showGaps=true,T={x:0,y:0,k:1},box={w:1,h:1,cx:0,cy:0};
 try{const sv=localStorage.getItem('ft_layout');if(sv==='radial'||sv==='tree')layout=sv}catch{}
 try{const sc=localStorage.getItem('ft_color');if(['branch','confidence','country','media','career'].includes(sc))colorBy=sc}catch{}
 try{const sg=localStorage.getItem('ft_gaps');if(sg==='0')showGaps=false}catch{}
@@ -2561,14 +2613,14 @@ const CAREER_CATS=[
   ['business','💼','Business & Commerce','Comercio y negocios',/\b(proprietor|owner|merchant|comerciant\w*|mercader|kaufmann|shopkeeper|grocer|dealer|broker|bank\w*|finan\w*|accountant|contador|auditor|economist|fiduciary|trustee|insurance|seguros|real estate|realtor|sales\w*|vendedor\w*|clerk|bookkeeper|cashier|manager|gerente|executive|director|president|ceo|cfo|founder|entrepreneur|empresari\w*|contractor|contratista|superintendent|innkeeper|oste|tavern|hotel|restaurateur|product manage\w*|consultant|strategist|marketing|advertis\w*|business|junk man|junk yard|stock boy)\b/i],
   ['military','🎖️','Military & Public Service','Servicio militar y público',/\b(army|navy|air force|marine corps|merchant marine|coast guard|military|militar|veteran|soldier|soldado|soldat|private first class|corporal|sergeant|lieutenant|captain|major|colonel|general|admiral|commander|commanding officer|infantry|cavalry|artillery|tank\b|regiment|battalion|garde du corps|bodyguard|wwii|wwi|police|policia|sheriff|detective|constable|firefighter|fireman|judge|juez|magistrate|lawyer|attorney|abogado|solicitor|barrister|notary|notario|mayor|alcalde|senator|congress\w*|governor|diplomat|ambassador|civil serv\w*|government|municipal|postal|letter carrier|mail carrier|mailman|postman|traffic division)\b/i],
   ['education','🎓','Education & Coaching','Educación y entrenamiento',/\b(teacher|educator|maestr\w*|docent\w*|lehrer|profesor\w*|professor|faculty|lecturer|instructor|tutor|principal|dean|headmaster|school|coach|entrenador\w*|athletic director|defensive coordinator|offensive coordinator|librarian|bibliotecari\w*|scholar|historian|archivist)\b/i],
-  ['healthcare','🩺','Healthcare & Medicine','Salud y medicina',/\b(doctor|physician|medico|arzt|surgeon|cirujano|nurse|enfermer\w*|krankenschwester|pharmacist|farmaceutic\w*|apothecary|dentist|odontolog\w*|therapist|terapeuta|pathologist|psychologist|psicolog\w*|psychiatrist|midwife|partera|comadrona|veterinari\w*|paramedic|emt|hospital|clinic|medical|healthcare|optometrist|chiropractor)\b/i],
+  ['healthcare','🩺','Healthcare & Medicine','Salud y medicina',/\b(doctor|physician|medico|arzt|surgeon|cirujano|nurse|enfermer\w*|krankenschwester|pharmacist|farmaceutic\w*|apothecary|dentist|dental|hygienist|higienista|odontolog\w*|therapist|terapeuta|pathologist|psychologist|psicolog\w*|psychiatrist|midwife|partera|comadrona|veterinari\w*|paramedic|emt|hospital|clinic|medical|healthcare|optometrist|chiropractor)\b/i],
   ['stem','⚙️','Science, Eng. & Tech','Ciencia, ing. y tecnología',/\b(engineer\w*|ingenier\w*|ingenieur|scientist|cientific\w*|physicist|chemist|quimic\w*|biologist|geologist|mathematician|architect|arquitect\w*|software|developer|programmer|computer|systems|data scien\w*|analyst|technician|tecnic\w*|oil\b|petroleum|petroler\w*|energy|refinery|aviation|pilot|aerospace|telecomm\w*|researcher)\b/i],
   ['arts','🎨','Arts, Media & Athletics','Arte, medios y deporte',/\b(artist|artista|painter|pintor|sculptor|musician|music\w*|composer|singer|cantante|writer|escritor|author|journalist|periodista|editor|reporter|actor|actress|dancer|photographer|fotograf\w*|videographer|filmmaker|production assistant|producer|broadcast\w*|media|designer|disenador\w*|illustrator|athlete|player|lacrosse|baseball|football|basketball|boxer|swimmer)\b/i],
   ['other','📋','Other Documented','Otros oficios',null]
 ];
 const CAREER_MAP=Object.fromEntries(CAREER_CATS.map(c=>[c[0],c]));
 const MIL_CAREER_RX=CAREER_MAP.military[4];
-let visCareers=new Map();
+let visLeg=new Map();
 function classifyCareerEntry(c){
   if(!c)return 'other';
   if(c.category&&CAREER_MAP[c.category])return c.category;
@@ -2604,17 +2656,34 @@ function careerProfile(n){
   for(const item of dedup){if(!cats.includes(item.cat))cats.push(item.cat)}
   return n._crp={primary:cats[0]||'none',secondary:cats[1]||null,cats,roles:dedup};
 }
-function matchesCareerFilter(id){
-  if(colorBy!=='career'||!careerFilter)return true;
-  const crp=careerProfile(N[id]);
-  return careerFilter==='none'?crp.primary==='none':crp.cats.includes(careerFilter);
+function cellLegKeys(id,st,branchCol,isNeutralParent){
+  const n=N[id];if(!n)return [];
+  if(colorBy==='confidence')return [cls(st||(n.pub?'public tree':'confirmed'))];
+  if(colorBy==='country')return [originOf(n)];
+  if(colorBy==='media'){
+    const hasPhoto=Boolean(n.img)||(n.med||[]).some(m=>m.k==='photo');
+    const hasScan=(n.med||[]).some(m=>m.k==='doc'||m.k==='headstone');
+    if(hasPhoto)return ['photo'];
+    if(hasScan)return ['scan'];
+    if(!n.pub&&n.s&&n.s.length)return ['rec'];
+    return ['tree'];
+  }
+  if(colorBy==='career'){
+    const crp=careerProfile(n);
+    return crp.cats.length?crp.cats:['none'];
+  }
+  if(isNeutralParent||branchCol===undefined)return [];
+  return [String(branchCol)];
+}
+function matchesLegFilter(id,st,branchCol,isNeutralParent){
+  if(!legFilter)return true;
+  return cellLegKeys(id,st,branchCol,isNeutralParent).includes(legFilter);
 }
 const COUNTRIES={
   us:['🇺🇸','United States','Estados Unidos'],it:['🇮🇹','Italy','Italia'],ch:['🇨🇭','Switzerland','Suiza'],de:['🇩🇪','Germany','Alemania'],
   nl:['🇳🇱','Netherlands','Países Bajos'],fr:['🇫🇷','France','Francia'],pl:['🇵🇱','Poland','Polonia'],gb:['🇬🇧','United Kingdom','Reino Unido'],
   pt:['🇵🇹','Portugal','Portugal'],ve:['🇻🇪','Venezuela','Venezuela'],at:['🇦🇹','Austria','Austria'],be:['🇧🇪','Belgium','Bélgica'],unk:['','Unknown','Desconocido']
 };
-let visCountries=new Map();
 const EXTRA_CO=Object.entries(C.extraCountries||{}).flatMap(([code,pat])=>{try{return [[code,new RegExp(pat,'i')]]}catch{return []}});
 function countryOfPlace(raw){
   const s=fold(raw||'');
@@ -2671,34 +2740,20 @@ function lifeFlagHtml(n){
   return l?`${esc(l)} · ${bornTag}`:bornTag;
 }
 function cellFill(id,st,branchCol,isNeutralParent){
-  const n=N[id];
+  const keys=cellLegKeys(id,st,branchCol,isNeutralParent);
+  for(const k of keys)visLeg.set(k,(visLeg.get(k)||0)+1);
+  if(legFilter&&!keys.includes(legFilter))return 'var(--cr-none)';
+  const k=legFilter||keys[0];
   if(colorBy==='confidence'){
-    const c=cls(st||(n.pub?'public tree':'confirmed'));
-    return c==='confirmed'?'var(--st-conf)':c==='probable'?'var(--st-prob)':c==='public'?'var(--st-pub)':'var(--st-unp)';
+    return k==='confirmed'?'var(--st-conf)':k==='probable'?'var(--st-prob)':k==='public'?'var(--st-pub)':'var(--st-unp)';
   }
-  if(colorBy==='country'){
-    const co=originOf(n);
-    visCountries.set(co,(visCountries.get(co)||0)+1);
-    return `var(--co-${co})`;
-  }
+  if(colorBy==='country')return `var(--co-${k||'unk'})`;
   if(colorBy==='media'){
-    const hasPhoto=Boolean(n.img)||(n.med||[]).some(m=>m.k==='photo');
-    const hasScan=(n.med||[]).some(m=>m.k==='doc'||m.k==='headstone');
-    if(hasPhoto)return 'var(--md-photo)';
-    if(hasScan)return 'var(--md-scan)';
-    if(!n.pub&&n.s&&n.s.length)return 'var(--md-rec)';
-    return 'var(--md-tree)';
+    return k==='photo'?'var(--md-photo)':k==='scan'?'var(--md-scan)':k==='rec'?'var(--md-rec)':'var(--md-tree)';
   }
   if(colorBy==='career'){
-    const crp=careerProfile(n);
-    if(crp.cats.length){for(const k of crp.cats)visCareers.set(k,(visCareers.get(k)||0)+1)}
-    else visCareers.set('none',(visCareers.get('none')||0)+1);
-    if(careerFilter){
-      if(careerFilter==='none')return crp.primary==='none'?'var(--cr-other)':'var(--cr-none)';
-      if(crp.cats.includes(careerFilter))return `var(--cr-${careerFilter})`;
-      return 'var(--cr-none)';
-    }
-    return `var(--cr-${crp.primary})`;
+    if(legFilter==='none')return 'var(--cr-other)';
+    return `var(--cr-${k||'none'})`;
   }
   if(isNeutralParent)return 'var(--card)';
   return branchCol!==undefined?`var(--c${branchCol})`:'var(--card)';
@@ -2775,67 +2830,72 @@ function renderLegend(animate){
   const co=COLOR_OPTS.find(([k])=>k===colorBy)||COLOR_OPTS[0];
   const lbl=tr(co[1],co[2]);
   const hd=`<div class="leg-hd"><button class="leg-btn" id="leg-cb-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="leg-menu" title="${esc(tr('Color by','Colorear por'))}"><span class="leg-k">${esc(tr('Color','Color'))}</span><span class="leg-v">${esc(lbl)}</span><span class="chev">&#9662;</span></button><div class="leg-menu" id="leg-menu" role="listbox" aria-label="${esc(tr('Color by','Colorear por'))}">${COLOR_OPTS.map(([k,,,fen,fes])=>`<button type="button" role="option" aria-selected="${colorBy===k}" data-cb="${k}" class="${colorBy===k?'on':''}"><span>${esc(tr(fen,fes))}</span><span class="leg-chk" aria-hidden="true">&#10003;</span></button>`).join('')}</div></div>`;
-  const setLeg=body=>{
-    el.innerHTML=hd+`<div class="leg-items">${body}</div>`+tip;
+  const rowBtn=(k,swCol,label,cnt)=>{
+    const on=legFilter===k,dim=Boolean(legFilter&&!on);
+    return `<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-lf="${esc(k)}" aria-pressed="${on}"><i class="leg-sw" style="background:${swCol}"></i><span>${label}</span>${cnt!==undefined?`<span class="leg-cnt">${cnt}</span>`:''}</button>`;
+  };
+  const setLeg=(body,rightAct='')=>{
+    const left=legFilter
+      ?`<button type="button" data-lf="">${esc(tr('Show all','Ver todos'))}</button>`
+      :`<span class="mut">${esc(tr('Tap to filter','Toca para filtrar'))}</span>`;
+    const foot=`<div class="leg-foot">${left}${rightAct}</div>`;
+    el.innerHTML=hd+`<div class="leg-items">${body}</div>`+foot;
     if(animate&&!REDUCED()){const it=el.querySelector('.leg-items');if(it){it.classList.remove('leg-swap');void it.offsetWidth;it.classList.add('leg-swap')}}
   };
-  const sw=(v,l)=>`<span><i class="leg-sw" style="background:${v}"></i>${esc(l)}</span>`;
-  const tip=`<div class="leg-tip">${tr('Tap any name for photos &amp; records','Toca cualquier nombre para ver fotos y registros')}</div>`;
   if(colorBy==='confidence'){
-    setLeg([
-      sw('var(--st-conf)',tr('Confirmed by records','Confirmado con registros')),
-      sw('var(--st-prob)',tr('Probable link','Vínculo probable')),
-      sw('var(--st-pub)',tr('Public tree (unchecked)','Árbol público (sin verificar)')),
-      sw('var(--st-unp)',tr('Unproven','Sin confirmar'))
-    ].join(''));
-    return;
-  }
-  if(colorBy==='country'){
-    const rows=[...visCountries.entries()].filter(([k])=>k!=='unk').sort((a,b)=>b[1]-a[1]).map(([k])=>{
-      const [fl,en,es]=COUNTRIES[k];
-      return sw(`var(--co-${k})`,`${fl?fl+' ':''}${tr(en,es)}`);
-    });
-    if(visCountries.has('unk'))rows.push(sw('var(--co-unk)',tr('Unknown','Desconocido')));
+    const defs=[
+      ['confirmed','var(--st-conf)',tr('Confirmed by records','Confirmado con registros')],
+      ['probable','var(--st-prob)',tr('Probable link','Vínculo probable')],
+      ['public','var(--st-pub)',tr('Public tree (unchecked)','Árbol público (sin verificar)')],
+      ['unproven','var(--st-unp)',tr('Unproven','Sin confirmar')]
+    ];
+    const rows=defs.filter(([k])=>visLeg.has(k)).map(([k,v,l])=>rowBtn(k,v,esc(l),visLeg.get(k)));
     setLeg(rows.join(''));
     return;
   }
+  if(colorBy==='country'){
+    const rows=[...visLeg.entries()].filter(([k])=>k!=='unk').sort((a,b)=>b[1]-a[1]).map(([k,cnt])=>{
+      const [fl,en,es]=COUNTRIES[k]||COUNTRIES.unk;
+      return rowBtn(k,`var(--co-${k})`,esc(`${fl?fl+' ':''}${tr(en,es)}`),cnt);
+    });
+    if(visLeg.has('unk'))rows.push(rowBtn('unk','var(--co-unk)',esc(tr('Unknown','Desconocido')),visLeg.get('unk')));
+    setLeg(rows.join(''),`<button type="button" data-map="${esc(focus)}">${esc(tr('See on map →','Ver en mapa →'))}</button>`);
+    return;
+  }
   if(colorBy==='media'){
-    setLeg([
-      sw('var(--md-photo)',tr('Photo','Foto')),
-      sw('var(--md-scan)',tr('Document scan / headstone','Documento / lápida')),
-      sw('var(--md-rec)',tr('Cited records','Registros citados')),
-      sw('var(--md-tree)',tr('Tree / index only','Solo árbol / índice'))
-    ].join(''));
+    const defs=[
+      ['photo','var(--md-photo)',tr('Photo','Foto')],
+      ['scan','var(--md-scan)',tr('Document scan / headstone','Documento / lápida')],
+      ['rec','var(--md-rec)',tr('Cited records','Registros citados')],
+      ['tree','var(--md-tree)',tr('Tree / index only','Solo árbol / índice')]
+    ];
+    const rows=defs.filter(([k])=>visLeg.has(k)).map(([k,v,l])=>rowBtn(k,v,esc(l),visLeg.get(k)));
+    setLeg(rows.join(''),`<button type="button" data-tab="records">${esc(tr('Records →','Registros →'))}</button>`);
     return;
   }
   if(colorBy==='career'){
-    const rows=[...visCareers.entries()].filter(([k])=>k!=='none').sort((a,b)=>b[1]-a[1]).map(([k,cnt])=>{
+    const rows=[...visLeg.entries()].filter(([k])=>k!=='none').sort((a,b)=>b[1]-a[1]).map(([k,cnt])=>{
       const [,ico,en,es]=CAREER_MAP[k]||CAREER_MAP.other;
-      const on=careerFilter===k,dim=Boolean(careerFilter&&careerFilter!==k);
-      return `<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-cf="${k}" aria-pressed="${on}"><i class="leg-sw" style="background:var(--cr-${k})"></i><span>${ico} ${esc(tr(en,es))}</span><span class="leg-cnt">${cnt}</span></button>`;
+      return rowBtn(k,`var(--cr-${k})`,`${ico} ${esc(tr(en,es))}`,cnt);
     });
-    if(visCareers.has('none')){
-      const cnt=visCareers.get('none'),on=careerFilter==='none',dim=Boolean(careerFilter&&careerFilter!=='none');
-      rows.push(`<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-cf="none" aria-pressed="${on}"><i class="leg-sw" style="background:var(--cr-none)"></i><span>${esc(tr('No career recorded','Sin oficio registrado'))}</span><span class="leg-cnt">${cnt}</span></button>`);
-    }
-    const foot=`<div class="leg-foot">${careerFilter?`<button type="button" data-cf="">${esc(tr('Show all','Ver todos'))}</button>`:`<span class="mut">${esc(tr('Tap a category to filter','Toca una categoría para filtrar'))}</span>`}<button type="button" data-flist="careers|${esc(focus)}">${esc(tr('Browse list →','Ver lista →'))}</button></div>`;
-    el.innerHTML=hd+`<div class="leg-items">${rows.join('')}</div>`+foot;
-    if(animate&&!REDUCED()){const it=el.querySelector('.leg-items');if(it){it.classList.remove('leg-swap');void it.offsetWidth;it.classList.add('leg-swap')}}
+    if(visLeg.has('none'))rows.push(rowBtn('none','var(--cr-none)',esc(tr('No career recorded','Sin oficio registrado')),visLeg.get('none')));
+    setLeg(rows.join(''),`<button type="button" data-flist="careers|${esc(focus)}">${esc(tr('Browse list →','Ver lista →'))}</button>`);
     return;
   }
   const items=[];
   if(focus===PARTNER&&PARTNER){
-    items.push(sw('var(--c4)',tr(`${first(PARTNER)}'s family`,`Familia de ${first(PARTNER)}`)));
+    items.push(rowBtn('4','var(--c4)',esc(tr(`${first(PARTNER)}'s family`,`Familia de ${first(PARTNER)}`)),visLeg.get('4')||0));
   }else if(N[focus]){
     const gpars=[];
     N[focus].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>gpars.push([g,Math.min(3,a*2+b)])));
     if(gpars.length){
       gpars.forEach(([g,c])=>{
-        items.push(sw(`var(--c${c})`,shortName(g)));
+        items.push(rowBtn(String(c),`var(--c${c})`,esc(shortName(g)),visLeg.get(String(c))||0));
       });
     }else{
       N[focus].pa.forEach(([p],a)=>{
-        items.push(sw(`var(--c${Math.min(3,a*2)})`,shortName(p)));
+        const c=Math.min(3,a*2);
+        items.push(rowBtn(String(c),`var(--c${c})`,esc(shortName(p)),visLeg.get(String(c))||0));
       });
     }
   }
@@ -2991,7 +3051,7 @@ function buildFanSectors(){
         let fp=s.fills.get(c.fill);
         if(!fp){fp=new Path2D();s.fills.set(c.fill,fp)}
         fp.addPath(wp);
-        if(colorBy==='career'&&!careerFilter&&c.p){
+        if(colorBy==='career'&&!legFilter&&c.p){
           const sec=careerProfile(N[c.p]).secondary;
           if(sec){
             const sr0=c.r1-Math.max(4,(c.r1-c.r0)*0.17);
@@ -3132,19 +3192,19 @@ function toggleBranch(id){
   if(!treeExp)initTreeExp(Math.min(3,gens));
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(treeExp.has(id))treeExp.delete(id);else treeExp.add(id);
-  visCountries=new Map();visCareers=new Map();pedigree(false,prevKeys);mark();
+  visLeg=new Map();pedigree(false,prevKeys);mark();
   revealNewNodes(id,prev,prevKeys);
 }
 function toggleFam(id){
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(famExp.has(id))famExp.delete(id);else famExp.add(id);
-  visCountries=new Map();visCareers=new Map();pedigree(false,prevKeys);renderOpts();mark();
+  visLeg=new Map();pedigree(false,prevKeys);renderOpts();mark();
   revealNewNodes(id,prev,prevKeys);
 }
 function toggleDesc(id){
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(descExp.has(id))descExp.delete(id);else descExp.add(id);
-  visCountries=new Map();visCareers=new Map();pedigree(false,prevKeys);renderOpts();mark();
+  visLeg=new Map();pedigree(false,prevKeys);renderOpts();mark();
   revealNewNodes(id,prev,prevKeys);
 }
 function pedigree(anim=true,prevKeys=null){
@@ -3769,7 +3829,7 @@ function renderFanCanvas(activeGesture=false){
       for(let i=0;i<list.length;i++){
         const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
         let al=Math.min(alphaFs,(pxH-8.5)/3.5);
-        if(!c.gap&&colorBy==='career'&&careerFilter&&!matchesCareerFilter(c.p))al*=0.35;
+        if(!c.gap&&legFilter&&!matchesLegFilter(c.p,c.st,c.col,c.np))al*=0.35;
         if(al<=0.02)continue;
         ctx.globalAlpha=al;
         const a=lb.cos*sk,b=lb.sin*sk;
@@ -3785,7 +3845,7 @@ function renderFanCanvas(activeGesture=false){
         for(let i=0;i<list.length;i++){
           const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
           let al=Math.min(1,(lb.fs*k-6.2)/2.8,(pxH-8.5)/3.5);
-          if(!c.gap&&colorBy==='career'&&careerFilter&&!matchesCareerFilter(c.p))al*=0.35;
+          if(!c.gap&&legFilter&&!matchesLegFilter(c.p,c.st,c.col,c.np))al*=0.35;
           if(al<=0.02)continue;
           ctx.globalAlpha=al;
           const a=lb.cos*sk,b=lb.sin*sk;
@@ -3913,7 +3973,7 @@ function renderPedCanvas(){
       drawn.add(c);
       if(c.x+c.w<vx0||c.x>vx1||c.y+c.h<vy0||c.y>vy1)continue;
       const isSel=!c.gap&&c.id===sel,isHov=hoverTree&&hoverTree.card===c;
-      const isDim=!c.gap&&colorBy==='career'&&careerFilter&&!matchesCareerFilter(c.id);
+      const isDim=!c.gap&&legFilter&&!matchesLegFilter(c.id,c.st,c.col,c.np);
       if(isDim)ctx.globalAlpha=0.3;
       if(k<0.18){
         ctx.fillStyle=c.gap?(thm.dark?'rgba(236,235,228,0.06)':'rgba(31,33,29,0.06)'):colOf(c.fill);
@@ -3928,7 +3988,7 @@ function renderPedCanvas(){
         ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=isHov?thm.ac:thm.line;ctx.lineWidth=isHov?1.8:1.2;ctx.stroke();ctx.restore();
       }else{
         ctx.fillStyle=colOf(c.fill);ctx.fill();
-        if(colorBy==='career'&&!careerFilter){
+        if(colorBy==='career'&&!legFilter){
           const sec=careerProfile(N[c.id]).secondary;
           if(sec){
             ctx.save();
@@ -4065,7 +4125,7 @@ function showTreeTip(hit,cx,cy){
 }
 
 function recolorChart(){
-  visCountries=new Map();visCareers=new Map();
+  visLeg=new Map();
   if(layout==='tree'){
     for(let i=0;i<pedCards.length;i++){
       const c=pedCards[i];if(c.gap)continue;
@@ -4081,7 +4141,7 @@ function recolorChart(){
   place(false);
   renderLegend(true);
 }
-function drawChart(anim=true){treeDirty=false;visCountries=new Map();visCareers=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
+function drawChart(anim=true){treeDirty=false;visLeg=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
 let placeRaf=0,placeFastFlag=false,fanAnimRaf=0;
 function stopFanAnim(){if(fanAnimRaf){cancelAnimationFrame(fanAnimRaf);fanAnimRaf=0}}
 function schedSettle(){clearTimeout(settleTimer);settleTimer=setTimeout(()=>{settleTimer=0;if(view==='tree')place(false)},75)}
@@ -4400,7 +4460,10 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     facts.push([tr('Born','Nacimiento'),bParts.join(' · '),true]);
   }
   const deathAge=fmtAge(calcAge(n,n.dd||n.dt,n.d));
-  if(n.dd||n.dt)facts.push([tr('Died','Fallecimiento'),(n.dd||n.dt)+(deathAge?` (${deathAge})`:''),false]);
+  if(n.dd||n.dt||n.dp){
+    const dDate=(n.dd||n.dt)?(n.dd||n.dt)+(deathAge?` (${deathAge})`:''):'';
+    facts.push([tr('Died','Fallecimiento'),[dDate,n.dp||''].filter(Boolean).join(' · '),false]);
+  }
   if(n.bur)facts.push([tr('Buried','Sepultura'),n.bur,false]);
   if(facts.length)h+='<div class="facts">'+facts.map(([k,v,isHtml])=>`<div><small>${k}</small><span>${isHtml?v:esc(v)}</span></div>`).join('')+'</div>';
   const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
@@ -4409,15 +4472,96 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   if(curMed.length){
     sH+=`<h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
-  const evRows=!n.lv&&n.ev?n.ev.filter(e=>e[0]):[];
-  if(evRows.length){
-    const fmtEv=(ft,loc,orig)=>{
-      if(ft==='Migration'||ft==='Arrival'){const rt=fmtMigration(orig,loc);return rt?`${tr('Migrated','Migró')} · <span class="mut">${rt}</span>`:tr('Migrated','Migración')}
-      if(ft==='Residence')return loc?`${tr('Lived in','Vivió en')} <span class="mut">${esc(loc)}</span>`:tr('Residence','Residencia');
-      if(ft==='Marriage')return tr('Married','Matrimonio')+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
-      return esc(ft)+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
+  const lifeRows=[];
+  if(!n.lv){
+    const sk=(dtStr,yrFb,prio)=>{
+      const pd=parseDate(dtStr,yrFb);
+      const y=(pd&&pd.y)||yrFb||9999;
+      const m=(pd&&pd.m)?pd.m:(prio===0?0:(prio>=8?13:6.5));
+      const d=(pd&&pd.d)?pd.d:(prio===0?0:(prio>=8?32:15));
+      return [y,m,d,prio];
     };
-    sH+=`<h3>${tr('Life timeline','Cronología')}</h3><div class="life-list">`+evRows.map(([y,ft,dt,loc,orig])=>{const ag=fmtAge(calcAge(n,dt||String(y),y));return `<div class="life-ev"><b>${esc(dt||String(y))}</b>${ag?` <span class="mut">(${esc(ag)})</span>`:''} · ${fmtEv(ft,loc,orig)}</div>`}).join('')+'</div>';
+    const pushEv=(k,lbl,dt,y,prio,body,sub,showAge)=>{
+      const ag=showAge?fmtAge(calcAge(n,dt||String(y||''),y||null)):'';
+      lifeRows.push({k,lbl,dt:dt||'',ag,body:body||'',sub:sub||'',sk:sk(dt,y,prio)});
+    };
+    if(n.bd||n.bt||n.b){
+      const dt=n.bd||n.bt||String(n.b);
+      const body=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
+      pushEv('born',tr('Born','Nacimiento'),dt,n.b,0,body,'',false);
+    }
+    const rawEv=(n.ev||[]).filter(e=>e[0]);
+    const marrCount=rawEv.filter(e=>e[1]==='Marriage').length;
+    const singleSp=n.sp.length===1&&n.sp[0][2]!=='divorced'&&marrCount===1?n.sp[0][0]:null;
+    rawEv.forEach(([y,ft,dt,loc,orig])=>{
+      const ds=dt||String(y);
+      if(ft==='Migration'||ft==='Arrival'||ft==='Immigration'){
+        const rt=fmtMigration(orig,loc);
+        pushEv('migration',tr('Migrated','Migró'),ds,y,1,rt||(loc?esc(loc):''),'',true);
+      }else if(ft==='Marriage'){
+        const spHtml=singleSp?`<button type="button" class="life-link" data-go="${esc(singleSp)}">${esc(dispName(singleSp))}</button>`:'';
+        pushEv('marriage',tr('Married','Matrimonio'),ds,y,2,spHtml||(loc?esc(loc):''),spHtml&&loc?esc(loc):'',true);
+      }else if(ft==='Residence'){
+        pushEv('residence',tr('Residence','Residencia'),ds,y,4,loc?esc(loc):'','',true);
+      }else if(ft==='Military'){
+        pushEv('military',tr('Military','Militar'),ds,y,5,loc?esc(loc):'','',true);
+      }else{
+        pushEv('other',esc(ft),ds,y,5,loc?esc(loc):'','',true);
+      }
+    });
+    (kids[i]||[]).forEach(([cid])=>{
+      const cn=N[cid];
+      if(!cn||(cn.lv&&!cn.b))return;
+      const cy=cn.b;
+      if(!cy)return;
+      if((n.b&&cy<n.b+12)||(n.d&&cy>n.d+1))return;
+      const dt=cn.lv?String(cy):(cn.bd||cn.bt||String(cy));
+      const body=`<button type="button" class="life-link" data-go="${esc(cid)}">${esc(dispName(cid))}</button>`;
+      const sub=cn.bp?(flagHtml(cn,true)+esc(cn.bp)):'';
+      pushEv('child',tr('Child born','Nació hijo/a'),dt,cy,3,body,sub,true);
+    });
+    (n.cr||[]).forEach(c=>{
+      const ym=(c.years||'').match(/\b(\d{4})\b/);
+      if(!ym)return;
+      const cy=+ym[1];
+      if((n.b&&cy<n.b+10)||(n.d&&cy>n.d+1))return;
+      const meta=[c.org,c.place].filter(Boolean).map(esc).join(' · ');
+      pushEv('career',tr('Career','Trabajo'),c.years,cy,6,esc(c.role||''),meta,true);
+    });
+    (n.sp||[]).forEach(([sid,,relType])=>{
+      if(relType==='divorced')return;
+      const sn=N[sid];
+      if(!sn||sn.lv||!sn.d)return;
+      if((n.b&&sn.d<n.b+14)||(n.d&&sn.d>n.d))return;
+      if(n.d&&sn.d===n.d){
+        const md=parseDate(n.dd||n.dt,n.d),sd=parseDate(sn.dd||sn.dt,sn.d);
+        if(md&&sd&&md.m&&sd.m&&(sd.m>md.m||(sd.m===md.m&&md.d&&sd.d&&sd.d>md.d)))return;
+      }
+      const dt=sn.dd||sn.dt||String(sn.d);
+      const body=`<button type="button" class="life-link" data-go="${esc(sid)}">${esc(dispName(sid))}</button>`;
+      pushEv('spouse_died',tr('Spouse died','Falleció cónyuge'),dt,sn.d,7,body,sn.dp?esc(sn.dp):'',true);
+    });
+    if(n.dd||n.dt||n.d){
+      const dt=n.dd||n.dt||String(n.d);
+      pushEv('died',tr('Died','Fallecimiento'),dt,n.d,8,n.dp?esc(n.dp):'','',true);
+    }
+    if(n.bur){
+      const bm=n.bur.match(/^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$/);
+      const burPl=bm?bm[1].trim():n.bur;
+      const burDt=bm?bm[2].trim():'';
+      const by=(burDt&&(parseDate(burDt)||{}).y)||n.d||0;
+      if(by||lifeRows.length){
+        pushEv('buried',tr('Buried','Sepultura'),burDt,by||9998,9,esc(burPl),'',false);
+      }
+    }
+    lifeRows.sort((a,b)=>a.sk[0]-b.sk[0]||a.sk[1]-b.sk[1]||a.sk[2]-b.sk[2]||a.sk[3]-b.sk[3]);
+  }
+  const showLife=lifeRows.length>=2||lifeRows.some(e=>e.k!=='born'&&e.k!=='died');
+  if(showLife){
+    sH+=`<h3>${tr('Life timeline','Cronología')} (${lifeRows.length})</h3><div class="life-list">`+lifeRows.map(e=>{
+      const when=(e.dt||e.ag)?`<span class="life-when">${e.dt?`<span class="life-dt">${esc(e.dt)}</span>`:''}${e.ag?`<span class="life-age">${esc(e.ag)}</span>`:''}</span>`:'';
+      return `<div class="life-ev k-${e.k}"><div class="life-top"><span class="life-kind">${e.lbl}</span>${when}</div>${e.body?`<div class="life-body">${e.body}</div>`:''}${e.sub?`<div class="life-sub">${e.sub}</div>`:''}</div>`;
+    }).join('')+'</div>';
   }
   if(p){const weak=['unproven','public tree','probable','confirmed'].find(s=>p.some(x=>cls(x[1])===cls(s)));
     const allP=allPaths(i,r,12);
@@ -4479,7 +4623,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   const keys=n.s.filter(k=>S[k]).sort((a,b)=>ORDER.indexOf(kind(a))-ORDER.indexOf(kind(b)));
   rH=keys.length?`<div class="sm mut">${tr('Tap any card with &#8599; to open the source.','Toca cualquier tarjeta con &#8599; para abrir la fuente.')}</div>`+ORDER.map(g=>{const l=keys.filter(k=>kind(k)===g);return l.length?`<div class="sm mut" style="margin-top:10px">${esc(kindLbl(g))}</div><div class="src-list">${l.map(srcItem).join('')}</div>`:''}).join(''):`<p class="mut">${tr('No sources listed yet.','Aún no hay fuentes registradas.')}</p>`;
 
-  const hasStory=Boolean(curMed.length||evRows.length||p||(n.cr&&n.cr.length)||(n.nw&&n.nw.length)||(n.on&&n.on.length)||n.no.length);
+  const hasStory=Boolean(curMed.length||showLife||p||(n.cr&&n.cr.length)||(n.nw&&n.nw.length)||(n.on&&n.on.length)||n.no.length);
   const defTab=(initPt==='story'||initPt==='family'||initPt==='sources')?initPt:(hasStory?'story':'family');
   h+=`<div class="ptabs" role="tablist">
     <button role="tab" data-pt="story" class="${defTab==='story'?'on':''}">${tr('Story','Historia')}</button>
@@ -6105,16 +6249,55 @@ function overview(){
     const hasM=all.some(k=>N[k].ll);
     return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</div></div></div>
     <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(dispName(e))}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
+  const base=me||ROOT;
+  let ovRoot=base;
+  if(!anc[ovRoot])anc[ovRoot]=up(ovRoot);
+  const baseSp=N[base].sp.length?N[base].sp[0][0]:null;
+  if(anc[ovRoot].size<=1&&baseSp&&N[baseSp]){
+    if(!anc[baseSp])anc[baseSp]=up(baseSp);
+    if(anc[baseSp].size>1)ovRoot=baseSp;
+  }
+  const ovSp=N[ovRoot].sp.length?N[ovRoot].sp[0][0]:null;
   const sides=[],seenSide=new Set();
-  if(me!==ROOT&&N[me]&&N[me].pa.length){sides.push(card(me,4,sides.length));seenSide.add(me)}
-  N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>{if(!seenSide.has(g)){sides.push(card(g,Math.min(3,a*2+b),sides.length));seenSide.add(g)}}));
-  if(PARTNER)N[PARTNER].pa.forEach(([p])=>sides.push(card(p,4,sides.length)));
-  const gaps=[],weak=[];for(const r of [ROOT,PARTNER]){if(!r)continue;for(const [i,d] of anc[r]){if(d>0&&d<=5&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r]);if(d<=3)N[i].pa.forEach(([p,s])=>{if(s!=='confirmed')weak.push([i,p,s])})}}
+  const addSide=(id,col)=>{if(id&&N[id]&&!seenSide.has(id)){sides.push(card(id,col,sides.length));seenSide.add(id)}};
+  if(N[ovRoot].pa.length){
+    N[ovRoot].pa.forEach(([p],a)=>{
+      if(N[p].pa.length)N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b)));
+      else addSide(p,Math.min(3,a*2));
+    });
+  }
+  if(ovRoot===ROOT&&PARTNER)N[PARTNER].pa.forEach(([p])=>addSide(p,4));
+  else if(ovSp&&N[ovSp]&&N[ovSp].pa.length)addSide(ovSp,4);
+  if(!sides.length)N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b))));
+  const ovRoots=ovRoot===ROOT?[ROOT,PARTNER].filter(Boolean):[ovRoot];
+  const gaps=[],weak=[];for(const r of ovRoots){if(!anc[r])anc[r]=up(r);for(const [i,d] of anc[r]){if(d>0&&d<=5&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r]);if(d<=3)N[i].pa.forEach(([p,s])=>{if(s!=='confirmed')weak.push([i,p,s])})}}
   gaps.sort((a,b)=>a[0]-b[0]);
   featGal=[...GAL.filter(x=>x.k==='photo'),...GAL.filter(x=>x.k==='doc'&&x.i)].slice(0,12);
   const srcTot=Object.keys(S).length;
-  const ovSubEn=esc(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
-  const ovSubEs=esc(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
+  let ovSubEn,ovSubEs;
+  if(base===ROOT){
+    ovSubEn=esc(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
+    ovSubEs=esc(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
+  }else{
+    const coCnt=new Map();
+    for(const [i,d] of anc[ovRoot]){if(d===0||N[i].pub)continue;const c=originOf(N[i]);if(c!=='unk')coCnt.set(c,(coCnt.get(c)||0)+1)}
+    const topCos=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([c])=>c);
+    const fmtList=(arr,conj)=>arr.length<=1?arr[0]||'':arr.length===2?`${arr[0]} ${conj} ${arr[1]}`:`${arr.slice(0,-1).join(', ')}${conj==='and'?',':''} ${conj} ${arr.at(-1)}`;
+    const enCo=c=>{const nm=(COUNTRIES[c]||[])[1]||'';return (nm==='United States'||nm==='United Kingdom'||nm==='Netherlands')?`the ${nm}`:nm};
+    const coEn=fmtList(topCos.map(enCo).filter(Boolean),'and');
+    const coEs=fmtList(topCos.map(c=>(COUNTRIES[c]||[])[2]||'').filter(Boolean),'y');
+    if(topCos.length){
+      ovSubEn=ovRoot===base
+        ?`Explore ${esc(first(base))}'s ancestry across ${esc(coEn)}.`
+        :`Explore ${esc(first(base))}'s family tree (through ${esc(first(ovRoot))}) across ${esc(coEn)}.`;
+      ovSubEs=ovRoot===base
+        ?`Explora las raíces de ${esc(first(base))} en ${esc(coEs)}.`
+        :`Explora el árbol familiar de ${esc(first(base))} (por ${esc(first(ovRoot))}) en ${esc(coEs)}.`;
+    }else{
+      ovSubEn=`Explore ${esc(first(base))}'s family history and records.`;
+      ovSubEs=`Explora la historia familiar y los registros de ${esc(first(base))}.`;
+    }
+  }
   const stSeg=hasStory?`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash" class="on">${tr('Overview','Resumen')}</button><button data-ovm="story">${tr('Family Story','Historia Familiar')} (${STORY.chapters.length})</button></div></div>`:'';
   const stBanner=hasStory?`<div class="st-banner"><div><h3>${esc(locTxt(STORY.title)||tr('Read the Family Story','Leer la Historia Familiar'))}</h3><p>${esc(locTxt(STORY.subtitle))}</p></div><button type="button" class="act on" data-ovm="story">${tr('Read chapters','Leer capítulos')} &rarr;</button></div>`:'';
   $('overview').innerHTML=`${stSeg}<h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p>
@@ -6217,7 +6400,7 @@ function buildHash(v,p,drawer){
     if(focus&&focus!==homeFocus())qs.set('focus',focus);
     if(layout!=='radial')qs.set('ly',layout);
     if(colorBy!=='branch')qs.set('cb',colorBy);
-    if(colorBy==='career'&&careerFilter)qs.set('cf',careerFilter);
+    if(legFilter)qs.set('lf',legFilter);
     if(gens!==DEF_GENS)qs.set('g',String(gens));
     if(!showGaps)qs.set('gaps','0');
   }else if(v==='places'){
@@ -6283,16 +6466,17 @@ function render(){
   }
 
   if(v==='tree'){
-    const prevFocus=focus,prevLy=layout,prevCb=colorBy,prevCf=careerFilter,prevG=gens,prevGaps=showGaps;
+    const prevFocus=focus,prevLy=layout,prevCb=colorBy,prevLf=legFilter,prevG=gens,prevGaps=showGaps;
     const qF=qs.get('focus');
     if(qF&&N[qF])focus=qF;
     else if(!viewChanged&&!qs.has('focus'))focus=homeFocus();
     const qLy=qs.get('ly');if(qLy==='radial'||qLy==='tree')layout=qLy;
     const qCb=qs.get('cb');if(['branch','confidence','country','media'].includes(qCb)||(qCb==='career'&&HAS_CAREERS))colorBy=qCb;
-    const qCf=qs.get('cf');careerFilter=(colorBy==='career'&&qCf&&(CAREER_MAP[qCf]||qCf==='none'))?qCf:null;
+    const qLf=qs.get('lf')||(colorBy==='career'?qs.get('cf'):null);
+    legFilter=qLf||null;
     if(qs.has('g')){const g=+qs.get('g');if(g>=1&&g<=20)gens=g}
     if(qs.has('gaps'))showGaps=qs.get('gaps')!=='0';
-    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||careerFilter!==prevCf||gens!==prevG||showGaps!==prevGaps){
+    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||legFilter!==prevLf||gens!==prevG||showGaps!==prevGaps){
       const needFit=viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy;
       if(focus!==prevFocus)treeExp=null;
       treeDirty=false;
@@ -6460,9 +6644,9 @@ document.addEventListener('click',e=>{
   if(t.id==='x')return go(view);if(t.id==='bk')return depth>0?(depth--,history.back()):go(view);
   if(d.tab){toggleOpts(false);toggleLegMenu(false);if(d.rm){rmode=d.rm;built.r=0}return go(d.tab)}if(t.id==='home'){toggleOpts(false);toggleLegMenu(false);setFocus(homeFocus());go('tree');return}if(t.id==='open'){toggleOpts(false);toggleLegMenu(false);return search()}if(t.id==='fit')return fit(true);
   if(d.ly){layout=d.ly;try{localStorage.setItem('ft_layout',layout)}catch{}drawChart(true);renderOpts();fit(false);mark();syncUrl();return}
-  if(d.cb){colorBy=d.cb;if(colorBy!=='career')careerFilter=null;try{localStorage.setItem('ft_color',colorBy)}catch{}toggleLegMenu(false);recolorChart();renderOpts();mark();syncUrl();return}
-  if(d.cf!==undefined){careerFilter=(!d.cf||careerFilter===d.cf)?null:d.cf;recolorChart();mark();syncUrl();return}
-  if(d.treeCareer!==undefined){const [tid,cat]=d.treeCareer.split('|');if(tid&&N[tid]&&tid!==focus)setFocus(tid);colorBy='career';careerFilter=(cat&&CAREER_MAP[cat])?cat:null;try{localStorage.setItem('ft_color','career')}catch{}go('tree');return}
+  if(d.cb){colorBy=d.cb;legFilter=null;try{localStorage.setItem('ft_color',colorBy)}catch{}toggleLegMenu(false);recolorChart();renderOpts();mark();syncUrl();return}
+  if(d.lf!==undefined){legFilter=(!d.lf||legFilter===d.lf)?null:d.lf;recolorChart();mark();syncUrl();return}
+  if(d.treeCareer!==undefined){const [tid,cat]=d.treeCareer.split('|');if(tid&&N[tid]&&tid!==focus)setFocus(tid);colorBy='career';legFilter=(cat&&CAREER_MAP[cat])?cat:null;try{localStorage.setItem('ft_color','career')}catch{}go('tree');return}
   if(d.fm!==undefined){if(d.fm==='0'){famExp.clear();descExp.clear()}else{lastPedIds.forEach(k=>descExp.add(k))}drawChart(true);renderOpts();fit(true);mark();return}
   if(d.copy){const u=location.origin+location.pathname+(sel===d.copy?location.hash:buildHash(view||'tree',d.copy));if(navigator.clipboard)navigator.clipboard.writeText(u).catch(()=>{});t.innerHTML=`&#10003; <span>${tr('Copied','Copiado')}</span>`;t.classList.add('done');setTimeout(()=>{t.innerHTML=LINK_ICO;t.classList.remove('done')},1400);return}
   if(d.top!==undefined){$('panel').scrollTo({top:0,behavior:REDUCED()?'auto':'smooth'});return}
@@ -6858,7 +7042,7 @@ if api_dir.exists():
         for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
             if k in v:
                 out[k] = v[k]
-        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev'):
+        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev'):
             val = v.get(k)
             if val:
                 out[k] = val
