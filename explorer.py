@@ -4070,7 +4070,9 @@ function renderMapCanvas(){
   ctx.fillStyle=thm.land;
   ctx.fill(_landPath);
   ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.22)':'rgba(31,33,29,0.20)';
-  ctx.lineWidth=Math.min(1.2,Math.max(0.4,0.8/M.k));
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  ctx.lineWidth=1/M.k;
   ctx.stroke(_landPath);
   ctx.strokeStyle=thm.line;
   ctx.lineWidth=1/M.k;

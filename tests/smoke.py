@@ -207,6 +207,29 @@ def main():
             if places_state['pinCount'] <= 0:
                 problems.append(f"places rendered 0 map pins at width {width}")
             _check_view_not_blank(page, 'places map', width, vp_h, problems)
+            max_zoom_stroke = page.evaluate("""() => {
+                const origM = {...M};
+                const origStroke = CanvasRenderingContext2D.prototype.stroke;
+                const dpr = window.devicePixelRatio || 1;
+                let maxPx = 0;
+                CanvasRenderingContext2D.prototype.stroke = function(...a) {
+                    const t = this.getTransform();
+                    const scale = Math.hypot(t.a, t.b) / dpr;
+                    if (scale > 2) maxPx = Math.max(maxPx, this.lineWidth * scale);
+                    return origStroke.apply(this, a);
+                };
+                try {
+                    M = clampMap({lat: origM.lat, lon: origM.lon, k: 100});
+                    renderMapCanvas();
+                } finally {
+                    CanvasRenderingContext2D.prototype.stroke = origStroke;
+                    M = origM;
+                    renderMapCanvas();
+                }
+                return maxPx;
+            }""")
+            if max_zoom_stroke > 3.0:
+                problems.append(f"places zoomed coastline stroke blew up to {max_zoom_stroke:.1f}px at k=100 (width {width})")
             if places_state['visPin']:
                 page.mouse.click(places_state['visPin']['x'], places_state['visPin']['y'])
                 page.wait_for_selector('#panel.on')
