@@ -1,0 +1,76 @@
+{
+  "documents/sample_birth_cert.png": {
+    "title": {
+      "en": "1915 Civil Birth Certificate — Heinrich Alder",
+      "es": "Certificado Civil de Nacimiento 1915 — Heinrich Alder"
+    },
+    "date": "3 Mar 1915",
+    "archive": "Synthetic Demo Archive, Civil Register 1915, Act No. 14",
+    "lang": "German",
+    "summary": {
+      "en": "Synthetic demo civil birth record for Heinrich Alder, illustrating interactive region callouts, transcription/translation, and cross-document comparisons.",
+      "es": "Acta civil sintética de ejemplo para Heinrich Alder, que ilustra las anotaciones interactivas, transcripción/traducción y comparación entre documentos."
+    },
+    "people": ["heinrich_alder", "friedrich_alder"],
+    "callouts": [
+      {
+        "id": "name",
+        "label": {"en": "Heinrich Alder (born 3 Mar 1915)", "es": "Heinrich Alder (nacido el 3 mar 1915)"},
+        "detail": {"en": "Birth entry for Heinrich Alder, son of Friedrich Alder.", "es": "Asiento de nacimiento de Heinrich Alder, hijo de Friedrich Alder."},
+        "person": "heinrich_alder",
+        "box": [0.12, 0.22, 0.76, 0.18]
+      },
+      {
+        "id": "signature",
+        "label": {"en": "Registrar seal & signature", "es": "Sello y firma del registro"},
+        "detail": {"en": "Authenticated by the civil registrar (synthetic example).", "es": "Autenticado por el oficial civil (ejemplo sintético)."},
+        "box": [0.5, 0.68, 0.38, 0.16]
+      }
+    ],
+    "transcription": "Nr. 14 — Am 3. März 1915 wurde Heinrich Alder geboren, Sohn des Friedrich Alder.",
+    "translation": {
+      "en": "No. 14 — On 3 March 1915 was born Heinrich Alder, son of Friedrich Alder.",
+      "es": "N.º 14 — El 3 de marzo de 1915 nació Heinrich Alder, hijo de Friedrich Alder."
+    },
+    "compare": [
+      {
+        "url": "documents/sample_manifest.png",
+        "label": {"en": "Compare: 1938 Ship Manifest (Marco Rossi)", "es": "Comparar: Manifiesto marítimo de 1938 (Marco Rossi)"}
+      }
+    ]
+  },
+  "documents/sample_manifest.png": {
+    "title": {
+      "en": "1938 Ship Manifest — Marco Rossi",
+      "es": "Manifiesto Marítimo 1938 — Marco Rossi"
+    },
+    "date": "1938",
+    "archive": "Synthetic Demo Archive, Naples to New York Passenger List",
+    "lang": "English",
+    "summary": {
+      "en": "Synthetic demo transatlantic passenger manifest for Marco Rossi sailing from Naples to New York.",
+      "es": "Manifiesto transatlántico sintético de ejemplo para Marco Rossi viajando de Nápoles a Nueva York."
+    },
+    "people": ["marco_rossi"],
+    "callouts": [
+      {
+        "id": "passenger_row",
+        "label": {"en": "Passenger line: Marco Rossi", "es": "Línea de pasajero: Marco Rossi"},
+        "detail": {"en": "Lists Marco Rossi departing Naples bound for New York in 1938.", "es": "Registra a Marco Rossi zarpando de Nápoles hacia Nueva York en 1938."},
+        "person": "marco_rossi",
+        "box": [0.08, 0.36, 0.84, 0.14]
+      }
+    ],
+    "transcription": "Passenger List — S.S. Example (Naples to New York, 1938): Marco Rossi, age 18.",
+    "translation": {
+      "en": "Passenger List — S.S. Example (Naples to New York, 1938): Marco Rossi, age 18.",
+      "es": "Lista de pasajeros — S.S. Example (Nápoles a Nueva York, 1938): Marco Rossi, 18 años."
+    },
+    "compare": [
+      {
+        "url": "documents/sample_birth_cert.png",
+        "label": {"en": "Compare: 1915 Birth Certificate (Heinrich Alder)", "es": "Comparar: Certificado de nacimiento de 1915 (Heinrich Alder)"}
+      }
+    ]
+  }
+}

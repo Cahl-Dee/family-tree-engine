@@ -1,0 +1,74 @@
+{
+  "title": {
+    "en": "The Alder–Rossi Demo Story",
+    "es": "La Historia Demo Alder–Rossi"
+  },
+  "subtitle": {
+    "en": "A synthetic sample chapter demonstrating inline crops, footnotes, migration maps, and bilingual narrative.",
+    "es": "Un capítulo sintético de ejemplo con recortes en línea, notas al pie, mapas migratorios y narrativa bilingüe."
+  },
+  "chapters": [
+    {
+      "id": "demo-crossing",
+      "num": 1,
+      "years": "1915–1988",
+      "title": {
+        "en": "Across the Atlantic to Chicago",
+        "es": "Cruzando el Atlántico hacia Chicago"
+      },
+      "subtitle": {
+        "en": "From European roots to a new home in Illinois",
+        "es": "De raíces europeas a un nuevo hogar en Illinois"
+      },
+      "branch_person": "heinrich_alder",
+      "map_region": "World",
+      "blocks": [
+        {
+          "type": "p",
+          "en": "Born in 1915, [[heinrich_alder|Heinrich Alder]] and his wife [[anna_klein|Anna Klein]] built a new chapter in Chicago,[^src_sample_cert] while [[marco_rossi|Marco Rossi]] crossed from Naples to New York in 1938.[^src_rossi_manifest]",
+          "es": "Nacido en 1915, [[heinrich_alder|Heinrich Alder]] y su esposa [[anna_klein|Anna Klein]] comenzaron una nueva etapa en Chicago,[^src_sample_cert] mientras [[marco_rossi|Marco Rossi]] cruzaba de Nápoles a Nueva York en 1938.[^src_rossi_manifest]"
+        },
+        {
+          "type": "crop",
+          "url": "documents/sample_birth_cert.png",
+          "box": [0.1, 0.2, 0.8, 0.22],
+          "caption": {
+            "en": "Excerpt from the 1915 synthetic birth record for Heinrich Alder.",
+            "es": "Extracto del acta sintética de nacimiento de 1915 de Heinrich Alder."
+          }
+        },
+        {
+          "type": "map",
+          "title": {
+            "en": "Naples → New York → Chicago",
+            "es": "Nápoles → Nueva York → Chicago"
+          },
+          "points": [
+            {"label": "Naples", "lat": 40.85, "lon": 14.27},
+            {"label": "New York", "lat": 40.71, "lon": -74.0},
+            {"label": "Chicago", "lat": 41.88, "lon": -87.63}
+          ]
+        }
+      ],
+      "sources": ["src_sample_cert", "src_rossi_manifest"]
+    }
+  ],
+  "timeline": [
+    {
+      "year": 1915,
+      "title": {"en": "Heinrich Alder's Birth Record", "es": "Acta de nacimiento de Heinrich Alder"},
+      "body": {"en": "Recorded in 1915 as the son of Friedrich Alder (synthetic demo event).", "es": "Registrado en 1915 como hijo de Friedrich Alder (evento sintético de ejemplo)."},
+      "people": ["heinrich_alder", "friedrich_alder"],
+      "image": "documents/sample_birth_cert.png",
+      "chapter": "demo-crossing"
+    },
+    {
+      "year": 1938,
+      "title": {"en": "Marco Rossi Arrives in New York", "es": "Marco Rossi llega a Nueva York"},
+      "body": {"en": "Marco Rossi sailed from Naples to New York in 1938 (synthetic demo event).", "es": "Marco Rossi zarpó de Nápoles hacia Nueva York en 1938 (evento sintético de ejemplo)."},
+      "people": ["marco_rossi"],
+      "image": "documents/sample_manifest.png",
+      "chapter": "demo-crossing"
+    }
+  ]
+}
