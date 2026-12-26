@@ -301,6 +301,12 @@ def main():
                     page.click('#lb-side [data-lbtab="text"]')
                     if not page.locator('#lb-side .lb-txt').count():
                         problems.append(f"Parsed text tab on {first_ann!r} did not render .lb-txt at width {width}")
+                    page.click('#lb-side [data-lbtab="inspect"]')
+                if page.locator('#lb-side [data-lbcmp]').count():
+                    page.locator('#lb-side [data-lbcmp]').first.click()
+                    if not page.locator('#lb-side [data-lbback]').count():
+                        problems.append(f"Compare link on {first_ann!r} did not show back button at width {width}")
+                    page.click('#lb-side [data-lbback]')
                 page.click('#lb-x')
                 page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
