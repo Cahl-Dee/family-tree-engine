@@ -218,7 +218,8 @@ def yr(s):
 def when(s):
     y = yr(s)
     if not y: return ''
-    q = 'c. ' if _WHEN_C_RE.match(s) else ('before ' if s.strip().lower().startswith('before') else '')
+    low = s.strip().lower()
+    q = 'c. ' if _WHEN_C_RE.match(s) else ('before ' if low.startswith('before') else ('after ' if low.startswith('after') else ''))
     return q + str(y)
 
 # Living people are shown with state and country only, never a town or city.
@@ -638,7 +639,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         if ps and ps!=ln and ps!=re.sub(r'\s+(Jr\.?|Sr\.?|II|III|IV|V)$','',ln,flags=re.I): n['ps']=ps
 
 for p in P:
-    N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'bur':p.get('buried',''),
+    N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
         'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[]))}
 for pid,v in M.items():
@@ -660,9 +661,11 @@ for i,n in N.items():
         if x not in n['no']: n['no'].append(x)
     if living(born,died,n['g'],explicit_lv):
         bp=state_only_place(safe_city(n['bp'])); ll,pl=geo(bp)
+        n.pop('dp',None)
         n.update({'lv':1,'b':yr(born),'d':None,'bt':when(born),'dt':'','bd':'','dd':'','bp':bp,'bur':'','ll':ll,'pl':pl})
     else:
         ll,pl=geo(n['bp'])
+        if not n.get('dp'): n.pop('dp',None)
         n.update({'b':yr(born),'d':yr(died),'bt':when(born),'dt':when(died),'bd':exact_date(born),'dd':exact_date(died),'ll':ll,'pl':pl})
         if migs:
             ev_m=[]
@@ -817,14 +820,18 @@ if anc_trees_p.exists() and anc_man_p.exists():
                         kind_str='photo' if is_photo else 'doc'
                         _add_med(n,u,ct,kind_str)
                         _add_gal(u,ct,kind_str,pid)
-            # Dated life milestones (Migration/Arrival, Marriage, Residence, Military) + Burial -> Facts box
+            # Dated life milestones (Migration/Arrival/Immigration, Marriage, Residence, Military) + Burial/Death place
             for f in ap.get('facts',[]):
                 ft=f.get('type','')
-                if ft not in ('Arrival','Marriage','Residence','Burial','Military'): continue
-                if ft=='Arrival' and has_mig: continue
+                if ft not in ('Arrival','Immigration','Marriage','Residence','Burial','Death','Military'): continue
+                if ft in ('Arrival','Immigration') and has_mig: continue
                 dt=_clean_date(f.get('date') or '')
                 pl=_clean_place(f.get('place') or '')
                 ds=_clean_desc(f.get('desc') or '')
+                if ft=='Death':
+                    if not n.get('dp') and pl:
+                        n['dp']=pl
+                    continue
                 if ft=='Burial':
                     if not n.get('bur') and pl:
                         bur_loc=f'{pl}, {ds}' if (ds and ds.lower() not in pl.lower()) else pl
@@ -836,8 +843,9 @@ if anc_trees_p.exists() and anc_man_p.exists():
                     loc=f'{ds}, {pl}'
                 else:
                     loc=pl or ds
-                if ft in ('Arrival','Residence') and not loc: continue
-                if ft=='Arrival':
+                if ft=='Residence' and not loc: continue
+                if ft in ('Arrival','Immigration') and not loc and not n.get('bp'): continue
+                if ft in ('Arrival','Immigration'):
                     ft='Migration'
                     orig=n.get('bp','')
                     key=(ft,y,_loc_key(loc))
@@ -850,6 +858,24 @@ if anc_trees_p.exists() and anc_man_p.exists():
                     ev_map[key]=cand
         if ev_map:
             n['ev']=sorted(ev_map.values(),key=lambda x:(x[0],x[1],x[2]))
+    # Cross-sync Marriage events between single-spouse deceased couples when only one spouse had the fact
+    for pid,n in N.items():
+        if n.get('lv') or len(n['sp'])!=1 or len(n['sp'][0])>2: continue
+        sid=n['sp'][0][0]
+        sn=N.get(sid)
+        if not sn or sn.get('lv') or len(sn['sp'])!=1 or len(sn['sp'][0])>2: continue
+        my_m=[e for e in n.get('ev',[]) if e[1]=='Marriage']
+        if not my_m: continue
+        sp_ev=sn.setdefault('ev',[])
+        sp_my=[e[0] for e in sp_ev if e[1]=='Marriage']
+        added=False
+        for e in my_m:
+            if not any(abs(y-e[0])<=1 for y in sp_my):
+                sp_ev.append(list(e))
+                sp_my.append(e[0])
+                added=True
+        if added:
+            sn['ev']=sorted(sp_ev,key=lambda x:(x[0],x[1],x[2]))
     for n in N.values():
         n.pop('_has_curated_mig',None)
     for mi in AM:
@@ -985,7 +1011,7 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','pl':None,'ll':None,'bur':''})
+    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
@@ -1202,7 +1228,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
+    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -1571,7 +1597,7 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .ava.ava-ph{cursor:default}.ava.ava-ph:hover{transform:none;border-color:color-mix(in srgb,var(--ac) 26%,var(--line));box-shadow:none}
 .ava-ph svg{width:100%;height:100%;display:block}
 .bflag{display:inline-block;margin-left:5px;font-size:.92em;line-height:1;vertical-align:-.04em}
-.bflag-lead{display:inline-block;margin-right:5px;font-size:1em;line-height:1;vertical-align:-.06em}
+.bflag-lead{display:inline-block;margin-right:6px;font-size:1em;line-height:1;vertical-align:-.06em}
 .per-l{display:flex;align-items:center;gap:10px;min-width:0}
 .mstrip{display:flex;gap:10px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x proximity}
 .mcard{flex:0 0 132px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);text-align:left;display:flex;flex-direction:column;transition:transform 200ms var(--ease-out),border-color var(--dur-fast) ease,box-shadow 200ms var(--ease-out)}
@@ -1580,10 +1606,36 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .mcard img{width:100%;height:96px;object-fit:cover;object-position:50% 25%;display:block;background:var(--line);transition:transform 320ms var(--ease-out)}
 .mcard:hover img{transform:scale(1.05)}
 .mcard span{font-size:11.5px;line-height:1.25;padding:6px 8px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.life-list{border-left:2px solid var(--line);margin:8px 0 4px 8px;padding-left:14px;display:grid;gap:8px}
-.life-ev{position:relative;font-size:13.5px;line-height:1.4}
-.life-ev::before{content:"";position:absolute;left:-19px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
-.life-ev b{font-weight:600}
+.life-list{position:relative;margin:10px 0 4px 10px;padding-left:18px;display:grid;gap:8px}
+.life-list::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:var(--line);border-radius:1px}
+.life-ev{position:relative;border:1px solid var(--line);border-radius:11px;padding:8px 11px;background:var(--bg);scroll-margin-top:72px;transition:border-color 150ms ease}
+.life-ev::before{content:"";position:absolute;left:-23px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--ac);border:2px solid var(--card);box-sizing:border-box}
+.life-ev.k-born::before{background:#2a855e}
+.life-ev.k-migration::before{background:#2d74ad}
+.life-ev.k-marriage::before{background:#b07818}
+.life-ev.k-child::before{background:var(--ac)}
+.life-ev.k-residence::before,.life-ev.k-spouse_died::before{background:var(--mut)}
+.life-ev.k-career::before{background:#7a5fa8}
+.life-ev.k-military::before{background:#b85c38}
+.life-ev.k-died::before{background:color-mix(in srgb,var(--ink) 62%,var(--mut))}
+.life-ev.k-buried::before{background:var(--bg);border-color:var(--mut)}
+.life-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.life-kind{display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac);line-height:1.35}
+.life-ev.k-born .life-kind{background:color-mix(in srgb,#2a855e 14%,transparent);color:#1f6b4b}
+.life-ev.k-migration .life-kind{background:color-mix(in srgb,#2d74ad 14%,transparent);color:#1e5a8a}
+.life-ev.k-marriage .life-kind{background:color-mix(in srgb,#b07818 15%,transparent);color:#8a5b10}
+.life-ev.k-residence .life-kind,.life-ev.k-spouse_died .life-kind,.life-ev.k-buried .life-kind{background:color-mix(in srgb,var(--mut) 15%,transparent);color:var(--mut)}
+.life-ev.k-career .life-kind{background:color-mix(in srgb,#7a5fa8 15%,transparent);color:#6b4c9a}
+.life-ev.k-military .life-kind{background:color-mix(in srgb,#b85c38 15%,transparent);color:#a84a28}
+.life-ev.k-died .life-kind{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}
+@media(prefers-color-scheme:dark){.life-ev.k-born::before{background:#6cc99e}.life-ev.k-migration::before{background:#7cb6e6}.life-ev.k-marriage::before{background:#e2ba64}.life-ev.k-career::before{background:#b29cd9}.life-ev.k-military::before{background:#e08b67}.life-ev.k-born .life-kind{background:color-mix(in srgb,#6cc99e 18%,transparent);color:#85dbb3}.life-ev.k-migration .life-kind{background:color-mix(in srgb,#7cb6e6 18%,transparent);color:#97c9f0}.life-ev.k-marriage .life-kind{background:color-mix(in srgb,#e2ba64 18%,transparent);color:#edd082}.life-ev.k-career .life-kind{background:color-mix(in srgb,#b29cd9 18%,transparent);color:#c7b4e8}.life-ev.k-military .life-kind{background:color-mix(in srgb,#e08b67 18%,transparent);color:#e89d7c}}
+.life-when{display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap;justify-content:flex-end;font-variant-numeric:tabular-nums;margin-left:auto}
+.life-dt{font-size:13px;font-weight:600;color:var(--ink)}
+.life-age{font-size:11.5px;color:var(--mut)}
+.life-body{margin-top:5px;font-size:13.5px;line-height:1.42;color:var(--ink)}
+.life-sub{margin-top:2px;font-size:12.5px;line-height:1.38;color:var(--mut)}
+.life-link{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ac) 45%,transparent);text-underline-offset:2px;text-align:left;transition:color 140ms ease,text-decoration-color 140ms ease}
+.life-link:hover{color:var(--ac);text-decoration-color:var(--ac)}
 .career-list,.news-list{display:grid;gap:8px;margin:6px 0 4px}
 .career-card{border:1px solid var(--line);border-radius:11px;padding:9px 12px;background:var(--bg)}
 .career-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px}
@@ -4078,7 +4130,10 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     facts.push([tr('Born','Nacimiento'),bParts.join(' · '),true]);
   }
   const deathAge=fmtAge(calcAge(n,n.dd||n.dt,n.d));
-  if(n.dd||n.dt)facts.push([tr('Died','Fallecimiento'),(n.dd||n.dt)+(deathAge?` (${deathAge})`:''),false]);
+  if(n.dd||n.dt||n.dp){
+    const dDate=(n.dd||n.dt)?(n.dd||n.dt)+(deathAge?` (${deathAge})`:''):'';
+    facts.push([tr('Died','Fallecimiento'),[dDate,n.dp||''].filter(Boolean).join(' · '),false]);
+  }
   if(n.bur)facts.push([tr('Buried','Sepultura'),n.bur,false]);
   if(facts.length)h+='<div class="facts">'+facts.map(([k,v,isHtml])=>`<div><small>${k}</small><span>${isHtml?v:esc(v)}</span></div>`).join('')+'</div>';
   const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
@@ -4087,15 +4142,96 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   if(curMed.length){
     sH+=`<h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
-  const evRows=!n.lv&&n.ev?n.ev.filter(e=>e[0]):[];
-  if(evRows.length){
-    const fmtEv=(ft,loc,orig)=>{
-      if(ft==='Migration'||ft==='Arrival'){const rt=fmtMigration(orig,loc);return rt?`${tr('Migrated','Migró')} · <span class="mut">${rt}</span>`:tr('Migrated','Migración')}
-      if(ft==='Residence')return loc?`${tr('Lived in','Vivió en')} <span class="mut">${esc(loc)}</span>`:tr('Residence','Residencia');
-      if(ft==='Marriage')return tr('Married','Matrimonio')+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
-      return esc(ft)+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
+  const lifeRows=[];
+  if(!n.lv){
+    const sk=(dtStr,yrFb,prio)=>{
+      const pd=parseDate(dtStr,yrFb);
+      const y=(pd&&pd.y)||yrFb||9999;
+      const m=(pd&&pd.m)?pd.m:(prio===0?0:(prio>=8?13:6.5));
+      const d=(pd&&pd.d)?pd.d:(prio===0?0:(prio>=8?32:15));
+      return [y,m,d,prio];
     };
-    sH+=`<h3>${tr('Life timeline','Cronología')}</h3><div class="life-list">`+evRows.map(([y,ft,dt,loc,orig])=>{const ag=fmtAge(calcAge(n,dt||String(y),y));return `<div class="life-ev"><b>${esc(dt||String(y))}</b>${ag?` <span class="mut">(${esc(ag)})</span>`:''} · ${fmtEv(ft,loc,orig)}</div>`}).join('')+'</div>';
+    const pushEv=(k,lbl,dt,y,prio,body,sub,showAge)=>{
+      const ag=showAge?fmtAge(calcAge(n,dt||String(y||''),y||null)):'';
+      lifeRows.push({k,lbl,dt:dt||'',ag,body:body||'',sub:sub||'',sk:sk(dt,y,prio)});
+    };
+    if(n.bd||n.bt||n.b){
+      const dt=n.bd||n.bt||String(n.b);
+      const body=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
+      pushEv('born',tr('Born','Nacimiento'),dt,n.b,0,body,'',false);
+    }
+    const rawEv=(n.ev||[]).filter(e=>e[0]);
+    const marrCount=rawEv.filter(e=>e[1]==='Marriage').length;
+    const singleSp=n.sp.length===1&&n.sp[0][2]!=='divorced'&&marrCount===1?n.sp[0][0]:null;
+    rawEv.forEach(([y,ft,dt,loc,orig])=>{
+      const ds=dt||String(y);
+      if(ft==='Migration'||ft==='Arrival'||ft==='Immigration'){
+        const rt=fmtMigration(orig,loc);
+        pushEv('migration',tr('Migrated','Migró'),ds,y,1,rt||(loc?esc(loc):''),'',true);
+      }else if(ft==='Marriage'){
+        const spHtml=singleSp?`<button type="button" class="life-link" data-go="${esc(singleSp)}">${esc(dispName(singleSp))}</button>`:'';
+        pushEv('marriage',tr('Married','Matrimonio'),ds,y,2,spHtml||(loc?esc(loc):''),spHtml&&loc?esc(loc):'',true);
+      }else if(ft==='Residence'){
+        pushEv('residence',tr('Residence','Residencia'),ds,y,4,loc?esc(loc):'','',true);
+      }else if(ft==='Military'){
+        pushEv('military',tr('Military','Militar'),ds,y,5,loc?esc(loc):'','',true);
+      }else{
+        pushEv('other',esc(ft),ds,y,5,loc?esc(loc):'','',true);
+      }
+    });
+    (kids[i]||[]).forEach(([cid])=>{
+      const cn=N[cid];
+      if(!cn||(cn.lv&&!cn.b))return;
+      const cy=cn.b;
+      if(!cy)return;
+      if((n.b&&cy<n.b+12)||(n.d&&cy>n.d+1))return;
+      const dt=cn.lv?String(cy):(cn.bd||cn.bt||String(cy));
+      const body=`<button type="button" class="life-link" data-go="${esc(cid)}">${esc(dispName(cid))}</button>`;
+      const sub=cn.bp?(flagHtml(cn,true)+esc(cn.bp)):'';
+      pushEv('child',tr('Child born','Nació hijo/a'),dt,cy,3,body,sub,true);
+    });
+    (n.cr||[]).forEach(c=>{
+      const ym=(c.years||'').match(/\b(\d{4})\b/);
+      if(!ym)return;
+      const cy=+ym[1];
+      if((n.b&&cy<n.b+10)||(n.d&&cy>n.d+1))return;
+      const meta=[c.org,c.place].filter(Boolean).map(esc).join(' · ');
+      pushEv('career',tr('Career','Trabajo'),c.years,cy,6,esc(c.role||''),meta,true);
+    });
+    (n.sp||[]).forEach(([sid,,relType])=>{
+      if(relType==='divorced')return;
+      const sn=N[sid];
+      if(!sn||sn.lv||!sn.d)return;
+      if((n.b&&sn.d<n.b+14)||(n.d&&sn.d>n.d))return;
+      if(n.d&&sn.d===n.d){
+        const md=parseDate(n.dd||n.dt,n.d),sd=parseDate(sn.dd||sn.dt,sn.d);
+        if(md&&sd&&md.m&&sd.m&&(sd.m>md.m||(sd.m===md.m&&md.d&&sd.d&&sd.d>md.d)))return;
+      }
+      const dt=sn.dd||sn.dt||String(sn.d);
+      const body=`<button type="button" class="life-link" data-go="${esc(sid)}">${esc(dispName(sid))}</button>`;
+      pushEv('spouse_died',tr('Spouse died','Falleció cónyuge'),dt,sn.d,7,body,sn.dp?esc(sn.dp):'',true);
+    });
+    if(n.dd||n.dt||n.d){
+      const dt=n.dd||n.dt||String(n.d);
+      pushEv('died',tr('Died','Fallecimiento'),dt,n.d,8,n.dp?esc(n.dp):'','',true);
+    }
+    if(n.bur){
+      const bm=n.bur.match(/^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$/);
+      const burPl=bm?bm[1].trim():n.bur;
+      const burDt=bm?bm[2].trim():'';
+      const by=(burDt&&(parseDate(burDt)||{}).y)||n.d||0;
+      if(by||lifeRows.length){
+        pushEv('buried',tr('Buried','Sepultura'),burDt,by||9998,9,esc(burPl),'',false);
+      }
+    }
+    lifeRows.sort((a,b)=>a.sk[0]-b.sk[0]||a.sk[1]-b.sk[1]||a.sk[2]-b.sk[2]||a.sk[3]-b.sk[3]);
+  }
+  const showLife=lifeRows.length>=2||lifeRows.some(e=>e.k!=='born'&&e.k!=='died');
+  if(showLife){
+    sH+=`<h3>${tr('Life timeline','Cronología')} (${lifeRows.length})</h3><div class="life-list">`+lifeRows.map(e=>{
+      const when=(e.dt||e.ag)?`<span class="life-when">${e.dt?`<span class="life-dt">${esc(e.dt)}</span>`:''}${e.ag?`<span class="life-age">${esc(e.ag)}</span>`:''}</span>`:'';
+      return `<div class="life-ev k-${e.k}"><div class="life-top"><span class="life-kind">${e.lbl}</span>${when}</div>${e.body?`<div class="life-body">${e.body}</div>`:''}${e.sub?`<div class="life-sub">${e.sub}</div>`:''}</div>`;
+    }).join('')+'</div>';
   }
   if(p){const weak=['unproven','public tree','probable','confirmed'].find(s=>p.some(x=>cls(x[1])===cls(s)));
     sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${tr('Weakest link','Vínculo más débil')}: ${tag(weak)}</div>`;
@@ -4147,7 +4283,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   const keys=n.s.filter(k=>S[k]).sort((a,b)=>ORDER.indexOf(kind(a))-ORDER.indexOf(kind(b)));
   rH=keys.length?`<div class="sm mut">${tr('Tap any card with &#8599; to open the source.','Toca cualquier tarjeta con &#8599; para abrir la fuente.')}</div>`+ORDER.map(g=>{const l=keys.filter(k=>kind(k)===g);return l.length?`<div class="sm mut" style="margin-top:10px">${esc(kindLbl(g))}</div><div class="src-list">${l.map(srcItem).join('')}</div>`:''}).join(''):`<p class="mut">${tr('No sources listed yet.','Aún no hay fuentes registradas.')}</p>`;
 
-  const hasStory=Boolean(curMed.length||evRows.length||p||(n.cr&&n.cr.length)||(n.nw&&n.nw.length)||(n.on&&n.on.length)||n.no.length);
+  const hasStory=Boolean(curMed.length||showLife||p||(n.cr&&n.cr.length)||(n.nw&&n.nw.length)||(n.on&&n.on.length)||n.no.length);
   const defTab=(initPt==='story'||initPt==='family'||initPt==='sources')?initPt:(hasStory?'story':'family');
   h+=`<div class="ptabs" role="tablist">
     <button role="tab" data-pt="story" class="${defTab==='story'?'on':''}">${tr('Story','Historia')}</button>
@@ -6161,7 +6297,7 @@ if api_dir.exists():
         for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
             if k in v:
                 out[k] = v[k]
-        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev'):
+        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev'):
             val = v.get(k)
             if val:
                 out[k] = val

@@ -352,6 +352,14 @@ def main():
             if dec_info:
                 _open_profile(page, dec_info['id'])
                 headings_en = page.evaluate("() => [...document.querySelectorAll('#panel h3')].map(h => h.textContent)")
+                has_bd = page.evaluate("id => Boolean((N[id].bd||N[id].bt||N[id].b) && (N[id].dd||N[id].dt||N[id].d))", dec_info['id'])
+                if has_bd:
+                    if not any('Life timeline' in h for h in headings_en):
+                        problems.append(f"deceased {dec_info['id']} missing Life timeline heading at width {width}")
+                    if not page.locator('#panel .life-ev.k-born').count():
+                        problems.append(f"deceased {dec_info['id']} missing Born event in life timeline at width {width}")
+                    if not page.locator('#panel .life-ev.k-died').count():
+                        problems.append(f"deceased {dec_info['id']} missing Died event in life timeline at width {width}")
                 if dec_info['cr']:
                     if not any('Career & Work' in h for h in headings_en):
                         problems.append(f"deceased {dec_info['id']} missing Career & Work heading at width {width}")
