@@ -563,7 +563,7 @@ def apply_localized_names(N_map, raw_people):
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
-        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living'))}
+        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[]))}
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
     i=back.get(pid,pid); ys=v['dates'].split('–')
@@ -578,7 +578,7 @@ for pid,v in M.items():
         N[i]={'n':nm_clean,'g':v['gen'],'born':b,'died':d,'bp':v['place'],'bur':'','pa':par,'sp':[],'no':[note],'s':[key],'pub':1}
 for i,n in N.items():
     n['pa']=[x for x in n['pa'] if x[0] in N]; n['sp']=[x for x in n['sp'] if x[0] in N]
-    born,died,pno,explicit_lv=n.pop('born'),n.pop('died'),n.pop('pno',[]),n.pop('_lv',False)
+    born,died,pno,explicit_lv,migs=n.pop('born'),n.pop('died'),n.pop('pno',[]),n.pop('_lv',False),n.pop('_mig',[])
     for x in pno:
         if x not in n['no']: n['no'].append(x)
     if living(born,died,n['g'],explicit_lv):
@@ -587,6 +587,16 @@ for i,n in N.items():
     else:
         ll,pl=geo(n['bp'])
         n.update({'b':yr(born),'d':yr(died),'bt':when(born),'dt':when(died),'bd':exact_date(born),'dd':exact_date(died),'ll':ll,'pl':pl})
+        if migs:
+            ev_m=[]
+            for m in migs:
+                if not isinstance(m,dict): continue
+                dt=(m.get('date') or '').strip(); y=yr(dt)
+                if not y: continue
+                ev_m.append([y,'Migration',dt,(m.get('to') or '').strip(),(m.get('from') or '').strip()])
+            if ev_m:
+                n['ev']=sorted(ev_m,key=lambda x:(x[0],x[1],x[2]))
+                n['_has_curated_mig']=True
 # sibling links both ways (for people whose parents are not known)
 for i,n in list(N.items()):
     n['sb']=[x for x in n.get('sb',[]) if x in N]
@@ -710,7 +720,9 @@ if anc_trees_p.exists() and anc_man_p.exists():
         return k[:32]
     for pid,refs in ANC_MAP.items():
         if pid not in N or N[pid].get('lv'): continue
-        n=N[pid]; seen_u={x['u'] for x in n.get('med',[])}; ev_map={}
+        n=N[pid]; seen_u={x['u'] for x in n.get('med',[])}; has_mig=bool(n.get('_has_curated_mig')); ev_map={}
+        for ex in n.get('ev',[]):
+            ev_map[(ex[1],ex[0],_loc_key(ex[3]))]=ex
         for tkey,apid in refs:
             ap=AT.get(tkey,{}).get('people',{}).get(apid)
             if not ap or ap.get('isLiving'): continue
@@ -728,10 +740,11 @@ if anc_trees_p.exists() and anc_man_p.exists():
                         kind_str='photo' if is_photo else 'doc'
                         _add_med(n,u,ct,kind_str)
                         _add_gal(u,ct,kind_str,pid)
-            # Dated life milestones (Arrival, Marriage, Residence, Military) + Burial -> Facts box
+            # Dated life milestones (Migration/Arrival, Marriage, Residence, Military) + Burial -> Facts box
             for f in ap.get('facts',[]):
                 ft=f.get('type','')
                 if ft not in ('Arrival','Marriage','Residence','Burial','Military'): continue
+                if ft=='Arrival' and has_mig: continue
                 dt=_clean_date(f.get('date') or '')
                 pl=_clean_place(f.get('place') or '')
                 ds=_clean_desc(f.get('desc') or '')
@@ -747,13 +760,21 @@ if anc_trees_p.exists() and anc_man_p.exists():
                 else:
                     loc=pl or ds
                 if ft in ('Arrival','Residence') and not loc: continue
-                key=(ft,y,_loc_key(loc)) if ft=='Residence' else (ft,y)
-                cand=[y,ft,dt,loc]
+                if ft=='Arrival':
+                    ft='Migration'
+                    orig=n.get('bp','')
+                    key=(ft,y,_loc_key(loc))
+                    cand=[y,ft,dt,loc,orig]
+                else:
+                    key=(ft,y,_loc_key(loc)) if ft=='Residence' else (ft,y)
+                    cand=[y,ft,dt,loc]
                 prev=ev_map.get(key)
                 if not prev or (len(dt),len(loc))>(len(prev[2]),len(prev[3])):
                     ev_map[key]=cand
         if ev_map:
             n['ev']=sorted(ev_map.values(),key=lambda x:(x[0],x[1],x[2]))
+    for n in N.values():
+        n.pop('_has_curated_mig',None)
     for mi in AM:
         if ANC_MEDIA_TREES and mi.get('tree') not in ANC_MEDIA_TREES: continue
         u=mi.get('local_path','')
@@ -1522,7 +1543,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .fclr{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;color:var(--mut);display:grid;place-items:center;font-size:16px}
 .fclr:hover{background:var(--line);color:var(--ink)}
 .ev-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
-.ev-dot.born{background:var(--st-conf)}.ev-dot.married{background:var(--st-prob)}.ev-dot.arrived{background:var(--co-us)}.ev-dot.died{background:var(--mut)}
+.ev-dot.born{background:var(--st-conf)}.ev-dot.married{background:var(--st-prob)}.ev-dot.arrived,.ev-dot.migrated{background:var(--co-us)}.ev-dot.died{background:var(--mut)}
 #hits .per.hi{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--card))}
 #m-hits{display:grid;gap:3px;max-height:140px;overflow:auto;margin-top:4px}
 #m-hits button{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:12.5px}
@@ -2164,24 +2185,35 @@ const COUNTRIES={
 };
 let visCountries=new Map();
 const EXTRA_CO=Object.entries(C.extraCountries||{}).flatMap(([code,pat])=>{try{return [[code,new RegExp(pat,'i')]]}catch{return []}});
+function countryOfPlace(raw){
+  const s=fold(raw||'');
+  if(!s.trim())return 'unk';
+  for(const [code,rx] of EXTRA_CO){if(rx.test(s))return code}
+  if(/\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto)\b/.test(s))return 'it';
+  if(/\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|aargau|lucerne)\b/.test(s))return 'ch';
+  if(/\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|swabia|berlin|hamburg|munich)\b/.test(s))return 'de';
+  if(/\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska)\b/.test(s))return 'us';
+  if(/\b(austria|osterreich|styria|steiermark|tyrol|tirol|salzburg|vienna|wien|graz)\b/.test(s))return 'at';
+  if(/\b(belgium|belgie|belgique|antwerp|brussels|bruxelles|ghent|bruges)\b/.test(s))return 'be';
+  if(/\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/.test(s))return 'nl';
+  if(/\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille)\b/.test(s))return 'fr';
+  if(/\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/.test(s))return 'pl';
+  if(/\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin)\b/.test(s))return 'gb';
+  if(/\b(portugal|portuguese|lisbon|porto|azores)\b/.test(s))return 'pt';
+  if(/\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/.test(s))return 've';
+  return 'unk';
+}
 function originOf(n){
   if(n._co)return n._co;
-  const s=fold((n.bp||'')+' '+(n.pl||''));
-  if(!s.trim())return n._co='unk';
-  for(const [code,rx] of EXTRA_CO){if(rx.test(s))return n._co=code}
-  if(/\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto)\b/.test(s))return n._co='it';
-  if(/\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|aargau|lucerne)\b/.test(s))return n._co='ch';
-  if(/\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|swabia|berlin|hamburg|munich)\b/.test(s))return n._co='de';
-  if(/\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska)\b/.test(s))return n._co='us';
-  if(/\b(austria|osterreich|styria|steiermark|tyrol|tirol|salzburg|vienna|wien|graz)\b/.test(s))return n._co='at';
-  if(/\b(belgium|belgie|belgique|antwerp|brussels|bruxelles|ghent|bruges)\b/.test(s))return n._co='be';
-  if(/\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/.test(s))return n._co='nl';
-  if(/\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille)\b/.test(s))return n._co='fr';
-  if(/\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/.test(s))return n._co='pl';
-  if(/\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin)\b/.test(s))return n._co='gb';
-  if(/\b(portugal|portuguese|lisbon|porto|azores)\b/.test(s))return n._co='pt';
-  if(/\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/.test(s))return n._co='ve';
-  return n._co='unk';
+  return n._co=countryOfPlace((n.bp||'')+' '+(n.pl||''));
+}
+function fmtMigration(orig,dest,plain){
+  const fc=countryOfPlace(orig),tc=countryOfPlace(dest);
+  const ff=(COUNTRIES[fc]||[])[0]||'',tf=(COUNTRIES[tc]||[])[0]||'';
+  const oTxt=orig?((ff?ff+' ':'')+(plain?orig:esc(orig))):'';
+  const dTxt=dest?((tf?tf+' ':'')+(plain?dest:esc(dest))):'';
+  if(oTxt&&dTxt)return plain?`${oTxt} → ${dTxt}`:`${oTxt} &rarr; ${dTxt}`;
+  return dTxt||oTxt;
 }
 const AVA_PH_SVG='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="17.2" stroke="currentColor" stroke-opacity=".2" stroke-width=".85"/><circle cx="20" cy="15.2" r="5.6" fill="currentColor" fill-opacity=".68"/><path d="M9.5 34.8c1.1-6.2 5.2-9.6 10.5-9.6s9.4 3.4 10.5 9.6" fill="currentColor" fill-opacity=".54"/></svg>';
 function avaHtml(n,cls,alt='',extra=''){
@@ -3799,13 +3831,13 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   }
   const evRows=!n.lv&&n.ev?n.ev.filter(e=>e[0]):[];
   if(evRows.length){
-    const fmtEv=(ft,loc)=>{
-      if(ft==='Arrival')return loc?`${tr('Arrived in','Llegó a')} <span class="mut">${esc(loc)}</span>`:tr('Arrived','Llegada');
+    const fmtEv=(ft,loc,orig)=>{
+      if(ft==='Migration'||ft==='Arrival'){const rt=fmtMigration(orig,loc);return rt?`${tr('Migrated','Migró')} · <span class="mut">${rt}</span>`:tr('Migrated','Migración')}
       if(ft==='Residence')return loc?`${tr('Lived in','Vivió en')} <span class="mut">${esc(loc)}</span>`:tr('Residence','Residencia');
       if(ft==='Marriage')return tr('Married','Matrimonio')+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
       return esc(ft)+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
     };
-    sH+=`<h3>${tr('Life timeline','Cronología')}</h3><div class="life-list">`+evRows.map(([y,ft,dt,loc])=>{const ag=fmtAge(calcAge(n,dt||String(y),y));return `<div class="life-ev"><b>${esc(dt||String(y))}</b>${ag?` <span class="mut">(${esc(ag)})</span>`:''} · ${fmtEv(ft,loc)}</div>`}).join('')+'</div>';
+    sH+=`<h3>${tr('Life timeline','Cronología')}</h3><div class="life-list">`+evRows.map(([y,ft,dt,loc,orig])=>{const ag=fmtAge(calcAge(n,dt||String(y),y));return `<div class="life-ev"><b>${esc(dt||String(y))}</b>${ag?` <span class="mut">(${esc(ag)})</span>`:''} · ${fmtEv(ft,loc,orig)}</div>`}).join('')+'</div>';
   }
   if(p){const weak=['unproven','public tree','probable','confirmed'].find(s=>p.some(x=>cls(x[1])===cls(s)));
     sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${tr('Weakest link','Vínculo más débil')}: ${tag(weak)}</div>`;
@@ -3919,14 +3951,15 @@ let tmode='doc',tkind='all',tdir='asc',tlEv=[],tlLim=120,tlLine=null,tlMaxYr=nul
 try{const sd=localStorage.getItem('ft_tdir');if(sd==='asc'||sd==='desc')tdir=sd}catch{}
 const documented=i=>!N[i].pub;
 function renderTlRows(){
-  const seen=new Set(),dotCls=w=>w==='arrived'?'arrived':w;
-  const evLbl=w=>lang!=='es'?w:({born:'nació',married:'se casó',arrived:'llegó',died:'falleció'}[w]||w);
+  const seen=new Set(),dotCls=w=>w==='migrated'||w==='arrived'?'migrated':w;
+  const evLbl=w=>lang!=='es'?w:({born:'nació',married:'se casó',migrated:'migró',arrived:'migró',died:'falleció'}[w]||w);
   const snip=notes=>{if(!notes||!notes.length)return '';const raw=notes[0].replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1').replace(/\s+/g,' ').trim();if(raw.length<=150)return raw;const cut=raw.slice(0,150).replace(/\s+\S*$/,'');return cut+'…'};
   const slice=tlEv.slice(0,tlLim);
-  $('tlrows').innerHTML=slice.map(([y,i,what,t,loc],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
+  $('tlrows').innerHTML=slice.map(([y,i,what,t,loc,orig],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
     const ag=what!=='born'?fmtAge(calcAge(n,t,y)):'';
-    const locPart=loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):'');
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    const migRoute=what==='migrated'?fmtMigration(orig,loc):'';
+    const locPart=what==='migrated'?(migRoute?' · '+migRoute:''):(loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):''));
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${(what==='born'||what==='migrated')?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -4022,12 +4055,15 @@ function timeline(){const allEv=[];
       allowed=new Set([...u.keys()].filter(k=>k!==tlLine));
     }
   }
+  const meAnc=tmode==='anc'?(anc[me]||(anc[me]=up(me))):null;
   ids.forEach(i=>{const n=N[i];
     if(allowed&&!allowed.has(i))return;
+    if(tmode==='anc'&&(!documented(i)||!meAnc.has(i)))return;
     if(tmode==='doc'&&!documented(i))return;
-    if(n.b)allEv.push([n.b,i,'born',n.bd||n.bt,n.bp]);
-    if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc])=>{if(y&&(ft==='Marriage'||ft==='Arrival'))allEv.push([y,i,ft==='Arrival'?'arrived':'married',dt||String(y),loc])});
-    if(n.d)allEv.push([n.d,i,'died',n.dd||n.dt,''])});
+    if(n.b)allEv.push([n.b,i,'born',n.bd||n.bt,n.bp,'']);
+    if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{if(y&&(ft==='Marriage'||ft==='Migration'||ft==='Arrival'))allEv.push([y,i,(ft==='Migration'||ft==='Arrival')?'migrated':'married',dt||String(y),loc,orig||''])});
+    if(n.d)allEv.push([n.d,i,'died',n.dd||n.dt,'',''])});
+  if(tkind==='arrived')tkind='migrated';
   tlEv=allEv.filter(e=>(tkind==='all'||e[2]===tkind)&&(!tlMaxYr||e[0]<=tlMaxYr));
   tlEv.sort((a,b)=>tdir==='desc'?b[0]-a[0]:a[0]-b[0]);tlLim=tlEv.length<=800?tlEv.length:250;
   const c={};tlEv.forEach(e=>{const k=Math.floor(e[0]/100)*100;c[k]=(c[k]||0)+1});const ks=Object.keys(c).map(Number).sort((a,b)=>tdir==='desc'?b-a:a-b),max=Math.max(1,...Object.values(c));
@@ -4037,9 +4073,9 @@ function timeline(){const allEv=[];
   if(tlLine&&N[tlLine])fParts.push(tr(`${first(tlLine)}'s line`,`Línea de ${first(tlLine)}`));
   if(tlMaxYr)fParts.push(tr(`Before ${tlMaxYr+1}`,`Antes de ${tlMaxYr+1}`));
   if(tlConfOnly)fParts.push(tr('Verified only','Solo confirmados'));
-  $('timeline').innerHTML=`<div class="seg"><div class="pill"><button data-tm="doc" class="${tmode==='doc'?'on':''}">${tr('Close family','Familia cercana')}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('Everyone','Todos')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>
+  $('timeline').innerHTML=`<div class="seg"><div class="pill"><button data-tm="anc" class="${tmode==='anc'?'on':''}">${tr(`${esc(first(me))}'s ancestors`,`Ancestros de ${esc(first(me))}`)}</button><button data-tm="doc" class="${tmode==='doc'?'on':''}">${tr('Documented family','Familia documentada')}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('All (+ public tree)','Todos (+ árbol público)')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>
   ${fParts.length?`<div class="row" style="justify-content:center;margin:0 0 10px"><button class="act on" id="tl-clr">${esc(fParts.join(' · '))} &times;</button></div>`:''}
-  <div class="row" style="justify-content:center;margin:0 0 12px">${fBtn('all',tr('All','Todo'))}${fBtn('born',tr('Births','Nacimientos'))}${fBtn('married',tr('Marriages','Matrimonios'))}${fBtn('arrived',tr('Arrivals','Llegadas'))}${fBtn('died',tr('Deaths','Fallecimientos'))}</div>
+  <div class="row" style="justify-content:center;margin:0 0 12px">${fBtn('all',tr('All','Todo'))}${fBtn('born',tr('Births','Nacimientos'))}${fBtn('married',tr('Marriages','Matrimonios'))}${fBtn('migrated',tr('Migrations','Migraciones'))}${fBtn('died',tr('Deaths','Fallecimientos'))}</div>
   <div class="sm mut">${lang==='es'?`${tlEv.length.toLocaleString()} evento${tlEv.length===1?'':'s'} en ${ks.length} siglo${ks.length===1?'':'s'}. Toca una barra o usa la barra lateral para saltar.`:`${tlEv.length.toLocaleString()} event${tlEv.length===1?'':'s'} across ${ks.length} centur${ks.length===1?'y':'ies'}. Tap a bar or drag the side scrubber to jump.`}</div><div class="hist">${ks.map((k,ix)=>`<button data-jump="${k}" aria-label="${k}s: ${c[k]} ${tr('events','eventos')}">${c[k]}<i style="height:${Math.max(3,c[k]/max*80)}px;--d:${Math.min(ix*28,280)}ms"></i>${k}s</button>`).join('')}</div>`+
   (minCent<1550&&tmode==='all'?`<p class="sm mut">${tr('Entries before 1550 are unverified public-tree material.','Los registros anteriores a 1550 provienen de árboles públicos sin verificar.')}</p>`:'')+`<div id="tlrows"></div>`;
   renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)))}
@@ -4814,18 +4850,18 @@ function buildFacts(baseId){
     });
   }
 
-  // 7. Ocean crossers (documented Arrival events)
+  // 7. Ocean crossers (documented Migration events)
   const arrivals=[];
-  ancList.forEach(([i])=>{const n=N[i];if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc])=>{if(y&&ft==='Arrival')arrivals.push([y,i,dt,loc])})});
+  ancList.forEach(([i])=>{const n=N[i];if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{if(y&&(ft==='Migration'||ft==='Arrival'))arrivals.push([y,i,dt,loc,orig||''])})});
   if(arrivals.length){
     arrivals.sort((a,b)=>a[0]-b[0]);
-    const [yr,aid,dt,loc]=arrivals[0],rTxt=rel(aid),ag=fmtAge(calcAge(N[aid],dt||String(yr),yr));
+    const [yr,aid,dt,loc,orig]=arrivals[0],rTxt=rel(aid),ag=fmtAge(calcAge(N[aid],dt||String(yr),yr)),rt=fmtMigration(orig,loc,true);
     out.push({
       k:'arrival',ico:'🚢',tag:tr('Ocean crossers','Viajes migratorios'),img:N[aid].img||'',
       h:tr(`${arrivals.length} documented immigrant journey${arrivals.length===1?'':'s'}`,`${arrivals.length} viaje${arrivals.length===1?'':'s'} migratorio${arrivals.length===1?'':'s'} documentado${arrivals.length===1?'':'s'}`),
-      p:tr(`The earliest recorded arrival in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${ag?` (${ag})`:''}${loc?` — ${loc}`:''}.`,`La llegada más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${ag?` (${ag})`:''}${loc?` — ${loc}`:''}.`),
-      act:arrivals.length>1?tr(`See all ${arrivals.length} arrivals`,`Ver las ${arrivals.length} llegadas`):tr(`View ${first(aid)}`,`Ver a ${first(aid)}`),
-      attr:arrivals.length>1?`data-tl-filter="${esc(target)}|arrived||"`:`data-go="${esc(aid)}"`
+      p:tr(`The earliest recorded migration in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`,`La migración más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`),
+      act:arrivals.length>1?tr(`See all ${arrivals.length} migrations`,`Ver las ${arrivals.length} migraciones`):tr(`View ${first(aid)}`,`Ver a ${first(aid)}`),
+      attr:arrivals.length>1?`data-tl-filter="${esc(target)}|migrated||"`:`data-go="${esc(aid)}"`
     });
   }
 
@@ -5229,8 +5265,10 @@ function render(){
     if(nRm!==rmode||nGk!==gkind||nLine!==galLine){rmode=nRm;gkind=nGk;galLine=nLine;built.r=0}
     if(!built.r){records();built.r=1}
   }else if(v==='timeline'){
-    const nTm=qs.get('tm')==='all'?'all':'doc';
-    const nTk=qs.get('tk')||'all';
+    const rawTm=qs.get('tm');
+    const nTm=(rawTm==='all'||rawTm==='anc'||rawTm==='doc')?rawTm:'doc';
+    const rawTk=qs.get('tk')||'all';
+    const nTk=rawTk==='arrived'?'migrated':rawTk;
     const nDir=qs.get('dir')==='desc'?'desc':(qs.get('dir')==='asc'?'asc':tdir);
     const nLine=qs.get('line')&&N[qs.get('line')]?qs.get('line'):null;
     const nMax=qs.has('max')&&+qs.get('max')?+qs.get('max'):null;

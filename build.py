@@ -294,6 +294,9 @@ def main():
             other_names = p.get("other_names")
             if other_names:
                 o_append("- Also recorded as: " + "; ".join(f'{x["name"]} ({x["where"]})' for x in other_names))
+            migrations = p.get("migrations")
+            if migrations and not is_living_by_id[pid]:
+                o_append("- Migrations: " + "; ".join(f'{x.get("date","")}: {x.get("from","")} → {x.get("to","")}' for x in migrations))
             if not is_child_by_id[pid]:
                 careers = p.get("careers")
                 if careers:
@@ -394,6 +397,9 @@ def main():
             other_names = p.get("other_names")
             if other_names:
                 h_append('<div class=s>Also recorded as: ' + "; ".join(f'{e(x["name"])} ({e(x["where"])})' for x in other_names) + "</div>")
+            migrations = p.get("migrations")
+            if migrations and not is_living_by_id[pid]:
+                h_append('<div class=s>Migrations: ' + "; ".join(f'{e(x.get("date",""))}: {e(x.get("from",""))} &rarr; {e(x.get("to",""))}' for x in migrations) + "</div>")
             careers = p.get("careers")
             if careers:
                 for c in careers:
