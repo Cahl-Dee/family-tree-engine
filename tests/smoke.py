@@ -1,9 +1,12 @@
 """Run after the Vercel build command: the deployed page must open cleanly and hold no child photos."""
 import argparse
+from collections import Counter
 import json
 import pathlib
 import re
+import struct
 import sys
+import zlib
 from playwright.sync_api import sync_playwright
 
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -34,6 +37,87 @@ def _set_lang(page, code):
     page.click(f'#opt-lang button[data-lang="{code}"]')
     page.keyboard.press('Escape')
     page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
+
+
+def _decode_png_rgb(png_bytes):
+    """Decode an 8-bit non-interlaced RGB/RGBA PNG into (width, height, rows of (r,g,b))."""
+    if png_bytes[:8] != b'\x89PNG\r\n\x1a\n':
+        raise ValueError('not a PNG')
+    pos = 8
+    width = height = bit_depth = color_type = 0
+    idat = bytearray()
+    while pos < len(png_bytes):
+        length, ctype = struct.unpack('>I4s', png_bytes[pos:pos + 8])
+        data = png_bytes[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if ctype == b'IHDR':
+            width, height, bit_depth, color_type = struct.unpack('>IIBB', data[:10])
+        elif ctype == b'IDAT':
+            idat.extend(data)
+        elif ctype == b'IEND':
+            break
+    if bit_depth != 8 or color_type not in (2, 6):
+        raise ValueError(f'unsupported PNG format: bit_depth={bit_depth}, color_type={color_type}')
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    raw = zlib.decompress(bytes(idat))
+    prev = bytearray(stride)
+    rows = []
+    idx = 0
+    for _ in range(height):
+        ftype = raw[idx]
+        idx += 1
+        cur = bytearray(raw[idx:idx + stride])
+        idx += stride
+        if ftype == 1:
+            for i in range(bpp, stride):
+                cur[i] = (cur[i] + cur[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                cur[i] = (cur[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (cur[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                cur[i] = (cur[i] + pr) & 0xFF
+        rows.append(cur)
+        prev = cur
+    return width, height, bpp, rows
+
+
+def _check_view_not_blank(page, label, width, vp_h, problems):
+    """Fail if the central canvas area of a view renders as a blank single-color screen."""
+    clip = {
+        'x': round(width * 0.18),
+        'y': round(vp_h * 0.20),
+        'width': round(width * 0.64),
+        'height': round(vp_h * 0.50),
+    }
+    png_bytes = page.screenshot(clip=clip)
+    w, h, bpp, rows = _decode_png_rgb(png_bytes)
+    buckets = Counter()
+    total = 0
+    for y in range(0, h, 2):
+        row = rows[y]
+        for x in range(0, w, 2):
+            o = x * bpp
+            buckets[(row[o] >> 4, row[o + 1] >> 4, row[o + 2] >> 4)] += 1
+            total += 1
+    unique_colors = len(buckets)
+    dominant_share = (buckets.most_common(1)[0][1] / total) if total else 1.0
+    if unique_colors < 3 or dominant_share >= 0.99:
+        problems.append(
+            f'{label} rendered blank/uniform at {width}x{vp_h} '
+            f'(unique_colors={unique_colors}, dominant_share={dominant_share:.3f})'
+        )
 
 
 def main():
@@ -91,6 +175,49 @@ def main():
                 page.goto(f'{url}#{tab}')
                 if not page.is_visible(f'#v-{tab}'):
                     problems.append(f'{tab} tab did not open at width {width}')
+
+            # 0b. Places & Tree canvas views must render visible, unoccluded, non-blank content
+            page.goto(f'{url}#places')
+            page.wait_for_selector('#v-places.on')
+            page.wait_for_timeout(280)
+            places_state = page.evaluate("""() => {
+                const cv = document.getElementById('map-cv');
+                const svg = document.getElementById('map');
+                const r = cv ? cv.getBoundingClientRect() : {width: 0, height: 0};
+                const svgBg = svg ? getComputedStyle(svg).backgroundColor : 'none';
+                const pinCount = typeof pins !== 'undefined' ? pins.length : 0;
+                const visPin = (typeof pins !== 'undefined' ? pins : []).find(
+                    p => p.x > 40 && p.x < r.width - 40 && p.y > 70 && p.y < r.height - 90
+                        && document.elementFromPoint(r.left + p.x, r.top + p.y) === cv
+                );
+                return {
+                    cvW: cv ? cv.width : 0,
+                    cvH: cv ? cv.height : 0,
+                    rectW: r.width,
+                    rectH: r.height,
+                    svgBg,
+                    pinCount,
+                    visPin: visPin ? {x: r.left + visPin.x, y: r.top + visPin.y, name: visPin.name} : null,
+                };
+            }""")
+            if places_state['cvW'] <= 0 or places_state['cvH'] <= 0 or places_state['rectW'] < 100 or places_state['rectH'] < 100:
+                problems.append(f"places #map-cv missing or zero-sized at width {width}: {places_state}")
+            if places_state['svgBg'] not in ('rgba(0, 0, 0, 0)', 'transparent', 'none'):
+                problems.append(f"places #map SVG has opaque background {places_state['svgBg']!r} occluding #map-cv at width {width}")
+            if places_state['pinCount'] <= 0:
+                problems.append(f"places rendered 0 map pins at width {width}")
+            _check_view_not_blank(page, 'places map', width, vp_h, problems)
+            if places_state['visPin']:
+                page.mouse.click(places_state['visPin']['x'], places_state['visPin']['y'])
+                page.wait_for_selector('#panel.on')
+                if not page.locator('#panel .per').count():
+                    problems.append(f"clicking places pin {places_state['visPin']['name']!r} showed no people at width {width}")
+                _close_panel(page)
+
+            page.goto(f'{url}#tree')
+            page.wait_for_selector('#v-tree.on')
+            page.wait_for_timeout(280)
+            _check_view_not_blank(page, 'tree chart', width, vp_h, problems)
             page.click('#mebtn')
             page.click('#me-priv')
             if not page.is_visible('#priv'):
