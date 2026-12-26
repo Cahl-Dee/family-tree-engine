@@ -126,11 +126,15 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 
 ## Adopting With Your Own Private Family Repo
 
+> [!WARNING]
+> **Do not put family data in a fork of this repo.** GitHub forks of a public repo are always public. Create a separate private repo for your family and add the engine as a submodule, as below. Fork only to contribute code.
+
 1. **Create a private Git repository** for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`).
 2. **Add `family-tree-engine` as a git submodule:**
    ```bash
    git submodule add https://github.com/Cahl-Dee/family-tree-engine.git engine
    ```
+   Add a `.gitignore` with `__pycache__/`, `*.pyc`, `research.db`, `.env*` and `public/`.
 3. **Configure `site.json`** in your private repo root:
    ```json
    {
@@ -230,6 +234,11 @@ Copy `vercel.json` and `vercel_build.py` into your private repo, import it in Ve
 
 ## Contributing & License
 
-Contributions, bug reports, and ideas are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and test commands.
+Contributions, bug reports, and ideas are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and test commands, and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security or privacy problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## Credits
+
+- **Inspiration:** this project was kicked off by [this post on X](https://x.com/TylerJBeauchamp/status/2135126507156906114) from [@TylerJBeauchamp](https://x.com/TylerJBeauchamp), showing a 19-generation family tree with documents and a map. Thank you! This is an independent project and is not affiliated with or endorsed by him.
+- **Map data:** country outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com/) (public domain), with countries packaged by [world-atlas](https://github.com/topojson/world-atlas). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Released under the [MIT License](LICENSE).

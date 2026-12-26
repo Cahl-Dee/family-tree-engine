@@ -20,6 +20,15 @@ _DOB_RE = re.compile(rf'\b(?:\d{{1,2}}\s+{_MON}\b|{_MON}\.?\s+\d{{1,2}}(?:st|nd|
 _US_CITY_RE = re.compile(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*(?:NY|CT|CA|NJ|IL|MA|FL|TX|New York|Connecticut|California|New Jersey|Illinois)\b')
 
 
+def _visible(page, selector: str, timeout: int = 5000) -> bool:
+    """Views and dialogs open on the next frame, so wait briefly instead of checking at once."""
+    try:
+        page.wait_for_selector(selector, state='visible', timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
 def _open_profile(page, pid):
     page.evaluate("p => go('tree', p)", pid)
     page.wait_for_selector('#panel.on')
@@ -173,7 +182,7 @@ def main():
                     problems.append(f'welcome modal reopened after dismissal at width {width}')
             for tab in ('tree', 'records', 'timeline', 'places', 'overview'):
                 page.goto(f'{url}#{tab}')
-                if not page.is_visible(f'#v-{tab}'):
+                if not _visible(page, f'#v-{tab}'):
                     problems.append(f'{tab} tab did not open at width {width}')
 
             # 0b. Places & Tree canvas views must render visible, unoccluded, non-blank content
@@ -277,11 +286,11 @@ def main():
             _check_view_not_blank(page, 'tree chart', width, vp_h, problems)
             page.click('#mebtn')
             page.click('#me-priv')
-            if not page.is_visible('#priv'):
+            if not _visible(page, '#priv'):
                 problems.append('data privacy dialog did not open')
             page.keyboard.press('Escape')
             page.click('#askbtn')
-            if not page.is_visible('#ask-in'):
+            if not _visible(page, '#ask-in'):
                 problems.append('Ask panel did not open')
             page.click('#ask-x')
             page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
@@ -309,7 +318,7 @@ def main():
                     problems.append(f"living {living_info['id']} missing inline data privacy link at width {width}")
                 else:
                     page.click('#panel [data-privacy]')
-                    if not page.is_visible('#priv'):
+                    if not _visible(page, '#priv'):
                         problems.append(f"living {living_info['id']} inline data privacy link did not open dialog at width {width}")
                     page.keyboard.press('Escape')
                     page.wait_for_function("!document.getElementById('priv').classList.contains('on')")

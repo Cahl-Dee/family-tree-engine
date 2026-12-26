@@ -1,47 +1,84 @@
 # Contributing to Family Tree Engine
 
-Thank you for helping improve `family-tree-engine`!
+Thank you for helping! Bug fixes, new features, translations, docs and accessibility improvements are all welcome.
 
 ## Ground Rules
 
-1. **No real personal or living-person data:** Keep all examples, tests, and fixtures 100% fictional (`demo/`). Never commit real family records, living-person details, or private keys.
-2. **Preserve privacy guarantees:** Never weaken living-person redaction, under-13 stripping, or `child_photos.txt` deploy removal.
-3. **Keep the engine data-agnostic:** Family-specific town lists, redaction strings, and source overrides belong in a consumer repo's `site.json` or `site_rules.json`, never hardcoded in `explorer.py`, `build.py`, or `api/`.
+1. **Never share real family data.** Not in code, tests, screenshots, issues, pull requests or commit messages. Reproduce problems with the fictional family in `demo/`. This also covers names, dates and places copied from your own tree.
+2. **Never weaken privacy.** Living people stay reduced to birth year and state/country. Children under 13 stay at name and relationships only, with no photos.
+3. **Keep the engine family-neutral.** Family-specific towns, names and rules belong in a private repo's `site.json` or `site_rules.json`.
+4. **No new runtime dependencies.** Python standard library and plain JavaScript only. The built page must not load anything from other sites.
+5. **Keep English and Spanish in step.** Add both when you add interface text.
 
-## Local Development & Testing
+## Before You Start
+
+- **Small fixes:** open a pull request directly.
+- **Larger changes:** [open an issue](https://github.com/Cahl-Dee/family-tree-engine/issues/new/choose) first so we can agree on the approach.
+- **Security or privacy problems:** report them privately, as described in [SECURITY.md](SECURITY.md).
+
+## Set Up
+
+Fork the repo, then work in a clone of your fork, **not** in the `engine/` folder inside your private family repo. That keeps your family's files away from public commits.
 
 ```bash
-# 1. Validate the demo dataset
-python3 check_integrity.py --data demo
+git clone https://github.com/<you>/family-tree-engine.git
+cd family-tree-engine
+git checkout -b my-change
 
-# 2. Build the demo site and sync serverless runtime files
-mkdir -p /tmp/demo-build
+# Optional: keep your personal email out of public commits.
+# Your noreply address is at https://github.com/settings/emails
+git config user.email "<id>+<you>@users.noreply.github.com"
+```
+
+You need Python 3.9+. Tests also need Node 20+ and Playwright:
+
+```bash
+pip install playwright && playwright install chromium
+```
+
+To try a change on your own tree, point the engine at it and build outside both repos:
+
+```bash
+mkdir -p /tmp/my-tree
+python3 explorer.py --data ~/path/to/private-family-repo --out /tmp/my-tree
+```
+
+## Test
+
+CI runs all of this on every pull request.
+
+```bash
+# 1. Validate and build the demo
+python3 check_integrity.py --data demo
+rm -rf /tmp/demo-build && mkdir -p /tmp/demo-build
 python3 sync.py --data demo --out /tmp/demo-build
 cp -r demo/documents /tmp/demo-build/documents
 cp vercel.json /tmp/demo-build/vercel.json
 
-# 3. Run the Vercel build command
-(cd /tmp/demo-build && sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")")
-
-# 4. Verify Node serverless modules load cleanly
+# 2. Run the Vercel build and load the server modules
+(cd /tmp/demo-build && python3 vercel_build.py)
 (cd /tmp/demo-build && for f in middleware.js api/*.js api/auth/*.js; do
   node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
 done)
 
-# 5. Security and privacy regression tests
+# 3. Sign-in, AI endpoint and privacy tests
 node tests/auth.test.mjs
+node tests/ask.test.mjs
 python3 tests/privacy_test.py
 
-# 6. Run Playwright smoke tests (requires playwright + chromium)
+# 4. Browser smoke tests
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
 
-## Screenshots
+If you change how the site looks, run `python3 tools/screenshots.py` and commit the result. It only reads `demo/`.
 
-If you change how the site looks, run `python3 tools/screenshots.py` and commit the result. Never add a screenshot of a real family's tree, in the repo or in an issue or pull request.
+## Open a Pull Request
 
-## Submitting a Pull Request
+- Keep it to one topic, and say what changed and why.
+- Add a test for bug fixes and for anything touching privacy, sign-in or `/api/ask`.
+- Read `git diff main` line by line for personal data before you push. Public Git history is hard to erase.
+- Changes to sign-in, privacy rules, CI or agent instructions (`AGENTS.md`, `CLAUDE.md`) get extra scrutiny, because engine code runs inside people's private family sites.
 
-1. Fork the repository and create a feature branch from `main`.
-2. Make your changes and verify all checks above pass.
-3. Open a Pull Request describing what changed and why.
+**Using AI tools is fine.** You are responsible for what you submit: understand it, test it, and check that your agent did not copy in details from your family repo.
+
+The maintainer reviews in their spare time, so replies can take a while. By contributing, you agree that your work is released under the [MIT License](LICENSE). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).

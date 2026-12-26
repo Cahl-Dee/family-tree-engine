@@ -52,6 +52,7 @@ jobs:
           pip install playwright==1.56.0
           playwright install --with-deps chromium
           node tests/auth.test.mjs
+          node tests/ask.test.mjs
           python3 tests/privacy_test.py
 
       - name: Run Playwright smoke tests

@@ -28,4 +28,14 @@
 
 ## Reporting a Vulnerability
 
-Please open a private security advisory on GitHub (or contact the repository maintainers directly) rather than filing a public issue with exploit details.
+Report security and privacy problems privately through [a GitHub security advisory](https://github.com/Cahl-Dee/family-tree-engine/security/advisories/new), not a public issue. Useful things to include:
+
+- What an attacker or a signed-in relative could see or do
+- Steps to reproduce using the `demo/` data (never real family data)
+- The commit you tested
+
+Please test only on your own copy, never on someone else's family site.
+
+If you find real personal data in this repository, report it the same way and do not quote it publicly.
+
+Only the latest `main` is supported. Fixes land there, so family repos should review and pull updates regularly.

@@ -1,0 +1,36 @@
+name: Bug report
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public.** Use only the fictional demo family. Never paste real names, dates, records, emails or screenshots of a real tree.
+        Found a security or privacy problem? [Report it privately](https://github.com/Cahl-Dee/family-tree-engine/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with the demo data
+      placeholder: |
+        1. python3 explorer.py --data demo --out /tmp/demo-out
+        2. Open explorer.html and ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser, system, Python version and engine commit
+      placeholder: Safari 26 on iPhone, engine 506ed4f
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: This report contains no real family data, including in screenshots and logs.
+          required: true
