@@ -1155,8 +1155,8 @@ function getStats({ id }, viewer) {
     }
     if (!n.lv && n.ev && n.ev.length) {
       for (let j = 0; j < n.ev.length; j++) {
-        const [y, ft, , loc] = n.ev[j];
-        if (y && ft === 'Arrival') arrivals.push({ year: y, id: aid, name: cleanName(aid), location: loc });
+        const [y, ft, , loc, orig] = n.ev[j];
+        if (y && (ft === 'Migration' || ft === 'Arrival')) arrivals.push({ year: y, id: aid, name: cleanName(aid), from: orig || '', to: loc || '', location: loc || '' });
       }
     }
   }
