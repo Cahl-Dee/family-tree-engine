@@ -34,6 +34,106 @@ from privacy_rules import (
 
 _EXT_RE = re.compile(r"\.[^.]+$")
 _VALID_STATUSES = frozenset(CONFIDENCE_VALUES)
+_MIL_ROLE_RE = re.compile(
+    r"\b(merchant marine|u\.s\.\s*(army|navy|marine corps|air force|coast guard|military)|"
+    r"united states\s*(army|navy|marine corps|air force)|prussian army|"
+    r"army air forces|army transport service|tank crewman|infantryman|soldier|soldato|"
+    r"veteran|private first class|staff sergeant|garde du corps|military draftee)\b",
+    re.I,
+)
+_MIL_NOTES_RE = re.compile(
+    r"\b(u\.s\.\s*(army|navy|marine corps|merchant marine|air force)\s+(veteran|service)|"
+    r"(army|navy|marine corps|wwii|wwi)\s+veteran|"
+    r"served in the u\.s\.\s*(army|navy|marine corps|merchant marine|air force))\b",
+    re.I,
+)
+
+
+def _fold_text(s: str) -> str:
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", s or "") if unicodedata.category(ch) != "Mn").lower()
+
+
+def _load_explorer_career_classifier():
+    src = (ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")
+    m = re.search(r"const CAREER_CATS=\[(.*?)\n\];", src, re.S)
+    if not m:
+        return None
+    cat_map: dict[str, re.Pattern | None] = {}
+    for line in m.group(1).splitlines():
+        mm = re.search(r"\['(\w+)',.*?,/(.+)/i\]", line)
+        if mm:
+            cat_map[mm.group(1)] = re.compile(mm.group(2), re.I)
+        elif "'other'" in line:
+            cat_map["other"] = None
+    om = re.search(r"const CAREER_CLASSIFY_ORDER=\[(.*?)\]", src)
+    if om:
+        order = re.findall(r"'(\w+)'", om.group(1))
+    else:
+        order = [k for k in cat_map if k != "other"]
+
+    def classify(c: dict) -> str:
+        if not isinstance(c, dict):
+            return "other"
+        if c.get("category") and c["category"] in cat_map:
+            return c["category"]
+        role = _fold_text(c.get("role", ""))
+        org = _fold_text(c.get("org", ""))
+        summ = _fold_text(c.get("summary", ""))
+        for k in order:
+            rx = cat_map.get(k)
+            if rx and role and rx.search(role):
+                return k
+        ro = (role + " " + org).strip()
+        for k in order:
+            rx = cat_map.get(k)
+            if rx and ro and rx.search(ro):
+                return k
+        for k in order:
+            rx = cat_map.get(k)
+            if rx and summ and rx.search(summ):
+                return k
+        return "other"
+
+    return classify
+
+
+def _check_career_classifications(people: list, errors: list[str]) -> None:
+    classify = _load_explorer_career_classifier()
+    if classify is None:
+        errors.append("Regression detected: explorer.py missing CAREER_CATS definition")
+        return
+
+    for p in people:
+        pid = p.get("id", "?")
+        careers = p.get("careers") or []
+        classified = []
+        for idx, c in enumerate(careers):
+            if not isinstance(c, dict):
+                continue
+            cat = classify(c)
+            classified.append(cat)
+            role = str(c.get("role") or "")
+            if _MIL_ROLE_RE.search(role) and cat != "military":
+                errors.append(
+                    f"Career classification bug: {pid}.careers[{idx}] ({role!r}) classified as {cat!r} instead of 'military'"
+                )
+
+        # Ensure deceased people with confirmed active-duty military service in notes also have a military career entry
+        if not p.get("living") and not p.get("under13"):
+            own_mil = False
+            for note in (p.get("notes") or []):
+                ns = str(note)
+                low = ns.lower()
+                if any(skip in low for skip in ("other children", "did not serve", "veteran = 'no'", 'veteran = "no"')):
+                    continue
+                if _MIL_NOTES_RE.search(ns):
+                    own_mil = True
+                    break
+            if own_mil and "military" not in classified:
+                errors.append(
+                    f"Military career missing from structured careers[]: {pid} ({p.get('name')}) has active-duty military service in notes but no career entry classifying as 'military'"
+                )
 
 
 def load_json(path: pathlib.Path):
@@ -347,6 +447,9 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
     ]:
         if needle not in build_src:
             errors.append(f"Regression detected: missing {desc} ({needle!r})")
+
+    # Guard against career color-coding misclassifications & notes/careers military drift
+    _check_career_classifications(people, errors)
 
     # Guard against tracked __pycache__ artifacts (targeted pathspec avoids listing all files)
     try:
