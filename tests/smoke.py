@@ -304,9 +304,13 @@ def main():
                     page.click('#lb-side [data-lbtab="inspect"]')
                 if page.locator('#lb-side [data-lbcmp]').count():
                     page.locator('#lb-side [data-lbcmp]').first.click()
-                    if not page.locator('#lb-side [data-lbback]').count():
-                        problems.append(f"Compare link on {first_ann!r} did not show back button at width {width}")
-                    page.click('#lb-side [data-lbback]')
+                    if not page.evaluate("() => document.getElementById('lb').classList.contains('comparing') && !document.getElementById('lb-cmp-pane').hidden"):
+                        problems.append(f"Compare link on {first_ann!r} did not open side-by-side compare pane at width {width}")
+                    page.click('#lb-side [data-lbcmp-x]')
+                # Verify URL state persistence across page reload
+                page.reload()
+                if not _visible(page, '#lb.on', timeout=4000):
+                    problems.append(f"Document reader did not persist across reload for {first_ann!r} at width {width}")
                 page.click('#lb-x')
                 page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
