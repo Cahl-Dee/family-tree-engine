@@ -1256,6 +1256,7 @@ H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 --st-conf:#bfe2d0;--st-prob:#ebd7a7;--st-pub:#d7dbe2;--st-unp:#ecc5bc;
 --co-us:#ccdce8;--co-it:#cfe4cd;--co-ch:#eccfce;--co-de:#e5d7b8;--co-nl:#f2d1b3;--co-fr:#d6d4ec;--co-pl:#ebd0dc;--co-gb:#c6e2df;--co-pt:#d9e2be;--co-ve:#f0dfb8;--co-at:#e6d4d8;--co-be:#e8dcb9;--co-unk:#e7e5de;
 --md-photo:#f0c49b;--md-scan:#bfe2d0;--md-rec:#ccdce8;--md-tree:#e4e2db;
+--cr-farming:#cfe4cd;--cr-craft:#e5d3b3;--cr-business:#ccdce8;--cr-military:#ecc5bc;--cr-education:#ddd2ec;--cr-healthcare:#bee3dc;--cr-stem:#c6d9ee;--cr-arts:#f2d1b3;--cr-other:#dcdad0;--cr-none:#efede6;
 --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Source Serif 4",Georgia,serif;
 --ease-out:cubic-bezier(0.22,1,0.36,1);--ease-spring:cubic-bezier(0.34,1.35,0.64,1);--ease-in-out:cubic-bezier(0.4,0,0.2,1);
 --dur-fast:150ms;--dur-med:260ms;--dur-slow:380ms}
@@ -1263,7 +1264,8 @@ H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 --c0:#4d4435;--c1:#304a33;--c2:#2e4355;--c3:#543535;--c4:#41385a;--edge:#d5d3c8;
 --st-conf:#255343;--st-prob:#634d22;--st-pub:#2b313a;--st-unp:#613029;
 --co-us:#2c455c;--co-it:#2d4d35;--co-ch:#5a3335;--co-de:#574829;--co-nl:#694225;--co-fr:#3d3a61;--co-pl:#5c3347;--co-gb:#264f4c;--co-pt:#43502b;--co-ve:#5e4e26;--co-at:#55353d;--co-be:#594b28;--co-unk:#272925;
---md-photo:#7c4a22;--md-scan:#255343;--md-rec:#2c455c;--md-tree:#282a26}}
+--md-photo:#7c4a22;--md-scan:#255343;--md-rec:#2c455c;--md-tree:#282a26;
+--cr-farming:#2c4d35;--cr-craft:#594626;--cr-business:#2b445b;--cr-military:#5f332d;--cr-education:#443760;--cr-healthcare:#24524c;--cr-stem:#284160;--cr-arts:#694225;--cr-other:#3b3d37;--cr-none:#20221f}}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}a{color:var(--ac)}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
@@ -1329,6 +1331,48 @@ nav{justify-self:center}
 .legend .leg-h{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:1px}
 .legend .leg-tip{font-size:11px;color:var(--mut);margin-top:2px;padding-top:5px;border-top:1px solid var(--line)}
 .legend .leg-items span{display:flex;align-items:center;gap:8px}
+.legend .leg-items button.leg-f{display:flex;align-items:center;gap:7px;width:100%;padding:3px 6px;margin:-2px -6px;border-radius:8px;border:1px solid transparent;text-align:left;font-size:12.5px;color:var(--ink);transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,opacity var(--dur-fast) ease}
+.legend .leg-items button.leg-f:hover{background:color-mix(in srgb,var(--ac) 11%,transparent)}
+.legend .leg-items button.leg-f.on{background:color-mix(in srgb,var(--ac) 16%,transparent);border-color:color-mix(in srgb,var(--ac) 45%,transparent);font-weight:600}
+.legend .leg-items button.leg-f.dim{opacity:.46}
+.legend .leg-items .leg-cnt{margin-left:auto;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.legend .leg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:5px;border-top:1px solid var(--line);font-size:11.5px}
+.legend .leg-foot button{color:var(--ac);font-weight:600;padding:2px 4px;border-radius:6px}
+.legend .leg-foot button:hover{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.cr-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cr-era-box{background:color-mix(in srgb,var(--bg) 72%,var(--card));border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px;display:grid;gap:7px}
+.cr-era-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.cr-era-row{display:grid;grid-template-columns:86px 1fr 26px;align-items:center;gap:8px;width:100%;padding:3px 5px;margin:0 -5px;border-radius:8px;border:1px solid transparent;text-align:left;transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,opacity var(--dur-fast) ease}
+.cr-era-row:hover{background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.cr-era-row.on{background:color-mix(in srgb,var(--ac) 13%,transparent);border-color:color-mix(in srgb,var(--ac) 40%,transparent)}
+.cr-era-row.dim{opacity:.42}
+.cr-era-lbl{font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-era-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--ink) 7%,transparent);gap:1px}
+.cr-era-seg{height:100%;min-width:4px;transition:width 240ms var(--ease-out)}
+.cr-era-n{font-size:11.5px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
+.cr-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.cr-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:12.5px;color:var(--ink);transition:background-color var(--dur-fast) ease,border-color var(--dur-fast) ease,color var(--dur-fast) ease}
+.cr-chip:hover{border-color:var(--ac)}
+.cr-chip.on{background:var(--ac);border-color:var(--ac);color:var(--aci);font-weight:600}
+.cr-chip.on .cr-cnt{color:var(--aci);opacity:.85}
+.cr-cnt{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.cr-dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid color-mix(in srgb,var(--edge) 35%,transparent);flex-shrink:0}
+@media(prefers-color-scheme:dark){.cr-dot,.cr-era-seg{filter:brightness(1.2) saturate(1.15)}}
+.cr-ctrl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.cr-seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px}
+.cr-seg button{padding:4px 10px;border-radius:999px;font-size:12px;color:var(--mut);transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
+.cr-seg button.on{background:var(--ac);color:var(--aci);font-weight:600}
+.cr-grp-h{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.cr-card{display:grid;gap:7px;width:100%;text-align:left;padding:10px 12px;margin:0 0 8px;border-radius:14px;border:1px solid var(--line);background:var(--bg);transition:border-color var(--dur-fast) ease,background-color var(--dur-fast) ease,transform 120ms var(--ease-out)}
+.cr-card:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 5%,var(--bg))}
+.cr-card:active{transform:scale(.99)}
+.cr-card-hd{display:flex;align-items:center;gap:10px;min-width:0}
+.cr-card-nm{font-weight:600;font-size:14.5px;line-height:1.25;color:var(--ink)}
+.cr-card-sub{font-size:12px;color:var(--mut);line-height:1.3;margin-top:1px}
+.cr-pills{display:flex;flex-wrap:wrap;gap:5px;padding-left:44px}
+.cr-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:9px;background:var(--card);border:1px solid var(--line);font-size:12.5px;line-height:1.3;color:var(--ink);max-width:100%}
+.cr-pill-role{font-weight:500}
+.cr-pill-meta{color:var(--mut);font-size:11.5px}
 .leg-sw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid color-mix(in srgb,var(--edge) 38%,transparent);flex-shrink:0}
 @media(prefers-color-scheme:dark){.leg-sw{filter:brightness(1.22) saturate(1.15)}}
 #opts,#mapopts{position:fixed;z-index:7;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 54px);width:min(416px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #00000033;padding:14px 16px;display:grid;gap:12px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:bottom center;transform:translateX(-50%) translateY(10px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
@@ -1778,7 +1822,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  #v-tree .legend .leg-items{display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;min-width:0;flex:1}
  #v-tree .legend .leg-items::-webkit-scrollbar{display:none}
  #v-tree .legend .leg-items span{flex-shrink:0;gap:6px;font-size:12px}
- #v-tree .legend .leg-h,#v-tree .legend .leg-tip{display:none}
+ #v-tree .legend .leg-items button.leg-f{flex-shrink:0;width:auto;margin:0;padding:3px 7px;font-size:12px}
+ #v-tree .legend .leg-h,#v-tree .legend .leg-tip,#v-tree .legend .leg-foot{display:none}
  .ggrid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
  .gcard img{height:130px}
  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:80%;border-radius:22px 22px 0 0;z-index:11;transform:translateY(100%)}
@@ -2267,6 +2312,7 @@ function setMe(id){
   else if(view==='places'){drawMap()}
   if($('find').classList.contains('on'))hits();
   if(sel&&$('panel').classList.contains('on'))panel(sel,activePt);
+  else if(activeFlist&&$('panel').classList.contains('on')){const [k,t]=activeFlist.split(':');if(k==='careers')renderCareersDrawer(t,false);else renderFactListPanel(k,t)}
   if($('lb').classList.contains('on'))showLb(0);
   syncUrl();
 }
@@ -2293,10 +2339,66 @@ function gestures(el,move,zoom,onStart,onClick){const pts=new Map();let start=nu
 
 /* ---------- fan & tree charts ---------- */
 const DEF_GENS=innerWidth<760?5:11;
-let focus=ROOT,sel=null,gens=DEF_GENS,layout='radial',colorBy='branch',showGaps=true,T={x:0,y:0,k:1},box={w:1,h:1,cx:0,cy:0};
+let focus=ROOT,sel=null,gens=DEF_GENS,layout='radial',colorBy='branch',careerFilter=null,showGaps=true,T={x:0,y:0,k:1},box={w:1,h:1,cx:0,cy:0};
 try{const sv=localStorage.getItem('ft_layout');if(sv==='radial'||sv==='tree')layout=sv}catch{}
-try{const sc=localStorage.getItem('ft_color');if(['branch','confidence','country','media'].includes(sc))colorBy=sc}catch{}
+try{const sc=localStorage.getItem('ft_color');if(['branch','confidence','country','media','career'].includes(sc))colorBy=sc}catch{}
 try{const sg=localStorage.getItem('ft_gaps');if(sg==='0')showGaps=false}catch{}
+const HAS_CAREERS=ids.some(i=>N[i].cr&&N[i].cr.length);
+if(colorBy==='career'&&!HAS_CAREERS)colorBy='branch';
+const CAREER_CATS=[
+  ['farming','🌾','Farming & Labor','Agricultura y trabajo',/\b(contadin\w*|braccial\w*|farmer|farm\b|agricult\w*|campesin\w*|bauer|landwirt\w*|shepherd|caprar\w*|massar\w*|pastor\w*|herder|ranch\w*|vaquer\w*|fisherm\w*|pescador\w*|miner|minero|logger|lumber\w*|laborer|labourer|obrero|jornalero|peon|trabajador|horticult\w*|gardener|jardiner\w*|vintner|vineyard|planter)\b/i],
+  ['craft','⚒️','Artisans & Trades','Artesanos y oficios',/\b(shoemaker|calzola\w*|cobbler|zapater\w*|schuhmacher|weaver|tejedor\w*|filatric\w*|spinner|tailor|sartor\w*|sastre|schneider|seamstress|dress\w*|modist\w*|garment|sewing|clothing|mason|murator\w*|albanil\w*|fabbricator\w*|stonecutter|scarpellin\w*|carpenter|carpinter\w*|tischler|zimmermann|blacksmith|ferrar\w*|herrer\w*|schmied|miller|moliner\w*|muller|baker|panader\w*|backer|butcher|carnicer\w*|metzger|potter|cooper|tanner|clockmaker|watchmaker|jeweler|goldsmith|printer|typograph\w*|pressman|mechanic|mecanic\w*|electrician|plumber|welder|machinist|factory|arsenal|mill\b|textile|artisan|craft\w*|tradesman|chauffeur|driver|teamster|wagoner|viatical\w*|railroad|railway|sailor|seaman|shipwright|dockworker|longshore\w*|janitor|custodian|porter|barber|hairdresser|cook|chef|domestic|servant|housekeeper|laundress|waiter|waitress)\b/i],
+  ['business','💼','Business & Commerce','Comercio y negocios',/\b(proprietor|owner|merchant|comerciant\w*|mercader|kaufmann|shopkeeper|grocer|dealer|broker|bank\w*|finan\w*|accountant|contador|auditor|economist|fiduciary|trustee|insurance|seguros|real estate|realtor|sales\w*|vendedor\w*|clerk|bookkeeper|cashier|manager|gerente|executive|director|president|ceo|cfo|founder|entrepreneur|empresari\w*|contractor|contratista|superintendent|innkeeper|oste|tavern|hotel|restaurateur|product manage\w*|consultant|strategist|marketing|advertis\w*|business|junk man|junk yard|stock boy)\b/i],
+  ['military','🎖️','Military & Public Service','Servicio militar y público',/\b(army|navy|air force|marine corps|merchant marine|coast guard|military|militar|veteran|soldier|soldado|soldat|private first class|corporal|sergeant|lieutenant|captain|major|colonel|general|admiral|commander|commanding officer|infantry|cavalry|artillery|tank\b|regiment|battalion|garde du corps|bodyguard|wwii|wwi|police|policia|sheriff|detective|constable|firefighter|fireman|judge|juez|magistrate|lawyer|attorney|abogado|solicitor|barrister|notary|notario|mayor|alcalde|senator|congress\w*|governor|diplomat|ambassador|civil serv\w*|government|municipal|postal|letter carrier|mail carrier|mailman|postman|traffic division)\b/i],
+  ['education','🎓','Education & Coaching','Educación y entrenamiento',/\b(teacher|educator|maestr\w*|docent\w*|lehrer|profesor\w*|professor|faculty|lecturer|instructor|tutor|principal|dean|headmaster|school|coach|entrenador\w*|athletic director|defensive coordinator|offensive coordinator|librarian|bibliotecari\w*|scholar|historian|archivist)\b/i],
+  ['healthcare','🩺','Healthcare & Medicine','Salud y medicina',/\b(doctor|physician|medico|arzt|surgeon|cirujano|nurse|enfermer\w*|krankenschwester|pharmacist|farmaceutic\w*|apothecary|dentist|odontolog\w*|therapist|terapeuta|pathologist|psychologist|psicolog\w*|psychiatrist|midwife|partera|comadrona|veterinari\w*|paramedic|emt|hospital|clinic|medical|healthcare|optometrist|chiropractor)\b/i],
+  ['stem','⚙️','Science, Eng. & Tech','Ciencia, ing. y tecnología',/\b(engineer\w*|ingenier\w*|ingenieur|scientist|cientific\w*|physicist|chemist|quimic\w*|biologist|geologist|mathematician|architect|arquitect\w*|software|developer|programmer|computer|systems|data scien\w*|analyst|technician|tecnic\w*|oil\b|petroleum|petroler\w*|energy|refinery|aviation|pilot|aerospace|telecomm\w*|researcher)\b/i],
+  ['arts','🎨','Arts, Media & Athletics','Arte, medios y deporte',/\b(artist|artista|painter|pintor|sculptor|musician|music\w*|composer|singer|cantante|writer|escritor|author|journalist|periodista|editor|reporter|actor|actress|dancer|photographer|fotograf\w*|videographer|filmmaker|production assistant|producer|broadcast\w*|media|designer|disenador\w*|illustrator|athlete|player|lacrosse|baseball|football|basketball|boxer|swimmer)\b/i],
+  ['other','📋','Other Documented','Otros oficios',null]
+];
+const CAREER_MAP=Object.fromEntries(CAREER_CATS.map(c=>[c[0],c]));
+const MIL_CAREER_RX=CAREER_MAP.military[4];
+let visCareers=new Map();
+function classifyCareerEntry(c){
+  if(!c)return 'other';
+  if(c.category&&CAREER_MAP[c.category])return c.category;
+  const role=fold(c.role||''),org=fold(c.org||''),sum=fold(c.summary||'');
+  for(const [k,,,,rx] of CAREER_CATS){if(rx&&role&&rx.test(role))return k}
+  const ro=role+' '+org;
+  for(const [k,,,,rx] of CAREER_CATS){if(rx&&ro.trim()&&rx.test(ro))return k}
+  for(const [k,,,,rx] of CAREER_CATS){if(rx&&sum&&rx.test(sum))return k}
+  return 'other';
+}
+function careerProfile(n){
+  if(!n)return {primary:'none',secondary:null,cats:[],roles:[]};
+  if(n._crp)return n._crp;
+  const raw=n.cr||[];
+  if(!raw.length)return n._crp={primary:'none',secondary:null,cats:[],roles:[]};
+  const dedup=[],byKey=new Map();
+  for(const c of raw){
+    const role=(c.role||'').trim(),org=(c.org||'').trim(),yrs=(c.years||'').trim();
+    if(!role&&!org)continue;
+    const key=fold(role)+'|'+fold(org);
+    const cat=classifyCareerEntry(c);
+    if(byKey.has(key)){
+      const ex=byKey.get(key);
+      if(yrs&&!ex._yrs.includes(yrs))ex._yrs.push(yrs);
+      if(!ex.summary&&c.summary)ex.summary=c.summary;
+    }else{
+      const item={role:role||org,org:role?org:'',years:yrs,_yrs:yrs?[yrs]:[],place:c.place||'',summary:c.summary||'',cat};
+      byKey.set(key,item);dedup.push(item);
+    }
+  }
+  for(const item of dedup){if(item._yrs.length>1)item.years=item._yrs.join(', ')}
+  const cats=[];
+  for(const item of dedup){if(!cats.includes(item.cat))cats.push(item.cat)}
+  return n._crp={primary:cats[0]||'none',secondary:cats[1]||null,cats,roles:dedup};
+}
+function matchesCareerFilter(id){
+  if(colorBy!=='career'||!careerFilter)return true;
+  const crp=careerProfile(N[id]);
+  return careerFilter==='none'?crp.primary==='none':crp.cats.includes(careerFilter);
+}
 const COUNTRIES={
   us:['🇺🇸','United States','Estados Unidos'],it:['🇮🇹','Italy','Italia'],ch:['🇨🇭','Switzerland','Suiza'],de:['🇩🇪','Germany','Alemania'],
   nl:['🇳🇱','Netherlands','Países Bajos'],fr:['🇫🇷','France','Francia'],pl:['🇵🇱','Poland','Polonia'],gb:['🇬🇧','United Kingdom','Reino Unido'],
@@ -2377,6 +2479,17 @@ function cellFill(id,st,branchCol,isNeutralParent){
     if(!n.pub&&n.s&&n.s.length)return 'var(--md-rec)';
     return 'var(--md-tree)';
   }
+  if(colorBy==='career'){
+    const crp=careerProfile(n);
+    if(crp.cats.length){for(const k of crp.cats)visCareers.set(k,(visCareers.get(k)||0)+1)}
+    else visCareers.set('none',(visCareers.get('none')||0)+1);
+    if(careerFilter){
+      if(careerFilter==='none')return crp.primary==='none'?'var(--cr-other)':'var(--cr-none)';
+      if(crp.cats.includes(careerFilter))return `var(--cr-${careerFilter})`;
+      return 'var(--cr-none)';
+    }
+    return `var(--cr-${crp.primary})`;
+  }
   if(isNeutralParent)return 'var(--card)';
   return branchCol!==undefined?`var(--c${branchCol})`:'var(--card)';
 }
@@ -2384,7 +2497,8 @@ const COLOR_OPTS=[
   ['branch','Branch','Rama','Family branch','Rama familiar'],
   ['confidence','Confidence','Confianza','Confidence','Confianza'],
   ['country','Country','País','Birth country','País de nacimiento'],
-  ['media','Photos & scans','Fotos y docs','Photos & scans','Fotos y documentos']
+  ['media','Photos & scans','Fotos y docs','Photos & scans','Fotos y documentos'],
+  ...(HAS_CAREERS?[['career','Career','Carrera','Career category','Categoría laboral']]:[])
 ];
 const genStatsCache=new Map();
 function genStats(rootId){
@@ -2484,6 +2598,21 @@ function renderLegend(animate){
     ].join(''));
     return;
   }
+  if(colorBy==='career'){
+    const rows=[...visCareers.entries()].filter(([k])=>k!=='none').sort((a,b)=>b[1]-a[1]).map(([k,cnt])=>{
+      const [,ico,en,es]=CAREER_MAP[k]||CAREER_MAP.other;
+      const on=careerFilter===k,dim=Boolean(careerFilter&&careerFilter!==k);
+      return `<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-cf="${k}" aria-pressed="${on}"><i class="leg-sw" style="background:var(--cr-${k})"></i><span>${ico} ${esc(tr(en,es))}</span><span class="leg-cnt">${cnt}</span></button>`;
+    });
+    if(visCareers.has('none')){
+      const cnt=visCareers.get('none'),on=careerFilter==='none',dim=Boolean(careerFilter&&careerFilter!=='none');
+      rows.push(`<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-cf="none" aria-pressed="${on}"><i class="leg-sw" style="background:var(--cr-none)"></i><span>${esc(tr('No career recorded','Sin oficio registrado'))}</span><span class="leg-cnt">${cnt}</span></button>`);
+    }
+    const foot=`<div class="leg-foot">${careerFilter?`<button type="button" data-cf="">${esc(tr('Show all','Ver todos'))}</button>`:`<span class="mut">${esc(tr('Tap a category to filter','Toca una categoría para filtrar'))}</span>`}<button type="button" data-flist="careers|${esc(focus)}">${esc(tr('Browse list →','Ver lista →'))}</button></div>`;
+    el.innerHTML=hd+`<div class="leg-items">${rows.join('')}</div>`+foot;
+    if(animate&&!REDUCED()){const it=el.querySelector('.leg-items');if(it){it.classList.remove('leg-swap');void it.offsetWidth;it.classList.add('leg-swap')}}
+    return;
+  }
   const items=[];
   if(focus===PARTNER&&PARTNER){
     items.push(sw('var(--c4)',tr(`${first(PARTNER)}'s family`,`Familia de ${first(PARTNER)}`)));
@@ -2517,7 +2646,8 @@ function readTheme(){
     sans:'system-ui,-apple-system,"Segoe UI",sans-serif',map:{}};
   for(const k of ['bg','card','ink','mut','line','ac','aci','land','sea','edge','c0','c1','c2','c3','c4',
     'st-conf','st-prob','st-pub','st-unp','co-us','co-it','co-ch','co-de','co-nl','co-fr','co-pl','co-gb',
-    'co-pt','co-ve','co-at','co-be','co-unk','md-photo','md-scan','md-rec','md-tree']){
+    'co-pt','co-ve','co-at','co-be','co-unk','md-photo','md-scan','md-rec','md-tree',
+    'cr-farming','cr-craft','cr-business','cr-military','cr-education','cr-healthcare','cr-stem','cr-arts','cr-other','cr-none']){
     _thm.map['var(--'+k+')']=g('--'+k)||_thm.card;
   }
   _hatchPat=null;
@@ -2651,6 +2781,20 @@ function buildFanSectors(){
         let fp=s.fills.get(c.fill);
         if(!fp){fp=new Path2D();s.fills.set(c.fill,fp)}
         fp.addPath(wp);
+        if(colorBy==='career'&&!careerFilter&&c.p){
+          const sec=careerProfile(N[c.p]).secondary;
+          if(sec){
+            const sr0=c.r1-Math.max(4,(c.r1-c.r0)*0.17);
+            const sp=new Path2D();
+            sp.arc(0,0,c.r1,c.a0r,c.a1r);
+            sp.arc(0,0,sr0,c.a1r,c.a0r,true);
+            sp.closePath();
+            const sk=`var(--cr-${sec})`;
+            let sfp=s.fills.get(sk);
+            if(!sfp){sfp=new Path2D();s.fills.set(sk,sfp)}
+            sfp.addPath(sp);
+          }
+        }
         s.strokePath.addPath(wp);
         if(c.stCls==='unproven'){
           if(!s.hatchPath)s.hatchPath=new Path2D();
@@ -2778,19 +2922,19 @@ function toggleBranch(id){
   if(!treeExp)initTreeExp(Math.min(3,gens));
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(treeExp.has(id))treeExp.delete(id);else treeExp.add(id);
-  visCountries=new Map();pedigree(false,prevKeys);mark();
+  visCountries=new Map();visCareers=new Map();pedigree(false,prevKeys);mark();
   revealNewNodes(id,prev,prevKeys);
 }
 function toggleFam(id){
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(famExp.has(id))famExp.delete(id);else famExp.add(id);
-  visCountries=new Map();pedigree(false,prevKeys);renderOpts();mark();
+  visCountries=new Map();visCareers=new Map();pedigree(false,prevKeys);renderOpts();mark();
   revealNewNodes(id,prev,prevKeys);
 }
 function toggleDesc(id){
   const prev=cardPos.get(id),prevKeys=new Set(cardPos.keys());
   if(descExp.has(id))descExp.delete(id);else descExp.add(id);
-  visCountries=new Map();pedigree(false,prevKeys);renderOpts();mark();
+  visCountries=new Map();visCareers=new Map();pedigree(false,prevKeys);renderOpts();mark();
   revealNewNodes(id,prev,prevKeys);
 }
 function pedigree(anim=true,prevKeys=null){
@@ -3414,7 +3558,8 @@ function renderFanCanvas(activeGesture=false){
       const sFs=fs*k,alphaFs=Math.min(1,(sFs-6.2)/2.8);
       for(let i=0;i<list.length;i++){
         const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
-        const al=Math.min(alphaFs,(pxH-8.5)/3.5);
+        let al=Math.min(alphaFs,(pxH-8.5)/3.5);
+        if(!c.gap&&colorBy==='career'&&careerFilter&&!matchesCareerFilter(c.p))al*=0.35;
         if(al<=0.02)continue;
         ctx.globalAlpha=al;
         const a=lb.cos*sk,b=lb.sin*sk;
@@ -3429,7 +3574,8 @@ function renderFanCanvas(activeGesture=false){
         ctx.font=`400 ${yfs}px ${thm.sans}`;
         for(let i=0;i<list.length;i++){
           const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
-          const al=Math.min(1,(lb.fs*k-6.2)/2.8,(pxH-8.5)/3.5);
+          let al=Math.min(1,(lb.fs*k-6.2)/2.8,(pxH-8.5)/3.5);
+          if(!c.gap&&colorBy==='career'&&careerFilter&&!matchesCareerFilter(c.p))al*=0.35;
           if(al<=0.02)continue;
           ctx.globalAlpha=al;
           const a=lb.cos*sk,b=lb.sin*sk;
@@ -3557,10 +3703,13 @@ function renderPedCanvas(){
       drawn.add(c);
       if(c.x+c.w<vx0||c.x>vx1||c.y+c.h<vy0||c.y>vy1)continue;
       const isSel=!c.gap&&c.id===sel,isHov=hoverTree&&hoverTree.card===c;
+      const isDim=!c.gap&&colorBy==='career'&&careerFilter&&!matchesCareerFilter(c.id);
+      if(isDim)ctx.globalAlpha=0.3;
       if(k<0.18){
         ctx.fillStyle=c.gap?(thm.dark?'rgba(236,235,228,0.06)':'rgba(31,33,29,0.06)'):colOf(c.fill);
         ctx.fillRect(c.x,c.y,c.w,c.h);
         if(isSel){ctx.strokeStyle=thm.ac;ctx.lineWidth=2.5/k;ctx.strokeRect(c.x,c.y,c.w,c.h)}
+        if(isDim)ctx.globalAlpha=1;
         continue;
       }
       rrect(ctx,c.x,c.y,c.w,c.h,12);
@@ -3569,6 +3718,17 @@ function renderPedCanvas(){
         ctx.save();ctx.setLineDash([4,3]);ctx.strokeStyle=isHov?thm.ac:thm.line;ctx.lineWidth=isHov?1.8:1.2;ctx.stroke();ctx.restore();
       }else{
         ctx.fillStyle=colOf(c.fill);ctx.fill();
+        if(colorBy==='career'&&!careerFilter){
+          const sec=careerProfile(N[c.id]).secondary;
+          if(sec){
+            ctx.save();
+            rrect(ctx,c.x,c.y,c.w,c.h,12);ctx.clip();
+            ctx.fillStyle=colOf(`var(--cr-${sec})`);
+            ctx.fillRect(c.x+c.w-7,c.y,7,c.h);
+            ctx.restore();
+            rrect(ctx,c.x,c.y,c.w,c.h,12);
+          }
+        }
         ctx.strokeStyle=(isSel||isHov)?thm.ac:thm.line;
         ctx.lineWidth=isSel?2.4:(isHov?1.8:1.1);
         ctx.stroke();
@@ -3601,6 +3761,7 @@ function renderPedCanvas(){
           ctx.fillText(c.meta,tx,c.gap?c.y+45:topY+ls.length*15+2);
         }
       }
+      if(isDim)ctx.globalAlpha=1;
     }
   }
 
@@ -3648,9 +3809,10 @@ function hitFan(wx,wy){
     if(ang<c.a0)hi=mid-1;
     else if(ang>c.a1)lo=mid+1;
     else{
+      const crTip=(!c.gap&&colorBy==='career')?careerProfile(N[c.p]).roles.slice(0,2).map(r=>r.role).join(' · '):'';
       const title=c.gap
         ?tr(`Parent of ${dispName(c.of)} not yet found`,`Padre/madre de ${dispName(c.of)} aún sin encontrar`)
-        :`${dispName(c.p)}${rel(c.p)?' ('+rel(c.p)+')':''}`;
+        :`${dispName(c.p)}${rel(c.p)?' ('+rel(c.p)+')':''}${crTip?' · '+crTip:''}`;
       return {kind:c.gap?'gap':'cell',id:c.p,of:c.of,cell:c,title};
     }
   }
@@ -3669,7 +3831,10 @@ function hitPed(wx,wy){
     const cb=pedCardGrid.get(key);
     if(cb)for(let i=cb.length-1;i>=0;i--){
       const c=cb[i];
-      if(wx>=c.x&&wx<=c.x+c.w&&wy>=c.y&&wy<=c.y+c.h)return {kind:c.gap?'gap':'card',id:c.id,of:c.of,card:c,title:c.title};
+      if(wx>=c.x&&wx<=c.x+c.w&&wy>=c.y&&wy<=c.y+c.h){
+        const crTip=(!c.gap&&colorBy==='career')?careerProfile(N[c.id]).roles.slice(0,2).map(r=>r.role).join(' · '):'';
+        return {kind:c.gap?'gap':'card',id:c.id,of:c.of,card:c,title:crTip?`${c.title} · ${crTip}`:c.title};
+      }
     }
   }
   return null;
@@ -3690,7 +3855,7 @@ function showTreeTip(hit,cx,cy){
 }
 
 function recolorChart(){
-  visCountries=new Map();
+  visCountries=new Map();visCareers=new Map();
   if(layout==='tree'){
     for(let i=0;i<pedCards.length;i++){
       const c=pedCards[i];if(c.gap)continue;
@@ -3706,7 +3871,7 @@ function recolorChart(){
   place(false);
   renderLegend(true);
 }
-function drawChart(anim=true){treeDirty=false;visCountries=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
+function drawChart(anim=true){treeDirty=false;visCountries=new Map();visCareers=new Map();document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.ly===layout));requestAnimationFrame(()=>syncSlider($('layout')));if(layout==='tree')pedigree(anim);else fan(anim)}
 let placeRaf=0,placeFastFlag=false,fanAnimRaf=0;
 function stopFanAnim(){if(fanAnimRaf){cancelAnimationFrame(fanAnimRaf);fanAnimRaf=0}}
 function schedSettle(){clearTimeout(settleTimer);settleTimer=setTimeout(()=>{settleTimer=0;if(view==='tree')place(false)},75)}
@@ -5041,33 +5206,29 @@ function buildFacts(baseId){
   }
 
   // 12. Family trades & careers breakdown
-  const carAnc=ancList.map(([i])=>i).filter(i=>N[i].cr&&N[i].cr.length);
+  const carAnc=ancList.map(([i])=>i).filter(i=>careerProfile(N[i]).roles.length);
   if(carAnc.length>=2){
-    const CATS=[
-      ['farming',tr('farmers & shepherds','agricultores y pastores'),/\b(contadin\w*|braccial\w*|farmer|farm\b|agricult\w*|shepherd|caprar\w*|massar\w*|pastor\w*|herder|laborer)\b/i],
-      ['craft',tr('artisans & craftspeople','artesanos y oficios'),/\b(shoemaker|calzola\w*|weaver|filatric\w*|spinner|mason|murator\w*|fabbricator\w*|tailor|sartor\w*|blacksmith|ferrar\w*|carpenter|stonecutter|scarpellin\w*|dress|seamstress|artisan|craft\w*|wagoner|viatical\w*)\b/i],
-      ['business',tr('business owners & leaders','comerciantes y directivos'),/\b(proprietor|owner|merchant|bank|manager|executive|director|innkeeper|oste|contractor|superintendent|president|founder)\b/i],
-      ['military',tr('military veterans','veteranos militares'),/\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i],
-      ['education',tr('educators & coaches','educadores y entrenadores'),/\b(teacher|educator|professor|coach|faculty|school|instructor)\b/i]
-    ];
-    const counts=CATS.map(([k,lbl,rx])=>[k,lbl,carAnc.filter(i=>N[i].cr.some(c=>rx.test(`${c.role||''} ${c.org||''} ${c.summary||''}`))).length]).filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]);
-    const topTxt=counts.slice(0,2).map(([,lbl,cnt])=>`${cnt} ${lbl}`).join(tr(' and ',' y '));
+    const catCnt=new Map();
+    for(const i of carAnc){for(const k of careerProfile(N[i]).cats)catCnt.set(k,(catCnt.get(k)||0)+1)}
+    const counts=[...catCnt.entries()].filter(([k])=>k!=='other').sort((a,b)=>b[1]-a[1]).map(([k,cnt])=>[k,tr(CAREER_MAP[k][2],CAREER_MAP[k][3]).toLowerCase(),cnt]);
+    const topTxt=counts.slice(0,2).map(([,lbl,cnt])=>`${cnt} in ${lbl}`).join(tr(' and ',' y '));
+    const topTxtEs=counts.slice(0,2).map(([,lbl,cnt])=>`${cnt} en ${lbl}`).join(' y ');
     const sampleRoles=[];
-    for(const i of carAnc){const r=N[i].cr[0]&&N[i].cr[0].role;if(r&&!sampleRoles.includes(r)&&sampleRoles.length<3)sampleRoles.push(r)}
+    for(const i of carAnc){const r=careerProfile(N[i]).roles[0]?.role;if(r&&!sampleRoles.includes(r)&&sampleRoles.length<3)sampleRoles.push(r)}
     out.push({
       k:'careers',ico:'💼',tag:tr('Family trades','Oficios y carreras'),
       h:tr(`${carAnc.length} ancestors have documented careers`,`${carAnc.length} antepasados tienen oficios o carreras documentados`),
-      p:topTxt
-        ?tr(`Led by ${topTxt} — from historical artisans to modern professionals.`,`Liderado por ${topTxt}, desde artesanos históricos hasta profesionales modernos.`)
+      p:counts.length
+        ?tr(`Led by ${topTxt} — explore by category, era, or directly on the tree.`,`Liderado por ${topTxtEs} — explora por categoría, época o directamente en el árbol.`)
         :tr(`Including ${sampleRoles.join(', ')} across ${posEn} family line.`,`Incluyendo ${sampleRoles.join(', ')} en la línea ${posEs}.`),
-      act:tr(`Browse ${carAnc.length} careers`,`Ver ${carAnc.length} carreras`),attr:`data-flist="careers|${esc(target)}"`
+      act:tr(`Explore ${carAnc.length} careers`,`Explorar ${carAnc.length} carreras`),attr:`data-flist="careers|${esc(target)}"`
     });
   }
 
   // 13. Earliest documented occupation
   const oldestCar=carAnc.filter(i=>!N[i].lv&&!N[i].pub&&N[i].b).sort((a,b)=>N[a].b-N[b].b)[0];
   if(oldestCar){
-    const n=N[oldestCar],c0=n.cr[0],rTxt=rel(oldestCar);
+    const n=N[oldestCar],c0=careerProfile(n).roles[0]||n.cr[0],rTxt=rel(oldestCar);
     out.push({
       k:'oldest_career',ico:'⚒️',tag:tr('Earliest documented trade','Oficio más antiguo'),img:n.img||'',
       h:tr(`Earliest known occupation: born ${n.bt}`,`Oficio más antiguo documentado: n. ${n.bt}`),
@@ -5077,10 +5238,9 @@ function buildFacts(baseId){
   }
 
   // 14. Military service across the family line
-  const MIL_RX=/\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i;
-  const milAnc=carAnc.filter(i=>N[i].cr.some(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`)));
+  const milAnc=carAnc.filter(i=>N[i].cr.some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
   if(milAnc.length){
-    const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
+    const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
     out.push({
       k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',
       h:tr(`${milAnc.length} ancestor${milAnc.length===1?'':'s'} served in the military`,`${milAnc.length} antepasado${milAnc.length===1?'':'s'} sirvieron en las fuerzas armadas`),
@@ -5106,22 +5266,122 @@ function buildFacts(baseId){
 
   return out;
 }
+let crDrawerState={tid:null,cat:'all',era:null,mode:'gen'};
+function careerCardHtml(id){
+  const n=N[id],crp=careerProfile(n);
+  const subParts=[rel(id),lifeFlagHtml(n)].filter(Boolean).join(' · ');
+  const pills=crp.roles.map(r=>{
+    const meta=[r.org,r.years].filter(Boolean).join(' · ');
+    return `<span class="cr-pill"><i class="cr-dot" style="background:var(--cr-${r.cat})"></i><span class="cr-pill-role">${esc(r.role)}</span>${meta?`<span class="cr-pill-meta">· ${esc(meta)}</span>`:''}</span>`;
+  }).join('');
+  return `<button class="cr-card" data-go="${esc(id)}"><div class="cr-card-hd">${avaHtml(n,'ava-sm')}<div style="min-width:0"><div class="cr-card-nm">${esc(dispName(id))}</div>${subParts?`<div class="cr-card-sub">${subParts}</div>`:''}</div></div><div class="cr-pills">${pills}</div></button>`;
+}
+function renderCareersDrawer(tid,reset=false){
+  const target=tid&&N[tid]?tid:me||ROOT;
+  if(reset||crDrawerState.tid!==target){crDrawerState={tid:target,cat:'all',era:null,mode:'gen'}}
+  const u=anc[target]||(anc[target]=up(target));
+  const ancList=[...u.entries()].filter(([,d])=>d>0).sort((a,b)=>a[1]-b[1]||(N[a[0]].b||9999)-(N[b[0]].b||9999)).map(([i])=>i).filter(i=>careerProfile(N[i]).roles.length);
+  const useAll=!ancList.length;
+  const fullList=useAll?ids.filter(i=>careerProfile(N[i]).roles.length).sort((a,b)=>(N[a].b||9999)-(N[b].b||9999)):ancList;
+  if(!fullList.length)return;
+
+  // Build adaptive era/generation bins for "Generations of work" strip
+  const withYr=fullList.filter(i=>N[i].b).length;
+  const useEras=withYr>=4&&withYr/fullList.length>=0.55;
+  const binDefs=useEras?[
+    ['pre1850',tr('Before 1850','Antes de 1850'),i=>N[i].b&&N[i].b<1850],
+    ['1850s','1850 – 1899',i=>N[i].b>=1850&&N[i].b<1900],
+    ['1900s','1900 – 1949',i=>N[i].b>=1900&&N[i].b<1950],
+    ['1950p',tr('1950 & later','1950+'),i=>N[i].b>=1950]
+  ]:[
+    ['g12',tr('Gen 1–2','Gen. 1–2'),i=>(u.get(i)||99)<=2],
+    ['g34',tr('Gen 3–4','Gen. 3–4'),i=>{const d=u.get(i)||99;return d>=3&&d<=4}],
+    ['g5p',tr('Gen 5+','Gen. 5+'),i=>(u.get(i)||0)>=5]
+  ];
+  const bins=binDefs.map(([k,lbl,fn])=>{
+    const items=fullList.filter(fn);
+    const byCat=new Map();
+    for(const i of items){const p=careerProfile(N[i]).primary;byCat.set(p,(byCat.get(p)||0)+1)}
+    return {k,lbl,fn,items,byCat};
+  }).filter(b=>b.items.length>0);
+  if(crDrawerState.era&&!bins.some(b=>b.k===crDrawerState.era))crDrawerState.era=null;
+
+  const eraBin=crDrawerState.era?bins.find(b=>b.k===crDrawerState.era):null;
+  const afterEra=eraBin?eraBin.items:fullList;
+
+  // Category counts (over current era selection so chips stay accurate)
+  const catCnt=new Map();
+  for(const i of afterEra){for(const k of careerProfile(N[i]).cats)catCnt.set(k,(catCnt.get(k)||0)+1)}
+  const catRows=[...catCnt.entries()].sort((a,b)=>b[1]-a[1]);
+  if(crDrawerState.cat!=='all'&&!catCnt.has(crDrawerState.cat))crDrawerState.cat='all';
+
+  const shown=crDrawerState.cat==='all'?afterEra:afterEra.filter(i=>careerProfile(N[i]).cats.includes(crDrawerState.cat));
+
+  // Era strip HTML (only if >=2 populated bins)
+  let eraHtml='';
+  if(bins.length>=2){
+    const maxBin=Math.max(1,...bins.map(b=>b.items.length));
+    const rowsHtml=bins.map(b=>{
+      const on=crDrawerState.era===b.k,dim=Boolean(crDrawerState.era&&!on);
+      const segs=[...b.byCat.entries()].sort((a,b2)=>b2[1]-a[1]).map(([ck,cnt])=>{
+        const [,ico,en,es]=CAREER_MAP[ck]||CAREER_MAP.other;
+        const pct=Math.max(3,Math.round(cnt/b.items.length*100));
+        return `<span class="cr-era-seg" style="width:${pct}%;background:var(--cr-${ck})" title="${esc(`${ico} ${tr(en,es)}: ${cnt}`)}"></span>`;
+      }).join('');
+      const barW=Math.max(24,Math.round(b.items.length/maxBin*100));
+      return `<button type="button" class="cr-era-row${on?' on':''}${dim?' dim':''}" data-cr-era="${b.k}" aria-pressed="${on}"><span class="cr-era-lbl">${esc(b.lbl)}</span><span class="cr-era-bar" style="width:${barW}%">${segs}</span><span class="cr-era-n">${b.items.length}</span></button>`;
+    }).join('');
+    eraHtml=`<div class="cr-era-box"><div class="cr-era-hd"><span>${esc(useEras?tr('Careers across eras','Carreras por época'):tr('Careers across generations','Carreras por generación'))}</span>${crDrawerState.era?`<button type="button" class="chip" style="margin:0;padding:2px 8px;font-size:11px" data-cr-era="">${esc(tr('All eras','Todas'))}</button>`:''}</div>${rowsHtml}</div>`;
+  }
+
+  // Category chips HTML
+  const chipsHtml=`<div class="cr-chips"><button type="button" class="cr-chip${crDrawerState.cat==='all'?' on':''}" data-cr-cat="all">${esc(tr('All','Todos'))} <span class="cr-cnt">${afterEra.length}</span></button>`+catRows.map(([ck,cnt])=>{
+    const [,ico,en,es]=CAREER_MAP[ck]||CAREER_MAP.other;
+    return `<button type="button" class="cr-chip${crDrawerState.cat===ck?' on':''}" data-cr-cat="${ck}"><i class="cr-dot" style="background:var(--cr-${ck})"></i>${ico} ${esc(tr(en,es))} <span class="cr-cnt">${cnt}</span></button>`;
+  }).join('')+'</div>';
+
+  // Sort / group controls
+  const ctrlHtml=`<div class="cr-ctrl"><span class="sm mut">${esc(tr(`Showing ${shown.length} of ${fullList.length}`,`Mostrando ${shown.length} de ${fullList.length}`))}</span><div class="cr-seg" role="group" aria-label="${esc(tr('Sort careers','Ordenar carreras'))}"><button type="button" class="${crDrawerState.mode==='gen'?'on':''}" data-cr-mode="gen">${esc(tr('Closest','Cercanos'))}</button><button type="button" class="${crDrawerState.mode==='cat'?'on':''}" data-cr-mode="cat">${esc(tr('By category','Por categoría'))}</button><button type="button" class="${crDrawerState.mode==='yr'?'on':''}" data-cr-mode="yr">${esc(tr('Oldest','Más antiguos'))}</button></div></div>`;
+
+  // Cards HTML
+  let cardsHtml='';
+  if(crDrawerState.mode==='cat'&&crDrawerState.cat==='all'){
+    const groups=new Map();
+    for(const i of shown){const p=careerProfile(N[i]).primary;if(!groups.has(p))groups.set(p,[]);groups.get(p).push(i)}
+    cardsHtml=[...groups.entries()].sort((a,b)=>b[1].length-a[1].length).map(([ck,items])=>{
+      const [,ico,en,es]=CAREER_MAP[ck]||CAREER_MAP.other;
+      return `<div class="cr-grp-h"><i class="cr-dot" style="background:var(--cr-${ck})"></i><span>${ico} ${esc(tr(en,es))}</span><span class="cr-cnt">(${items.length})</span></div>`+items.map(careerCardHtml).join('');
+    }).join('');
+  }else{
+    const ordered=crDrawerState.mode==='yr'?[...shown].sort((a,b)=>(N[a].b||9999)-(N[b].b||9999)):shown;
+    cardsHtml=ordered.map(careerCardHtml).join('');
+  }
+
+  const title=useAll?tr('Documented careers','Carreras documentadas'):tr(`Careers in ${first(target)}'s line`,`Carreras en la línea de ${first(target)}`);
+  const catCountTot=new Set(fullList.flatMap(i=>careerProfile(N[i]).cats)).size;
+  const subTxt=tr(`${fullList.length} people across ${catCountTot} categories`,`${fullList.length} personas en ${catCountTot} categorías`);
+  const treeBtnLbl=crDrawerState.cat!=='all'
+    ?tr(`Show on tree`,`Ver en el árbol`)
+    :tr(`Color tree by career`,`Colorear árbol por carrera`);
+  const treeBtn=`<button type="button" class="chip" style="margin:0" data-tree-career="${esc(target)}|${crDrawerState.cat==='all'?'':esc(crDrawerState.cat)}">${esc(treeBtnLbl)} &rarr;</button>`;
+
+  sel=null;
+  const el=$('panel'),wasOpen=el.classList.contains('on');
+  const prevScroll=wasOpen&&!reset?el.scrollTop:0;
+  el.innerHTML=`<div${wasOpen&&reset?' class="panel-inner"':''}><div class="bar"><span></span><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${esc(title)}</h2><div class="cr-top"><span class="mut sm">${esc(subTxt)}</span>${treeBtn}</div>${eraHtml}${chipsHtml}${ctrlHtml}${cardsHtml}</div>`;
+  el.classList.add('on');el.scrollTop=prevScroll;
+}
 function renderFactListPanel(kind,tid){
+  if(kind==='careers')return renderCareersDrawer(tid,true);
   const target=tid&&N[tid]?tid:me||ROOT;
   const u=anc[target]||(anc[target]=up(target));
   const ancIds=[...u.entries()].filter(([,d])=>d>0).sort((a,b)=>a[1]-b[1]||(N[a[0]].b||9999)-(N[b[0]].b||9999)).map(([i])=>i);
-  const MIL_RX=/\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i;
   let title='',subTxt='',rows=[];
-  if(kind==='careers'){
-    const list=ancIds.filter(i=>N[i].cr&&N[i].cr.length);
-    title=tr(`Careers in ${first(target)}'s line`,`Carreras en la línea de ${first(target)}`);
-    subTxt=tr(`${list.length} ancestors with documented occupations`,`${list.length} antepasados con oficios documentados`);
-    rows=list.map(i=>per(i,null,null,N[i].cr.map(c=>c.role).filter(Boolean).slice(0,2).join(' · ')));
-  }else if(kind==='military'){
-    const list=ancIds.filter(i=>N[i].cr&&N[i].cr.some(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`)));
+  if(kind==='military'){
+    const list=ancIds.filter(i=>N[i].cr&&N[i].cr.some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
     title=tr(`Military service in ${first(target)}'s line`,`Servicio militar en la línea de ${first(target)}`);
     subTxt=tr(`${list.length} documented veterans`,`${list.length} veteranos documentados`);
-    rows=list.map(i=>{const mc=N[i].cr.find(c=>MIL_RX.test(`${c.role||''} ${c.org||''} ${c.summary||''}`))||N[i].cr[0];return per(i,null,null,[mc.role,mc.years].filter(Boolean).join(' · '))});
+    rows=list.map(i=>careerCardHtml(i));
   }else if(kind==='news'){
     const list=ancIds.filter(i=>N[i].nw&&N[i].nw.length);
     title=tr(`In the news (${first(target)}'s line)`,`En las noticias (línea de ${first(target)})`);
@@ -5281,6 +5541,7 @@ function applyLang(){
   else if(view==='overview'){overview();built.o=1}
   if($('find').classList.contains('on'))hits();
   if(sel&&$('panel').classList.contains('on'))panel(sel,activePt);
+  else if(activeFlist&&$('panel').classList.contains('on')){const [k,t]=activeFlist.split(':');if(k==='careers')renderCareersDrawer(t,false);else renderFactListPanel(k,t)}
   if($('lb').classList.contains('on'))showLb(0);
   syncUrl();
 }
@@ -5302,6 +5563,7 @@ function buildHash(v,p,drawer){
     if(focus&&focus!==homeFocus())qs.set('focus',focus);
     if(layout!=='radial')qs.set('ly',layout);
     if(colorBy!=='branch')qs.set('cb',colorBy);
+    if(colorBy==='career'&&careerFilter)qs.set('cf',careerFilter);
     if(gens!==DEF_GENS)qs.set('g',String(gens));
     if(!showGaps)qs.set('gaps','0');
   }else if(v==='places'){
@@ -5367,15 +5629,16 @@ function render(){
   }
 
   if(v==='tree'){
-    const prevFocus=focus,prevLy=layout,prevCb=colorBy,prevG=gens,prevGaps=showGaps;
+    const prevFocus=focus,prevLy=layout,prevCb=colorBy,prevCf=careerFilter,prevG=gens,prevGaps=showGaps;
     const qF=qs.get('focus');
     if(qF&&N[qF])focus=qF;
     else if(!viewChanged&&!qs.has('focus'))focus=homeFocus();
     const qLy=qs.get('ly');if(qLy==='radial'||qLy==='tree')layout=qLy;
-    const qCb=qs.get('cb');if(['branch','confidence','country','media'].includes(qCb))colorBy=qCb;
+    const qCb=qs.get('cb');if(['branch','confidence','country','media'].includes(qCb)||(qCb==='career'&&HAS_CAREERS))colorBy=qCb;
+    const qCf=qs.get('cf');careerFilter=(colorBy==='career'&&qCf&&(CAREER_MAP[qCf]||qCf==='none'))?qCf:null;
     if(qs.has('g')){const g=+qs.get('g');if(g>=1&&g<=20)gens=g}
     if(qs.has('gaps'))showGaps=qs.get('gaps')!=='0';
-    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||gens!==prevG||showGaps!==prevGaps){
+    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||careerFilter!==prevCf||gens!==prevG||showGaps!==prevGaps){
       const needFit=viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy;
       if(focus!==prevFocus)treeExp=null;
       treeDirty=false;
@@ -5499,6 +5762,9 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   }
   if(d.fsearch){toggleFfPop(false);const [tid,term]=d.fsearch.includes('|')?d.fsearch.split('|'):[null,d.fsearch];searchLine=tid&&N[tid]?tid:null;search(true,term);return}
   if(d.flist){toggleFfPop(false);const [kind,tid]=d.flist.split('|');factListPanel(kind,tid);return}
+  if(d.crCat!==undefined){crDrawerState.cat=d.crCat;renderCareersDrawer(crDrawerState.tid,false);return}
+  if(d.crEra!==undefined){crDrawerState.era=(!d.crEra||crDrawerState.era===d.crEra)?null:d.crEra;renderCareersDrawer(crDrawerState.tid,false);return}
+  if(d.crMode){crDrawerState.mode=d.crMode;renderCareersDrawer(crDrawerState.tid,false);return}
   if(t.id==='s-clr'){searchLine=null;hits();$('q').focus();return}
   if(t.id==='gal-clr'){galLine=null;records();syncUrl();return}
   if(t.id==='tl-clr'){tlLine=null;tlMaxYr=null;tlConfOnly=false;timeline();syncUrl();return}
@@ -5527,7 +5793,9 @@ document.addEventListener('click',e=>{const lbEl=e.target.closest('[data-lb]');i
   if(t.id==='x')return go(view);if(t.id==='bk')return depth>0?(depth--,history.back()):go(view);
   if(d.tab){toggleOpts(false);toggleLegMenu(false);if(d.rm){rmode=d.rm;built.r=0}return go(d.tab)}if(t.id==='home'){toggleOpts(false);toggleLegMenu(false);setFocus(homeFocus());go('tree');return}if(t.id==='open'){toggleOpts(false);toggleLegMenu(false);return search()}if(t.id==='fit')return fit(true);
   if(d.ly){layout=d.ly;try{localStorage.setItem('ft_layout',layout)}catch{}drawChart(true);renderOpts();fit(false);mark();syncUrl();return}
-  if(d.cb){colorBy=d.cb;try{localStorage.setItem('ft_color',colorBy)}catch{}toggleLegMenu(false);recolorChart();renderOpts();mark();syncUrl();return}
+  if(d.cb){colorBy=d.cb;if(colorBy!=='career')careerFilter=null;try{localStorage.setItem('ft_color',colorBy)}catch{}toggleLegMenu(false);recolorChart();renderOpts();mark();syncUrl();return}
+  if(d.cf!==undefined){careerFilter=(!d.cf||careerFilter===d.cf)?null:d.cf;recolorChart();mark();syncUrl();return}
+  if(d.treeCareer!==undefined){const [tid,cat]=d.treeCareer.split('|');if(tid&&N[tid]&&tid!==focus)setFocus(tid);colorBy='career';careerFilter=(cat&&CAREER_MAP[cat])?cat:null;try{localStorage.setItem('ft_color','career')}catch{}go('tree');return}
   if(d.fm!==undefined){if(d.fm==='0'){famExp.clear();descExp.clear()}else{lastPedIds.forEach(k=>descExp.add(k))}drawChart(true);renderOpts();fit(true);mark();return}
   if(d.copy){const u=location.origin+location.pathname+(sel===d.copy?location.hash:buildHash(view||'tree',d.copy));if(navigator.clipboard)navigator.clipboard.writeText(u).catch(()=>{});t.innerHTML=`&#10003; <span>${tr('Copied','Copiado')}</span>`;t.classList.add('done');setTimeout(()=>{t.innerHTML=LINK_ICO;t.classList.remove('done')},1400);return}
   if(d.top!==undefined){$('panel').scrollTo({top:0,behavior:REDUCED()?'auto':'smooth'});return}
