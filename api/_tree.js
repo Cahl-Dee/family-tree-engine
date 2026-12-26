@@ -128,7 +128,7 @@ function cleanName(id) {
   const n = N[id];
   if (!n || !n.n) return '';
   const raw = n.n;
-  const res = raw.indexOf('(') >= 0 ? raw.replace(PAREN_RE, '').trim() || raw : raw;
+  const res = n.dn || (raw.indexOf('(') >= 0 ? raw.replace(PAREN_RE, '').trim() || raw : raw);
   cleanNameCache.set(id, res);
   return res;
 }
@@ -136,11 +136,27 @@ function cleanName(id) {
 function first(id) {
   const cached = firstCache.get(id);
   if (cached !== undefined) return cached;
-  const cn = cleanName(id);
+  const n = N[id];
+  if (n && n.fn !== undefined) {
+    firstCache.set(id, n.fn);
+    return n.fn;
+  }
+  const cn = cleanName(id).replace(/"[^"]*"\s*/g, '').trim();
   const sp = cn.search(/\s/);
   const res = sp >= 0 ? cn.slice(0, sp) : cn;
   firstCache.set(id, res);
   return res;
+}
+
+function nameNote(n) {
+  if (!n || !n.ns) return '';
+  const [k, v] = n.ns;
+  if (k === 'born' || k === 'born_m') return `Born ${v}`;
+  if (k === 'formerly') return `Formerly ${v}`;
+  if (k === 'married' || k === 'married_de') return `${v} (by marriage)`;
+  if (k === 'known') return `Also known as ${v}`;
+  if (k === 'also') return `Also recorded as ${v}`;
+  return '';
 }
 
 // Lazy reverse parent -> children adjacency Map
@@ -703,7 +719,7 @@ function summaryOf(id, viewer) {
   if (!n) return null;
   const out = {
     id,
-    name: n.n || '',
+    name: cleanName(id),
     born: n.bd || n.bt || '',
     died: n.lv ? 'living' : n.dd || n.dt || '',
     birthplace: n.bp || n.pl || '',
@@ -966,7 +982,8 @@ function getPerson({ id }, viewer) {
   }
   return {
     id: pid,
-    name: n.n || '',
+    name: cleanName(pid),
+    ...(nameNote(n) ? { name_note: nameNote(n) } : {}),
     living: Boolean(n.lv),
     research: researchOf(pid),
     public_tree_only: Boolean(n.pub),

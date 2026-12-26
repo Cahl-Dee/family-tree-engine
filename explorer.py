@@ -7,7 +7,7 @@ and api/_tree_data.json + api/_config.json to OUT (default: current folder).
 Map outlines come from the npm package world-atlas; without the file the last outlines are reused.
 Living people are reduced to names, relationships and source titles here, at build time,
 so their other details are never written into the HTML."""
-import datetime, html as _html, importlib.util, json, os, pathlib, re, sys
+import datetime, html as _html, importlib.util, json, os, pathlib, re, sys, unicodedata
 
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
@@ -345,6 +345,221 @@ def exact_date(s):
     # Return full date when it contains more detail than just the year (e.g. day/month)
     return s if s.lower()!=y.lower() and _EXACT_ALPHA_RE.search(s) and not _EXACT_QUAL_RE.match(s) else ''
 
+_ROMAN_NUMS={'I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'}
+_LOWER_PARTICLES={'von','van','de','del','della','dello','degli','di','da','la','las','los','y','zu','zum','zur','den','der','ter','ten','le','du'}
+_SURNAME_PARTICLES={'de','del','della','dello','degli','di','da','von','van','zu','zum','zur','la','le','lo','du','san','santa','st.'}
+_SUFFIX_RE=re.compile(r'^(Jr\.?|Sr\.?|II|III|IV|V)$',re.I)
+_US_EMIG_RE=re.compile(
+    r'\b(new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|ohio|indiana|'
+    r'pennsylvania|california|florida|texas|connecticut|massachusetts|virginia|united states|u\.s\.|usa|'
+    r'bellmore|amityville|smithtown|olney|richland county|arrived\s+in\s+(?:the\s+)?(?:u\.s\.|new york|nyc|america)|'
+    r'(?:emigrat|immigrat)\w*\s+(?:to\s+(?:the\s+)?(?:u\.s\.|united states|america|new york)|aboard\s+s\.s\.)|'
+    r'ellis island|st\.\s*john cemetery|nyc\s+(?:death|marriage)|died\s+in\s+(?:brooklyn|manhattan|queens|new york|new jersey|bellmore|illinois))(?:\b|(?=\s|$|[.,;]))',
+    re.I,
+)
+_ITALY_LOC_RE=re.compile(r'\b(italy|italia|campania|salerno|napoli|naples|padula|ottaviano|sicily|sicilia|calabria|cosenza|scalea|palermo|agrigento|naro|itri|latina|lazio|molise|campobasso|gragnano|san giuseppe|san gennarello|collesano)\b',re.I)
+_HISPANIC_LOC_RE=re.compile(r'\b(venezuela|caracas|bol[ií]var|aragua|sucre|monagas|margarita|nueva esparta|anzo[aá]tegui|cagua|cumanacoa|caicara|santa ana|tacarigua|spain|espa[nñ]a|mexico|m[eé]xico|colombia|peru|per[uú]|argentina|chile|cuba|puerto rico|ecuador|uruguay|paraguay|bolivia|guatemala|honduras|el salvador|nicaragua|costa rica|panama|panam[aá]|dominican|portugal|brazil|brasil)\b',re.I)
+_COMMON_GIVEN_FOLDED={
+    'maria','jose','antonio','ramon','luis','juan','carlos','francisco','manuel','rafael','miguel','pedro',
+    'alberto','gregorio','bartolo','rosa','elena','luisa','isabel','margarita','josefina','herminia',
+    'coromoto','berenice','melicia','leocadia','yamile','lenin','hugo','yamil','biase','pantaleon',
+    'trinidad','angeles','lourdes','morella','pilar','monica','asuntina','guillermina','carmen','nieves',
+    'teofila','aracelis','patricia','madeleine','victor','trino','omar','gladys','iris','ana','neila',
+    'neyda','marta','mariely','soraya','farid','giuseppe','carmelo','arquimedes','eufrasio','carmela',
+    'andrea','ramona','andreina','andres','jesus','alfredo','doroteo','emma','petronio','donato',
+    'delfina','juana','marbella','gabriela','zeferina','pablo','petra','julia','pastor','cruz','fermin',
+    'teresa','carol','elizabeth','elisabeth','anna','frances','catherine','margaret','helen','mary',
+}
+
+def _fold_name(s):
+    return unicodedata.normalize('NFD', s or '').encode('ascii', 'ignore').decode('ascii').lower()
+
+def norm_allcaps_name(name):
+    tokens=(name or '').split()
+    out=[]
+    for idx,tok in enumerate(tokens):
+        bare=tok.rstrip('.,')
+        punct=tok[len(bare):]
+        if len(bare)>=2 and bare.isalpha() and bare==bare.upper() and bare not in _ROMAN_NUMS:
+            low=bare.lower()
+            out.append((low if (low in _LOWER_PARTICLES and idx>0) else bare[0]+bare[1:].lower())+punct)
+        else:
+            out.append(tok)
+    return ' '.join(out)
+
+def _surname_tokens(name):
+    s=re.sub(r'\s*"[^"]*"\s*',' ',name or '')
+    s=re.sub(r'\(([^)]+)\)',r' \1 ',s)
+    ws=[_fold_name(w) for w in s.split() if w and not _SUFFIX_RE.match(w)]
+    return set(ws[1:]) if len(ws)>1 else set()
+
+def apply_localized_names(N_map, raw_people):
+    raw_by_id={p['id']:p for p in raw_people}
+    children={}
+    for pid,n in N_map.items():
+        for par_id,_ in n.get('pa',[]):
+            children.setdefault(par_id,[]).append(pid)
+
+    def _keeps_birth_locale(pid):
+        rp=raw_by_id.get(pid) or {}
+        n=N_map[pid]
+        bp=rp.get('birthplace') or n.get('bp') or ''
+        dp=rp.get('deathplace') or ''
+        bur=rp.get('buried') or n.get('bur') or ''
+        notes=' '.join(list(rp.get('notes') or n.get('no') or [])+list(rp.get('public_notes') or []))
+        notes_self=re.sub(r'(?:confirmed on|mother of|father of)[^.]*?(?:marriage|certificate|record)[^.]*\.?','',notes,flags=re.I)
+        if _US_EMIG_RE.search(f'{dp} {bur} {notes_self}'):
+            return None
+        if _HISPANIC_LOC_RE.search(f'{bp} {dp} {bur}'):
+            return 'hispanic'
+        if _ITALY_LOC_RE.search(bp):
+            return 'italy'
+        if not bp:
+            if _HISPANIC_LOC_RE.search(notes_self): return 'hispanic'
+            if _ITALY_LOC_RE.search(notes_self): return 'italy'
+            ch_bps=[(raw_by_id.get(c) or {}).get('birthplace') or N_map[c].get('bp','') for c in children.get(pid,[]) if c in N_map]
+            non_empty=[x for x in ch_bps if x]
+            if non_empty and all(_ITALY_LOC_RE.search(x) for x in non_empty): return 'italy'
+            if non_empty and all(_HISPANIC_LOC_RE.search(x) for x in non_empty): return 'hispanic'
+        return None
+
+    def _is_hispanic(pid):
+        rp=raw_by_id.get(pid) or {}
+        n=N_map[pid]
+        if _HISPANIC_LOC_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')} {rp.get('buried') or n.get('bur','')}"):
+            return True
+        notes=' '.join(list(rp.get('notes') or n.get('no') or [])+list(rp.get('public_notes') or []))
+        if _HISPANIC_LOC_RE.search(notes):
+            return True
+        rel_ids=[p for p,_ in n.get('pa',[])]+[s[0] for s in n.get('sp',[])]+children.get(pid,[])
+        for rid in rel_ids:
+            rr=raw_by_id.get(rid) or {}
+            rn=N_map.get(rid) or {}
+            if _HISPANIC_LOC_RE.search(f"{rr.get('birthplace') or rn.get('bp','')} {rr.get('deathplace','')}"):
+                return True
+        return False
+
+    for pid,n in N_map.items():
+        rp=raw_by_id.get(pid) or {}
+        raw=(n.get('n') or '').strip()
+        dn,ns=(rp.get('display_name') or raw).strip(),None
+        m=re.search(r'\(([^)]+)\)',raw)
+        if m and not rp.get('display_name'):
+            inner=m.group(1).strip()
+            before=raw[:m.start()].strip()
+            after=raw[m.end():].strip()
+            if re.match(r'^(Sr\.|Jr\.)$',inner,re.I):
+                dn=f'{before} {inner}'.strip()
+            elif re.match(r"^(married to|wife of|the son|given name|.*'s (sister|brother|wife|husband))",inner,re.I):
+                dn=f'{before} {after}'.strip()
+            elif re.match(r'^born\s+',inner,re.I):
+                dn=f'{before} {after}'.strip()
+                ns=['born',re.sub(r'^born\s+','',inner,flags=re.I).strip()]
+            elif re.match(r'^formerly\s+',inner,re.I):
+                dn=f'{before} {after}'.strip()
+                ns=['formerly',re.sub(r'^formerly\s+','',inner,flags=re.I).strip()]
+            elif re.match(r'^n[eé]e\s+',inner,re.I):
+                dn=f'{before} {after}'.strip()
+                ns=['born',re.sub(r'^n[eé]e\s+','',inner,flags=re.I).strip()]
+            elif re.match(r'^de\s+',inner,re.I) and not after:
+                dn=before
+                ns=['married_de',inner]
+            elif before and after:
+                par_surns=set()
+                for par_id,_ in n.get('pa',[]):
+                    if par_id in N_map: par_surns|=_surname_tokens(N_map[par_id]['n'])
+                sp_surns=set()
+                for sp_e in n.get('sp',[]):
+                    if sp_e[0] in N_map: sp_surns|=_surname_tokens(N_map[sp_e[0]]['n'])
+                after_toks={_fold_name(w) for w in after.split() if w}
+                inner_toks={_fold_name(w) for w in inner.split() if w}
+                is_maiden=True
+                if (after_toks&par_surns) and not (inner_toks&par_surns) and not (after_toks&sp_surns):
+                    is_maiden=False
+                if not (inner_toks&par_surns):
+                    for sp_e in n.get('sp',[]):
+                        sp_n=N_map.get(sp_e[0])
+                        if sp_n:
+                            sm=re.search(r'\(([^)]+)\)\s+(.+)$',sp_n.get('n',''))
+                            if sm and _fold_name(sm.group(2).strip())==_fold_name(after):
+                                is_maiden=False
+                if len(inner.split())>=2 and inner.split()[0].lower() not in _SURNAME_PARTICLES:
+                    is_maiden=False
+                if not is_maiden:
+                    dn=f'{before} {after}'.strip()
+                    ns=['known',inner]
+                elif before in ('[...]','?','Unknown','N.N.'):
+                    dn=f'{before} {after}'.strip()
+                    ns=['born',inner]
+                else:
+                    loc=_keeps_birth_locale(pid)
+                    if loc=='italy':
+                        dn=f'{before} {inner}'.strip()
+                        ns=['married',after]
+                    elif loc=='hispanic':
+                        dn=f'{before} {inner}'.strip()
+                        ns=['married_de',f'de {after}']
+                    else:
+                        dn=f'{before} {after}'.strip()
+                        ns=['born',inner]
+            elif before and not after:
+                dn=before
+                par_surns=set()
+                for par_id,_ in n.get('pa',[]):
+                    if par_id in N_map: par_surns|=_surname_tokens(N_map[par_id]['n'])
+                if par_surns and ({_fold_name(w) for w in inner.split()}&par_surns):
+                    ns=['born_m',inner]
+                else:
+                    ns=['also',inner]
+
+        noq=re.sub(r'\s*"[^"]*"\s*',' ',dn).strip()
+        ws=noq.split()
+        fn,ln,ps='','',''
+        if not ws:
+            pass
+        elif len(ws)==1:
+            fn=ws[0]
+        elif re.search(r'\((wife of|married to)\b',raw,re.I):
+            fn=noq
+        else:
+            suffix=''
+            if len(ws)>=3 and _SUFFIX_RE.match(ws[-1]):
+                suffix=ws.pop()
+            if len(ws)>=4 and ws[-2]=='de' and _fold_name(ws[-3]) not in _COMMON_GIVEN_FOLDED:
+                fn=ws[0]; ln=' '.join(ws[-3:]); ps=ws[-3]
+            elif len(ws)>=3 and ws[-2].lower() in _SURNAME_PARTICLES:
+                fn=ws[0]; base_ln=f'{ws[-2]} {ws[-1]}'; ln=base_ln+(f' {suffix}' if suffix else ''); ps=base_ln
+            elif (len(ws)>=3 and not suffix and _is_hispanic(pid)
+                  and _fold_name(ws[-2]) not in _COMMON_GIVEN_FOLDED
+                  and ws[-2].lower() not in _SURNAME_PARTICLES and not ws[-2].endswith('.')
+                  and not (ns and ns[0] in ('born','formerly'))
+                  and not _US_EMIG_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}")):
+                is_two=True
+                if len(ws)==3:
+                    rel_ids=[p for p,_ in n.get('pa',[])]+children.get(pid,[])
+                    for p,_ in n.get('pa',[]): rel_ids+=children.get(p,[])
+                    rel_surns=set()
+                    for rid in rel_ids:
+                        if rid!=pid and rid in N_map: rel_surns|=_surname_tokens(N_map[rid]['n'])
+                    w1f=_fold_name(ws[-2])
+                    if w1f not in rel_surns and not re.search(r'[aeio]z$',w1f):
+                        is_two=False
+                if is_two:
+                    fn=ws[0]; ln=f'{ws[-2]} {ws[-1]}'; ps=ws[-2]
+                else:
+                    fn=ws[0]; ln=ws[-1]; ps=ws[-1]
+            else:
+                fn=ws[0]; ln=ws[-1]+(f' {suffix}' if suffix else ''); ps=ws[-1]
+
+        if dn!=raw: n['dn']=dn
+        if ns: n['ns']=ns
+        def_ws=noq.split()
+        def_fn=def_ws[0] if def_ws else ''
+        def_ln=def_ws[-1] if len(def_ws)>1 else ''
+        if fn!=def_fn: n['fn']=fn
+        if ln!=def_ln: n['ln']=ln
+        if ps and ps!=ln and ps!=re.sub(r'\s+(Jr\.?|Sr\.?|II|III|IV|V)$','',ln,flags=re.I): n['ps']=ps
+
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
@@ -356,10 +571,11 @@ for pid,v in M.items():
     if i in N:
         have={a for a,_ in N[i]['pa']}; N[i]['pa']+=[x for x in par if x[0] not in have]
     else:
-        key='fs_'+pid; SRC.setdefault(key,{'t':'FamilySearch public tree: '+v['name'],'u':f'https://ancestors.familysearch.org/en/{pid}/x'})
+        nm_clean=norm_allcaps_name(v['name'])
+        key='fs_'+pid; SRC.setdefault(key,{'t':'FamilySearch public tree: '+nm_clean,'u':f'https://ancestors.familysearch.org/en/{pid}/x'})
         b=ys[0]; d=ys[1] if len(ys)>1 else ''
         note='From the public FamilySearch tree.'+(' Before 1550: unverified, likely wrong somewhere.' if (yr(b) or 9999)<1550 else '')
-        N[i]={'n':v['name'],'g':v['gen'],'born':b,'died':d,'bp':v['place'],'bur':'','pa':par,'sp':[],'no':[note],'s':[key],'pub':1}
+        N[i]={'n':nm_clean,'g':v['gen'],'born':b,'died':d,'bp':v['place'],'bur':'','pa':par,'sp':[],'no':[note],'s':[key],'pub':1}
 for i,n in N.items():
     n['pa']=[x for x in n['pa'] if x[0] in N]; n['sp']=[x for x in n['sp'] if x[0] in N]
     born,died,pno,explicit_lv=n.pop('born'),n.pop('died'),n.pop('pno',[]),n.pop('_lv',False)
@@ -381,6 +597,7 @@ for i,n in list(N.items()):
     for entry in n['sp']:
         j,st,extra=entry[0],entry[1],entry[2:]
         if i not in [a[0] for a in N[j]['sp']]: N[j]['sp'].append([i,st]+extra)
+apply_localized_names(N, P)
 
 # ---------- Optional Ancestry media, portraits & life events (deceased people only) ----------
 ANC_MAP = {k: [tuple(x) for x in v] for k, v in (RULES.get('ancestry_map') or {}).items()}
@@ -430,7 +647,7 @@ for p in P:
         n = N[pid]
         if not n.get('img'):
             n['img'] = u
-        title = f"{n['n']} — Family portrait"
+        title = f"{n.get('dn', n['n'])} — Family portrait"
         _add_med(n, u, title, 'photo')
         _add_gal(u, title, 'photo', pid)
 
@@ -884,6 +1101,9 @@ TH = sorted(
 )
 def _compact_node(v):
     out = {'n': v['n'], 'g': v['g']}
+    for k in ('dn', 'ns', 'fn', 'ln', 'ps'):
+        if k in v:
+            out[k] = v[k]
     for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
         val = v.get(k)
         if val:
@@ -1762,17 +1982,30 @@ function medTitle(t){
   return s;
 }
 const ROOT=(C.rootIds||[]).find(id=>N[id])||ids[0], PARTNER=N[ROOT].sp.length?N[ROOT].sp[0][0]:null;
-const cleanName=i=>N[i].n.replace(/\s*\(.*?\)/g,'').trim();
+const cleanName=i=>N[i].dn||N[i].n.replace(/\s*\(.*?\)/g,'').trim();
 const dispName=i=>cleanName(i)||N[i].n;
 function parenNote(i){
+  const ns=N[i].ns;
+  if(ns){
+    const [k,v]=ns;
+    if(k==='born')return tr(`Born ${v}`,`Nacida ${v}`);
+    if(k==='born_m')return tr(`Born ${v}`,`Nacido ${v}`);
+    if(k==='formerly')return tr(`Formerly ${v}`,`Antes: ${v}`);
+    if(k==='married')return tr(`${v} (by marriage)`,`${v} (por matrimonio)`);
+    if(k==='married_de')return tr(`${v} (by marriage)`,`${v} (de casada)`);
+    if(k==='known')return tr(`Also known as ${v}`,`También: ${v}`);
+    if(k==='also')return tr(`Also recorded as ${v}`,`También: ${v}`);
+  }
   const m=N[i].n.match(/\(([^)]+)\)/);if(!m)return '';
   const t=m[1].trim();
   if(/^(married to|wife of|the son|given name|Sr\.|Jr\.|.*'s (sister|brother|wife|husband))/i.test(t))return '';
   if(/^(born|formerly|née|nee)\b/i.test(t))return t[0].toUpperCase()+t.slice(1);
   return tr('Also: ','También: ')+t;
 }
-const first=i=>cleanName(i).split(/\s+/)[0]||N[i].n.split(' ')[0];
-const last=i=>{const w=cleanName(i).split(/\s+/);return w.length>1?w.at(-1):''};
+const first=i=>N[i].fn!==undefined?N[i].fn:(cleanName(i).replace(/"[^"]*"\s*/g,'').trim().split(/\s+/)[0]||N[i].n.split(' ')[0]);
+const last=i=>{if(N[i].ln!==undefined)return N[i].ln;const w=cleanName(i).replace(/"[^"]*"\s*/g,'').trim().split(/\s+/);return w.length>1?w.at(-1):''};
+const primaryLast=i=>N[i].ps!==undefined?N[i].ps:last(i);
+const shortName=i=>{const f=first(i),l=last(i);return l?`${f} ${l}`:f};
 const cls=st=>st==='confirmed'?'confirmed':st==='probable'?'probable':st==='public tree'?'public':'unproven';
 const tag=st=>`<span class="tag ${cls(st)}">${esc(stLbl(st))}</span>`;
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
@@ -2037,7 +2270,7 @@ function renderWho(){
   if(mode==='pair'){
     w.innerHTML=[home,homePartner].filter(Boolean).map(i=>`<button data-fc="${esc(i)}" class="${focus===i?'on':''}">${esc(first(i))}</button>`).join('');
   }else{
-    const cn=cleanName(focus),nm=cn.length>16?(first(focus)+(last(focus)?' '+last(focus):'')):cn;
+    const cn=dispName(focus),nm=cn.length>16?shortName(focus):cn;
     w.innerHTML=`<button data-fc="${esc(home)}" title="${esc(tr('Back to ','Volver a ')+first(home))}">&larr; ${esc(first(home))}</button><button class="on" data-go="${esc(focus)}">${esc(nm)}</button>`;
   }
   requestAnimationFrame(()=>syncSlider(w));
@@ -2108,13 +2341,11 @@ function renderLegend(animate){
     N[focus].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>gpars.push([g,Math.min(3,a*2+b)])));
     if(gpars.length){
       gpars.forEach(([g,c])=>{
-        const nm=N[g].n.replace(/\s*\(.*?\)/g,'').split(' ');
-        items.push(sw(`var(--c${c})`,`${nm[0]} ${nm.at(-1)}`));
+        items.push(sw(`var(--c${c})`,shortName(g)));
       });
     }else{
       N[focus].pa.forEach(([p],a)=>{
-        const nm=N[p].n.replace(/\s*\(.*?\)/g,'').split(' ');
-        items.push(sw(`var(--c${Math.min(3,a*2)})`,`${nm[0]} ${nm.at(-1)}`));
+        items.push(sw(`var(--c${Math.min(3,a*2)})`,shortName(p)));
       });
     }
   }
@@ -2216,21 +2447,27 @@ function syncTreeCanvas(){
   }
   return {W,H,padX,padY,cw,ch,dpr};
 }
-function fanLabelLayout(name,years,r0,r1,a0,a1){
+function fanLabelLayout(name,years,r0,r1,a0,a1,id){
   const mid=(a0+a1)/2,r=(r0+r1)/2,high=r*(a1-a0)*Math.PI/180,w=r1-r0;
   const minH=gens>16?4.2:2.8;
   if(high<minH)return null;
-  const clean=name.replace(/\s*\(.*?\)/g,'').trim(),words=clean.split(/\s+/).filter(Boolean);
+  const clean=(id&&N[id]?dispName(id):name.replace(/\s*\(.*?\)/g,'').trim()),words=clean.split(/\s+/).filter(Boolean);
   if(!words.length)return null;
   const sizeOf=ls=>{let mx=0;for(let i=0;i<ls.length;i++)if(ls[i].length>mx)mx=ls[i].length;return Math.min(14,(w-10)/(mx*.48),high/(ls.length*1.15+.25))};
   const cands=[[clean]];
   if(words.length>=2){
     const m=Math.ceil(words.length/2);
     cands.push([words.slice(0,m).join(' '),words.slice(m).join(' ')]);
-    if(words.length>2)cands.push([words[0],words.at(-1)]);
+    if(id&&N[id]){
+      const fn=first(id),ln=last(id),pl=primaryLast(id);
+      if(ln&&(fn+' '+ln)!==clean)cands.push([fn,ln]);
+      if(pl&&pl!==ln)cands.push([fn,pl]);
+    }else if(words.length>2){
+      cands.push([words[0],words.at(-1)]);
+    }
   }
   let lines=cands[0],fs=sizeOf(lines);
-  for(let i=1;i<cands.length;i++){const s=sizeOf(cands[i]);if(s>fs*(i===2?1.3:1.03)){lines=cands[i];fs=s}}
+  for(let i=1;i<cands.length;i++){const s=sizeOf(cands[i]);if(s>fs*(i>=2?1.3:1.03)){lines=cands[i];fs=s}}
   if(fs<(gens>16?3.2:2.4))return null;
   fs=Math.max(2.5,Math.round(fs*2)/2); // quantize to 0.5px steps to avoid CoreText/Skia glyph atlas thrash
   const yrLine=years&&high>fs*(lines.length+1.3)?years:'';
@@ -2346,7 +2583,7 @@ function fan(anim=true){
       const col=focus===PARTNER?4:Math.min(3,g===1?c.k*2:sl),np=g===1&&focus!==PARTNER;
       const fill=cellFill(c.p,c.st,col,np);
       const yrs=n2.lv?'':[n2.b,n2.d].some(Boolean)?`${n2.b||'?'} - ${n2.d||'?'}`:'';
-      const lbl=fanLabelLayout(n2.n,yrs,r0,r1,b0,b1);
+      const lbl=fanLabelLayout(dispName(c.p),yrs,r0,r1,b0,b1,c.p);
       const item={p:c.p,of:null,gap:false,st:c.st||'',stCls:cls(c.st),g,col,np,r0,r1,a0:b0,a1:b1,a0r:b0*D2R,a1r:b1*D2R,r:(r0+r1)/2,fill,lbl,bx0,by0,bx1,by1};
       fanRings[g].push(item);fanCells.push(item);grow(r1,b0,b1);
       walk(c.ch,b0,b1,g===1?c.k*2:sl)}}
@@ -3077,7 +3314,7 @@ function renderFanCanvas(activeGesture=false){
       ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=thm.ink;
       ctx.font=`500 16px ${thm.serif}`;
       ctx.fillText(fanHub.fn,0,fanHub.ln?-7:0);
-      if(fanHub.ln){ctx.font=`400 12px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(fanHub.ln,0,12)}
+      if(fanHub.ln){const lnSz=fanHub.ln.length>12?10.5:12;ctx.font=`400 ${lnSz}px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(fanHub.ln,0,12)}
     }
   }
   snapT={x:T.x,y:T.y,k:T.k};snapPad={x:padX,y:padY,W,H};snapLayout='radial';
@@ -3435,7 +3672,7 @@ function showLb(dir=0){resetLb();const it=lbList[lbIdx],img=$('lb-img'),ttl=medT
   $('lb-open').href=safeHref(it.u)||'#';
   const extEl=$('lb-ext'),eu=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
   if(eu){extEl.href=eu;extEl.hidden=false;extEl.innerHTML=tr('Original archive','Archivo original')+' &#8599;'}else{extEl.hidden=true;extEl.removeAttribute('href')}
-  const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+N[it.i].n;w.dataset.go=it.i}else w.hidden=true}
+  const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+dispName(it.i);w.dataset.go=it.i}else w.hidden=true}
 function closeLb(){$('lb').classList.remove('on','zoomed','dragging','live');clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb()}
 function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d)}
 (()=>{
@@ -3573,7 +3810,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   if(p){const weak=['unproven','public tree','probable','confirmed'].find(s=>p.some(x=>cls(x[1])===cls(s)));
     sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${tr('Weakest link','Vínculo más débil')}: ${tag(weak)}</div>`;
     const steps=[[r,null],...p];
-    const chipOf=([k])=>`<button class="chip" data-go="${esc(k)}">${esc(first(k))}${last(k)?' '+esc(last(k)):''}</button>`;
+    const chipOf=([k])=>`<button class="chip" data-go="${esc(k)}">${esc(shortName(k))}</button>`;
     const shown=steps.length>8?[...steps.slice(0,3),null,...steps.slice(-3)]:steps;
     sH+='<div class="trail">'+shown.map((s,idx)=>(idx?'<span class="arr">&rarr;</span>':'')+(s?chipOf(s):`<span class="sm mut">… ${steps.length-6} ${tr('more','más')} …</span>`)).join('')+'</div>';}
   if(n.cr&&n.cr.length){
@@ -4594,7 +4831,7 @@ function buildFacts(baseId){
 
   // 8. Most common family first name
   const fnCnt=new Map();
-  const skipFn=new Set(['unknown','private','n.n.','infant','unnamed','child','mrs','mr','miss','dr']);
+  const skipFn=new Set(['unknown','private','n.n.','infant','unnamed','child','mrs','mrs.','mr','mr.','miss','dr','frau','ehefrau','herr','freiherr','von','van','de','di','[...]']);
   ancList.forEach(([i])=>{const fn=first(i);if(fn&&fn.length>1&&!skipFn.has(fn.toLowerCase()))fnCnt.set(fn,(fnCnt.get(fn)||0)+1)});
   const topFn=[...fnCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
   if(topFn&&topFn[1]>=3){
@@ -4797,8 +5034,8 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
     const early=l=>l.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];const e=early(conf),top=Object.entries(pl).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
     const pic=all.map(k=>N[k].img).find(Boolean);
     const hasM=all.some(k=>N[k].ll);
-    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(N[i].n)}</button></h3><div class="sm mut">${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</div></div></div>
-    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(N[e].n)}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
+    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</div></div></div>
+    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(dispName(e))}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
   const sides=[],seenSide=new Set();
   if(me!==ROOT&&N[me]&&N[me].pa.length){sides.push(card(me,4,sides.length));seenSide.add(me)}
   N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>{if(!seenSide.has(g)){sides.push(card(g,Math.min(3,a*2+b),sides.length));seenSide.add(g)}}));
@@ -4818,8 +5055,8 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
   <div id="ov-ff"></div>
   ${featGal.length?`<h3 style="margin:20px 0 6px;font-size:22px">${tr('Family photos &amp; original certificates','Fotos familiares y actas originales')}</h3><p class="sm mut">${tr(`Tap any photo or scan to view full size, or open the Records tab to browse all ${GAL.length}.`,`Toca cualquier foto o documento para ampliarlo, o abre la pestaña Registros para ver los ${GAL.length}.`)}</p><div class="mstrip">${featGal.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="mcard" data-lb="f:${idx}"><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><span>${esc(xt)}</span></button>`}).join('')}</div>`:''}
   <h3 style="margin:22px 0 6px;font-size:22px">${tr('Explore by family branch','Explorar por rama familiar')}</h3><div class="grid">${sides.join('')}</div>
-  <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[i].n)}<small>${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</small></span></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
-  ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(N[p].n)}<small>${[`${tr('parent of','padre/madre de')} ${esc(N[i].n)}`,lifeFlagHtml(N[p])].filter(Boolean).join(' · ')}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}
+  <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(i))}<small>${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</small></span></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
+  ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(p))}<small>${[`${tr('parent of','padre/madre de')} ${esc(dispName(i))}`,lifeFlagHtml(N[p])].filter(Boolean).join(' · ')}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}
   <p class="priv-ft"><button class="priv-link" data-privacy="1"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span>${tr('Data privacy','Privacidad de datos')}</span></button></p>`;
   $('overview').querySelectorAll('[data-cnt]').forEach(el=>animCount(el,+el.dataset.cnt));
   renderOvFacts()}
@@ -5229,7 +5466,7 @@ function mapHits(){
     if(ok)l.push(i);
   }
   $('m-hits').hidden=false;
-  $('m-hits').innerHTML=l.length?l.map(i=>`<button data-msel="${esc(i)}"><span>${esc(N[i].n)}</span><small>${esc(rel(i)||life(N[i]))}</small></button>`).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
+  $('m-hits').innerHTML=l.length?l.map(i=>`<button data-msel="${esc(i)}"><span>${esc(dispName(i))}</span><small>${esc(rel(i)||life(N[i]))}</small></button>`).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
 }
 $('mq').oninput=mapHits;
 $('mqx').onclick=()=>{$('mq').value='';mapHits();$('mq').focus()};
@@ -5522,6 +5759,9 @@ api_dir = OUT / 'api'
 if api_dir.exists():
     def _compact_api_node(v):
         out = {'n': v['n'], 'g': v['g']}
+        for k in ('dn', 'ns', 'fn', 'ln'):
+            if k in v:
+                out[k] = v[k]
         for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 's', 'pub', 'ev'):
             val = v.get(k)
             if val:
