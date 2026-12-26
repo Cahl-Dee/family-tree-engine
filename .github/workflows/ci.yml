@@ -56,6 +56,7 @@ jobs:
           python3 tests/geocoder_test.py
           python3 tests/name_format_test.py
           python3 tests/privacy_test.py
+          python3 tests/career_classify_test.py
 
       - name: Run Playwright smoke tests
         run: |
