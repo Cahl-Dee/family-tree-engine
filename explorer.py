@@ -1719,9 +1719,11 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .mcard:hover img{transform:scale(1.05)}
 .mcard span{font-size:11.5px;line-height:1.25;padding:6px 8px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .life-list{position:relative;margin:10px 0 4px 10px;padding-left:18px;display:grid;gap:8px}
-.life-list::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:var(--line);border-radius:1px}
 .life-ev{position:relative;border:1px solid var(--line);border-radius:11px;padding:8px 11px;background:var(--bg);scroll-margin-top:72px;transition:border-color 150ms ease}
-.life-ev::before{content:"";position:absolute;left:-23px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--ac);border:2px solid var(--card);box-sizing:border-box}
+.life-ev::before{content:"";position:absolute;z-index:1;left:-23px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--ac);border:2px solid var(--card);box-sizing:border-box}
+.life-ev::after{content:"";position:absolute;z-index:0;left:-19px;top:18px;bottom:-28px;width:2px;background:var(--line)}
+.life-ev:last-child.k-died::after,.life-ev:last-child.k-buried::after{display:none}
+.life-ev:last-child:not(.k-died):not(.k-buried)::after{bottom:-4px;background:linear-gradient(to bottom,var(--line) 45%,transparent)}
 .life-ev.k-born::before{background:#2a855e}
 .life-ev.k-migration::before{background:#2d74ad}
 .life-ev.k-marriage::before{background:#b07818}
