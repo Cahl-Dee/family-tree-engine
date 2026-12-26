@@ -5453,16 +5453,55 @@ function overview(){const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=
     const hasM=all.some(k=>N[k].ll);
     return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</div></div></div>
     <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(dispName(e))}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
+  const base=me||ROOT;
+  let ovRoot=base;
+  if(!anc[ovRoot])anc[ovRoot]=up(ovRoot);
+  const baseSp=N[base].sp.length?N[base].sp[0][0]:null;
+  if(anc[ovRoot].size<=1&&baseSp&&N[baseSp]){
+    if(!anc[baseSp])anc[baseSp]=up(baseSp);
+    if(anc[baseSp].size>1)ovRoot=baseSp;
+  }
+  const ovSp=N[ovRoot].sp.length?N[ovRoot].sp[0][0]:null;
   const sides=[],seenSide=new Set();
-  if(me!==ROOT&&N[me]&&N[me].pa.length){sides.push(card(me,4,sides.length));seenSide.add(me)}
-  N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>{if(!seenSide.has(g)){sides.push(card(g,Math.min(3,a*2+b),sides.length));seenSide.add(g)}}));
-  if(PARTNER)N[PARTNER].pa.forEach(([p])=>sides.push(card(p,4,sides.length)));
-  const gaps=[],weak=[];for(const r of [ROOT,PARTNER]){if(!r)continue;for(const [i,d] of anc[r]){if(d>0&&d<=5&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r]);if(d<=3)N[i].pa.forEach(([p,s])=>{if(s!=='confirmed')weak.push([i,p,s])})}}
+  const addSide=(id,col)=>{if(id&&N[id]&&!seenSide.has(id)){sides.push(card(id,col,sides.length));seenSide.add(id)}};
+  if(N[ovRoot].pa.length){
+    N[ovRoot].pa.forEach(([p],a)=>{
+      if(N[p].pa.length)N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b)));
+      else addSide(p,Math.min(3,a*2));
+    });
+  }
+  if(ovRoot===ROOT&&PARTNER)N[PARTNER].pa.forEach(([p])=>addSide(p,4));
+  else if(ovSp&&N[ovSp]&&N[ovSp].pa.length)addSide(ovSp,4);
+  if(!sides.length)N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b))));
+  const ovRoots=ovRoot===ROOT?[ROOT,PARTNER].filter(Boolean):[ovRoot];
+  const gaps=[],weak=[];for(const r of ovRoots){if(!anc[r])anc[r]=up(r);for(const [i,d] of anc[r]){if(d>0&&d<=5&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r]);if(d<=3)N[i].pa.forEach(([p,s])=>{if(s!=='confirmed')weak.push([i,p,s])})}}
   gaps.sort((a,b)=>a[0]-b[0]);
   featGal=[...GAL.filter(x=>x.k==='photo'),...GAL.filter(x=>x.k==='doc'&&x.i)].slice(0,12);
   const srcTot=Object.keys(S).length;
-  const ovSubEn=esc(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
-  const ovSubEs=esc(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
+  let ovSubEn,ovSubEs;
+  if(base===ROOT){
+    ovSubEn=esc(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
+    ovSubEs=esc(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
+  }else{
+    const coCnt=new Map();
+    for(const [i,d] of anc[ovRoot]){if(d===0||N[i].pub)continue;const c=originOf(N[i]);if(c!=='unk')coCnt.set(c,(coCnt.get(c)||0)+1)}
+    const topCos=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([c])=>c);
+    const fmtList=(arr,conj)=>arr.length<=1?arr[0]||'':arr.length===2?`${arr[0]} ${conj} ${arr[1]}`:`${arr.slice(0,-1).join(', ')}${conj==='and'?',':''} ${conj} ${arr.at(-1)}`;
+    const enCo=c=>{const nm=(COUNTRIES[c]||[])[1]||'';return (nm==='United States'||nm==='United Kingdom'||nm==='Netherlands')?`the ${nm}`:nm};
+    const coEn=fmtList(topCos.map(enCo).filter(Boolean),'and');
+    const coEs=fmtList(topCos.map(c=>(COUNTRIES[c]||[])[2]||'').filter(Boolean),'y');
+    if(topCos.length){
+      ovSubEn=ovRoot===base
+        ?`Explore ${esc(first(base))}'s ancestry across ${esc(coEn)}.`
+        :`Explore ${esc(first(base))}'s family tree (through ${esc(first(ovRoot))}) across ${esc(coEn)}.`;
+      ovSubEs=ovRoot===base
+        ?`Explora las raíces de ${esc(first(base))} en ${esc(coEs)}.`
+        :`Explora el árbol familiar de ${esc(first(base))} (por ${esc(first(ovRoot))}) en ${esc(coEs)}.`;
+    }else{
+      ovSubEn=`Explore ${esc(first(base))}'s family history and records.`;
+      ovSubEs=`Explora la historia familiar y los registros de ${esc(first(base))}.`;
+    }
+  }
   $('overview').innerHTML=`<h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p>
   <div class="stats">
    <button class="stat stagger" style="--d:0ms" data-tab="tree"><b data-cnt="${ids.length}">${ids.length.toLocaleString()}</b><span>${tr('People in the tree','Personas en el árbol')}</span></button>
