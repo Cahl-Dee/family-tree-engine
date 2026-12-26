@@ -346,19 +346,66 @@ def exact_date(s):
     return s if s.lower()!=y.lower() and _EXACT_ALPHA_RE.search(s) and not _EXACT_QUAL_RE.match(s) else ''
 
 _ROMAN_NUMS={'I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'}
-_LOWER_PARTICLES={'von','van','de','del','della','dello','degli','di','da','la','las','los','y','zu','zum','zur','den','der','ter','ten','le','du'}
-_SURNAME_PARTICLES={'de','del','della','dello','degli','di','da','von','van','zu','zum','zur','la','le','lo','du','san','santa','st.'}
+_LOWER_PARTICLES={'von','van','de','del','della','dello','degli','di','da','do','dos','das','la','las','los','y','zu','zum','zur','den','der','ter','ten','le','du','des'}
+_SURNAME_PARTICLES={'de','del','della','dello','degli','di','da','do','dos','das','von','van','zu','zum','zur','la','le','lo','du','des','san','santa','st.','al','el','bin','ibn','ben','bint','abu','mac','mc','ap','ab'}
+_TWO_WORD_PARTICLES={('van','der'),('van','den'),('van','de'),('van','het'),("van","'t"),('de','la'),('de','los'),('de','las'),('de','lo'),('del','la'),('de','le'),('da','silva')}
 _SUFFIX_RE=re.compile(r'^(Jr\.?|Sr\.?|II|III|IV|V)$',re.I)
-_US_EMIG_RE=re.compile(
+# Destinations where married women traditionally adopt spouse's surname (common-law English-speaking countries, excluding Quebec)
+_MARRIED_DEST_RE=re.compile(
     r'\b(new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|ohio|indiana|'
-    r'pennsylvania|california|florida|texas|connecticut|massachusetts|virginia|united states|u\.s\.|usa|'
-    r'bellmore|amityville|smithtown|olney|richland county|arrived\s+in\s+(?:the\s+)?(?:u\.s\.|new york|nyc|america)|'
-    r'(?:emigrat|immigrat)\w*\s+(?:to\s+(?:the\s+)?(?:u\.s\.|united states|america|new york)|aboard\s+s\.s\.)|'
-    r'ellis island|st\.\s*john cemetery|nyc\s+(?:death|marriage)|died\s+in\s+(?:brooklyn|manhattan|queens|new york|new jersey|bellmore|illinois))(?:\b|(?=\s|$|[.,;]))',
+    r'pennsylvania|california|florida|texas|connecticut|massachusetts|virginia|michigan|wisconsin|'
+    r'missouri|minnesota|washington|oregon|colorado|georgia|maryland|north carolina|south carolina|'
+    r'united states|u\.s\.|usa|bellmore|amityville|smithtown|olney|richland county|'
+    r'united kingdom|england|scotland|wales|northern ireland|london|manchester|liverpool|birmingham|'
+    r'australia|sydney|melbourne|brisbane|perth|adelaide|new zealand|auckland|wellington|'
+    r'ontario|toronto|british columbia|vancouver|alberta|calgary|manitoba|nova scotia|saskatchewan|'
+    r'arrived\s+in\s+(?:the\s+)?(?:u\.s\.|new york|nyc|america|canada|australia|england)|'
+    r'(?:emigrat|immigrat)\w*\s+(?:to\s+(?:the\s+)?(?:u\.s\.|united states|america|new york|england|australia|new zealand)|aboard\s+s\.s\.)|'
+    r'ellis island|st\.\s*john cemetery|nyc\s+(?:death|marriage)|died\s+in\s+(?:brooklyn|manhattan|queens|new york|new jersey|bellmore|illinois|london|toronto|sydney))(?:\b|(?=\s|$|[.,;]))',
     re.I,
 )
-_ITALY_LOC_RE=re.compile(r'\b(italy|italia|campania|salerno|napoli|naples|padula|ottaviano|sicily|sicilia|calabria|cosenza|scalea|palermo|agrigento|naro|itri|latina|lazio|molise|campobasso|gragnano|san giuseppe|san gennarello|collesano)\b',re.I)
-_HISPANIC_LOC_RE=re.compile(r'\b(venezuela|caracas|bol[ií]var|aragua|sucre|monagas|margarita|nueva esparta|anzo[aá]tegui|cagua|cumanacoa|caicara|santa ana|tacarigua|spain|espa[nñ]a|mexico|m[eé]xico|colombia|peru|per[uú]|argentina|chile|cuba|puerto rico|ecuador|uruguay|paraguay|bolivia|guatemala|honduras|el salvador|nicaragua|costa rica|panama|panam[aá]|dominican|portugal|brazil|brasil)\b',re.I)
+# Regions where women legally/historically keep their birth surname on civil and parish records
+_ITALY_LOC_RE=re.compile(
+    r'\b(italy|italia|piedmont|piemonte|lombardy|lombardia|veneto|liguria|emilia[-\s]romagna|tuscany|toscana|'
+    r'umbria|marche|lazio|abruzzo|molise|campania|puglia|apulia|basilicata|calabria|sicily|sicilia|sardinia|sardegna|'
+    r'friuli|trentino|valle d[\'’]aosta|salerno|napoli|naples|padula|ottaviano|cosenza|scalea|palermo|agrigento|naro|'
+    r'itri|latina|campobasso|gragnano|san giuseppe|san gennarello|collesano|milano|milan|roma|rome|torino|turin|venice|venezia|firenze|florence|bologna|genova|genoa|bari|catania|messina)\b',
+    re.I,
+)
+_SPANISH_LOC_RE=re.compile(
+    r'\b(venezuela|caracas|bol[ií]var|aragua|sucre|monagas|margarita|nueva esparta|anzo[aá]tegui|cagua|cumanacoa|caicara|santa ana|tacarigua|zulia|maracaibo|m[eé]rida|'
+    r'spain|espa[nñ]a|madrid|barcelona|sevilla|seville|valencia|galicia|andaluc[ií]a|catalonia|catalu[nñ]a|asturias|basque|navarra|arag[oó]n|'
+    r'mexico|m[eé]xico|colombia|bogot[aá]|peru|per[uú]|lima|argentina|buenos aires|chile|santiago|cuba|habana|havana|puerto rico|ecuador|quito|'
+    r'uruguay|montevideo|paraguay|bolivia|guatemala|honduras|el salvador|nicaragua|costa rica|panama|panam[aá]|dominican republic|rep[uú]blica dominicana)\b',
+    re.I,
+)
+_PORTUGUESE_LOC_RE=re.compile(
+    r'\b(portugal|lisbon|lisboa|porto|coimbra|algarve|madeira|azores|a[cç]ores|'
+    r'brazil|brasil|s[aã]o paulo|rio de janeiro|bahia|minas gerais|pernambuco|par[aá]|cear[aá]|paraná|rio grande do sul|'
+    r'angola|mozambique|mo[cç]ambique|cabo verde|cape verde)\b',
+    re.I,
+)
+_KEEP_BIRTH_OTHER_RE=re.compile(
+    r'\b(france|paris|lyon|marseille|normandy|normandie|brittany|bretagne|provence|aquitaine|lorraine|burgundy|bourgogne|'
+    r'belgium|belgique|belgi[eë]|brussels|bruxelles|antwerp|flanders|wallonia|'
+    r'netherlands|holland|nederland|amsterdam|rotterdam|utrecht|gelderland|brabant|zeeland|friesland|'
+    r'quebec|qu[eé]bec|montr[eé]al|trois-rivi[eè]res|nouvelle-france|new france|'
+    r'greece|hellas|athens|thessaloniki|crete|peloponnese|'
+    r'iceland|[ií]sland|reykjav[ií]k|'
+    r'china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|'
+    r'korea|seoul|busan|pyongyang|vietnam|hanoi|saigon|ho chi minh|'
+    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait)\b',
+    re.I,
+)
+_FAMILY_FIRST_LOC_RE=re.compile(
+    r'\b(china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|'
+    r'japan|tokyo|osaka|kyoto|yokohama|hiroshima|nagasaki|okinawa|hokkaido|'
+    r'korea|seoul|busan|pyongyang|vietnam|hanoi|saigon|ho chi minh|hungary|magyarorsz[aá]g|budapest)\b',
+    re.I,
+)
+_VIETNAMESE_SURNAMES={'nguyen','tran','le','pham','hoang','huynh','phan','vu','vo','dang','bui','do','ho','ngo','duong','ly','truong','dinh','doan','lam','mai','trinh','dao','cao','luong','thai','ha','ta'}
+_CJK_RE=re.compile(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]')
+_CJK_2CHAR_SURNAMES={'歐陽','欧阳','司馬','司马','上官','諸葛','诸葛','司徒','東方','东方','皇甫','夏侯','尉遲','尉迟','公孫','公孙','慕容','長孫','长孙','宇文','남궁','황보','제갈','사공','선우','독고','서문'}
 _COMMON_GIVEN_FOLDED={
     'maria','jose','antonio','ramon','luis','juan','carlos','francisco','manuel','rafael','miguel','pedro',
     'alberto','gregorio','bartolo','rosa','elena','luisa','isabel','margarita','josefina','herminia',
@@ -369,10 +416,25 @@ _COMMON_GIVEN_FOLDED={
     'andrea','ramona','andreina','andres','jesus','alfredo','doroteo','emma','petronio','donato',
     'delfina','juana','marbella','gabriela','zeferina','pablo','petra','julia','pastor','cruz','fermin',
     'teresa','carol','elizabeth','elisabeth','anna','frances','catherine','margaret','helen','mary',
+    'joao','paulo','lucas','mateus','gabriel','beatriz','camila','fernanda','juliana','mariana',
 }
 
 def _fold_name(s):
     return unicodedata.normalize('NFD', s or '').encode('ascii', 'ignore').decode('ascii').lower()
+
+def _slavic_stem(tok):
+    """Normalize Slavic feminine surname endings (Ivanova->ivanov, Kowalska->kowalski, Novakova->novak) for graph matching."""
+    t=_fold_name(tok)
+    for suf,rep in (('skaya','sky'),('ska','ski'),('cka','cki'),('ova',''),('eva',''),('ina','')):
+        if len(t)>len(suf)+2 and t.endswith(suf):
+            return t[:-len(suf)]+rep
+    return t
+
+def _surn_match(toks_a, toks_b):
+    if toks_a & toks_b: return True
+    sa={_slavic_stem(t) for t in toks_a}
+    sb={_slavic_stem(t) for t in toks_b}
+    return bool(sa & sb)
 
 def norm_allcaps_name(name):
     tokens=(name or '').split()
@@ -393,8 +455,9 @@ def _surname_tokens(name):
     ws=[_fold_name(w) for w in s.split() if w and not _SUFFIX_RE.match(w)]
     return set(ws[1:]) if len(ws)>1 else set()
 
-def apply_localized_names(N_map, raw_people):
+def apply_localized_names(N_map, raw_people, site_cfg=None):
     raw_by_id={p['id']:p for p in raw_people}
+    default_order=((site_cfg or {}).get('name_conventions') or {}).get('default_order','given-first')
     children={}
     for pid,n in N_map.items():
         for par_id,_ in n.get('pa',[]):
@@ -408,41 +471,52 @@ def apply_localized_names(N_map, raw_people):
         bur=rp.get('buried') or n.get('bur') or ''
         notes=' '.join(list(rp.get('notes') or n.get('no') or [])+list(rp.get('public_notes') or []))
         notes_self=re.sub(r'(?:confirmed on|mother of|father of)[^.]*?(?:marriage|certificate|record)[^.]*\.?','',notes,flags=re.I)
-        if _US_EMIG_RE.search(f'{dp} {bur} {notes_self}'):
+        # Icelandic / historical Scandinavian patronymics (-dotter/-datter/-dottir) keep birth patronymic
+        raw_n=n.get('n') or ''
+        if re.search(r'\b\w+(?:d[oó]ttir|dotter|datter)\b',raw_n,re.I):
+            return 'keep'
+        if _MARRIED_DEST_RE.search(f'{dp} {bur} {notes_self}'):
             return None
-        if _HISPANIC_LOC_RE.search(f'{bp} {dp} {bur}'):
-            return 'hispanic'
-        if _ITALY_LOC_RE.search(bp):
-            return 'italy'
+        loc_txt=f'{bp} {dp} {bur}'
+        if _SPANISH_LOC_RE.search(loc_txt): return 'spanish'
+        if _PORTUGUESE_LOC_RE.search(loc_txt): return 'keep'
+        if _ITALY_LOC_RE.search(bp): return 'keep'
+        if _KEEP_BIRTH_OTHER_RE.search(bp): return 'keep'
         if not bp:
-            if _HISPANIC_LOC_RE.search(notes_self): return 'hispanic'
-            if _ITALY_LOC_RE.search(notes_self): return 'italy'
+            if _SPANISH_LOC_RE.search(notes_self): return 'spanish'
+            if _PORTUGUESE_LOC_RE.search(notes_self) or _ITALY_LOC_RE.search(notes_self) or _KEEP_BIRTH_OTHER_RE.search(notes_self):
+                return 'keep'
             ch_bps=[(raw_by_id.get(c) or {}).get('birthplace') or N_map[c].get('bp','') for c in children.get(pid,[]) if c in N_map]
             non_empty=[x for x in ch_bps if x]
-            if non_empty and all(_ITALY_LOC_RE.search(x) for x in non_empty): return 'italy'
-            if non_empty and all(_HISPANIC_LOC_RE.search(x) for x in non_empty): return 'hispanic'
+            if non_empty and all(_SPANISH_LOC_RE.search(x) for x in non_empty): return 'spanish'
+            if non_empty and all(_ITALY_LOC_RE.search(x) or _PORTUGUESE_LOC_RE.search(x) or _KEEP_BIRTH_OTHER_RE.search(x) for x in non_empty):
+                return 'keep'
         return None
 
-    def _is_hispanic(pid):
+    def _loc_culture(pid, rx):
         rp=raw_by_id.get(pid) or {}
         n=N_map[pid]
-        if _HISPANIC_LOC_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')} {rp.get('buried') or n.get('bur','')}"):
+        if rx.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')} {rp.get('buried') or n.get('bur','')}"):
             return True
         notes=' '.join(list(rp.get('notes') or n.get('no') or [])+list(rp.get('public_notes') or []))
-        if _HISPANIC_LOC_RE.search(notes):
+        if rx.search(notes):
             return True
         rel_ids=[p for p,_ in n.get('pa',[])]+[s[0] for s in n.get('sp',[])]+children.get(pid,[])
         for rid in rel_ids:
             rr=raw_by_id.get(rid) or {}
             rn=N_map.get(rid) or {}
-            if _HISPANIC_LOC_RE.search(f"{rr.get('birthplace') or rn.get('bp','')} {rr.get('deathplace','')}"):
+            if rx.search(f"{rr.get('birthplace') or rn.get('bp','')} {rr.get('deathplace','')}"):
                 return True
         return False
 
     for pid,n in N_map.items():
         rp=raw_by_id.get(pid) or {}
         raw=(n.get('n') or '').strip()
-        dn,ns=(rp.get('display_name') or raw).strip(),None
+        dn=(rp.get('display_name') or raw).strip()
+        ns=None
+        if rp.get('name_note'):
+            nn=rp['name_note']
+            ns=nn if isinstance(nn,list) and len(nn)==2 else ['custom',str(nn)]
         m=re.search(r'\(([^)]+)\)',raw)
         if m and not rp.get('display_name'):
             inner=m.group(1).strip()
@@ -454,16 +528,16 @@ def apply_localized_names(N_map, raw_people):
                 dn=f'{before} {after}'.strip()
             elif re.match(r'^born\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
-                ns=['born',re.sub(r'^born\s+','',inner,flags=re.I).strip()]
+                ns=ns or ['born',re.sub(r'^born\s+','',inner,flags=re.I).strip()]
             elif re.match(r'^formerly\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
-                ns=['formerly',re.sub(r'^formerly\s+','',inner,flags=re.I).strip()]
+                ns=ns or ['formerly',re.sub(r'^formerly\s+','',inner,flags=re.I).strip()]
             elif re.match(r'^n[eé]e\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
-                ns=['born',re.sub(r'^n[eé]e\s+','',inner,flags=re.I).strip()]
+                ns=ns or ['born',re.sub(r'^n[eé]e\s+','',inner,flags=re.I).strip()]
             elif re.match(r'^de\s+',inner,re.I) and not after:
                 dn=before
-                ns=['married_de',inner]
+                ns=ns or ['married_de',inner]
             elif before and after:
                 par_surns=set()
                 for par_id,_ in n.get('pa',[]):
@@ -474,49 +548,70 @@ def apply_localized_names(N_map, raw_people):
                 after_toks={_fold_name(w) for w in after.split() if w}
                 inner_toks={_fold_name(w) for w in inner.split() if w}
                 is_maiden=True
-                if (after_toks&par_surns) and not (inner_toks&par_surns) and not (after_toks&sp_surns):
+                if _surn_match(after_toks,par_surns) and not _surn_match(inner_toks,par_surns) and not _surn_match(after_toks,sp_surns):
                     is_maiden=False
-                if not (inner_toks&par_surns):
+                if not _surn_match(inner_toks,par_surns):
                     for sp_e in n.get('sp',[]):
                         sp_n=N_map.get(sp_e[0])
                         if sp_n:
                             sm=re.search(r'\(([^)]+)\)\s+(.+)$',sp_n.get('n',''))
-                            if sm and _fold_name(sm.group(2).strip())==_fold_name(after):
+                            if sm and _surn_match({_fold_name(sm.group(2).strip())},after_toks):
                                 is_maiden=False
                 if len(inner.split())>=2 and inner.split()[0].lower() not in _SURNAME_PARTICLES:
                     is_maiden=False
                 if not is_maiden:
                     dn=f'{before} {after}'.strip()
-                    ns=['known',inner]
+                    ns=ns or ['known',inner]
                 elif before in ('[...]','?','Unknown','N.N.'):
                     dn=f'{before} {after}'.strip()
-                    ns=['born',inner]
+                    ns=ns or ['born',inner]
                 else:
                     loc=_keeps_birth_locale(pid)
-                    if loc=='italy':
+                    if loc=='spanish':
                         dn=f'{before} {inner}'.strip()
-                        ns=['married',after]
-                    elif loc=='hispanic':
+                        ns=ns or ['married_de',f'de {after}']
+                    elif loc=='keep':
                         dn=f'{before} {inner}'.strip()
-                        ns=['married_de',f'de {after}']
+                        ns=ns or ['married',after]
                     else:
                         dn=f'{before} {after}'.strip()
-                        ns=['born',inner]
+                        ns=ns or ['born',inner]
             elif before and not after:
                 dn=before
                 par_surns=set()
                 for par_id,_ in n.get('pa',[]):
                     if par_id in N_map: par_surns|=_surname_tokens(N_map[par_id]['n'])
-                if par_surns and ({_fold_name(w) for w in inner.split()}&par_surns):
-                    ns=['born_m',inner]
+                if par_surns and _surn_match({_fold_name(w) for w in inner.split()},par_surns):
+                    ns=ns or ['born_m',inner]
                 else:
-                    ns=['also',inner]
+                    ns=ns or ['also',inner]
 
         noq=re.sub(r'\s*"[^"]*"\s*',' ',dn).strip()
         ws=noq.split()
+        order=rp.get('name_order') or default_order
+        is_cjk=bool(_CJK_RE.search(noq))
+        is_viet=bool(ws and len(ws)>=2 and _fold_name(ws[0]) in _VIETNAMESE_SURNAMES and _loc_culture(pid,_FAMILY_FIRST_LOC_RE))
+        if not rp.get('name_order') and (is_cjk or is_viet):
+            order='family-first'
+        ord_flag='f' if order=='family-first' else ''
+
         fn,ln,ps='','',''
         if not ws:
             pass
+        elif ord_flag=='f' and len(ws)==1 and is_cjk and len(noq)>=2:
+            # Spaceless CJK / Hangul: Family name (1 or 2 chars) + Given name
+            if len(noq)>=3 and noq[:2] in _CJK_2CHAR_SURNAMES:
+                ln,fn=noq[:2],noq[2:]
+            elif len(noq)==4 and not any('\uac00'<=c<='\ud7af' for c in noq):
+                # 4-char Japanese Kanji (e.g. 田中太郎) -> 2+2
+                ln,fn=noq[:2],noq[2:]
+            else:
+                ln,fn=noq[:1],noq[1:]
+            ps=ln
+        elif ord_flag=='f' and len(ws)>=2:
+            # Spaced family-first: Chinese/Korean/Japanese/Hungarian/Vietnamese
+            ln=ws[0]; ps=ln
+            fn=ws[-1] if (is_viet and len(ws)>=3) else ' '.join(ws[1:])
         elif len(ws)==1:
             fn=ws[0]
         elif re.search(r'\((wife of|married to)\b',raw,re.I):
@@ -525,15 +620,19 @@ def apply_localized_names(N_map, raw_people):
             suffix=''
             if len(ws)>=3 and _SUFFIX_RE.match(ws[-1]):
                 suffix=ws.pop()
+            is_port=_loc_culture(pid,_PORTUGUESE_LOC_RE) and not _loc_culture(pid,_SPANISH_LOC_RE)
+            is_span=_loc_culture(pid,_SPANISH_LOC_RE)
             if len(ws)>=4 and ws[-2]=='de' and _fold_name(ws[-3]) not in _COMMON_GIVEN_FOLDED:
                 fn=ws[0]; ln=' '.join(ws[-3:]); ps=ws[-3]
+            elif len(ws)>=4 and (ws[-3].lower(),ws[-2].lower()) in _TWO_WORD_PARTICLES:
+                fn=ws[0]; base_ln=' '.join(ws[-3:]); ln=base_ln+(f' {suffix}' if suffix else ''); ps=base_ln
             elif len(ws)>=3 and ws[-2].lower() in _SURNAME_PARTICLES:
                 fn=ws[0]; base_ln=f'{ws[-2]} {ws[-1]}'; ln=base_ln+(f' {suffix}' if suffix else ''); ps=base_ln
-            elif (len(ws)>=3 and not suffix and _is_hispanic(pid)
+            elif (len(ws)>=3 and not suffix and (is_span or is_port)
                   and _fold_name(ws[-2]) not in _COMMON_GIVEN_FOLDED
                   and ws[-2].lower() not in _SURNAME_PARTICLES and not ws[-2].endswith('.')
                   and not (ns and ns[0] in ('born','formerly'))
-                  and not _US_EMIG_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}")):
+                  and not _MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}")):
                 is_two=True
                 if len(ws)==3:
                     rel_ids=[p for p,_ in n.get('pa',[])]+children.get(pid,[])
@@ -542,17 +641,25 @@ def apply_localized_names(N_map, raw_people):
                     for rid in rel_ids:
                         if rid!=pid and rid in N_map: rel_surns|=_surname_tokens(N_map[rid]['n'])
                     w1f=_fold_name(ws[-2])
-                    if w1f not in rel_surns and not re.search(r'[aeio]z$',w1f):
+                    if not _surn_match({w1f},rel_surns) and not re.search(r'[aeio]z$',w1f):
                         is_two=False
                 if is_two:
-                    fn=ws[0]; ln=f'{ws[-2]} {ws[-1]}'; ps=ws[-2]
+                    fn=ws[0]; ln=f'{ws[-2]} {ws[-1]}'
+                    # Spanish: paternal (first) surname is primary; Portuguese/Brazilian: paternal (last) surname is primary
+                    ps=ws[-1] if is_port else ws[-2]
                 else:
                     fn=ws[0]; ln=ws[-1]; ps=ws[-1]
             else:
                 fn=ws[0]; ln=ws[-1]+(f' {suffix}' if suffix else ''); ps=ws[-1]
 
+        # Apply explicit per-person overrides if provided in people.json
+        if rp.get('given_name') is not None: fn=str(rp['given_name']).strip()
+        if rp.get('surname') is not None: ln=str(rp['surname']).strip()
+        if rp.get('primary_surname') is not None: ps=str(rp['primary_surname']).strip()
+
         if dn!=raw: n['dn']=dn
         if ns: n['ns']=ns
+        if ord_flag: n['ord']=ord_flag
         def_ws=noq.split()
         def_fn=def_ws[0] if def_ws else ''
         def_ln=def_ws[-1] if len(def_ws)>1 else ''
@@ -607,7 +714,7 @@ for i,n in list(N.items()):
     for entry in n['sp']:
         j,st,extra=entry[0],entry[1],entry[2:]
         if i not in [a[0] for a in N[j]['sp']]: N[j]['sp'].append([i,st]+extra)
-apply_localized_names(N, P)
+apply_localized_names(N, P, SITE)
 
 # ---------- Optional Ancestry media, portraits & life events (deceased people only) ----------
 ANC_MAP = {k: [tuple(x) for x in v] for k, v in (RULES.get('ancestry_map') or {}).items()}
@@ -1122,7 +1229,7 @@ TH = sorted(
 )
 def _compact_node(v):
     out = {'n': v['n'], 'g': v['g']}
-    for k in ('dn', 'ns', 'fn', 'ln', 'ps'):
+    for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
     for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
@@ -2016,6 +2123,7 @@ function parenNote(i){
     if(k==='married_de')return tr(`${v} (by marriage)`,`${v} (de casada)`);
     if(k==='known')return tr(`Also known as ${v}`,`También: ${v}`);
     if(k==='also')return tr(`Also recorded as ${v}`,`También: ${v}`);
+    if(k==='custom')return v;
   }
   const m=N[i].n.match(/\(([^)]+)\)/);if(!m)return '';
   const t=m[1].trim();
@@ -2026,7 +2134,18 @@ function parenNote(i){
 const first=i=>N[i].fn!==undefined?N[i].fn:(cleanName(i).replace(/"[^"]*"\s*/g,'').trim().split(/\s+/)[0]||N[i].n.split(' ')[0]);
 const last=i=>{if(N[i].ln!==undefined)return N[i].ln;const w=cleanName(i).replace(/"[^"]*"\s*/g,'').trim().split(/\s+/);return w.length>1?w.at(-1):''};
 const primaryLast=i=>N[i].ps!==undefined?N[i].ps:last(i);
-const shortName=i=>{const f=first(i),l=last(i);return l?`${f} ${l}`:f};
+const shortName=i=>{
+  const f=first(i),l=last(i);
+  if(!l)return f;
+  if(N[i].ord==='f')return /[\u3040-\u9fff\uac00-\ud7af]/.test(f+l)?`${l}${f}`:`${l} ${f}`;
+  return `${f} ${l}`;
+};
+const cardName=(i,maxLen=22)=>{
+  const d=dispName(i);
+  if(d.length<=maxLen)return d;
+  const s=shortName(i);
+  return s.length<d.length?s:d;
+};
 const cls=st=>st==='confirmed'?'confirmed':st==='probable'?'probable':st==='public tree'?'public':'unproven';
 const tag=st=>`<span class="tag ${cls(st)}">${esc(stLbl(st))}</span>`;
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
@@ -2483,7 +2602,7 @@ function fanLabelLayout(name,years,r0,r1,a0,a1,id){
   const mid=(a0+a1)/2,r=(r0+r1)/2,high=r*(a1-a0)*Math.PI/180,w=r1-r0;
   const minH=gens>16?4.2:2.8;
   if(high<minH)return null;
-  const clean=(id&&N[id]?dispName(id):name.replace(/\s*\(.*?\)/g,'').trim()),words=clean.split(/\s+/).filter(Boolean);
+  const clean=(id&&N[id]?cardName(id,20):name.replace(/\s*\(.*?\)/g,'').trim()),words=clean.split(/\s+/).filter(Boolean);
   if(!words.length)return null;
   const sizeOf=ls=>{let mx=0;for(let i=0;i<ls.length;i++)if(ls[i].length>mx)mx=ls[i].length;return Math.min(14,(w-10)/(mx*.48),high/(ls.length*1.15+.25))};
   const cands=[[clean]];
@@ -2491,9 +2610,10 @@ function fanLabelLayout(name,years,r0,r1,a0,a1,id){
     const m=Math.ceil(words.length/2);
     cands.push([words.slice(0,m).join(' '),words.slice(m).join(' ')]);
     if(id&&N[id]){
-      const fn=first(id),ln=last(id),pl=primaryLast(id);
-      if(ln&&(fn+' '+ln)!==clean)cands.push([fn,ln]);
-      if(pl&&pl!==ln)cands.push([fn,pl]);
+      const fn=first(id),ln=last(id),pl=primaryLast(id),ff=N[id].ord==='f';
+      const pair=(a,b)=>ff?[b,a]:[a,b];
+      if(ln&&(fn+' '+ln)!==clean)cands.push(pair(fn,ln));
+      if(pl&&pl!==ln)cands.push(pair(fn,pl));
     }else if(words.length>2){
       cands.push([words[0],words.at(-1)]);
     }
@@ -3082,7 +3202,7 @@ function pedigree(anim=true,prevKeys=null){
   };
   const drawCard=(id,x,y,fill,subtitle,col,st,np,isRoot)=>{
     const n2=N[id],bf=birthFlag(n2);
-    const maxCh=19,ls=wrap(dispName(id),maxCh);
+    const maxCh=19,ls=wrap(cardName(id),maxCh);
     let rawMeta='';
     if(subtitle!==undefined){
       const isLifeSub=subtitle===life(n2);
@@ -3344,9 +3464,12 @@ function renderFanCanvas(activeGesture=false){
     ctx.stroke();
     if(hr*k>=12){
       ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=thm.ink;
+      const isFf=N[fanHub.id]&&N[fanHub.id].ord==='f';
+      const topTxt=isFf&&fanHub.ln?fanHub.ln:fanHub.fn;
+      const botTxt=isFf&&fanHub.ln?fanHub.fn:fanHub.ln;
       ctx.font=`500 16px ${thm.serif}`;
-      ctx.fillText(fanHub.fn,0,fanHub.ln?-7:0);
-      if(fanHub.ln){const lnSz=fanHub.ln.length>12?10.5:12;ctx.font=`400 ${lnSz}px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(fanHub.ln,0,12)}
+      ctx.fillText(topTxt,0,botTxt?-7:0);
+      if(botTxt){const lnSz=botTxt.length>12?10.5:12;ctx.font=`400 ${lnSz}px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(botTxt,0,12)}
     }
   }
   snapT={x:T.x,y:T.y,k:T.k};snapPad={x:padX,y:padY,W,H};snapLayout='radial';
@@ -5797,7 +5920,7 @@ api_dir = OUT / 'api'
 if api_dir.exists():
     def _compact_api_node(v):
         out = {'n': v['n'], 'g': v['g']}
-        for k in ('dn', 'ns', 'fn', 'ln'):
+        for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
             if k in v:
                 out[k] = v[k]
         for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 's', 'pub', 'ev'):
