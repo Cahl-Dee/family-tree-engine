@@ -949,7 +949,7 @@ nav{justify-self:center}
 .stage-cv.panning{cursor:grabbing}
 .stage-cv.hover{cursor:pointer}
 #v-tree{overflow:hidden}
-#fan,#map{position:absolute;inset:0;pointer-events:none}
+#fan,#map{position:absolute;inset:0;pointer-events:none;background:none}
 #tree-tip{position:fixed;z-index:9;pointer-events:none;background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:12.5px;color:var(--ink);box-shadow:0 6px 20px #00000024;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translate(-50%,calc(-100% - 10px));transition:opacity 110ms ease}
 #tree-tip.on{opacity:1}
 .dock{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;max-width:calc(100vw - 28px)}
@@ -1141,7 +1141,7 @@ summary:hover{color:var(--ac)}
 details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;border:1px solid var(--line)}
-#map{background:var(--sea)}#map .land{fill:var(--land);stroke:var(--edge);stroke-opacity:.24;stroke-width:1;vector-effect:non-scaling-stroke}
+#map-cv{background:var(--sea)}#map .land{fill:var(--land);stroke:var(--edge);stroke-opacity:.24;stroke-width:1;vector-effect:non-scaling-stroke}
 #map .grat{fill:none;stroke:var(--edge);stroke-opacity:.07;stroke-width:1;vector-effect:non-scaling-stroke}
 #map .wframe{fill:none;stroke:var(--edge);stroke-opacity:.14;stroke-width:1;vector-effect:non-scaling-stroke}
 #map .heat{pointer-events:none;mix-blend-mode:normal;opacity:.85;transition:opacity 240ms ease}
