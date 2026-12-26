@@ -13,8 +13,11 @@ fs.copyFileSync(path.join(root, 'api/_privacy.default.json'), path.join(tmp, 'ap
 
 const SYNTHETIC = {
   N: {
-    alex: { n: 'Alex Rivera', g: 0, lv: 1, b: 1995, bp: 'New York, United States', pl: 'New York', pa: [['sam', 'confirmed']], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
+    alex: { n: 'Alex Rivera', g: 0, lv: 1, b: 1995, bp: 'New York, United States', pl: 'New York', pa: [['sam', 'confirmed'], ['clara', 'confirmed']], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
     sam: { n: 'Samuel Edward Rivera', g: 1, lv: 0, b: 1960, d: 2020, bp: 'Edwards, Illinois, United States', pl: 'Illinois', pa: [['henrik', 'confirmed']], sp: [], sb: [], no: ['Worked as a civil engineer.'], on: [{ name: 'Sam Rivera' }], s: ['s1'], pub: 0, ev: [] },
+    clara: { n: 'Clara Mendez', g: 1, lv: 0, b: 1924, bd: '15 October 1924', d: 2019, dd: '10 February 2019', bp: 'New York, United States', pl: 'New York', pa: [['bound_anc', 'confirmed'], ['missing_d', 'confirmed']], sp: [], sb: [], no: [], on: [], s: ['s1'], pub: 0, ev: [] },
+    bound_anc: { n: 'Giovanni Bound', g: 2, lv: 0, b: 1717, bt: 'c. 1717', d: 1817, dt: 'before 1817', bp: 'Italy', pl: 'Italy', pa: [], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
+    missing_d: { n: 'Elena MissingDeath', g: 2, lv: 0, b: 1880, bt: '1880', bp: 'Italy', pl: 'Italy', pa: [], sp: [], sb: [], no: [], on: [], s: [], pub: 0, ev: [] },
     henrik: { n: 'Henrik Bauer', g: 2, lv: 0, b: 1845, d: 1930, bp: 'Prussia, Germany', pl: 'Prussia', bur: 'Oak Hill Cemetery', pa: [], sp: [], sb: [], no: ['Served in the 1866 Austro-Prussian War as a royal guard.'], on: [{ name: 'Heinrich Bauer' }], s: ['s1'], pub: 0, ev: [[1870, 'Arrival', '1870', 'New York']] },
     otto: { n: 'Otto Weber', g: 2, lv: 0, b: 1844, d: 1915, bp: 'Bavaria, Germany', pl: 'Bavaria', pa: [], sp: [], sb: [], no: ['1866 Austro-Prussian War veteran who fought on the opposing side from Henrik Bauer.'], on: [], s: [], pub: 0, ev: [] },
   },
@@ -55,6 +58,23 @@ assert.equal(tree.resolveId('Heinrich Bauer'), 'henrik', 'Alias fallback should 
 const disconnected = tree.getRelationship({ person_a: 'alex', person_b: 'otto' });
 assert.equal(disconnected.path_a_to_b, null);
 assert(disconnected.b_relative_to_a.includes('no recorded family link'));
+
+// Longevity & date_coverage checks (must match explorer.py calcAge and reject "before" bounds)
+const stats = tree.getStats({ id: 'alex' }, 'alex');
+assert.equal(stats.longest_lived_ancestor.id, 'clara', 'Must exclude "before 1817" bound and pick exact 94-year lifespan');
+assert.equal(stats.longest_lived_ancestor.age, 94);
+assert.equal(stats.longest_lived_ancestor.exact_age, true);
+assert.deepEqual(stats.top_longest_lived.map((p) => p.id), ['clara', 'henrik']);
+assert.equal(stats.date_coverage.total_ancestors, 5);
+assert.equal(stats.date_coverage.documented_with_both_years, 4);
+assert.equal(stats.date_coverage.documented_with_usable_lifespan, 3);
+assert.equal(stats.date_coverage.documented_missing_death_year, 1);
+
+const byLife = tree.getAncestors({ id: 'alex', sort_by: 'lifespan' }, 'alex');
+assert.deepEqual(byLife.ancestors.map((a) => a.id), ['clara', 'henrik', 'sam']);
+assert.equal(byLife.ancestors[0].age, 94);
+const byBirth = tree.getAncestors({ id: 'alex', sort_by: 'birth_year' }, 'alex');
+assert.equal(byBirth.ancestors[0].id, 'bound_anc');
 
 // 2. Ask handler loop, budget, recovery pass, and SSE error handling
 process.env.SESSION_SECRET = 'x'.repeat(40);
@@ -102,16 +122,16 @@ async function runAsk(mockFetch) {
   return events;
 }
 
-// Scenario A: Exhaust MAX_STEPS, isFinal returns empty reasoning -> recovery pass produces answer
+// Scenario A: Exhaust MAX_STEPS (6), isFinal returns empty reasoning -> recovery pass produces answer
 let step = 0;
 const evA = await runAsk(async (_url, opts) => {
   const body = JSON.parse(opts.body);
   for (const m of body.messages) assert(!('_internal' in m));
   step++;
-  if (step <= 7) {
+  if (step <= 5) {
     return makeSSE([{ choices: [{ delta: { tool_calls: [{ index: 0, id: `tc_${step}`, type: 'function', function: { name: 'search_people', arguments: JSON.stringify({ keywords: ['war', 'opposing'] }) } }] } }] }]);
   }
-  if (step === 8) {
+  if (step === 6) {
     assert.equal(body.tool_choice, 'none');
     assert(Array.isArray(body.tools));
     return makeSSE([{ choices: [{ delta: { reasoning_content: 'thinking...' }, finish_reason: 'length' }] }]);
@@ -129,13 +149,13 @@ assert(evA.some((e) => e.type === 'done'));
 const evB = await runAsk(async () => makeSSE([{ error: { message: 'Upstream gateway error' } }]));
 assert(evB.some((e) => e.type === 'error'));
 
-// Scenario C: Tool budget cap forces early synthesis
+// Scenario C: Tool budget cap (20) forces early synthesis
 let cStep = 0;
 const evC = await runAsk(async (_url, opts) => {
   cStep++;
   const body = JSON.parse(opts.body);
   if (cStep === 1) {
-    const tcs = Array.from({ length: 36 }, (_, i) => ({
+    const tcs = Array.from({ length: 21 }, (_, i) => ({
       index: i, id: `b_${i}`, type: 'function', function: { name: 'get_person', arguments: JSON.stringify({ id: 'henrik' }) },
     }));
     return makeSSE([{ choices: [{ delta: { tool_calls: tcs } }] }]);
@@ -144,6 +164,25 @@ const evC = await runAsk(async (_url, opts) => {
   return makeSSE([{ choices: [{ delta: { content: 'Synthesized cleanly after tool budget cap.' } }] }]);
 });
 assert(evC.filter((e) => e.type === 'delta').map((e) => e.text).join('').includes('Synthesized cleanly'));
+
+// Scenario D: Tool-calling step AbortError falls through to recovery synthesis cleanly
+let dStep = 0;
+const evD = await runAsk(async (_url, opts) => {
+  dStep++;
+  const body = JSON.parse(opts.body);
+  if (dStep === 1) {
+    return makeSSE([{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'd_1', type: 'function', function: { name: 'get_stats', arguments: '{}' } }] } }] }]);
+  }
+  if (dStep === 2) {
+    const err = new Error('The operation was aborted');
+    err.name = 'AbortError';
+    throw err;
+  }
+  assert.equal(body.tools, undefined);
+  return makeSSE([{ choices: [{ delta: { content: 'Recovered cleanly after tool-step timeout.' } }] }]);
+});
+assert(evD.filter((e) => e.type === 'delta').map((e) => e.text).join('').includes('Recovered cleanly'));
+assert(evD.some((e) => e.type === 'done'));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ask.test.mjs passed');

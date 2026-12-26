@@ -1024,6 +1024,40 @@ function getRelationship({ person_a, person_b }) {
   };
 }
 
+const MON_NUM = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9,
+  september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+};
+
+function parseDate(s, yrFallback) {
+  const raw = String(s || '').trim();
+  if (/^(?:before|after|between|from)\b/i.test(raw)) return null;
+  if (/\d{4}\s*[-–]\s*\d{4}/.test(raw)) return null;
+  const q = /^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw) || /\bbapti[sz]/i.test(raw);
+  let m = raw.match(/\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  if (m && MON_NUM[m[2].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[2].toLowerCase()], d: +m[1], q };
+  m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
+  if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[1].toLowerCase()], d: +m[2], q };
+  m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[2], m: MON_NUM[m[1].toLowerCase()], d: null, q };
+  const ym = raw.match(/\b(\d{3,4})\b/);
+  const y = ym ? +ym[1] : (yrFallback || null);
+  return y ? { y, m: null, d: null, q } : null;
+}
+
+function calcAge(n) {
+  if (!n || n.lv || (!n.b && !n.bd && !n.bt) || (!n.d && !n.dd && !n.dt)) return null;
+  const b = parseDate(n.bd || n.bt, n.b);
+  const e = parseDate(n.dd || n.dt, n.d);
+  if (!b || !e) return null;
+  let y = e.y - b.y;
+  if (b.m && e.m && (e.m < b.m || (e.m === b.m && b.d && e.d && e.d < b.d))) y--;
+  if (y < 0 || y > 115) return null;
+  const exact = !b.q && !e.q && Boolean(b.m && e.m && (b.m !== e.m || (b.d && e.d)));
+  return { y, exact };
+}
+
 const sortedAncCache = new Map();
 
 function getAncIndex(pid, confirmedOnly) {
@@ -1041,11 +1075,13 @@ function getAncIndex(pid, confirmedOnly) {
   return cacheSet(sortedAncCache, key, { bfs, sorted }, 512);
 }
 
-function getAncestors({ id, max_generations = 8, country, town, confirmed_only = false, limit = 30 }, viewer) {
+function getAncestors({ id, max_generations, country, town, confirmed_only = false, sort_by = 'generation', limit = 30 }, viewer) {
   const pid = resolveId(id || viewer || DEFAULT_ROOT);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
   const { bfs, sorted } = getAncIndex(pid, Boolean(confirmed_only));
-  const maxG = Math.min(45, Math.max(1, Number(max_generations) || 8));
+  const sortMode = sort_by === 'lifespan' || sort_by === 'birth_year' ? sort_by : 'generation';
+  const defaultMaxG = sortMode === 'generation' ? 8 : 45;
+  const maxG = Math.min(45, Math.max(1, Number(max_generations) || defaultMaxG));
   const cFilter = country ? fold(country) : '';
   const tFilter = town ? fold(town) : '';
   const lim = Math.min(50, Math.max(1, Number(limit) || 30));
@@ -1064,23 +1100,61 @@ function getAncestors({ id, max_generations = 8, country, town, confirmed_only =
     if (n.pl) byTown[n.pl] = (byTown[n.pl] || 0) + 1;
   }
 
-  const topList = [];
-  for (let i = 0; i < sorted.length && topList.length < lim; i++) {
-    const entry = sorted[i];
-    if (entry[0] > maxG) break;
-    if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
-    const n = N[entry[1]];
-    if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
-    topList.push(entry);
+  const relBase = viewer || pid;
+  let ancestors;
+
+  if (sortMode === 'generation') {
+    const topList = [];
+    for (let i = 0; i < sorted.length && topList.length < lim; i++) {
+      const entry = sorted[i];
+      if (entry[0] > maxG) break;
+      if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
+      const n = N[entry[1]];
+      if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
+      topList.push(entry);
+    }
+    ancestors = new Array(topList.length);
+    for (let i = 0; i < topList.length; i++) {
+      ancestors[i] = { generation: topList[i][0], ...summaryOf(topList[i][1], relBase) };
+    }
+  } else {
+    const matching = [];
+    for (let i = 0; i < bfs.length; i++) {
+      const entry = bfs[i];
+      if (entry[0] > maxG) break;
+      if (cFilter && entry[3].indexOf(cFilter) === -1) continue;
+      const n = N[entry[1]];
+      if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) continue;
+      if (sortMode === 'lifespan') {
+        if (n.lv || n.pub) continue;
+        const age = calcAge(n);
+        if (!age || age.y < 1 || age.y > 112) continue;
+        matching.push([entry[0], entry[1], age]);
+      } else {
+        if (!n.b) continue;
+        matching.push([entry[0], entry[1], n.b]);
+      }
+    }
+    if (sortMode === 'lifespan') {
+      matching.sort((a, b) => b[2].y - a[2].y || (b[2].exact ? 1 : 0) - (a[2].exact ? 1 : 0) || a[0] - b[0]);
+      ancestors = matching.slice(0, lim).map(([gen, aid, age]) => ({
+        generation: gen,
+        ...summaryOf(aid, relBase),
+        age: age.y,
+        exact_age: age.exact,
+      }));
+    } else {
+      matching.sort((a, b) => a[2] - b[2] || a[0] - b[0]);
+      ancestors = matching.slice(0, lim).map(([gen, aid]) => ({
+        generation: gen,
+        ...summaryOf(aid, relBase),
+      }));
+    }
   }
 
-  const relBase = viewer || pid;
-  const ancestors = new Array(topList.length);
-  for (let i = 0; i < topList.length; i++) {
-    ancestors[i] = { generation: topList[i][0], ...summaryOf(topList[i][1], relBase) };
-  }
   return {
     root: { id: pid, name: cleanName(pid) },
+    sort_by: sortMode,
     total_matching_ancestors: totalMatching,
     countries: Object.entries(byCountry).sort((a, b) => b[1] - a[1]),
     top_towns: Object.entries(byTown).sort((a, b) => b[1] - a[1]).slice(0, 10),
@@ -1136,7 +1210,22 @@ function getStats({ id }, viewer) {
   const arrivals = [];
   let oldestConf = null;
   let oldestPic = null;
-  let longest = null;
+  const longevity = [];
+  const coverage = {
+    total_ancestors: Math.max(0, all.size - 1),
+    living: 0,
+    documented_non_public: 0,
+    public_tree_only: 0,
+    documented_with_usable_lifespan: 0,
+    documented_with_both_years: 0,
+    documented_missing_death_year: 0,
+    documented_missing_birth_year: 0,
+    documented_missing_both_years: 0,
+    all_deceased_with_both_years: 0,
+    all_deceased_missing_death_year: 0,
+    all_deceased_missing_birth_year: 0,
+    all_deceased_missing_both_years: 0,
+  };
   for (const [aid, d] of all) {
     if (d === 0) continue;
     if (d > maxG) maxG = d;
@@ -1150,8 +1239,33 @@ function getStats({ id }, viewer) {
     if (n.hasImg && !n.lv && n.b) {
       if (!oldestPic || n.b < N[oldestPic].b) oldestPic = aid;
     }
-    if (!n.lv && !n.pub && n.b && n.d && n.d - n.b >= 65 && n.d - n.b <= 112) {
-      if (!longest || n.d - n.b > N[longest].d - N[longest].b) longest = aid;
+    if (n.lv) {
+      coverage.living++;
+    } else {
+      const hasB = Boolean(n.b);
+      const hasD = Boolean(n.d);
+      if (hasB && hasD) coverage.all_deceased_with_both_years++;
+      else if (hasB) coverage.all_deceased_missing_death_year++;
+      else if (hasD) coverage.all_deceased_missing_birth_year++;
+      else coverage.all_deceased_missing_both_years++;
+
+      if (n.pub) {
+        coverage.public_tree_only++;
+      } else {
+        coverage.documented_non_public++;
+        if (hasB && hasD) coverage.documented_with_both_years++;
+        else if (hasB) coverage.documented_missing_death_year++;
+        else if (hasD) coverage.documented_missing_birth_year++;
+        else coverage.documented_missing_both_years++;
+
+        const age = calcAge(n);
+        if (age) {
+          coverage.documented_with_usable_lifespan++;
+          if (age.y >= 65 && age.y <= 112) {
+            longevity.push({ id: aid, age });
+          }
+        }
+      }
     }
     if (!n.lv && n.ev && n.ev.length) {
       for (let j = 0; j < n.ev.length; j++) {
@@ -1161,17 +1275,25 @@ function getStats({ id }, viewer) {
     }
   }
   arrivals.sort((a, b) => a.year - b.year);
+  longevity.sort((a, b) => b.age.y - a.age.y || (b.age.exact ? 1 : 0) - (a.age.exact ? 1 : 0));
+  const topLongevity = longevity.slice(0, 8).map(({ id: aid, age }) => ({
+    ...summaryOf(aid, pid),
+    age: age.y,
+    exact_age: age.exact,
+  }));
   const res = {
     person: { id: pid, name: cleanName(pid) },
     total_people_in_site: getIds().length,
     ancestors_in_line: Math.max(0, all.size - 1),
     confirmed_ancestors: Math.max(0, conf.size - 1),
     max_generations: maxG,
+    date_coverage: coverage,
     countries: Object.entries(countries).sort((a, b) => b[1] - a[1]),
     top_towns: Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 8),
     oldest_confirmed_ancestor: oldestConf ? summaryOf(oldestConf, pid) : null,
     oldest_photographed_ancestor: oldestPic ? summaryOf(oldestPic, pid) : null,
-    longest_lived_ancestor: longest ? { ...summaryOf(longest, pid), age: N[longest].d - N[longest].b } : null,
+    longest_lived_ancestor: topLongevity[0] || null,
+    top_longest_lived: topLongevity,
     documented_arrivals: arrivals.slice(0, 12),
   };
   return cacheSet(statsCache, pid, res, 256);
