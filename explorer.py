@@ -1180,7 +1180,7 @@ SITE_JS = {
         'Africa': [-20, 52, -36, 36],
         'Asia': [60, 148, -10, 56],
         'Oceania': [110, 180, -48, 0],
-        'World': [-168, 180, -56, 76],
+        'World': [-168, 180, -58, 84],
     },
     'regionLabels': SITE.get('map_region_labels') or {
         'NorthAmerica': ['North America', 'Norteamérica'],
@@ -4369,7 +4369,7 @@ function timeline(){const allEv=[];
   renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)))}
 
 /* ---------- places ---------- */
-const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-56,76]};
+const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-58,84]};
 const REG_LBL=C.regionLabels||{NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']};
 let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapFrontier=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
 let showArcs=true,showHeat=true,showPhotoPins=true;
@@ -4388,8 +4388,8 @@ function clampMap(t){
   let lon=t.lon,lat=t.lat;
   if(halfLon>=175)lon=Math.max(-18,Math.min(18,lon));
   else{const lim=180-halfLon*0.62;lon=Math.max(-lim,Math.min(lim,lon))}
-  if(halfLat>=68)lat=Math.max(0,Math.min(30,lat));
-  else{const maxLat=78-halfLat*0.5,minLat=-58+halfLat*0.5;lat=Math.max(Math.min(minLat,maxLat),Math.min(Math.max(minLat,maxLat),lat))}
+  if(halfLat>=70)lat=Math.max(-5,Math.min(28,lat));
+  else{const maxLat=85-halfLat*0.5,minLat=-62+halfLat*0.5;lat=Math.max(Math.min(minLat,maxLat),Math.min(Math.max(minLat,maxLat),lat))}
   return {lon,lat,k};
 }
 function renderRegions(){
@@ -4505,37 +4505,60 @@ function region(name,animate=true){if(!REG[name])name=Object.keys(REG)[0];curReg
   requestAnimationFrame(()=>syncSlider($('regions'),!animate));
   if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}}
 const sx=o=>($('map').clientWidth||innerWidth)/2+(o-M.lon)*KX*M.k, sy=l=>($('map').clientHeight||innerHeight)/2-(l-M.lat)*M.k;
-let pins=[],pinArcs=[],hoverPin=-1,_landPath=null,_admin1Path=null,_gratPath=null,_mapCacheKey='',_mapCacheData=null,_arcFlowTimer=0;
+let pins=[],pinArcs=[],hoverPin=-1,_landPath=null,_admin1Buckets=null,_gratPath=null,_mapCacheKey='',_mapCacheData=null,_arcFlowTimer=0;
 function buildMapPaths(){
   if(_landPath)return;
-  const decodeInto=(path,items,close)=>{
-    for(let ri=0;ri<items.length;ri++){
-      const item=items[ri];
-      if(typeof item==='string'){
-        let idx=0,len=item.length,x=0,y=0,firstPt=true;
-        while(idx<len){
-          let b,sh=0,res=0;
-          do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
-          x+=(res&1)?~(res>>1):(res>>1);
-          sh=0;res=0;
-          do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
-          y+=(res&1)?~(res>>1):(res>>1);
-          const px=(x*0.01)*KX,py=-(y*0.01);
-          if(firstPt){path.moveTo(px,py);firstPt=false}else path.lineTo(px,py);
-        }
-        if(close&&!firstPt)path.closePath();
-      }else if(Array.isArray(item)&&item.length){
-        path.moveTo(item[0][0]*KX,-item[0][1]);
-        for(let j=1;j<item.length;j++)path.lineTo(item[j][0]*KX,-item[j][1]);
-        if(close)path.closePath();
+  const decodePts=item=>{
+    const pts=[];
+    if(typeof item==='string'){
+      let idx=0,len=item.length,x=0,y=0;
+      while(idx<len){
+        let b,sh=0,res=0;
+        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+        x+=(res&1)?~(res>>1):(res>>1);
+        sh=0;res=0;
+        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+        y+=(res&1)?~(res>>1):(res>>1);
+        pts.push((x*0.01)*KX,-(y*0.01));
       }
+    }else if(Array.isArray(item)){
+      for(let j=0;j<item.length;j++)pts.push(item[j][0]*KX,-item[j][1]);
     }
+    return pts;
   };
   _landPath=new Path2D();
-  decodeInto(_landPath,D.R||[],true);
-  if(D.B&&D.B.length){_admin1Path=new Path2D();decodeInto(_admin1Path,D.B,false)}
+  const rings=D.R||[];
+  for(let ri=0;ri<rings.length;ri++){
+    const pts=decodePts(rings[ri]);
+    if(pts.length<4)continue;
+    _landPath.moveTo(pts[0],pts[1]);
+    for(let j=2;j<pts.length;j+=2)_landPath.lineTo(pts[j],pts[j+1]);
+    _landPath.closePath();
+  }
+  _admin1Buckets=[];
+  if(D.B&&D.B.length){
+    const bmap=new Map();
+    for(let ri=0;ri<D.B.length;ri++){
+      const pts=decodePts(D.B[ri]);
+      if(pts.length<4)continue;
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(let j=0;j<pts.length;j+=2){
+        const px=pts[j],py=pts[j+1];
+        if(px<x0)x0=px;if(px>x1)x1=px;
+        if(py<y0)y0=py;if(py>y1)y1=py;
+      }
+      const key=`${Math.floor(((x0+x1)*0.5)/(30*KX))},${Math.floor(((y0+y1)*0.5)/30)}`;
+      let b=bmap.get(key);
+      if(!b){b={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity,path:new Path2D()};bmap.set(key,b)}
+      if(x0<b.x0)b.x0=x0;if(x1>b.x1)b.x1=x1;
+      if(y0<b.y0)b.y0=y0;if(y1>b.y1)b.y1=y1;
+      b.path.moveTo(pts[0],pts[1]);
+      for(let j=2;j<pts.length;j+=2)b.path.lineTo(pts[j],pts[j+1]);
+    }
+    _admin1Buckets=[...bmap.values()];
+  }
   _gratPath=new Path2D();
-  for(let lon=-150;lon<=150;lon+=30){const x=lon*KX;_gratPath.moveTo(x,-76);_gratPath.lineTo(x,82)}
+  for(let lon=-150;lon<=150;lon+=30){const x=lon*KX;_gratPath.moveTo(x,-85);_gratPath.lineTo(x,62)}
   for(let lat=-60;lat<=60;lat+=30){const y=-lat;_gratPath.moveTo(-180*KX,y);_gratPath.lineTo(180*KX,y)}
 }
 function getMapGroups(){
@@ -4685,7 +4708,7 @@ function renderMapCanvas(){
   ctx.translate(sx0,sy0);
   ctx.scale(M.k,M.k);
   const wx=-180*KX,ww=360*KX;
-  ctx.beginPath();ctx.rect(wx,-82,ww,164);ctx.clip();
+  ctx.beginPath();ctx.rect(wx,-85,ww,147);ctx.clip();
   ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.08)':'rgba(31,33,29,0.08)';
   ctx.lineWidth=0.7/M.k;
   ctx.stroke(_gratPath);
@@ -4693,13 +4716,18 @@ function renderMapCanvas(){
   ctx.fill(_landPath);
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  if(_admin1Path&&M.k>=10){
+  if(_admin1Buckets&&_admin1Buckets.length&&M.k>=10){
     const a1=Math.min(1,(M.k-10)/14);
+    const vx0=(-sx0)/M.k,vx1=(W-sx0)/M.k,vy0=(-sy0)/M.k,vy1=(H-sy0)/M.k;
     ctx.save();
-    ctx.strokeStyle=thm.dark?`rgba(236,235,228,${(0.14*a1).toFixed(3)})`:`rgba(31,33,29,${(0.13*a1).toFixed(3)})`;
-    ctx.lineWidth=0.65/M.k;
+    ctx.strokeStyle=thm.dark?`rgba(236,235,228,${(0.18*a1).toFixed(3)})`:`rgba(31,33,29,${(0.16*a1).toFixed(3)})`;
+    ctx.lineWidth=0.75/M.k;
     ctx.setLineDash([4/M.k,3/M.k]);
-    ctx.stroke(_admin1Path);
+    for(let i=0;i<_admin1Buckets.length;i++){
+      const b=_admin1Buckets[i];
+      if(b.x1<vx0||b.x0>vx1||b.y1<vy0||b.y0>vy1)continue;
+      ctx.stroke(b.path);
+    }
     ctx.restore();
   }
   ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.28)':'rgba(31,33,29,0.25)';
@@ -4707,7 +4735,7 @@ function renderMapCanvas(){
   ctx.stroke(_landPath);
   ctx.strokeStyle=thm.line;
   ctx.lineWidth=1/M.k;
-  ctx.strokeRect(wx,-76,ww,158);
+  ctx.strokeRect(wx,-85,ww,147);
   ctx.restore();
 
   const {rawGroups}=getMapGroups();
