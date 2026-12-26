@@ -278,7 +278,47 @@ def main():
                 page.wait_for_selector('#panel.on')
                 if not page.locator('#panel .per').count():
                     problems.append(f"clicking places pin {places_state['visPin']['name']!r} showed no people at width {width}")
+                if not page.locator('#pl-q').count():
+                    problems.append(f"places inspector missing #pl-q filter input at width {width}")
+                if page.locator('#panel [data-plt="events"]').count():
+                    page.click('#panel [data-plt="events"]')
+                    if not page.locator('#pl-body').count():
+                        problems.append(f"places inspector events tab failed at width {width}")
                 _close_panel(page)
+
+            # 0c. Interactive Document Reader, Illustrated Story Reader, and Timeline Stories (when present)
+            first_ann = page.evaluate("() => Object.keys(ANNOT || {})[0] || null")
+            if first_ann:
+                page.evaluate("u => openLbUrl(u)", first_ann)
+                page.wait_for_selector('#lb.on')
+                if not page.evaluate("() => document.getElementById('lb').classList.contains('has-doc')"):
+                    problems.append(f"annotated document {first_ann!r} did not activate #lb.has-doc at width {width}")
+                if page.locator('#lb-side .lb-co').count():
+                    page.locator('#lb-side .lb-co').first.click()
+                    if page.evaluate("() => document.getElementById('lb-box').hidden"):
+                        problems.append(f"clicking callout on {first_ann!r} did not show #lb-box at width {width}")
+                if page.locator('#lb-side [data-lbtab="text"]').count():
+                    page.click('#lb-side [data-lbtab="text"]')
+                    if not page.locator('#lb-side .lb-txt').count():
+                        problems.append(f"Parsed text tab on {first_ann!r} did not render .lb-txt at width {width}")
+                page.click('#lb-x')
+                page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
+
+            if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)"):
+                page.goto(f'{url}#overview')
+                page.wait_for_selector('#v-overview.on')
+                page.locator('#overview [data-ovm="story"]').first.click()
+                if not page.locator('#overview .st-ch').count():
+                    problems.append(f"Family Story reader rendered 0 chapters at width {width}")
+                page.locator('#overview [data-ovm="dash"]').first.click()
+
+            if page.evaluate("() => Boolean(STORY && STORY.timeline && STORY.timeline.length)"):
+                page.goto(f'{url}#timeline')
+                page.wait_for_selector('#v-timeline.on')
+                page.click('#timeline [data-tlv="stories"]')
+                if not page.locator('#timeline .tl-st').count():
+                    problems.append(f"Timeline Stories rendered 0 cards at width {width}")
+                page.click('#timeline [data-tlv="events"]')
 
             page.goto(f'{url}#tree')
             page.wait_for_selector('#v-tree.on')
