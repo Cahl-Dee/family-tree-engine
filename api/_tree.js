@@ -156,6 +156,7 @@ function nameNote(n) {
   if (k === 'married' || k === 'married_de') return `${v} (by marriage)`;
   if (k === 'known') return `Also known as ${v}`;
   if (k === 'also') return `Also recorded as ${v}`;
+  if (k === 'custom') return v;
   return '';
 }
 
