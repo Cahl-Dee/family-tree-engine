@@ -230,6 +230,8 @@ Copy `vercel.json` and `vercel_build.py` into your private repo, import it in Ve
 
 `family-tree-engine` is designed to work seamlessly with AI coding and research agents. It ships with [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) documenting the architecture, privacy invariants, and full validation pipeline, plus `research.py` for sub-millisecond FTS5 queries and conflict-free shard merges (`apply-dir`).
 
+If Claude keeps switching models while you research ancestors, or you want to move to another agent partway through, see [Researching ancestors with AI agents](docs/ai-research-tips.md).
+
 ---
 
 ## Contributing & License

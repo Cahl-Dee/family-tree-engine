@@ -51,6 +51,10 @@ python3 tests/privacy_test.py
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
 
+## Ancestor Research Sessions
+
+Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
+
 ## Architecture Overview
 
 - `privacy_rules.py` — Shared `site.json` / `site_rules.json` loader, 50-state allowlist, living-person PII/city detectors, under-13 classifier.
