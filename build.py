@@ -88,6 +88,51 @@ def main():
     YEAR4_RE = re.compile(r"\d{4}")
     SAFE_URL_RE = re.compile(r"^(?:https?://|documents/|ancestry/media/)")
     MD_LINK = re.compile(r"\[([^\]]+)\]\(((?:https?://|documents/|ancestry/media/)(?:[^\s()]+|\([^\s()]*\))+)\)")
+    MON_NUM = {
+        "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+        "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+        "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+        "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+    }
+    BOUNDED_RE = re.compile(r"^(?:before|after|between|from)\b", re.I)
+    RANGE_RE = re.compile(r"\d{4}\s*[-–]\s*\d{4}")
+    APPROX_RE = re.compile(r"^(?:c\.|c\d|about|abt\.?|circa)\b|\bbapti[sz]", re.I)
+    DMY_RE = re.compile(r"\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})\b")
+    MDY_RE = re.compile(r"\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b")
+    MY_RE = re.compile(r"\b([A-Za-z]+)\.?\s+(\d{3,4})\b")
+    Y_RE = re.compile(r"\b(\d{3,4})\b")
+
+    def _parse_date(s: str):
+        raw = (s or "").strip()
+        if not raw or BOUNDED_RE.match(raw) or RANGE_RE.search(raw):
+            return None
+        q = bool(APPROX_RE.search(raw))
+        m = DMY_RE.search(raw)
+        if m and m.group(2).lower() in MON_NUM:
+            return (int(m.group(3)), MON_NUM[m.group(2).lower()], int(m.group(1)), q)
+        m = MDY_RE.search(raw)
+        if m and m.group(1).lower() in MON_NUM:
+            return (int(m.group(3)), MON_NUM[m.group(1).lower()], int(m.group(2)), q)
+        m = MY_RE.search(raw)
+        if m and m.group(1).lower() in MON_NUM:
+            return (int(m.group(2)), MON_NUM[m.group(1).lower()], None, q)
+        m = Y_RE.search(raw)
+        return (int(m.group(1)), None, None, q) if m else None
+
+    def age_at_death(born: str, died: str) -> str:
+        b = _parse_date(born)
+        d = _parse_date(died)
+        if not b or not d:
+            return ""
+        y = d[0] - b[0]
+        if b[1] and d[1] and (d[1] < b[1] or (d[1] == b[1] and b[2] and d[2] and d[2] < b[2])):
+            y -= 1
+        if y < 0 or y > 115:
+            return ""
+        if y == 0:
+            return "age <1"
+        exact = (not b[3]) and (not d[3]) and bool(b[1] and d[1] and (b[1] != d[1] or (b[2] and d[2])))
+        return f"age {'' if exact else '~'}{y}"
 
     def safe_url(u: str) -> str:
         return u if (u and SAFE_URL_RE.match(u) and ".." not in u.split("/")) else ""
@@ -237,6 +282,10 @@ def main():
             for k, l in (("born", "Born"), ("birthplace", "Birthplace"), ("died", "Died"), ("buried", "Buried")):
                 val = p.get(k)
                 if val:
+                    if k == "died":
+                        ag = age_at_death(p.get("born", ""), val)
+                        if ag:
+                            val = f"{val} ({ag})"
                     o_append(f"- {l}: {val}")
             for k, l in (("parents", "Parent"), ("spouses", "Spouse")):
                 for r in p.get(k, ()):
@@ -329,6 +378,10 @@ def main():
                 for k in ("born", "birthplace", "died", "buried"):
                     val = p.get(k)
                     if val:
+                        if k == "died":
+                            ag = age_at_death(p.get("born", ""), val)
+                            if ag:
+                                val = f"{val} ({ag})"
                         h_append(f"<div>{k}: {e(val)}</div>")
             for k in ("parents", "spouses"):
                 label_k = k[:-1]
