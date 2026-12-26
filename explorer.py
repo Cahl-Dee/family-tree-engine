@@ -5038,6 +5038,31 @@ function haversineKm(a,b){
   const s=Math.sin(dLat/2)**2+Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLon/2)**2;
   return 2*R*Math.asin(Math.sqrt(s));
 }
+const HIST_MARKS=[
+  [1769,'the steam engine','la máquina de vapor'],
+  [1844,'the telegraph','el telégrafo'],
+  [1876,'the telephone','el teléfono'],
+  [1879,'the electric lightbulb','la bombilla eléctrica'],
+  [1903,'the first airplane flight','el primer vuelo en avión'],
+  [1920,'commercial radio','la radio comercial'],
+  [1928,'penicillin','la penicilina'],
+  [1939,'television','la televisión'],
+  [1961,'human spaceflight','los vuelos espaciales'],
+  [1969,'the Moon landing','la llegada a la Luna'],
+  [1991,'the World Wide Web','la Web'],
+  [2007,'the smartphone era','la era del teléfono inteligente']
+];
+const MON_EN=['','January','February','March','April','May','June','July','August','September','October','November','December'];
+const MON_ES=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function histSpan(b,d){
+  if(!b||!d||d-b<40)return '';
+  const firstAfter=HIST_MARKS.find(([y])=>y>b&&y<d-10);
+  const lastBefore=[...HIST_MARKS].reverse().find(([y])=>y<d&&y>b+15);
+  if(!firstAfter||!lastBefore||firstAfter[0]>=lastBefore[0])return '';
+  return lang==='es'
+    ?`nació antes de ${firstAfter[2]} (${firstAfter[0]}) y vivió hasta después de ${lastBefore[2]} (${lastBefore[0]})`
+    :`born before ${firstAfter[1]} (${firstAfter[0]}) and lived past ${lastBefore[1]} (${lastBefore[0]})`;
+}
 function buildFacts(baseId){
   const base=baseId||me||ROOT;
   let target=base,viaSp=null;
@@ -5053,160 +5078,177 @@ function buildFacts(baseId){
   const out=[];
   if(!ancList.length)return out;
 
-  // 1. Oldest confirmed ancestor (Time machine)
   const confSeen=new Set([target]),confQ=[target];
   for(let h=0;h<confQ.length;h++)for(const [p,st] of N[confQ[h]].pa)if(st==='confirmed'&&!confSeen.has(p)){confSeen.add(p);confQ.push(p)}
-  const oldestConf=confQ.filter(i=>i!==target&&!N[i].pub&&!N[i].lv&&N[i].b&&N[i].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
-  if(oldestConf){
-    const n=N[oldestConf],yrs=new Date().getFullYear()-n.b,d=u.get(oldestConf);
-    const rTxt=rel(oldestConf)||(lang==='es'?`${d} generaciones arriba`:`${d} generations up`);
-    out.push({
-      k:'time',ico:'⏳',tag:tr('Time machine','Máquina del tiempo'),img:n.img||'',
-      h:tr(`${posEn} deepest verified roots go back ${yrs} years`,`Las raíces confirmadas ${posEs} llegan ${yrs} años atrás`),
-      p:tr(`${dispName(oldestConf)} (${rTxt}) was born in ${n.bt}${n.pl?` in ${n.pl}`:''} — confirmed by historical records.`,`${dispName(oldestConf)} (${rTxt}) nació en ${n.bt}${n.pl?` en ${n.pl}`:''}, confirmado con registros históricos.`),
-      act:tr(`View ${first(oldestConf)}`,`Ver a ${first(oldestConf)}`),attr:`data-go="${esc(oldestConf)}"`
-    });
-  }
 
-  // 2. Global passport (Countries)
-  const coCnt=new Map();
-  ancList.forEach(([i])=>{const c=originOf(N[i]);if(c!=='unk')coCnt.set(c,(coCnt.get(c)||0)+1)});
-  if(coCnt.size>=2){
-    const sorted=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]);
-    const flags=sorted.map(([c])=>COUNTRIES[c][0]).filter(Boolean).join(' ');
-    const [topC,topN]=sorted[0],topNm=tr(COUNTRIES[topC][1],COUNTRIES[topC][2]);
-    out.push({
-      k:'countries',ico:'🌍',tag:tr('Global passport','Pasaporte ancestral'),
-      h:tr(`${posEn} roots span ${coCnt.size} countries`,`Las raíces ${posEs} abarcan ${coCnt.size} países`),
-      p:tr(`${flags} — led by ${topNm} (${topN} ancestors in the tree).`,`${flags} — liderado por ${topNm} (${topN} antepasados en el árbol).`),
-      act:tr('Explore on map','Explorar en el mapa'),attr:`data-map="${esc(target)}"`
-    });
-  }
-
-  // 3. Oldest face you can see (Earliest portrait)
-  const oldestPic=ancList.map(([i])=>i).filter(i=>N[i].img&&!N[i].lv&&N[i].b).sort((a,b)=>N[a].b-N[b].b)[0];
-  if(oldestPic){
-    const n=N[oldestPic],rTxt=rel(oldestPic);
-    out.push({
-      k:'photo',ico:'📷',tag:tr('Oldest portrait','Retrato más antiguo'),img:n.img,
-      h:tr(`The earliest face you can see: born ${n.bt}`,`El rostro más antiguo que puedes ver: n. ${n.bt}`),
-      p:tr(`${dispName(oldestPic)}${rTxt?` (${rTxt})`:''} is the earliest ancestor in ${posEn} line with an archived photograph.`,`${dispName(oldestPic)}${rTxt?` (${rTxt})`:''} es el antepasado más antiguo en la línea ${posEs} con fotografía archivada.`),
-      act:tr(`View ${first(oldestPic)}`,`Ver a ${first(oldestPic)}`),attr:`data-go="${esc(oldestPic)}"`
-    });
-  }
-
-  // 4. Ancestral stronghold (Most repeated town)
-  const plCnt=new Map();
-  ancList.forEach(([i])=>{const pl=N[i].pl;if(pl&&!BROAD_PL.has(pl))plCnt.set(pl,(plCnt.get(pl)||0)+1)});
-  const topPl=[...plCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
-  if(topPl&&topPl[1]>=3){
-    out.push({
-      k:'town',ico:'📍',tag:tr('Ancestral hometown','Pueblo ancestral'),
-      h:tr(`${topPl[0]} appears ${topPl[1]} times in ${posEn} tree`,`${topPl[0]} aparece ${topPl[1]} veces en el árbol ${posEs}`),
-      p:tr(`More of ${posEn} ancestors were born in or near ${topPl[0]} than any other single town.`,`Más antepasados ${posEs} nacieron en ${topPl[0]} o sus alrededores que en cualquier otro pueblo.`),
-      act:tr(`See ${topPl[0]} on map`,`Ver ${topPl[0]} en el mapa`),attr:`data-map-place="${esc(target)}|${esc(topPl[0])}"`
-    });
-  }
-
-  // 5. Longest-lived ancestor (deceased, documented)
+  // 1. Longest-lived ancestor + historical eyewitness span
   const longLived=ancList.map(([i])=>[i,calcAge(N[i],N[i].dd||N[i].dt,N[i].d)]).filter(([i,a])=>!N[i].lv&&!N[i].pub&&a&&a.y>=65&&a.y<=112).sort((a,b)=>b[1].y-a[1].y||(b[1].exact-a[1].exact))[0];
   if(longLived){
     const [lid,la]=longLived,n=N[lid],rTxt=rel(lid),pre=la.exact?'':'~';
+    const span=histSpan(n.b,n.d);
     out.push({
       k:'longevity',ico:'🎂',tag:tr('Longevity record','Récord de longevidad'),img:n.img||'',
       h:tr(`Longest documented life: ${pre}${la.y} years`,`Vida más larga documentada: ${pre}${la.y} años`),
-      p:tr(`${dispName(lid)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d}, the longest documented lifespan in ${posEn} direct line.`,`${dispName(lid)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}, la vida más larga documentada en la línea ${posEs}.`),
+      p:span
+        ?tr(`${dispName(lid)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d} — ${span}.`,`${dispName(lid)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}: ${span}.`)
+        :tr(`${dispName(lid)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d}, the longest documented lifespan in ${posEn} direct line.`,`${dispName(lid)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}, la vida más larga documentada en la línea ${posEs}.`),
       act:tr(`View ${first(lid)}`,`Ver a ${first(lid)}`),attr:`data-go="${esc(lid)}"`
     });
   }
 
-  // 6. Furthest-flung roots (Haversine distance)
-  const pts=[];const seenPl=new Set();
-  ancList.forEach(([i])=>{const n=N[i];if(n.ll&&n.pl&&!seenPl.has(n.pl)){seenPl.add(n.pl);pts.push([n.pl,n.ll])}});
-  let bestD=0,pair=null;
-  for(let a=0;a<pts.length;a++)for(let b=a+1;b<pts.length;b++){
-    const d=haversineKm(pts[a][1],pts[b][1]);
-    if(d>bestD){bestD=d;pair=[pts[a][0],pts[b][0]]}
-  }
-  if(pair&&bestD>400){
-    const distTxt=lang==='es'?`${Math.round(bestD).toLocaleString()} km`:`${Math.round(bestD*0.621371).toLocaleString()} miles`;
+  // 2. Name chameleon (most recorded name/spelling variants across records)
+  const chameleon=ancList.map(([i])=>i).filter(i=>!N[i].lv&&!N[i].pub&&N[i].on&&N[i].on.length>=3).sort((a,b)=>N[b].on.length-N[a].on.length||(u.get(a)-u.get(b)))[0];
+  if(chameleon){
+    const n=N[chameleon],cnt=n.on.length,rTxt=rel(chameleon);
+    const sample=n.on.map(o=>o.name).filter(Boolean).slice(0,3);
+    const more=cnt-sample.length;
     out.push({
-      k:'distance',ico:'🧭',tag:tr('Across the map','A través del mapa'),
-      h:tr(`${distTxt} separate ${posEn} furthest roots`,`${distTxt} separan las raíces más lejanas ${posEs}`),
-      p:tr(`From ${pair[0]} to ${pair[1]}, ${posEn} family story spans oceans and continents.`,`Desde ${pair[0]} hasta ${pair[1]}, la historia familiar ${posEs} cruza océanos y continentes.`),
-      act:tr('Open map','Abrir mapa'),attr:`data-map="${esc(target)}"`
+      k:'aliases',ico:'🎭',tag:tr('Name chameleon','Camaleón de nombres'),img:n.img||'',
+      h:tr(`${dispName(chameleon)} went by ${cnt} names in records`,`${dispName(chameleon)} apareció con ${cnt} nombres`),
+      p:tr(`Clerks recorded ${first(chameleon)}${rTxt?` (${rTxt})`:''} as “${sample.join('”, “')}”${more>0?` and ${more} more`:''}.`,`En los registros, ${first(chameleon)}${rTxt?` (${rTxt})`:''} figura como «${sample.join('», «')}»${more>0?` y ${more} más`:''}.`),
+      act:tr(`View ${first(chameleon)}`,`Ver a ${first(chameleon)}`),attr:`data-go="${esc(chameleon)}"`
     });
   }
 
-  // 7. Ocean crossers (documented Migration events)
+  // 3. Youngest documented migrant (boldest leap)
   const arrivals=[];
   ancList.forEach(([i])=>{const n=N[i];if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{if(y&&(ft==='Migration'||ft==='Arrival'))arrivals.push([y,i,dt,loc,orig||''])})});
-  if(arrivals.length){
-    arrivals.sort((a,b)=>a[0]-b[0]);
-    const [yr,aid,dt,loc,orig]=arrivals[0],rTxt=rel(aid),ag=fmtAge(calcAge(N[aid],dt||String(yr),yr)),rt=fmtMigration(orig,loc,true);
+  const youngMigs=arrivals.map(([y,i,dt,loc,orig])=>{const a=calcAge(N[i],dt||String(y),y);return a&&a.y>=5&&a.y<=25?[a.y,a.exact,y,i,loc,orig]:null}).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
+  if(youngMigs.length){
+    const [ageY,exact,yr,yid,loc,orig]=youngMigs[0],rTxt=rel(yid),rt=fmtMigration(orig,loc,true),pre=exact?'':'~';
     out.push({
-      k:'arrival',ico:'🚢',tag:tr('Ocean crossers','Viajes migratorios'),img:N[aid].img||'',
-      h:tr(`${arrivals.length} documented immigrant journey${arrivals.length===1?'':'s'}`,`${arrivals.length} viaje${arrivals.length===1?'':'s'} migratorio${arrivals.length===1?'':'s'} documentado${arrivals.length===1?'':'s'}`),
-      p:tr(`The earliest recorded migration in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`,`La migración más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`),
-      act:arrivals.length>1?tr(`See all ${arrivals.length} migrations`,`Ver las ${arrivals.length} migraciones`):tr(`View ${first(aid)}`,`Ver a ${first(aid)}`),
-      attr:arrivals.length>1?`data-tl-filter="${esc(target)}|migrated||"`:`data-go="${esc(aid)}"`
+      k:'young_migrant',ico:'🎒',tag:tr('Boldest leap','Salto más valiente'),img:N[yid].img||'',
+      h:tr(`Migrated at just age ${pre}${ageY}`,`Emigró con solo ${pre}${ageY} años`),
+      p:tr(`${dispName(yid)}${rTxt?` (${rTxt})`:''} made the move in ${yr}${rt?` — ${rt}`:''}.`,`${dispName(yid)}${rTxt?` (${rTxt})`:''} emprendió el viaje en ${yr}${rt?` — ${rt}`:''}.`),
+      act:tr(`View ${first(yid)}`,`Ver a ${first(yid)}`),attr:`data-go="${esc(yid)}"`
     });
   }
 
-  // 8. Most common family first name
-  const fnCnt=new Map();
-  const skipFn=new Set(['unknown','private','n.n.','infant','unnamed','child','mrs','mrs.','mr','mr.','miss','dr','frau','ehefrau','herr','freiherr','von','van','de','di','[...]']);
-  ancList.forEach(([i])=>{const fn=first(i);if(fn&&fn.length>1&&!skipFn.has(fn.toLowerCase()))fnCnt.set(fn,(fnCnt.get(fn)||0)+1)});
-  const topFn=[...fnCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
-  if(topFn&&topFn[1]>=3){
+  // 4. Full house (largest documented family / most children)
+  const bigFams=ancList.map(([i])=>[i,(kids[i]||[]).length]).filter(([i,c])=>!N[i].lv&&!N[i].pub&&c>=6).sort((a,b)=>b[1]-a[1]||(u.get(a[0])-u.get(b[0])));
+  if(bigFams.length){
+    const [topId,topC]=bigFams[0];
+    const spPair=(N[topId].sp||[]).map(([s])=>s).find(s=>u.has(s)&&(kids[s]||[]).length===topC);
+    const coupleSet=new Set([topId,spPair].filter(Boolean));
+    const tiedOthers=[];
+    const seenTie=new Set(coupleSet);
+    for(const [id,c] of bigFams){
+      if(c!==topC||seenTie.has(id))continue;
+      tiedOthers.push(id);seenTie.add(id);
+      for(const [s] of N[id].sp||[])if((kids[s]||[]).length===topC)seenTie.add(s);
+    }
+    const whoLbl=spPair?`${dispName(topId)} & ${dispName(spPair)}`:dispName(topId);
+    const rTxt=spPair?'':rel(topId);
+    const tieTxt=tiedOthers.length?tr(` — tied with ${tiedOthers.length} other ${tiedOthers.length===1?'family':'families'} in ${posEn} line`,` — empatado con ${tiedOthers.length} ${tiedOthers.length===1?'otra familia':'otras familias'} en la línea ${posEs}`):tr(` — the largest recorded family in ${posEn} line`,` — la familia más numerosa registrada en la línea ${posEs}`);
     out.push({
-      k:'topname',ico:'✨',tag:tr('Name tradition','Tradición de nombres'),
-      h:tr(`“${topFn[0]}” is the #1 name in ${posEn} ancestry`,`«${topFn[0]}» es el nombre más común en el árbol ${posEs}`),
-      p:tr(`It repeats ${topFn[1]} times across ${posEn} ancestors — passed down across generations.`,`Se repite ${topFn[1]} veces entre los antepasados ${posEs}, pasando de generación en generación.`),
-      act:tr(`See all ${topFn[1]} “${topFn[0]}”`,`Ver los ${topFn[1]} «${topFn[0]}»`),attr:`data-fsearch="${esc(target)}|${esc(topFn[0])}"`
+      k:'big_family',ico:'🏡',tag:tr('Full house','Casa llena'),img:N[topId].img||(spPair&&N[spPair].img)||'',
+      h:tr(`${topC} children under one roof`,`${topC} hijos bajo un mismo techo`),
+      p:tr(`${whoLbl}${rTxt?` (${rTxt})`:''} raised ${topC} children${tieTxt}.`,`${whoLbl}${rTxt?` (${rTxt})`:''} criaron ${topC} hijos${tieTxt}.`),
+      act:tr(`View ${first(topId)}`,`Ver a ${first(topId)}`),attr:`data-go="${esc(topId)}"`
     });
   }
 
-  // 9. Namesake check
-  const myF=fold(first(base));
-  const sameName=ancList.map(([i])=>i).filter(i=>fold(first(i))===myF).sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
-  if(sameName.length){
-    const ea=sameName[0],rTxt=rel(ea);
+  // 5. Birthday twins across generations (exact month+day, non-living, non-baptism)
+  const bdayMap=new Map();
+  for(const [i] of ancList){
+    const n=N[i];if(n.lv||n.pub||!n.bd)continue;
+    const p=parseDate(n.bd,n.b);
+    if(!p||p.q||!p.m||!p.d)continue;
+    const k=`${p.m}-${p.d}`;
+    if(!bdayMap.has(k))bdayMap.set(k,[]);
+    bdayMap.get(k).push([i,p.y,p.m,p.d]);
+  }
+  const bdayGroups=[...bdayMap.values()].filter(g=>g.length>=2).map(g=>{
+    g.sort((a,b)=>a[1]-b[1]);
+    return {g,span:g[g.length-1][1]-g[0][1]};
+  }).sort((a,b)=>b.g.length-a.g.length||b.span-a.span);
+  if(bdayGroups.length){
+    const {g,span}=bdayGroups[0];
+    const [,y0,mo,da]=g[0],yrLast=g[g.length-1][1];
+    const dateEn=`${MON_EN[mo]} ${da}`,dateEs=`${da} de ${MON_ES[mo]}`;
+    const namesEn=g.slice(0,3).map(([i,y])=>`${dispName(i)} (${y})`).join(g.length===2?' and ':', ');
+    const namesEs=g.slice(0,3).map(([i,y])=>`${dispName(i)} (${y})`).join(g.length===2?' y ':', ');
+    const leadId=g[g.length-1][0];
     out.push({
-      k:'namesake',ico:'🪞',tag:tr('Family namesake','Tocayo familiar'),img:N[ea].img||'',
-      h:tr(`${name} shares a first name with ${sameName.length} ancestor${sameName.length===1?'':'s'}`,`${name} comparte nombre con ${sameName.length} antepasado${sameName.length===1?'':'s'}`),
-      p:tr(`The earliest namesake in the tree is ${dispName(ea)}${rTxt?` (${rTxt})`:''}${N[ea].bt?`, born ${N[ea].bt}`:''}.`,`El más antiguo en el árbol es ${dispName(ea)}${rTxt?` (${rTxt})`:''}${N[ea].bt?`, n. ${N[ea].bt}`:''}.`),
-      act:sameName.length>1?tr(`See all ${sameName.length}`,`Ver los ${sameName.length}`):tr(`View ${first(ea)}`,`Ver a ${first(ea)}`),
-      attr:sameName.length>1?`data-fsearch="${esc(target)}|${esc(first(base))}"`:`data-go="${esc(ea)}"`
+      k:'bday_twins',ico:'🎉',tag:tr('Birthday twins','Cumpleaños compartido'),img:N[leadId].img||N[g[0][0]].img||'',
+      h:span>=10
+        ?tr(`Same birthday, ${span} years apart: ${dateEn}`,`Mismo cumpleaños, ${span} años aparte: ${dateEs}`)
+        :tr(`${g.length} ancestors share a ${dateEn} birthday`,`${g.length} antepasados nacieron un ${dateEs}`),
+      p:tr(`${namesEn} were all born on ${dateEn}${yrLast>y0?` — spanning ${y0} to ${yrLast}`:''}.`,`${namesEs} nacieron el ${dateEs}${yrLast>y0?` — entre ${y0} y ${yrLast}`:''}.`),
+      act:tr(`View ${first(leadId)}`,`Ver a ${first(leadId)}`),attr:`data-go="${esc(leadId)}"`
     });
   }
 
-  // 10. Pre-1776 verified ancestors
-  const pre1776=confQ.filter(i=>i!==target&&!N[i].pub&&N[i].b&&N[i].b<1776);
-  if(pre1776.length>=2){
+  // 6. Unbroken hometown dynasty (consecutive non-public generations in the same town)
+  const stMemo=new Map();
+  const townStreak=(id,tw)=>{
+    const k=id+'|'+tw;if(stMemo.has(k))return stMemo.get(k);
+    let best=1;
+    for(const [p] of N[id].pa||[])if(N[p]&&!N[p].pub&&N[p].pl===tw)best=Math.max(best,1+townStreak(p,tw));
+    stMemo.set(k,best);return best;
+  };
+  let bestDyn={len:0,town:'',id:null};
+  for(const [i] of ancList){
+    const n=N[i];if(n.pub||!n.pl||BROAD_PL.has(n.pl))continue;
+    const s=townStreak(i,n.pl);
+    if(s>bestDyn.len||(s===bestDyn.len&&bestDyn.id&&u.get(i)<u.get(bestDyn.id)))bestDyn={len:s,town:n.pl,id:i};
+  }
+  if(bestDyn.len>=4&&bestDyn.id){
+    const rTxt=rel(bestDyn.id);
     out.push({
-      k:'era',ico:'📜',tag:tr('Before 1776','Antes de 1776'),
-      h:tr(`${pre1776.length} of ${posEn} verified ancestors were born before 1776`,`${pre1776.length} antepasados confirmados ${posEs} nacieron antes de 1776`),
-      p:tr(`Before 1776, ${posEn} family was already recorded in parish and civil books.`,`Antes de 1776, la familia ${posEs} ya figuraba en libros parroquiales y civiles.`),
-      act:tr(`See all ${pre1776.length} on timeline`,`Ver los ${pre1776.length} en cronología`),attr:`data-tl-filter="${esc(target)}|born|1775|conf"`
+      k:'town_streak',ico:'🏛️',tag:tr('Hometown dynasty','Dinastía local'),img:N[bestDyn.id].img||'',
+      h:tr(`${bestDyn.len} straight generations in ${bestDyn.town}`,`${bestDyn.len} generaciones seguidas en ${bestDyn.town}`),
+      p:tr(`From ${dispName(bestDyn.id)}${rTxt?` (${rTxt})`:''} back through ${bestDyn.len-1} more documented generations, this branch stayed rooted in ${bestDyn.town}.`,`Desde ${dispName(bestDyn.id)}${rTxt?` (${rTxt})`:''} hasta ${bestDyn.len-1} generaciones atrás, esta rama permaneció en ${bestDyn.town}.`),
+      act:tr(`See ${bestDyn.town} on map`,`Ver ${bestDyn.town} en el mapa`),attr:`data-map-place="${esc(target)}|${esc(bestDyn.town)}"`
     });
   }
 
-  // 11. Archived photos & scans in this person's line
-  let maxG=0;
-  for(const [,d] of u)if(d>maxG)maxG=d;
-  const galCnt=GAL.filter(x=>x.i&&u.has(x.i)).length;
-  if(galCnt>=3){
-    out.push({
-      k:'archive',ico:'🗂️',tag:tr('Preserved archive','Archivo familiar'),
-      h:tr(`${galCnt} original photos & scans in ${posEn} line`,`${galCnt} fotos y documentos originales en la línea ${posEs}`),
-      p:tr(`Original certificates, parish records, and family portraits preserved across ${maxG} generations.`,`Partidas originales, registros parroquiales y retratos familiares conservados a lo largo de ${maxG} generaciones.`),
-      act:tr(`Browse ${galCnt} items`,`Ver los ${galCnt} elementos`),attr:`data-gal-line="${esc(target)}"`
-    });
-  }
-
-  // 12. Family trades & careers breakdown
+  // 7. Military service across the family line
   const carAnc=ancList.map(([i])=>i).filter(i=>careerProfile(N[i]).roles.length);
+  const milAnc=carAnc.filter(i=>N[i].cr.some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
+  if(milAnc.length){
+    const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
+    out.push({
+      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',
+      h:tr(`${milAnc.length} ancestor${milAnc.length===1?'':'s'} served in the military`,`${milAnc.length} antepasado${milAnc.length===1?'':'s'} sirvieron en las fuerzas armadas`),
+      p:tr(`Documented service includes ${topMil}${milAnc.length>2?` and ${milAnc.length-2} more`:''}.`,`El servicio documentado incluye a ${topMil}${milAnc.length>2?` y ${milAnc.length-2} más`:''}.`),
+      act:milAnc.length>1?tr(`See all ${milAnc.length} veterans`,`Ver los ${milAnc.length} veteranos`):tr(`View ${first(milAnc[0])}`,`Ver a ${first(milAnc[0])}`),
+      attr:milAnc.length>1?`data-flist="military|${esc(target)}"`:`data-go="${esc(milAnc[0])}"`
+    });
+  }
+
+  // 8. Ancestors in the news & historical press (spotlighting an actual headline)
+  const newsAnc=ancList.map(([i])=>i).filter(i=>N[i].nw&&N[i].nw.length);
+  if(newsAnc.length){
+    const totNews=newsAnc.reduce((a,i)=>a+N[i].nw.length,0);
+    const allClips=newsAnc.flatMap(i=>N[i].nw.map(w=>({i,w,isObit:/obituar|funeral|guestbook|memorial/i.test(`${w.title||''} ${w.publication||''}`)})));
+    allClips.sort((a,b)=>(a.isObit-b.isObit)||((N[a.i].b||9999)-(N[b.i].b||9999)));
+    const spot=allClips[0];
+    const pubMeta=[spot.w.publication,spot.w.date].filter(Boolean).join(', ');
+    out.push({
+      k:'news',ico:'📰',tag:tr('In the news','En las noticias'),img:N[spot.i].img||'',
+      h:tr(`${newsAnc.length} ancestor${newsAnc.length===1?'':'s'} in newspapers & historical press`,`${newsAnc.length} antepasado${newsAnc.length===1?'':'s'} en prensa y registros históricos`),
+      p:spot.w.title
+        ?tr(`Including “${spot.w.title}”${pubMeta?` (${pubMeta})`:''} about ${dispName(spot.i)} — ${totNews} press clip${totNews===1?'':'s'} in total.`,`Incluyendo «${spot.w.title}»${pubMeta?` (${pubMeta})`:''} sobre ${dispName(spot.i)} — ${totNews} recorte${totNews===1?'':'s'} en total.`)
+        :tr(`${totNews} article${totNews===1?'':'s'}, obituaries, and historical records across ${newsAnc.length} ancestors.`,`${totNews} artículo${totNews===1?'':'s'}, obituarios y registros históricos de ${newsAnc.length} antepasados.`),
+      act:newsAnc.length>1?tr(`See all ${newsAnc.length} in the news`,`Ver los ${newsAnc.length} en prensa`):tr(`View ${first(spot.i)}`,`Ver a ${first(spot.i)}`),
+      attr:newsAnc.length>1?`data-flist="news|${esc(target)}"`:`data-go="${esc(spot.i)}"`
+    });
+  }
+
+  // 9. Earliest documented occupation
+  const oldestCar=carAnc.filter(i=>!N[i].lv&&!N[i].pub&&N[i].b).sort((a,b)=>N[a].b-N[b].b)[0];
+  if(oldestCar){
+    const n=N[oldestCar],c0=careerProfile(n).roles[0]||n.cr[0],rTxt=rel(oldestCar);
+    out.push({
+      k:'oldest_career',ico:'⚒️',tag:tr('Earliest documented trade','Oficio más antiguo'),img:n.img||'',
+      h:tr(`Earliest known occupation: born ${n.bt}`,`Oficio más antiguo documentado: n. ${n.bt}`),
+      p:tr(`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} worked as ${c0.role}${c0.years?` (${c0.years})`:''} — the earliest recorded trade in ${posEn} line.`,`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} trabajó como ${c0.role}${c0.years?` (${c0.years})`:''}, el oficio más antiguo registrado en la línea ${posEs}.`),
+      act:tr(`View ${first(oldestCar)}`,`Ver a ${first(oldestCar)}`),attr:`data-go="${esc(oldestCar)}"`
+    });
+  }
+
+  // 10. Family trades & careers breakdown
   if(carAnc.length>=2){
     const catCnt=new Map();
     for(const i of carAnc){for(const k of careerProfile(N[i]).cats)catCnt.set(k,(catCnt.get(k)||0)+1)}
@@ -5225,42 +5267,151 @@ function buildFacts(baseId){
     });
   }
 
-  // 13. Earliest documented occupation
-  const oldestCar=carAnc.filter(i=>!N[i].lv&&!N[i].pub&&N[i].b).sort((a,b)=>N[a].b-N[b].b)[0];
-  if(oldestCar){
-    const n=N[oldestCar],c0=careerProfile(n).roles[0]||n.cr[0],rTxt=rel(oldestCar);
+  // 11. Star of the archive (most documented ancestor)
+  const topDoc=ancList.map(([i])=>[i,(N[i].s||[]).length,(N[i].med||[]).length]).filter(([i,sc])=>!N[i].lv&&!N[i].pub&&sc>=8).sort((a,b)=>b[1]-a[1]||b[2]-a[2])[0];
+  if(topDoc){
+    const [did,sc,mc]=topDoc,rTxt=rel(did);
     out.push({
-      k:'oldest_career',ico:'⚒️',tag:tr('Earliest documented trade','Oficio más antiguo'),img:n.img||'',
-      h:tr(`Earliest known occupation: born ${n.bt}`,`Oficio más antiguo documentado: n. ${n.bt}`),
-      p:tr(`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} worked as ${c0.role}${c0.years?` (${c0.years})`:''} — the earliest recorded trade in ${posEn} line.`,`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} trabajó como ${c0.role}${c0.years?` (${c0.years})`:''}, el oficio más antiguo registrado en la línea ${posEs}.`),
-      act:tr(`View ${first(oldestCar)}`,`Ver a ${first(oldestCar)}`),attr:`data-go="${esc(oldestCar)}"`
+      k:'most_documented',ico:'📚',tag:tr('Star of the archive','Estrella del archivo'),img:N[did].img||'',
+      h:tr(`${sc} cited records for one ancestor`,`${sc} registros históricos de un solo antepasado`),
+      p:tr(`${dispName(did)}${rTxt?` (${rTxt})`:''} is the most documented person in ${posEn} line${mc>=2?`, with ${mc} preserved photos & scans`:''}.`,`${dispName(did)}${rTxt?` (${rTxt})`:''} es la persona mejor documentada en la línea ${posEs}${mc>=2?`, con ${mc} fotos y actas conservadas`:''}.`),
+      act:tr(`View ${first(did)}`,`Ver a ${first(did)}`),attr:`data-go="${esc(did)}"`
     });
   }
 
-  // 14. Military service across the family line
-  const milAnc=carAnc.filter(i=>N[i].cr.some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
-  if(milAnc.length){
-    const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
+  // 12. Oldest confirmed ancestor (Time machine)
+  const oldestConf=confQ.filter(i=>i!==target&&!N[i].pub&&!N[i].lv&&N[i].b&&N[i].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
+  if(oldestConf){
+    const n=N[oldestConf],yrs=new Date().getFullYear()-n.b,d=u.get(oldestConf);
+    const rTxt=rel(oldestConf)||(lang==='es'?`${d} generaciones arriba`:`${d} generations up`);
     out.push({
-      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',
-      h:tr(`${milAnc.length} ancestor${milAnc.length===1?'':'s'} served in the military`,`${milAnc.length} antepasado${milAnc.length===1?'':'s'} sirvieron en las fuerzas armadas`),
-      p:tr(`Documented service includes ${topMil}${milAnc.length>2?` and ${milAnc.length-2} more`:''}.`,`El servicio documentado incluye a ${topMil}${milAnc.length>2?` y ${milAnc.length-2} más`:''}.`),
-      act:milAnc.length>1?tr(`See all ${milAnc.length} veterans`,`Ver los ${milAnc.length} veteranos`):tr(`View ${first(milAnc[0])}`,`Ver a ${first(milAnc[0])}`),
-      attr:milAnc.length>1?`data-flist="military|${esc(target)}"`:`data-go="${esc(milAnc[0])}"`
+      k:'time',ico:'⏳',tag:tr('Time machine','Máquina del tiempo'),img:n.img||'',
+      h:tr(`${posEn} deepest verified roots go back ${yrs} years`,`Las raíces confirmadas ${posEs} llegan ${yrs} años atrás`),
+      p:tr(`${dispName(oldestConf)} (${rTxt}) was born in ${n.bt}${n.pl?` in ${n.pl}`:''} — confirmed by historical records.`,`${dispName(oldestConf)} (${rTxt}) nació en ${n.bt}${n.pl?` en ${n.pl}`:''}, confirmado con registros históricos.`),
+      act:tr(`View ${first(oldestConf)}`,`Ver a ${first(oldestConf)}`),attr:`data-go="${esc(oldestConf)}"`
     });
   }
 
-  // 15. Ancestors in the news & historical press
-  const newsAnc=ancList.map(([i])=>i).filter(i=>N[i].nw&&N[i].nw.length);
-  if(newsAnc.length){
-    const totNews=newsAnc.reduce((a,i)=>a+N[i].nw.length,0);
-    const earliestNw=[...newsAnc].sort((a,b)=>(N[a].b||9999)-(N[b].b||9999))[0];
+  // 13. Oldest face you can see (Earliest portrait)
+  const oldestPic=ancList.map(([i])=>i).filter(i=>N[i].img&&!N[i].lv&&N[i].b).sort((a,b)=>N[a].b-N[b].b)[0];
+  if(oldestPic){
+    const n=N[oldestPic],rTxt=rel(oldestPic);
     out.push({
-      k:'news',ico:'📰',tag:tr('In the news','En las noticias'),img:N[earliestNw].img||'',
-      h:tr(`${newsAnc.length} ancestor${newsAnc.length===1?'':'s'} in newspapers & historical press`,`${newsAnc.length} antepasado${newsAnc.length===1?'':'s'} en prensa y registros históricos`),
-      p:tr(`${totNews} article${totNews===1?'':'s'}, obituaries, and court/historical records — including ${dispName(earliestNw)}${N[earliestNw].bt?` (b. ${N[earliestNw].bt})`:''}.`,`${totNews} artículo${totNews===1?'':'s'}, obituarios y registros históricos — incluyendo a ${dispName(earliestNw)}${N[earliestNw].bt?` (n. ${N[earliestNw].bt})`:''}.`),
-      act:newsAnc.length>1?tr(`See all ${newsAnc.length} in the news`,`Ver los ${newsAnc.length} en prensa`):tr(`View ${first(earliestNw)}`,`Ver a ${first(earliestNw)}`),
-      attr:newsAnc.length>1?`data-flist="news|${esc(target)}"`:`data-go="${esc(earliestNw)}"`
+      k:'photo',ico:'📷',tag:tr('Oldest portrait','Retrato más antiguo'),img:n.img,
+      h:tr(`The earliest face you can see: born ${n.bt}`,`El rostro más antiguo que puedes ver: n. ${n.bt}`),
+      p:tr(`${dispName(oldestPic)}${rTxt?` (${rTxt})`:''} is the earliest ancestor in ${posEn} line with an archived photograph.`,`${dispName(oldestPic)}${rTxt?` (${rTxt})`:''} es el antepasado más antiguo en la línea ${posEs} con fotografía archivada.`),
+      act:tr(`View ${first(oldestPic)}`,`Ver a ${first(oldestPic)}`),attr:`data-go="${esc(oldestPic)}"`
+    });
+  }
+
+  // 14. Ocean crossers (documented Migration events)
+  if(arrivals.length){
+    arrivals.sort((a,b)=>a[0]-b[0]);
+    const [yr,aid,dt,loc,orig]=arrivals[0],rTxt=rel(aid),ag=fmtAge(calcAge(N[aid],dt||String(yr),yr)),rt=fmtMigration(orig,loc,true);
+    out.push({
+      k:'arrival',ico:'🚢',tag:tr('Ocean crossers','Viajes migratorios'),img:N[aid].img||'',
+      h:tr(`${arrivals.length} documented immigrant journey${arrivals.length===1?'':'s'}`,`${arrivals.length} viaje${arrivals.length===1?'':'s'} migratorio${arrivals.length===1?'':'s'} documentado${arrivals.length===1?'':'s'}`),
+      p:tr(`The earliest recorded migration in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`,`La migración más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`),
+      act:arrivals.length>1?tr(`See all ${arrivals.length} migrations`,`Ver las ${arrivals.length} migraciones`):tr(`View ${first(aid)}`,`Ver a ${first(aid)}`),
+      attr:arrivals.length>1?`data-tl-filter="${esc(target)}|migrated||"`:`data-go="${esc(aid)}"`
+    });
+  }
+
+  // 15. Global passport (Countries)
+  const coCnt=new Map();
+  ancList.forEach(([i])=>{const c=originOf(N[i]);if(c!=='unk')coCnt.set(c,(coCnt.get(c)||0)+1)});
+  if(coCnt.size>=2){
+    const sorted=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]);
+    const flags=sorted.map(([c])=>COUNTRIES[c][0]).filter(Boolean).join(' ');
+    const [topC,topN]=sorted[0],topNm=tr(COUNTRIES[topC][1],COUNTRIES[topC][2]);
+    out.push({
+      k:'countries',ico:'🌍',tag:tr('Global passport','Pasaporte ancestral'),
+      h:tr(`${posEn} roots span ${coCnt.size} countries`,`Las raíces ${posEs} abarcan ${coCnt.size} países`),
+      p:tr(`${flags} — led by ${topNm} (${topN} ancestors in the tree).`,`${flags} — liderado por ${topNm} (${topN} antepasados en el árbol).`),
+      act:tr('Explore on map','Explorar en el mapa'),attr:`data-map="${esc(target)}"`
+    });
+  }
+
+  // 16. Furthest-flung roots (Haversine distance)
+  const pts=[];const seenPl=new Set();
+  ancList.forEach(([i])=>{const n=N[i];if(n.ll&&n.pl&&!seenPl.has(n.pl)){seenPl.add(n.pl);pts.push([n.pl,n.ll])}});
+  let bestD=0,pair=null;
+  for(let a=0;a<pts.length;a++)for(let b=a+1;b<pts.length;b++){
+    const d=haversineKm(pts[a][1],pts[b][1]);
+    if(d>bestD){bestD=d;pair=[pts[a][0],pts[b][0]]}
+  }
+  if(pair&&bestD>400){
+    const distTxt=lang==='es'?`${Math.round(bestD).toLocaleString()} km`:`${Math.round(bestD*0.621371).toLocaleString()} miles`;
+    out.push({
+      k:'distance',ico:'🧭',tag:tr('Across the map','A través del mapa'),
+      h:tr(`${distTxt} separate ${posEn} furthest roots`,`${distTxt} separan las raíces más lejanas ${posEs}`),
+      p:tr(`From ${pair[0]} to ${pair[1]}, ${posEn} family story spans oceans and continents.`,`Desde ${pair[0]} hasta ${pair[1]}, la historia familiar ${posEs} cruza océanos y continentes.`),
+      act:tr('Open map','Abrir mapa'),attr:`data-map="${esc(target)}"`
+    });
+  }
+
+  // 17. Ancestral stronghold (Most repeated town)
+  const plCnt=new Map();
+  ancList.forEach(([i])=>{const pl=N[i].pl;if(pl&&!BROAD_PL.has(pl))plCnt.set(pl,(plCnt.get(pl)||0)+1)});
+  const topPl=[...plCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
+  if(topPl&&topPl[1]>=3){
+    out.push({
+      k:'town',ico:'📍',tag:tr('Ancestral hometown','Pueblo ancestral'),
+      h:tr(`${topPl[0]} appears ${topPl[1]} times in ${posEn} tree`,`${topPl[0]} aparece ${topPl[1]} veces en el árbol ${posEs}`),
+      p:tr(`More of ${posEn} ancestors were born in or near ${topPl[0]} than any other single town.`,`Más antepasados ${posEs} nacieron en ${topPl[0]} o sus alrededores que en cualquier otro pueblo.`),
+      act:tr(`See ${topPl[0]} on map`,`Ver ${topPl[0]} en el mapa`),attr:`data-map-place="${esc(target)}|${esc(topPl[0])}"`
+    });
+  }
+
+  // 18. Most common family first name
+  const fnCnt=new Map();
+  const skipFn=new Set(['unknown','private','n.n.','infant','unnamed','child','mrs','mrs.','mr','mr.','miss','dr','frau','ehefrau','herr','freiherr','von','van','de','di','[...]']);
+  ancList.forEach(([i])=>{const fn=first(i);if(fn&&fn.length>1&&!skipFn.has(fn.toLowerCase()))fnCnt.set(fn,(fnCnt.get(fn)||0)+1)});
+  const topFn=[...fnCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
+  if(topFn&&topFn[1]>=3){
+    out.push({
+      k:'topname',ico:'✨',tag:tr('Name tradition','Tradición de nombres'),
+      h:tr(`“${topFn[0]}” is the #1 name in ${posEn} ancestry`,`«${topFn[0]}» es el nombre más común en el árbol ${posEs}`),
+      p:tr(`It repeats ${topFn[1]} times across ${posEn} ancestors — passed down across generations.`,`Se repite ${topFn[1]} veces entre los antepasados ${posEs}, pasando de generación en generación.`),
+      act:tr(`See all ${topFn[1]} “${topFn[0]}”`,`Ver los ${topFn[1]} «${topFn[0]}»`),attr:`data-fsearch="${esc(target)}|${esc(topFn[0])}"`
+    });
+  }
+
+  // 19. Namesake check
+  const myF=fold(first(base));
+  const sameName=ancList.map(([i])=>i).filter(i=>fold(first(i))===myF).sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
+  if(sameName.length){
+    const ea=sameName[0],rTxt=rel(ea);
+    out.push({
+      k:'namesake',ico:'🪞',tag:tr('Family namesake','Tocayo familiar'),img:N[ea].img||'',
+      h:tr(`${name} shares a first name with ${sameName.length} ancestor${sameName.length===1?'':'s'}`,`${name} comparte nombre con ${sameName.length} antepasado${sameName.length===1?'':'s'}`),
+      p:tr(`The earliest namesake in the tree is ${dispName(ea)}${rTxt?` (${rTxt})`:''}${N[ea].bt?`, born ${N[ea].bt}`:''}.`,`El más antiguo en el árbol es ${dispName(ea)}${rTxt?` (${rTxt})`:''}${N[ea].bt?`, n. ${N[ea].bt}`:''}.`),
+      act:sameName.length>1?tr(`See all ${sameName.length}`,`Ver los ${sameName.length}`):tr(`View ${first(ea)}`,`Ver a ${first(ea)}`),
+      attr:sameName.length>1?`data-fsearch="${esc(target)}|${esc(first(base))}"`:`data-go="${esc(ea)}"`
+    });
+  }
+
+  // 20. Pre-1776 verified ancestors
+  const pre1776=confQ.filter(i=>i!==target&&!N[i].pub&&N[i].b&&N[i].b<1776);
+  if(pre1776.length>=2){
+    out.push({
+      k:'era',ico:'📜',tag:tr('Before 1776','Antes de 1776'),
+      h:tr(`${pre1776.length} of ${posEn} verified ancestors were born before 1776`,`${pre1776.length} antepasados confirmados ${posEs} nacieron antes de 1776`),
+      p:tr(`Before 1776, ${posEn} family was already recorded in parish and civil books.`,`Antes de 1776, la familia ${posEs} ya figuraba en libros parroquiales y civiles.`),
+      act:tr(`See all ${pre1776.length} on timeline`,`Ver los ${pre1776.length} en cronología`),attr:`data-tl-filter="${esc(target)}|born|1775|conf"`
+    });
+  }
+
+  // 21. Archived photos & scans in this person's line
+  let maxG=0;
+  for(const [,d] of u)if(d>maxG)maxG=d;
+  const galCnt=GAL.filter(x=>x.i&&u.has(x.i)).length;
+  if(galCnt>=3){
+    out.push({
+      k:'archive',ico:'🗂️',tag:tr('Preserved archive','Archivo familiar'),
+      h:tr(`${galCnt} original photos & scans in ${posEn} line`,`${galCnt} fotos y documentos originales en la línea ${posEs}`),
+      p:tr(`Original certificates, parish records, and family portraits preserved across ${maxG} generations.`,`Partidas originales, registros parroquiales y retratos familiares conservados a lo largo de ${maxG} generaciones.`),
+      act:tr(`Browse ${galCnt} items`,`Ver los ${galCnt} elementos`),attr:`data-gal-line="${esc(target)}"`
     });
   }
 
