@@ -6191,7 +6191,7 @@ if api_dir.exists():
         for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
             if k in v:
                 out[k] = v[k]
-        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 's', 'pub', 'ev'):
+        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev'):
             val = v.get(k)
             if val:
                 out[k] = val
