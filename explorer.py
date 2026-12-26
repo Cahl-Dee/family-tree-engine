@@ -1770,6 +1770,40 @@ const last=i=>{const w=cleanName(i).split(/\s+/);return w.length>1?w.at(-1):''};
 const cls=st=>st==='confirmed'?'confirmed':st==='probable'?'probable':st==='public tree'?'public':'unproven';
 const tag=st=>`<span class="tag ${cls(st)}">${esc(stLbl(st))}</span>`;
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
+const _MON_NUM={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+function parseDate(s,yrFallback){
+  const raw=String(s||'').trim();
+  if(/^(?:before|after|between|from)\b/i.test(raw))return null;
+  if(/\d{4}\s*[-–]\s*\d{4}/.test(raw))return null;
+  const q=/^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw)||/\bbapti[sz]/i.test(raw);
+  let m=raw.match(/\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  if(m&&_MON_NUM[m[2].toLowerCase()])return {y:+m[3],m:_MON_NUM[m[2].toLowerCase()],d:+m[1],q};
+  m=raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
+  if(m&&_MON_NUM[m[1].toLowerCase()])return {y:+m[3],m:_MON_NUM[m[1].toLowerCase()],d:+m[2],q};
+  m=raw.match(/\b([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  if(m&&_MON_NUM[m[1].toLowerCase()])return {y:+m[2],m:_MON_NUM[m[1].toLowerCase()],d:null,q};
+  const ym=raw.match(/\b(\d{3,4})\b/);
+  const y=ym?+ym[1]:(yrFallback||null);
+  return y?{y,m:null,d:null,q}:null;
+}
+function calcAge(n,evStr,evYr){
+  if(!n||n.lv||(!n.b&&!n.bd&&!n.bt))return null;
+  const b=parseDate(n.bd||n.bt,n.b);
+  const e=parseDate(evStr,evYr);
+  if(!b||!e)return null;
+  if(n.d&&e.y>n.d)return null;
+  let y=e.y-b.y;
+  if(b.m&&e.m&&(e.m<b.m||(e.m===b.m&&b.d&&e.d&&e.d<b.d)))y--;
+  if(y<0||y>115)return null;
+  const exact=!b.q&&!e.q&&Boolean(b.m&&e.m&&(b.m!==e.m||(b.d&&e.d)));
+  return {y,exact};
+}
+function fmtAge(a){
+  if(!a)return '';
+  if(a.y===0)return tr('age <1','<1 año');
+  const pre=a.exact?'':'~';
+  return lang==='es'?`${pre}${a.y} ${a.y===1?'año':'años'}`:`age ${pre}${a.y}`;
+}
 const kids={};ids.forEach(i=>N[i].pa.forEach(([p,st])=>(kids[p]=kids[p]||[]).push([i,st])));
 
 /* ---------- relationships ---------- */
@@ -3510,7 +3544,8 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     const bParts=[n.bd||n.bt?esc(n.bd||n.bt):'',bpPart].filter(Boolean);
     facts.push([tr('Born','Nacimiento'),bParts.join(' · '),true]);
   }
-  if(n.dd||n.dt)facts.push([tr('Died','Fallecimiento'),n.dd||n.dt,false]);
+  const deathAge=fmtAge(calcAge(n,n.dd||n.dt,n.d));
+  if(n.dd||n.dt)facts.push([tr('Died','Fallecimiento'),(n.dd||n.dt)+(deathAge?` (${deathAge})`:''),false]);
   if(n.bur)facts.push([tr('Buried','Sepultura'),n.bur,false]);
   if(facts.length)h+='<div class="facts">'+facts.map(([k,v,isHtml])=>`<div><small>${k}</small><span>${isHtml?v:esc(v)}</span></div>`).join('')+'</div>';
   const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
@@ -3527,7 +3562,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       if(ft==='Marriage')return tr('Married','Matrimonio')+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
       return esc(ft)+(loc?` <span class="mut">— ${esc(loc)}</span>`:'');
     };
-    sH+=`<h3>${tr('Life timeline','Cronología')}</h3><div class="life-list">`+evRows.map(([y,ft,dt,loc])=>`<div class="life-ev"><b>${esc(dt||String(y))}</b> · ${fmtEv(ft,loc)}</div>`).join('')+'</div>';
+    sH+=`<h3>${tr('Life timeline','Cronología')}</h3><div class="life-list">`+evRows.map(([y,ft,dt,loc])=>{const ag=fmtAge(calcAge(n,dt||String(y),y));return `<div class="life-ev"><b>${esc(dt||String(y))}</b>${ag?` <span class="mut">(${esc(ag)})</span>`:''} · ${fmtEv(ft,loc)}</div>`}).join('')+'</div>';
   }
   if(p){const weak=['unproven','public tree','probable','confirmed'].find(s=>p.some(x=>cls(x[1])===cls(s)));
     sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${tr('Weakest link','Vínculo más débil')}: ${tag(weak)}</div>`;
@@ -3646,8 +3681,9 @@ function renderTlRows(){
   const snip=notes=>{if(!notes||!notes.length)return '';const raw=notes[0].replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1').replace(/\s+/g,' ').trim();if(raw.length<=150)return raw;const cut=raw.slice(0,150).replace(/\s+\S*$/,'');return cut+'…'};
   const slice=tlEv.slice(0,tlLim);
   $('tlrows').innerHTML=slice.map(([y,i,what,t,loc],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
+    const ag=what!=='born'?fmtAge(calcAge(n,t,y)):'';
     const locPart=loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):'');
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${what==='born'?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -4439,14 +4475,14 @@ function buildFacts(baseId){
   }
 
   // 5. Longest-lived ancestor (deceased, documented)
-  const longLived=ancList.map(([i])=>i).filter(i=>!N[i].lv&&!N[i].pub&&N[i].b&&N[i].d&&(N[i].d-N[i].b)>=65&&(N[i].d-N[i].b)<=112).sort((a,b)=>(N[b].d-N[b].b)-(N[a].d-N[a].b))[0];
+  const longLived=ancList.map(([i])=>[i,calcAge(N[i],N[i].dd||N[i].dt,N[i].d)]).filter(([i,a])=>!N[i].lv&&!N[i].pub&&a&&a.y>=65&&a.y<=112).sort((a,b)=>b[1].y-a[1].y||(b[1].exact-a[1].exact))[0];
   if(longLived){
-    const n=N[longLived],age=n.d-n.b,rTxt=rel(longLived);
+    const [lid,la]=longLived,n=N[lid],rTxt=rel(lid),pre=la.exact?'':'~';
     out.push({
       k:'longevity',ico:'🎂',tag:tr('Longevity record','Récord de longevidad'),img:n.img||'',
-      h:tr(`Longest documented life: ~${age} years`,`Vida más larga documentada: ~${age} años`),
-      p:tr(`${dispName(longLived)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d}, the longest documented lifespan in ${posEn} direct line.`,`${dispName(longLived)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}, la vida más larga documentada en la línea ${posEs}.`),
-      act:tr(`View ${first(longLived)}`,`Ver a ${first(longLived)}`),attr:`data-go="${esc(longLived)}"`
+      h:tr(`Longest documented life: ${pre}${la.y} years`,`Vida más larga documentada: ${pre}${la.y} años`),
+      p:tr(`${dispName(lid)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d}, the longest documented lifespan in ${posEn} direct line.`,`${dispName(lid)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}, la vida más larga documentada en la línea ${posEs}.`),
+      act:tr(`View ${first(lid)}`,`Ver a ${first(lid)}`),attr:`data-go="${esc(lid)}"`
     });
   }
 
@@ -4470,14 +4506,14 @@ function buildFacts(baseId){
 
   // 7. Ocean crossers (documented Arrival events)
   const arrivals=[];
-  ancList.forEach(([i])=>{const n=N[i];if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc])=>{if(y&&ft==='Arrival')arrivals.push([y,i,loc])})});
+  ancList.forEach(([i])=>{const n=N[i];if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc])=>{if(y&&ft==='Arrival')arrivals.push([y,i,dt,loc])})});
   if(arrivals.length){
     arrivals.sort((a,b)=>a[0]-b[0]);
-    const [yr,aid,loc]=arrivals[0],rTxt=rel(aid);
+    const [yr,aid,dt,loc]=arrivals[0],rTxt=rel(aid),ag=fmtAge(calcAge(N[aid],dt||String(yr),yr));
     out.push({
       k:'arrival',ico:'🚢',tag:tr('Ocean crossers','Viajes migratorios'),img:N[aid].img||'',
       h:tr(`${arrivals.length} documented immigrant journey${arrivals.length===1?'':'s'}`,`${arrivals.length} viaje${arrivals.length===1?'':'s'} migratorio${arrivals.length===1?'':'s'} documentado${arrivals.length===1?'':'s'}`),
-      p:tr(`The earliest recorded arrival in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${loc?` (${loc})`:''}.`,`La llegada más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${loc?` (${loc})`:''}.`),
+      p:tr(`The earliest recorded arrival in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${ag?` (${ag})`:''}${loc?` — ${loc}`:''}.`,`La llegada más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${ag?` (${ag})`:''}${loc?` — ${loc}`:''}.`),
       act:arrivals.length>1?tr(`See all ${arrivals.length} arrivals`,`Ver las ${arrivals.length} llegadas`):tr(`View ${first(aid)}`,`Ver a ${first(aid)}`),
       attr:arrivals.length>1?`data-tl-filter="${esc(target)}|arrived||"`:`data-go="${esc(aid)}"`
     });
