@@ -81,15 +81,20 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'get_ancestors',
-      description: 'List ancestors of a person, optionally filtered by country, town, or confirmed records only, along with country and town counts.',
+      description: 'List ancestors of a person, optionally filtered by country, town, or confirmed records only, and sorted by generation, birth_year, or lifespan, along with country and town counts.',
       parameters: {
         type: 'object',
         properties: {
           id: { type: 'string', description: 'Person ID or name (defaults to the active viewer).' },
-          max_generations: { type: 'integer', description: 'How many generations up to walk (default 8).' },
+          max_generations: { type: 'integer', description: 'How many generations up to walk (default 8, or 45 when sort_by is lifespan or birth_year).' },
           country: { type: 'string', description: 'Optional country name filter (e.g. Italy, Germany, United States).' },
           town: { type: 'string', description: 'Optional town name filter.' },
           confirmed_only: { type: 'boolean', description: 'If true, only follow confirmed record links.' },
+          sort_by: {
+            type: 'string',
+            enum: ['generation', 'birth_year', 'lifespan'],
+            description: 'Sort order: "generation" (default), "birth_year" (earliest first), or "lifespan" (longest documented lifespans first, excluding living/public-tree/before-after bounds).',
+          },
           limit: { type: 'integer', description: 'Max ancestors to return (default 30).' },
         },
       },
@@ -114,7 +119,7 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'get_stats',
-      description: 'Get high-level summary stats for a person: ancestor counts, countries, top towns, oldest verified ancestor, oldest photo, longevity record, and immigrant arrivals.',
+      description: 'Get high-level summary stats for a person: ancestor counts, date_coverage (how many ancestors have birth/death dates vs missing dates), countries, top towns, oldest verified ancestor, oldest photo, longest_lived_ancestor, top_longest_lived (top 8), and immigrant arrivals.',
       parameters: {
         type: 'object',
         properties: {
@@ -171,7 +176,13 @@ function toolLabel(name, args, viewerName, lang) {
     case 'get_relationship':
       return es ? 'Trazando el parentesco' : 'Tracing how they connect';
     case 'get_ancestors': {
-      const f = [a.confirmed_only ? (es ? 'confirmados' : 'verified') : '', a.town || a.country || ''].filter(Boolean).join(', ');
+      const sortLbl =
+        a.sort_by === 'lifespan'
+          ? (es ? 'por longevidad' : 'by lifespan')
+          : a.sort_by === 'birth_year'
+          ? (es ? 'más antiguos' : 'earliest')
+          : '';
+      const f = [a.confirmed_only ? (es ? 'confirmados' : 'verified') : '', a.town || a.country || '', sortLbl].filter(Boolean).join(', ');
       return es
         ? `Revisando antepasados de ${who}${f ? ` (${f})` : ''}`
         : `Checking ${who}'s ancestors${f ? ` (${f})` : ''}`;
@@ -215,131 +226,138 @@ function toolSummary(name, res, lang) {
   }
 }
 
-async function streamGatewayCall(token, payload, onThinking, onDelta) {
-  const resp = await fetch(GATEWAY_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ ...payload, stream: true }),
-  });
+async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs = 45000) {
+  const ctrl = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const resp = await fetch(GATEWAY_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ ...payload, stream: true }),
+      signal: ctrl.signal,
+    });
 
-  if (!resp.ok) {
-    const data = await resp.json().catch(() => ({}));
-    throw new Error(data?.error?.message || data?.message || `AI Gateway error (${resp.status})`);
-  }
-
-  const ct = resp.headers.get('content-type') || '';
-  if (!ct.includes('text/event-stream') || !resp.body) {
-    const data = await resp.json().catch(() => ({}));
-    if (data?.error) {
-      throw new Error(data.error.message || String(data.error));
-    }
-    const choice = data?.choices?.[0] || {};
-    const msg = choice.message || {};
-    const txt = typeof msg.content === 'string' ? msg.content : '';
-    if (txt) onDelta(txt);
-    return {
-      message: msg,
-      text: txt.trim(),
-      toolCalls: Array.isArray(msg.tool_calls) ? msg.tool_calls : [],
-      finishReason: choice.finish_reason || null,
-    };
-  }
-
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = '';
-  let content = '';
-  let reasoning = '';
-  let finishReason = null;
-  let streamError = null;
-  const tcMap = new Map();
-
-  const processLine = (line) => {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith('data:')) return;
-    const raw = trimmed.slice(5).trim();
-    if (!raw || raw === '[DONE]') return;
-    let obj;
-    try {
-      obj = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    if (obj?.error) {
-      streamError = obj.error.message || (typeof obj.error === 'string' ? obj.error : 'AI Gateway stream error');
-      return;
-    }
-    const choice = obj?.choices?.[0];
-    if (choice?.finish_reason) finishReason = choice.finish_reason;
-    const delta = choice?.delta;
-    if (!delta) return;
-
-    const rText =
-      typeof delta.reasoning_content === 'string'
-        ? delta.reasoning_content
-        : typeof delta.reasoning === 'string'
-        ? delta.reasoning
-        : '';
-    if (rText) {
-      reasoning += rText;
-      onThinking(rText);
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data?.error?.message || data?.message || `AI Gateway error (${resp.status})`);
     }
 
-    if (typeof delta.content === 'string' && delta.content) {
-      content += delta.content;
-      onDelta(delta.content);
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('text/event-stream') || !resp.body) {
+      const data = await resp.json().catch(() => ({}));
+      if (data?.error) {
+        throw new Error(data.error.message || String(data.error));
+      }
+      const choice = data?.choices?.[0] || {};
+      const msg = choice.message || {};
+      const txt = typeof msg.content === 'string' ? msg.content : '';
+      if (txt) onDelta(txt);
+      return {
+        message: msg,
+        text: txt.trim(),
+        toolCalls: Array.isArray(msg.tool_calls) ? msg.tool_calls : [],
+        finishReason: choice.finish_reason || null,
+      };
     }
 
-    if (Array.isArray(delta.tool_calls)) {
-      for (const tc of delta.tool_calls) {
-        const idx = tc.index ?? 0;
-        let entry = tcMap.get(idx);
-        if (!entry) {
-          entry = { id: '', type: 'function', function: { name: '', arguments: '' } };
-          tcMap.set(idx, entry);
-        }
-        if (tc.id) entry.id = tc.id;
-        if (tc.type) entry.type = tc.type;
-        if (tc.function?.name) entry.function.name += tc.function.name;
-        if (tc.function?.arguments) entry.function.arguments += tc.function.arguments;
-        // Preserve any provider-specific metadata (e.g., Gemini thought_signature / extra_content)
-        for (const [k, v] of Object.entries(tc)) {
-          if (k !== 'index' && k !== 'id' && k !== 'type' && k !== 'function' && v !== undefined) {
-            entry[k] = v;
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let content = '';
+    let reasoning = '';
+    let finishReason = null;
+    let streamError = null;
+    const tcMap = new Map();
+
+    const processLine = (line) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) return;
+      const raw = trimmed.slice(5).trim();
+      if (!raw || raw === '[DONE]') return;
+      let obj;
+      try {
+        obj = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (obj?.error) {
+        streamError = obj.error.message || (typeof obj.error === 'string' ? obj.error : 'AI Gateway stream error');
+        return;
+      }
+      const choice = obj?.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      const delta = choice?.delta;
+      if (!delta) return;
+
+      const rText =
+        typeof delta.reasoning_content === 'string'
+          ? delta.reasoning_content
+          : typeof delta.reasoning === 'string'
+          ? delta.reasoning
+          : '';
+      if (rText) {
+        reasoning += rText;
+        onThinking(rText);
+      }
+
+      if (typeof delta.content === 'string' && delta.content) {
+        content += delta.content;
+        onDelta(delta.content);
+      }
+
+      if (Array.isArray(delta.tool_calls)) {
+        for (const tc of delta.tool_calls) {
+          const idx = tc.index ?? 0;
+          let entry = tcMap.get(idx);
+          if (!entry) {
+            entry = { id: '', type: 'function', function: { name: '', arguments: '' } };
+            tcMap.set(idx, entry);
+          }
+          if (tc.id) entry.id = tc.id;
+          if (tc.type) entry.type = tc.type;
+          if (tc.function?.name) entry.function.name += tc.function.name;
+          if (tc.function?.arguments) entry.function.arguments += tc.function.arguments;
+          // Preserve any provider-specific metadata (e.g., Gemini thought_signature / extra_content)
+          for (const [k, v] of Object.entries(tc)) {
+            if (k !== 'index' && k !== 'id' && k !== 'type' && k !== 'function' && v !== undefined) {
+              entry[k] = v;
+            }
           }
         }
       }
-    }
-  };
+    };
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    let start = 0;
-    let nl;
-    while ((nl = buf.indexOf('\n', start)) >= 0) {
-      processLine(buf.slice(start, nl));
-      start = nl + 1;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let start = 0;
+      let nl;
+      while ((nl = buf.indexOf('\n', start)) >= 0) {
+        processLine(buf.slice(start, nl));
+        start = nl + 1;
+      }
+      if (start > 0) buf = buf.slice(start);
     }
-    if (start > 0) buf = buf.slice(start);
+    if (buf.trim()) processLine(buf);
+    if (streamError) throw new Error(streamError);
+
+    const toolCalls = [...tcMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([idx, v]) => {
+        if (!v.id) v.id = `call_${idx}_${Date.now()}`;
+        return v;
+      });
+    const message = { role: 'assistant', content: content || null };
+    if (reasoning) message.reasoning_content = reasoning;
+    if (toolCalls.length) message.tool_calls = toolCalls;
+    return { message, text: content.trim(), toolCalls, finishReason };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  if (buf.trim()) processLine(buf);
-  if (streamError) throw new Error(streamError);
-
-  const toolCalls = [...tcMap.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([idx, v]) => {
-      if (!v.id) v.id = `call_${idx}_${Date.now()}`;
-      return v;
-    });
-  const message = { role: 'assistant', content: content || null };
-  if (reasoning) message.reasoning_content = reasoning;
-  if (toolCalls.length) message.tool_calls = toolCalls;
-  return { message, text: content.trim(), toolCalls, finishReason };
 }
 
 module.exports = async function handler(req, res) {
@@ -428,7 +446,7 @@ module.exports = async function handler(req, res) {
     `Language: Reply in ${lang === 'es' ? 'Spanish' : 'English'} (or match whichever language the user writes in).`,
     `Rules:`,
     `- ALWAYS use the provided tools to look up facts before answering. Never invent dates, places, names, or stories.`,
-    `- Be efficient with tool calls: get_stats already includes documented_arrivals, countries, top_towns, oldest_confirmed_ancestor, oldest_photographed_ancestor, and longest_lived_ancestor in one call.`,
+    `- Be efficient with tool calls: get_stats already includes documented_arrivals, countries, top_towns, oldest_confirmed_ancestor, oldest_photographed_ancestor, longest_lived_ancestor, top_longest_lived, and date_coverage (how many ancestors have both dates vs missing dates) in one call. For ranking ancestors by lifespan or earliest birth year, use get_ancestors with sort_by ("lifespan" or "birth_year") rather than looping over countries or towns.`,
     `- For broad thematic questions (e.g., military conflicts, occupations, immigration, cemeteries), use search_people with the keywords array (OR search) and read the returned match_snippets first. Only call get_person on the specific people whose snippets need deeper context — do NOT call get_person on dozens of people at once.`,
     `- Whenever you mention a specific person from the tree, format their name as [[id|Display Name]] (for example [[person_id|Jane Doe]]) so the app turns them into clickable profile chips. Do NOT wrap [[id|Name]] inside bold asterisks.`,
     `- Be honest about evidence quality: distinguish confirmed records from probable links or unchecked public-tree entries (especially anything before 1550).`,
@@ -460,9 +478,10 @@ module.exports = async function handler(req, res) {
     let totalToolCalls = 0;
     let usedTools = false;
     let hasInternal = false;
-    const MAX_STEPS = 8;
-    const MAX_TOOL_CALLS = 35;
-    const TIME_BUDGET_MS = 42000;
+    const MAX_STEPS = 6;
+    const MAX_TOOL_CALLS = 20;
+    const TIME_BUDGET_MS = 25000;
+    const HARD_DEADLINE_MS = 54000;
     const startedAt = Date.now();
     const cleanForApi = (msgs) => (hasInternal ? msgs.map(({ _internal, ...rest }) => rest) : msgs);
 
@@ -486,9 +505,12 @@ module.exports = async function handler(req, res) {
     };
 
     for (let step = 0; step < MAX_STEPS; step++) {
-      const overTime = Date.now() - startedAt > TIME_BUDGET_MS;
+      const elapsed = Date.now() - startedAt;
+      const overTime = elapsed > TIME_BUDGET_MS;
       const overBudget = totalToolCalls >= MAX_TOOL_CALLS;
       const isFinal = step === MAX_STEPS - 1 || overTime || overBudget;
+      const remaining = HARD_DEADLINE_MS - elapsed;
+      if (remaining < 4000) break;
 
       if (isFinal && usedTools) {
         hasInternal = true;
@@ -502,17 +524,32 @@ module.exports = async function handler(req, res) {
         });
       }
 
+      const callTimeout = isFinal
+        ? Math.max(8000, remaining)
+        : Math.min(22000, Math.max(8000, remaining - 18000));
+
       let stepDeltaSent = false;
-      const { message, text, toolCalls } = await streamGatewayCall(
-        token,
-        buildPayload(messages, !isFinal),
-        (t) => send({ type: 'thinking', text: t }),
-        (t) => {
-          stepDeltaSent = true;
-          anyText = true;
-          send({ type: 'delta', text: t });
+      let resCall;
+      try {
+        resCall = await streamGatewayCall(
+          token,
+          buildPayload(messages, !isFinal),
+          (t) => send({ type: 'thinking', text: t }),
+          (t) => {
+            stepDeltaSent = true;
+            anyText = true;
+            send({ type: 'delta', text: t });
+          },
+          callTimeout
+        );
+      } catch (stepErr) {
+        if (stepErr?.name === 'AbortError' && !isFinal && !anyText) {
+          // Tool-calling step timed out; break into the recovery synthesis pass with remaining time
+          break;
         }
-      );
+        throw stepErr;
+      }
+      const { message, text, toolCalls } = resCall;
 
       if (!isFinal && toolCalls.length) {
         usedTools = true;
@@ -556,7 +593,8 @@ module.exports = async function handler(req, res) {
 
     // Recovery pass: if the model exhausted reasoning tokens or returned empty content,
     // synthesize via a clean plain-chat call (no tool schema / tool-call history quirks)
-    if (!anyText) {
+    const recoveryRemaining = HARD_DEADLINE_MS - (Date.now() - startedAt);
+    if (!anyText && recoveryRemaining >= 6000) {
       const gathered = [];
       let gatheredChars = 0;
       for (const m of messages) {
@@ -593,7 +631,8 @@ module.exports = async function handler(req, res) {
           (t) => {
             anyText = true;
             send({ type: 'delta', text: t });
-          }
+          },
+          recoveryRemaining
         );
         if (!anyText && text) {
           anyText = true;
