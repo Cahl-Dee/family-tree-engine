@@ -191,6 +191,12 @@ else:
     if rings and isinstance(rings[0], list):
         rings = _enc_polyline_rings(rings)
 
+admin1_file = DATA / 'map_admin1.json'
+_eng_admin1 = ENGINE_ROOT / 'map_admin1.json'
+if not admin1_file.exists() and _eng_admin1.exists():
+    admin1_file = _eng_admin1
+admin1 = json.loads(admin1_file.read_text(encoding='utf-8')) if admin1_file.exists() else []
+
 # ---------- geocoder: (keyword, lat, lon), most specific first. Town centers, approximate. ----------
 DEFAULT_GEO = [
     ('Rome', 41.903, 12.496), ('Naples', 40.852, 14.268), ('Milan', 45.464, 9.19), ('Florence', 43.77, 11.256), ('Palermo', 38.116, 13.361), ('Sicily', 37.6, 14.0), ('Italy', 42.5, 12.8),
@@ -892,7 +898,7 @@ def _compact_src(v):
 
 _compact_N = {k: _compact_node(v) for k, v in N.items()}
 _compact_S = {k: _compact_src(v) for k, v in SRC.items() if k in used}
-data = _js_json({'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'G': GALLERY, 'TH': TH})
+data = _js_json({'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH})
 
 H=r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
@@ -3928,7 +3934,7 @@ function animateMapTo(target,dur=420,onDone){
     const p=Math.min(1,(now-t0)/dur),e=easeOut(p);
     M.lon=lon0+(lon1-lon0)*e;M.lat=lat0+(lat1-lat0)*e;M.k=k0*Math.pow(k1/k0,e);
     drawMap(true,false);
-    if(p<1)mapAnimRaf=requestAnimationFrame(step);else{mapAnimRaf=0;schedUrlSync();if(onDone)onDone()}
+    if(p<1)mapAnimRaf=requestAnimationFrame(step);else{mapAnimRaf=0;renderArcFlows(false);schedUrlSync();if(onDone)onDone()}
   };
   mapAnimRaf=requestAnimationFrame(step);
 }
@@ -3938,32 +3944,35 @@ function region(name,animate=true){if(!REG[name])name=Object.keys(REG)[0];curReg
   requestAnimationFrame(()=>syncSlider($('regions'),!animate));
   if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}}
 const sx=o=>($('map').clientWidth||innerWidth)/2+(o-M.lon)*KX*M.k, sy=l=>($('map').clientHeight||innerHeight)/2-(l-M.lat)*M.k;
-let pins=[],pinArcs=[],hoverPin=-1,_landPath=null,_gratPath=null,_mapCacheKey='',_mapCacheData=null;
+let pins=[],pinArcs=[],hoverPin=-1,_landPath=null,_admin1Path=null,_gratPath=null,_mapCacheKey='',_mapCacheData=null,_arcFlowTimer=0;
 function buildMapPaths(){
   if(_landPath)return;
-  _landPath=new Path2D();
-  const R=D.R||[];
-  for(let ri=0;ri<R.length;ri++){
-    const item=R[ri];
-    if(typeof item==='string'){
-      let idx=0,len=item.length,x=0,y=0,firstPt=true;
-      while(idx<len){
-        let b,sh=0,res=0;
-        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
-        x+=(res&1)?~(res>>1):(res>>1);
-        sh=0;res=0;
-        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
-        y+=(res&1)?~(res>>1):(res>>1);
-        const px=(x*0.01)*KX,py=-(y*0.01);
-        if(firstPt){_landPath.moveTo(px,py);firstPt=false}else _landPath.lineTo(px,py);
+  const decodeInto=(path,items,close)=>{
+    for(let ri=0;ri<items.length;ri++){
+      const item=items[ri];
+      if(typeof item==='string'){
+        let idx=0,len=item.length,x=0,y=0,firstPt=true;
+        while(idx<len){
+          let b,sh=0,res=0;
+          do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+          x+=(res&1)?~(res>>1):(res>>1);
+          sh=0;res=0;
+          do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+          y+=(res&1)?~(res>>1):(res>>1);
+          const px=(x*0.01)*KX,py=-(y*0.01);
+          if(firstPt){path.moveTo(px,py);firstPt=false}else path.lineTo(px,py);
+        }
+        if(close&&!firstPt)path.closePath();
+      }else if(Array.isArray(item)&&item.length){
+        path.moveTo(item[0][0]*KX,-item[0][1]);
+        for(let j=1;j<item.length;j++)path.lineTo(item[j][0]*KX,-item[j][1]);
+        if(close)path.closePath();
       }
-      if(!firstPt)_landPath.closePath();
-    }else if(Array.isArray(item)&&item.length){
-      _landPath.moveTo(item[0][0]*KX,-item[0][1]);
-      for(let j=1;j<item.length;j++)_landPath.lineTo(item[j][0]*KX,-item[j][1]);
-      _landPath.closePath();
     }
-  }
+  };
+  _landPath=new Path2D();
+  decodeInto(_landPath,D.R||[],true);
+  if(D.B&&D.B.length){_admin1Path=new Path2D();decodeInto(_admin1Path,D.B,false)}
   _gratPath=new Path2D();
   for(let lon=-150;lon<=150;lon+=30){const x=lon*KX;_gratPath.moveTo(x,-76);_gratPath.lineTo(x,82)}
   for(let lat=-60;lat<=60;lat+=30){const y=-lat;_gratPath.moveTo(-180*KX,y);_gratPath.lineTo(180*KX,y)}
@@ -4019,18 +4028,70 @@ function getMapGroups(){
   _mapCacheKey=key;
   return _mapCacheData={shown,rawGroups,rawEdges,mapped,placeCount};
 }
+function syncArcFlowHover(){
+  const svg=$('map');if(!svg)return;
+  const paths=svg.querySelectorAll('.arc-flow');
+  if(!paths.length){svg.classList.remove('arc-focus');return}
+  let hasFocus=false;
+  if(hoverPin>=0){
+    for(let i=0;i<paths.length;i++){
+      if(+paths[i].dataset.af===hoverPin||+paths[i].dataset.at===hoverPin){hasFocus=true;break}
+    }
+  }
+  svg.classList.toggle('arc-focus',hasFocus);
+  for(let i=0;i<paths.length;i++){
+    const el=paths[i];
+    el.classList.toggle('hi',hasFocus&&(+el.dataset.af===hoverPin||+el.dataset.at===hoverPin));
+  }
+}
+function renderArcFlows(moving=false){
+  clearTimeout(_arcFlowTimer);_arcFlowTimer=0;
+  const svg=$('map');if(!svg)return;
+  if(!showArcs||mapFrontier||!pinArcs.length||REDUCED()){
+    if(svg.firstChild)svg.innerHTML='';
+    svg.classList.remove('arc-focus');
+    return;
+  }
+  if(moving){
+    if(svg.firstChild)svg.innerHTML='';
+    _arcFlowTimer=setTimeout(()=>renderArcFlows(false),110);
+    return;
+  }
+  const W=($('map-cv')||svg).clientWidth||innerWidth,H=($('map-cv')||svg).clientHeight||innerHeight;
+  let out='';
+  for(let i=0;i<pinArcs.length;i++){
+    const a=pinArcs[i],p1=pins[a.f],p2=pins[a.t];
+    if(!p1||!p2)continue;
+    const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+    if(dist<20)continue;
+    if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
+    const lift=Math.min(130,dist*0.24);
+    const cx=(p1.x+p2.x)/2+(p1.y-p2.y)*0.1,cy=(p1.y+p2.y)/2-lift;
+    // Trim both ends by pin radius so animated dashes emerge cleanly from pin rims without crossing faces
+    const t0=Math.min(0.28,(p1.r+2)/dist),t1=1-Math.min(0.28,(p2.r+2)/dist);
+    if(t1<=t0)continue;
+    const u0=1-t0,u1=1-t1;
+    const x0=u0*u0*p1.x+2*u0*t0*cx+t0*t0*p2.x,y0=u0*u0*p1.y+2*u0*t0*cy+t0*t0*p2.y;
+    const x1=u1*u1*p1.x+2*u1*t1*cx+t1*t1*p2.x,y1=u1*u1*p1.y+2*u1*t1*cy+t1*t1*p2.y;
+    const ncx=u0*u1*p1.x+(u0*t1+t0*u1)*cx+t0*t1*p2.x,ncy=u0*u1*p1.y+(u0*t1+t0*u1)*cy+t0*t1*p2.y;
+    const sw=Math.max(1.2,(Math.min(4,1.25+Math.sqrt(a.cnt)*0.68))*0.72);
+    out+=`<path class="arc arc-flow" data-af="${a.f}" data-at="${a.t}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}Q${ncx.toFixed(1)} ${ncy.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${sw.toFixed(2)}"/>`;
+  }
+  svg.innerHTML=out;
+  syncArcFlowHover();
+}
 function hideMapHover(){
   const prev=hoverPin;
   hoverPin=-1;
   const mh=$('maphover');if(mh)mh.classList.remove('on');
-  if(prev>=0&&showArcs&&view==='places')renderMapCanvas();
+  if(prev>=0&&showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
 }
 function showMapHover(k){
   if(k===hoverPin)return;
   hoverPin=k;
   const p=pins[k],mh=$('maphover'),m=$('map-cv')||$('map');
   if(!p||!mh)return;
-  if(showArcs&&view==='places')renderMapCanvas();
+  if(showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
   const yrs=p.ids.map(i=>N[i].b).filter(Boolean);
   const span=yrs.length?(Math.min(...yrs)===Math.max(...yrs)?String(Math.min(...yrs)):`${Math.min(...yrs)}–${Math.max(...yrs)}`):'';
   const co=originOf(N[p.ids[0]]);
@@ -4069,10 +4130,19 @@ function renderMapCanvas(){
   ctx.stroke(_gratPath);
   ctx.fillStyle=thm.land;
   ctx.fill(_landPath);
-  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.22)':'rgba(31,33,29,0.20)';
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  ctx.lineWidth=1/M.k;
+  if(_admin1Path&&M.k>=10){
+    const a1=Math.min(1,(M.k-10)/14);
+    ctx.save();
+    ctx.strokeStyle=thm.dark?`rgba(236,235,228,${(0.14*a1).toFixed(3)})`:`rgba(31,33,29,${(0.13*a1).toFixed(3)})`;
+    ctx.lineWidth=0.65/M.k;
+    ctx.setLineDash([4/M.k,3/M.k]);
+    ctx.stroke(_admin1Path);
+    ctx.restore();
+  }
+  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.28)':'rgba(31,33,29,0.25)';
+  ctx.lineWidth=1.15/M.k;
   ctx.stroke(_landPath);
   ctx.strokeStyle=thm.line;
   ctx.lineWidth=1/M.k;
@@ -4254,6 +4324,7 @@ function drawMap(moving=false,animPins=false){
   }
 
   renderMapCanvas();
+  renderArcFlows(moving);
   const uiKey=`${_mapCacheKey}|${lang}|${showPhotoPins?1:0}${showHeat?1:0}${showArcs?1:0}${tlActive?1:0}`;
   if(!moving||drawMap._uiKey!==uiKey){
     drawMap._uiKey=uiKey;

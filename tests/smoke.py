@@ -207,29 +207,63 @@ def main():
             if places_state['pinCount'] <= 0:
                 problems.append(f"places rendered 0 map pins at width {width}")
             _check_view_not_blank(page, 'places map', width, vp_h, problems)
-            max_zoom_stroke = page.evaluate("""() => {
+            zoom_info = page.evaluate("""() => {
                 const origM = {...M};
                 const origStroke = CanvasRenderingContext2D.prototype.stroke;
                 const dpr = window.devicePixelRatio || 1;
-                let maxPx = 0;
-                CanvasRenderingContext2D.prototype.stroke = function(...a) {
-                    const t = this.getTransform();
-                    const scale = Math.hypot(t.a, t.b) / dpr;
-                    if (scale > 2) maxPx = Math.max(maxPx, this.lineWidth * scale);
-                    return origStroke.apply(this, a);
+                let maxPx = 0, solidMaxPx = 0, dashedMaxPx = 0, dashedAtLowZoom = 0;
+                const runAt = (k, onStroke) => {
+                    CanvasRenderingContext2D.prototype.stroke = function(...a) {
+                        const t = this.getTransform();
+                        const scale = Math.hypot(t.a, t.b) / dpr;
+                        if (scale > 2) onStroke(this, this.lineWidth * scale);
+                        return origStroke.apply(this, a);
+                    };
+                    try {
+                        M = clampMap({lat: origM.lat, lon: origM.lon, k});
+                        renderMapCanvas();
+                    } finally {
+                        CanvasRenderingContext2D.prototype.stroke = origStroke;
+                    }
                 };
                 try {
-                    M = clampMap({lat: origM.lat, lon: origM.lon, k: 100});
-                    renderMapCanvas();
+                    runAt(4, (ctx) => {
+                        if (ctx.getLineDash().length) dashedAtLowZoom++;
+                    });
+                    runAt(100, (ctx, px) => {
+                        maxPx = Math.max(maxPx, px);
+                        if (ctx.getLineDash().length) dashedMaxPx = Math.max(dashedMaxPx, px);
+                        else solidMaxPx = Math.max(solidMaxPx, px);
+                    });
                 } finally {
-                    CanvasRenderingContext2D.prototype.stroke = origStroke;
                     M = origM;
                     renderMapCanvas();
                 }
-                return maxPx;
+                const flows = document.querySelectorAll('#map .arc-flow');
+                const flowAnim = flows.length ? getComputedStyle(flows[0]).animationName : '';
+                return {
+                    maxPx, solidMaxPx, dashedMaxPx, dashedAtLowZoom,
+                    hasAdmin1: Boolean(D.B && D.B.length),
+                    arcCount: typeof pinArcs !== 'undefined' ? pinArcs.length : 0,
+                    flowCount: flows.length,
+                    flowAnim,
+                };
             }""")
-            if max_zoom_stroke > 3.0:
-                problems.append(f"places zoomed coastline stroke blew up to {max_zoom_stroke:.1f}px at k=100 (width {width})")
+            if zoom_info['maxPx'] > 3.0:
+                problems.append(f"places zoomed coastline stroke blew up to {zoom_info['maxPx']:.1f}px at k=100 (width {width})")
+            if zoom_info['hasAdmin1']:
+                if zoom_info['dashedAtLowZoom'] > 0:
+                    problems.append(f"places drew state/territory lines at low zoom k=4 (width {width})")
+                if zoom_info['dashedMaxPx'] <= 0:
+                    problems.append(f"places did not draw state/territory lines at k=100 (width {width})")
+                elif zoom_info['dashedMaxPx'] >= zoom_info['solidMaxPx']:
+                    problems.append(
+                        f"places state lines ({zoom_info['dashedMaxPx']:.2f}px) not thinner than country borders ({zoom_info['solidMaxPx']:.2f}px) at width {width}"
+                    )
+            if zoom_info['arcCount'] > 0 and (zoom_info['flowCount'] <= 0 or zoom_info['flowAnim'] != 'arcFlow'):
+                problems.append(
+                    f"places journey flow animation missing (arcs={zoom_info['arcCount']}, flows={zoom_info['flowCount']}, anim={zoom_info['flowAnim']!r}) at width {width}"
+                )
             if places_state['visPin']:
                 page.mouse.click(places_state['visPin']['x'], places_state['visPin']['y'])
                 page.wait_for_selector('#panel.on')
