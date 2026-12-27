@@ -33,6 +33,8 @@ from privacy_rules import (
 
 
 _EXT_RE = re.compile(r"\.[^.]+$")
+_IMG_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+_FS_IMAGE_ARK_RE = re.compile(r"familysearch\.org/ark:/61903/3:1:", re.I)
 _VALID_STATUSES = frozenset(CONFIDENCE_VALUES)
 _MIL_ROLE_RE = re.compile(
     r"\b(merchant marine|u\.s\.\s*(army|navy|marine corps|air force|coast guard|military)|"
@@ -176,7 +178,9 @@ def git_ls_tree(repo_root: pathlib.Path, ref: str, prefix: str = ""):
     return set(out.splitlines())
 
 
-def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
+def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list[str] | None = None):
+    if warnings is None:
+        warnings = []
     _, rules = load_site_and_rules(data_dir)
     people = load_json(data_dir / "people.json")
     sources = load_json(data_dir / "sources.json")
@@ -433,6 +437,75 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str]):
             if os.path.isfile(os.path.join(data_dir_str, thumb_rel)):
                 errors.append(f"Privacy violation: thumbnail exists for child/shows_child photo: {thumb_rel}")
 
+        # Lightweight guard: warn if non-child local images are missing pre-generated thumbnails
+        missing_thumbs: list[str] = []
+        seen_img_assets: set[str] = set()
+        for sid, s in sources.items():
+            if not isinstance(s, dict) or s.get("shows_child") or _is_private_src(sid):
+                continue
+            for key in ("local_file", "url"):
+                val = (s.get(key) or "").strip() if isinstance(s.get(key), str) else ""
+                if (
+                    val.startswith(("documents/", "ancestry/media/"))
+                    and "private_archive" not in val.lower()
+                    and val not in child_assets
+                    and val not in seen_img_assets
+                    and os.path.splitext(val)[1].lower() in _IMG_EXTS
+                    and _local_isfile(val)
+                ):
+                    seen_img_assets.add(val)
+                    thumb_rel = "thumbs/" + _EXT_RE.sub(".jpg", val)
+                    if not os.path.isfile(os.path.join(data_dir_str, thumb_rel)):
+                        missing_thumbs.append(val)
+        for p in people:
+            if p.get("id") in kid_ids:
+                continue
+            ph = (p.get("photo") or "").strip() if isinstance(p.get("photo"), str) else ""
+            if (
+                ph.startswith(("documents/", "ancestry/media/"))
+                and "private_archive" not in ph.lower()
+                and ph not in child_assets
+                and ph not in seen_img_assets
+                and os.path.splitext(ph)[1].lower() in _IMG_EXTS
+                and _local_isfile(ph)
+            ):
+                seen_img_assets.add(ph)
+                thumb_rel = "thumbs/" + _EXT_RE.sub(".jpg", ph)
+                if not os.path.isfile(os.path.join(data_dir_str, thumb_rel)):
+                    missing_thumbs.append(ph)
+        if missing_thumbs:
+            sample = ", ".join(missing_thumbs[:5])
+            extra_n = f" (+{len(missing_thumbs) - 5} more)" if len(missing_thumbs) > 5 else ""
+            warnings.append(
+                f"Missing thumbs/ for {len(missing_thumbs)} local image(s): {sample}{extra_n} "
+                f"(run `python3 engine/build_thumbs.py --data . --out .`)"
+            )
+
+    # Lightweight guard: warn on unarchived deceased-only FamilySearch 3:1: image ARKs
+    sid_has_living: dict[str, bool] = {}
+    for p in people:
+        p_priv = is_living_privacy(p, rules) or (p.get("id") in kid_ids)
+        for sid in p.get("sources", ()):
+            if p_priv:
+                sid_has_living[sid] = True
+            else:
+                sid_has_living.setdefault(sid, False)
+    unarchived_fs_arks: list[str] = []
+    for sid, s in sources.items():
+        if not isinstance(s, dict):
+            continue
+        u = (s.get("url") or "").strip() if isinstance(s.get("url"), str) else ""
+        lf = (s.get("local_file") or "").strip() if isinstance(s.get("local_file"), str) else ""
+        if u and not lf and _FS_IMAGE_ARK_RE.search(u) and not sid_has_living.get(sid, False):
+            unarchived_fs_arks.append(sid)
+    if unarchived_fs_arks:
+        sample = ", ".join(sorted(unarchived_fs_arks)[:8])
+        extra_n = f" (+{len(unarchived_fs_arks) - 8} more)" if len(unarchived_fs_arks) > 8 else ""
+        warnings.append(
+            f"Unarchived deceased-only FamilySearch 3:1: ARK(s) without local_file ({len(unarchived_fs_arks)}): "
+            f"{sample}{extra_n}"
+        )
+
     privacy_src = (ENGINE_ROOT / "privacy_rules.py").read_text(encoding="utf-8")
     if '"Washington": "Washington"' not in privacy_src:
         errors.append("Regression detected: privacy_rules.py missing 50-state US_ST allowlist")
@@ -547,9 +620,15 @@ def main():
 
     data_dir = pathlib.Path(args.data).resolve()
     errors: list[str] = []
-    people, sources = check_current_tree(data_dir, errors)
+    warnings: list[str] = []
+    people, sources = check_current_tree(data_dir, errors, warnings)
     if args.base and people and sources:
         check_against_base(data_dir, args.base, people, sources, errors)
+
+    if warnings:
+        print("INTEGRITY WARNINGS:", file=sys.stderr)
+        for w in warnings:
+            print(f"  - {w}", file=sys.stderr)
 
     if errors:
         print("INTEGRITY CHECK FAILED:", file=sys.stderr)
