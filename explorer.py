@@ -2026,10 +2026,10 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-fn a,.st-fn button{color:var(--ac);text-decoration:underline;font-size:12.5px;text-align:left}
 .st-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 @media(max-width:860px){
-  .st-wrap{grid-template-columns:1fr;gap:14px}
-  .st-rail{position:static;max-height:none;overflow-y:visible;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:0 0 10px;gap:6px}
+  .st-wrap{grid-template-columns:minmax(0,1fr);gap:14px}
+  .st-rail{position:static;max-height:none;max-width:100%;overflow-y:visible;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:0 0 10px;gap:6px}
   .st-rail-h,.st-prog{display:none}
-  .st-nav{flex:0 0 auto;white-space:nowrap}
+  .st-nav{flex:0 0 auto;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 /* timeline stories */
 .tl-stories{display:flex;flex-direction:column;gap:14px;margin-top:12px}
