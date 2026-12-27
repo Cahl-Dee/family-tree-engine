@@ -459,6 +459,7 @@ def main():
                         elif fn_target and not page.locator(f'#{fn_target}').count():
                             problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
                 if page.locator('#overview .st-nav[data-stjump]').count() > 1:
+                    page.evaluate("() => { const v = document.getElementById('v-overview'); if (v) v.scrollTop = 0; }")
                     page.locator('#overview .st-nav[data-stjump]').nth(1).click()
                     if not _visible(page, '#v-overview.on', timeout=2000):
                         problems.append(f"Clicking story chapter rail link left Overview at width {width}")
