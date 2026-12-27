@@ -1983,7 +1983,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-banner h3{margin:0 0 4px;font-size:19px}
 .st-banner p{margin:0;color:var(--mut);font-size:13.5px;max-width:520px}
 .st-wrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:36px;align-items:start;margin-top:16px}
-.st-rail{position:sticky;top:82px;display:flex;flex-direction:column;gap:4px;padding-right:14px;border-right:1px solid var(--line)}
+.st-rail{position:sticky;top:82px;max-height:calc(100dvh - 100px);overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:14px;border-right:1px solid var(--line)}
 .st-rail-h{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600;margin:0 0 6px 8px}
 .st-nav{text-align:left;padding:7px 10px;border-radius:10px;font-size:13px;line-height:1.35;color:var(--mut);border:1px solid transparent;transition:background-color 140ms ease,color 140ms ease}
 .st-nav:hover{background:var(--line);color:var(--ink)}
@@ -2027,7 +2027,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 @media(max-width:860px){
   .st-wrap{grid-template-columns:1fr;gap:14px}
-  .st-rail{position:static;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:0 0 10px;gap:6px}
+  .st-rail{position:static;max-height:none;overflow-y:visible;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:0 0 10px;gap:6px}
   .st-rail-h,.st-prog{display:none}
   .st-nav{flex:0 0 auto;white-space:nowrap}
 }
