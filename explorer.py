@@ -1375,6 +1375,13 @@ if _st_file.exists():
                         _blks.append({'type': 'map', 'title': _b.get('title') or {}, 'points': _b['points']})
                     elif _bt == 'quote':
                         _blks.append({'type': 'quote', 'en': _scrub_kid_links(_b.get('en', '')), 'es': _scrub_kid_links(_b.get('es', '')), 'cite': _b.get('cite', '')})
+                    elif _bt == 'scans' and isinstance(_b.get('items'), list):
+                        _sit = []
+                        for _it in _b['items']:
+                            if not isinstance(_it, dict): continue
+                            _su = _safe_local_asset(_it.get('u', ''))
+                            if _su: _sit.append({'u': _su, 't': _it.get('t', ''), 'k': _it.get('k', 'doc')})
+                        if _sit: _blks.append({'type': 'scans', 'items': _sit})
                 _srcs = [sid for sid in (_ch.get('sources') or []) if sid in SRC]
                 for sid in _srcs: used.add(sid)
                 _bp = _ch.get('branch_person')
@@ -6483,16 +6490,58 @@ function _surnameOf(id){
   return parts[parts.length-1]||dispName(id);
 }
 function _branchMigrationPts(brId,brAnc){
-  const list=[...brAnc.keys()].filter(k=>N[k]&&!N[k].lv&&!N[k].pub&&N[k].ll&&N[k].pl&&!BROAD_PL.has(N[k].pl));
+  const list=[...brAnc.keys()].filter(k=>N[k]&&!N[k].lv&&!N[k].pub);
   list.sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
   const pts=[];
+  const addPt=(label,ll)=>{
+    if(!label||!ll||BROAD_PL.has(label))return;
+    if(pts.some(p=>haversineKm([p.lat,p.lon],ll)<55))return;
+    pts.push({label:label.split(',')[0].trim(),lat:ll[0],lon:ll[1]});
+  };
   for(const k of list){
     const n=N[k];
-    if(pts.some(p=>haversineKm([p.lat,p.lon],n.ll)<55))continue;
-    pts.push({label:n.pl.split(',')[0].trim(),lat:n.ll[0],lon:n.ll[1]});
+    if(n.ll&&n.pl)addPt(n.pl,n.ll);
     if(pts.length>=4)break;
   }
+  // If birthplaces alone don't show movement, include documented final/death places
+  if(pts.length<2){
+    for(const k of [...list].reverse()){
+      const n=N[k];
+      if(n.dll&&n.dpl)addPt(n.dpl,n.dll);
+      if(pts.length>=4)break;
+    }
+  }
   return pts.length>=2?pts:null;
+}
+function _stripStoryMd(s){
+  return String(s||'')
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1')
+    .replace(/\*\*([^*]+)\*\*/g,'$1')
+    .replace(/\s*\((?:FamilySearch|Ancestry|Find a Grave|DGS|FS|Act #)[^)]*\)/gi,'')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+function _pickBioSnippet(n){
+  if(!n||n.lv||n.pub||!n.no||!n.no.length)return '';
+  const skip=/^(recorded in|recorded on|listed in|probable gen|confirmed as|exact (?:birth|death)|primary \w+ civil|native of|died in [^.]+\.$|burial certificate|presented and baptized|original \w+ civil|ancestry|familysearch)/i;
+  let best='',bestScore=-1;
+  for(const raw of n.no){
+    const clean=_stripStoryMd(raw);
+    if(!clean||clean.length<24)continue;
+    const sents=clean.split(/(?<=[.!?])\s+/);
+    for(const s0 of sents){
+      const s=s0.trim();
+      if(s.length<24||s.length>280||skip.test(s))continue;
+      let sc=0;
+      if(/\b(married|wed|immigrated|arrived|sailed|settled|worked|served|veteran|draft|naturalized|owned|co-owned|shoemaker|calzolaio|spinner|filatrice|mason|muratore|farmer|contadino|tailor|merchant|carpenter|baker|police|nurse|teacher|produce|store|seamstress|convent|foundling|rota|voyages|property|bombing)\b/i.test(s))sc+=3;
+      if(/\b\d{4}\b/.test(s))sc+=1;
+      if(s.length>=55&&s.length<=210)sc+=2;
+      if(sc>bestScore){bestScore=sc;best=s}
+    }
+  }
+  if(!best)return '';
+  const trimmed=best.length>220?best.slice(0,217).replace(/\s+\S*$/,'')+'…':best;
+  return trimmed.replace(/\.+$/,'');
 }
 function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   const bn=N[brId];if(!bn)return null;
@@ -6508,44 +6557,125 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   nonPub.forEach(k=>{if(N[k].pl&&!BROAD_PL.has(N[k].pl))plCnt[N[k].pl]=(plCnt[N[k].pl]||0)+1});
   const topPl=Object.entries(plCnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
   const sn=_surnameOf(brId);
-  const titleEn=topPl.length?`${sn} Roots in ${topPl[0].split(',')[0]}`:`The ${sn} Branch`;
-  const titleEs=topPl.length?`Raíces ${sn} en ${topPl[0].split(',')[0]}`:`La rama ${sn}`;
+  const mPts=_branchMigrationPts(brId,brAnc);
+
+  // Evocative, migration-aware chapter title
+  let titleEn,titleEs;
+  if(mPts&&mPts.length>=2&&mPts[0].label!==mPts[mPts.length-1].label){
+    const fromL=mPts[0].label,toL=mPts[mPts.length-1].label;
+    titleEn=`From ${fromL} to ${toL}: The ${sn} Line`;
+    titleEs=`De ${fromL} a ${toL}: La línea ${sn}`;
+  }else if(topPl.length){
+    const tp=topPl[0].split(',')[0];
+    titleEn=`Generations in ${tp}: The ${sn} Line`;
+    titleEs=`Generaciones en ${tp}: La línea ${sn}`;
+  }else{
+    titleEn=`The ${sn} Line`;
+    titleEs=`La línea ${sn}`;
+  }
   const subEn=topPl.length?topPl.join(' · '):`${nonPub.length} documented ancestors`;
   const subEs=topPl.length?topPl.join(' · '):`${nonPub.length} antepasados documentados`;
 
   const relStr=rel(brId);
-  const p1En=`This branch flows through [[${brId}|${dispName(brId)}]]${relStr?` (${relStr})`:''}, spanning ${allIds.length} ancestors in our tree (${Math.max(0,confWalk.size-1)} verified by primary records).`
-    +(earlyId&&earlyId!==brId?` The earliest documented ancestor on this line is [[${earlyId}|${dispName(earlyId)}]] (born ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` in ${N[earlyId].bp}`:''}).`:'')
-    +(topPl.length?` Key family towns include ${topPl.join(', ')}.`:'');
-  const p1Es=`Esta rama proviene de [[${brId}|${dispName(brId)}]]${relStr?` (${relStr})`:''}, abarcando ${allIds.length} antepasados en nuestro árbol (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`
-    +(earlyId&&earlyId!==brId?` El ancestro documentado más antiguo de esta línea es [[${earlyId}|${dispName(earlyId)}]] (n. ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` en ${N[earlyId].bp}`:''}).`:'')
-    +(topPl.length?` Los pueblos principales incluyen ${topPl.join(', ')}.`:'');
+  const brLife=!bn.lv&&life(bn)?` (${life(bn)})`:'';
+  const earlyCr=earlyId&&N[earlyId].cr&&N[earlyId].cr[0]?`, ${N[earlyId].cr[0].role.toLowerCase()}`:'';
+  const p1En=(earlyId&&earlyId!==brId
+      ?`Tracing back to [[${earlyId}|${dispName(earlyId)}]] (born ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` in ${N[earlyId].bp}`:''}${earlyCr}), this line flows down to [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''} across ${allIds.length} ancestors (${Math.max(0,confWalk.size-1)} confirmed by primary records).`
+      :`This line flows through [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''}, spanning ${allIds.length} ancestors in our tree (${Math.max(0,confWalk.size-1)} confirmed by primary records).`)
+    +(topPl.length?` Key family places include ${topPl.join(', ')}.`:'');
+  const p1Es=(earlyId&&earlyId!==brId
+      ?`Desde [[${earlyId}|${dispName(earlyId)}]] (n. ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` en ${N[earlyId].bp}`:''}), esta línea desciende hasta [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''} a lo largo de ${allIds.length} antepasados (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`
+      :`Esta línea proviene de [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''}, abarcando ${allIds.length} antepasados en nuestro árbol (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`)
+    +(topPl.length?` Los lugares principales incluyen ${topPl.join(', ')}.`:'');
 
   const blocks=[{type:'p',en:p1En,es:p1Es}];
-  // Notable verified deceased ancestors with careers or rich records
-  const notable=nonPub.filter(k=>k!==brId&&!N[k].lv&&((N[k].cr&&N[k].cr.length)||(N[k].med&&N[k].med.some(m=>m.k==='doc')))).slice(0,3);
-  if(notable.length){
-    const partsEn=notable.map(k=>{const cr=N[k].cr&&N[k].cr[0]?` (${N[k].cr[0].role})`:'';const lf=life(N[k])?`, ${life(N[k])}`:'';return `[[${k}|${dispName(k)}]]${lf}${cr}`});
+
+  // Collect local portraits & archive scans (prefer annotated & portraits first)
+  const seenU=new Set(),scans=[];
+  nonPub.forEach(k=>{
+    if(!N[k]||N[k].lv)return;
+    (N[k].med||[]).forEach(m=>{if((m.k==='doc'||m.k==='photo')&&!seenU.has(m.u)){seenU.add(m.u);scans.push({...m,i:k})}});
+  });
+  scans.sort((a,b)=>((ANNOT[b.u]?2:0)+(b.k==='photo'?1:0))-((ANNOT[a.u]?2:0)+(a.k==='photo'?1:0)));
+
+  // If the branch has an annotated document with a callout box, spotlight it as a zoomed crop
+  const spotScan=scans.find(m=>m.k==='doc'&&ANNOT[m.u]&&Array.isArray(ANNOT[m.u].callouts)&&ANNOT[m.u].callouts.some(c=>Array.isArray(c.box)&&c.box.length===4));
+  if(spotScan){
+    const ann=ANNOT[spotScan.u];
+    const co=ann.callouts.find(c=>Array.isArray(c.box)&&c.box.length===4);
+    const capEn=[ann.title?locTxt(ann.title):medTitle(spotScan.t),co.label?locTxt(co.label):''].filter(Boolean).join(' — ');
+    blocks.push({type:'crop',url:spotScan.u,box:co.box,caption:{en:capEn,es:capEn}});
+  }
+
+  // Documented crossings & migrations on this branch (deceased ancestors)
+  const journeys=[];
+  const seenJ=new Set();
+  nonPub.forEach(k=>{
+    const n=N[k];
+    if(!n||n.lv||!n.ev)return;
+    n.ev.forEach(e=>{
+      const [y,ft,dt,loc]=e;
+      if(!y||(ft!=='Arrival'&&ft!=='Migration'))return;
+      const key=`${k}|${y}`;
+      if(seenJ.has(key))return;
+      seenJ.add(key);
+      journeys.push({y,k,ft,loc:loc||''});
+    });
+  });
+  journeys.sort((a,b)=>a.y-b.y);
+  if(journeys.length){
+    const pick=journeys.slice(0,4);
+    const jEn=pick.map(j=>`[[${j.k}|${dispName(j.k)}]] ${j.ft==='Arrival'?'arrived':'moved'} in ${j.y}${j.loc?` (${j.loc})`:''}`).join(', ');
+    const jEs=pick.map(j=>`[[${j.k}|${dispName(j.k)}]] (${j.y}${j.loc?`, ${j.loc}`:''})`).join(', ');
     blocks.push({
       type:'p',
-      en:`Notable figures documented on this line include ${partsEn.join('; ')}.`,
-      es:`Entre las figuras documentadas en esta línea se encuentran ${partsEn.join('; ')}.`
+      en:`Across generations, the family's documented journeys show how this line moved: ${jEn}.`,
+      es:`A lo largo de las generaciones, los registros muestran el recorrido de esta rama: ${jEs}.`
     });
   }
-  const mPts=_branchMigrationPts(brId,brAnc);
+
+  // Highlight up to 3 deceased ancestors with the richest careers, news, or biographical notes as readable vignettes
+  const scored=nonPub.filter(k=>N[k]&&!N[k].lv).map(k=>{
+    const n=N[k];
+    const snip=_pickBioSnippet(n);
+    const hasCr=Boolean(n.cr&&n.cr.length);
+    const hasNw=Boolean(n.nw&&n.nw.length);
+    const hasDoc=Boolean(n.med&&n.med.some(m=>m.k==='doc'));
+    const dist=brAnc.get(k)||0;
+    const score=(hasCr?5:0)+(hasNw?3:0)+(snip?4:0)+(hasDoc?1:0)-(dist*0.25);
+    return {k,n,snip,hasCr,score};
+  }).filter(x=>x.hasCr||x.snip).sort((a,b)=>b.score-a.score).slice(0,3);
+
+  const autoSources=[];
+  const addAutoSrc=sid=>{if(sid&&S[sid]&&!autoSources.includes(sid)&&autoSources.length<6&&!/^fs_/.test(sid))autoSources.push(sid)};
+  if(earlyId)(N[earlyId].s||[]).slice(0,2).forEach(addAutoSrc);
+
+  scored.forEach(({k,n,snip,hasCr})=>{
+    const lf=life(n)?` (${life(n)})`:'';
+    const detailEn=hasCr
+      ?(n.cr[0].summary?_stripStoryMd(n.cr[0].summary).replace(/\.+$/,''):`${n.cr[0].role}${n.cr[0].years?` (${n.cr[0].years})`:''}`)
+      :snip;
+    const extraEn=hasCr&&snip&&!detailEn.toLowerCase().includes(snip.slice(0,24).toLowerCase())?` ${snip}.`:'.';
+    const detailEs=hasCr?`${n.cr[0].role}${n.cr[0].years?` (${n.cr[0].years})`:''}${n.bp?`, ${n.bp}`:''}`:(n.bp||tr('Documented in primary records','Documentado en registros primarios'));
+    if(hasCr&&n.cr[0].source)addAutoSrc(n.cr[0].source);
+    (n.s||[]).slice(0,2).forEach(addAutoSrc);
+    blocks.push({
+      type:'p',
+      en:`[[${k}|${dispName(k)}]]${lf}: ${detailEn}${extraEn}`,
+      es:`[[${k}|${dispName(k)}]]${lf}: ${detailEs}.`
+    });
+  });
+
   if(mPts){
     const lbl=mPts.map(p=>p.label).join(' → ');
     blocks.push({type:'map',title:{en:lbl,es:lbl},points:mPts});
   }
-  // Collect up to 6 local archive scans from this branch (prefer annotated first)
-  const seenU=new Set(),scans=[];
-  nonPub.forEach(k=>{(N[k].med||[]).forEach(m=>{if(m.k==='doc'&&!seenU.has(m.u)){seenU.add(m.u);scans.push({...m,i:k})}})});
-  scans.sort((a,b)=>(ANNOT[b.u]?1:0)-(ANNOT[a.u]?1:0));
-  if(scans.length)blocks.push({type:'scans',items:scans.slice(0,6)});
+  const restScans=spotScan?scans.filter(m=>m.u!==spotScan.u):scans;
+  if(restScans.length)blocks.push({type:'scans',items:restScans.slice(0,6)});
   return {
     ch:{
       id:'br-'+brId,years,title:{en:titleEn,es:titleEs},subtitle:{en:subEn,es:subEs},
-      branch_person:brId,blocks,sources:[],
+      branch_person:brId,blocks,sources:autoSources,
       ask_prompt:{
         en:`Tell me the full story of the ${sn} branch starting from ${dispName(brId)} — who are the key ancestors, where did they live, and what records do we have?`,
         es:`Cuéntame la historia completa de la rama ${sn} desde ${dispName(brId)}: quiénes son los ancestros clave, dónde vivieron y qué registros tenemos?`
@@ -6616,9 +6746,12 @@ function buildPersonalChapters(viewerId){
     if(match){
       usedEditorial.add(match.id);
       mine.push({ch:match,direct:true,bpRel:rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`)});
-    }else if(brAnc.size>=2){
-      const auto=_autoBranchChapter(brId,brAnc,true,'');
-      if(auto)mine.push(auto);
+    }else{
+      const alreadyCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&((ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).includes(brId)));
+      if(!alreadyCovered&&brAnc.size>=2){
+        const auto=_autoBranchChapter(brId,brAnc,true,'');
+        if(auto)mine.push(auto);
+      }
     }
   });
 
@@ -6660,6 +6793,7 @@ function buildPersonalChapters(viewerId){
     if(!roots.length&&pPa.length)roots.push(pid);
     roots.forEach(brId=>{
       const brAnc=up(brId);
+      if(ext.some(({ch})=>(ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).includes(brId)))return;
       const fresh=[...brAnc.keys()].filter(k=>!extCovered.has(k)&&!N[k].pub);
       if(fresh.length<6)return;
       brAnc.forEach((_,k)=>extCovered.add(k));
