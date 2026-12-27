@@ -6563,17 +6563,115 @@ function _storyMapSvg(blk){
     if(!hit)return '';
     return 'M'+coords.map(([o,l])=>`${px(o).toFixed(1)},${py(l).toFixed(1)}`).join('L')+'Z';
   }).filter(Boolean).join('');
-  let arcs='',dots='';
+  let arcs='',leaders='',dots='',labels='';
+  const arcPts=[];
   for(let k=0;k<pts.length-1;k++){
     const x1=px(pts[k].lon),y1=py(pts[k].lat),x2=px(pts[k+1].lon),y2=py(pts[k+1].lat);
     const mx=(x1+x2)/2,my=Math.min(y1,y2)-Math.min(48,Math.hypot(x2-x1,y2-y1)*0.2);
     arcs+=`<path d="M${x1.toFixed(1)},${y1.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-dasharray="5 4" opacity=".85"/>`;
+    for(const t of [.18,.34,.5,.66,.82]){
+      const u=1-t;
+      arcPts.push([u*u*x1+2*u*t*mx+t*t*x2,u*u*y1+2*u*t*my+t*t*y2]);
+    }
   }
-  pts.forEach(pt=>{
-    const x=px(pt.lon),y=py(pt.lat);
-    dots+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.8" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/><text x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--ink)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${esc(pt.label)}</text>`;
-  });
-  return `<figure class="st-map"><svg viewBox="0 0 ${W} ${H}" aria-label="${esc(locTxt(blk.title))}"><path d="${landPaths}" fill="var(--land)" stroke="var(--line)" stroke-width=".9"/>${arcs}${dots}</svg><figcaption class="st-map-cap"><span>${esc(locTxt(blk.title))}</span></figcaption></figure>`;
+  const _lblW=s=>{
+    let w=8;
+    for(const ch of String(s||'')){
+      if(/[ilI1.,:;'|!\s]/.test(ch))w+=3.8;
+      else if(/[MWmw@]/.test(ch))w+=9.8;
+      else if(/[A-Z]/.test(ch))w+=8.0;
+      else w+=6.8;
+    }
+    return w;
+  };
+  const _segCross=(a,b,c,d)=>{
+    const ccw=(p,q,r)=>(r[1]-p[1])*(q[0]-p[0])>(q[1]-p[1])*(r[0]-p[0]);
+    return ccw(a,c,d)!==ccw(b,c,d)&&ccw(a,b,c)!==ccw(a,b,d);
+  };
+  const _segBox=(a,b,box)=>{
+    const tl=[box.x0,box.y0],tr=[box.x1,box.y0],bl=[box.x0,box.y1],br=[box.x1,box.y1];
+    const inB=p=>p[0]>=box.x0&&p[0]<=box.x1&&p[1]>=box.y0&&p[1]<=box.y1;
+    return inB(a)||inB(b)||_segCross(a,b,tl,tr)||_segCross(a,b,tr,br)||_segCross(a,b,br,bl)||_segCross(a,b,bl,tl);
+  };
+  const LH=15,M=6;
+  const nodes=pts.map((pt,idx)=>({pt,idx,x:px(pt.lon),y:py(pt.lat),w:_lblW(pt.label)}));
+  const order=[...nodes].sort((a,b)=>(a.y-b.y)||(a.x-b.x)||(a.idx-b.idx));
+  const placed=[];
+  const makeBox=(cx,cy,w)=>{
+    const x0=Math.max(M,Math.min(W-M-w,cx-w/2));
+    const y0=Math.max(M,Math.min(H-M-LH,cy-LH/2));
+    return {x0,y0,x1:x0+w,y1:y0+LH};
+  };
+  for(const nd of order){
+    const {x,y,w}=nd;
+    const peers=nodes.filter(o=>Math.hypot(o.x-x,o.y-y)<45);
+    let prefDx=0,prefDy=0;
+    if(peers.length>1){
+      const cx=peers.reduce((s,o)=>s+o.x,0)/peers.length;
+      const cy=peers.reduce((s,o)=>s+o.y,0)/peers.length;
+      const dl=Math.hypot(x-cx,y-cy);
+      if(dl>0.5){prefDx=(x-cx)/dl;prefDy=(y-cy)/dl}
+    }
+    const cands=[
+      {b:makeBox(x,y-18,w),top:1},
+      {b:makeBox(x,y+18,w),top:0},
+      {b:makeBox(x-w/2-11,y,w),top:0},
+      {b:makeBox(x+w/2+11,y,w),top:0},
+      {b:makeBox(x-w/2-7,y-17,w),top:0},
+      {b:makeBox(x+w/2+7,y-17,w),top:0},
+      {b:makeBox(x-w/2-7,y+17,w),top:0},
+      {b:makeBox(x+w/2+7,y+17,w),top:0}
+    ];
+    for(let step=1;step<=4;step++){
+      const d=18+step*18;
+      for(let a=0;a<12;a++){
+        const ang=-Math.PI/2+(a*Math.PI*2)/12;
+        const ux=Math.cos(ang),uy=Math.sin(ang);
+        cands.push({b:makeBox(x+ux*(d+Math.abs(ux)*(w/2-4)),y+uy*d,w),top:0});
+      }
+    }
+    let best=null,bestSc=1e18;
+    for(const c of cands){
+      const b=c.b;
+      const lx=Math.max(b.x0,Math.min(b.x1,x)),ly=Math.max(b.y0,Math.min(b.y1,y));
+      const dist=Math.hypot(lx-x,ly-y);
+      const bcx=(b.x0+b.x1)/2,bcy=(b.y0+b.y1)/2;
+      let sc=dist*1.6+Math.hypot(bcx-x,bcy-y)*0.25-(c.top&&peers.length===1?4:0);
+      if(prefDx||prefDy){
+        const dl=Math.hypot(bcx-x,bcy-y)||1;
+        sc-=8*(((bcx-x)/dl)*prefDx+((bcy-y)/dl)*prefDy);
+      }
+      for(const p of placed){
+        const ox=Math.min(b.x1+2,p.b.x1)-Math.max(b.x0-2,p.b.x0);
+        const oy=Math.min(b.y1+2,p.b.y1)-Math.max(b.y0-2,p.b.y0);
+        if(ox>0&&oy>0)sc+=10000+ox*oy;
+        if(dist>13&&p.dist>13&&_segCross([x,y],[lx,ly],[p.x,p.y],[p.lx,p.ly]))sc+=600;
+        if(dist>13&&_segBox([x,y],[lx,ly],p.b))sc+=2000;
+        if(p.dist>13&&_segBox([p.x,p.y],[p.lx,p.ly],b))sc+=2000;
+      }
+      for(const o of nodes){
+        if(o.x>=b.x0-7&&o.x<=b.x1+7&&o.y>=b.y0-7&&o.y<=b.y1+7)sc+=3000;
+      }
+      for(const ap of arcPts){
+        if(ap[0]>=b.x0-2&&ap[0]<=b.x1+2&&ap[1]>=b.y0-2&&ap[1]<=b.y1+2)sc+=22;
+      }
+      if(sc<bestSc){bestSc=sc;best={b,x,y,lx,ly,dist,pt:nd.pt}}
+    }
+    placed.push(best);
+  }
+  for(const nd of nodes){
+    dots+=`<circle cx="${nd.x.toFixed(1)}" cy="${nd.y.toFixed(1)}" r="4.8" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/>`;
+  }
+  for(const p of placed){
+    if(p.dist>13){
+      const ux=(p.lx-p.x)/p.dist,uy=(p.ly-p.y)/p.dist;
+      const x1=p.x+ux*6.5,y1=p.y+uy*6.5,x2=p.lx-ux*2.5,y2=p.ly-uy*2.5;
+      leaders+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--ink)" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>`;
+    }
+    const tx=(p.b.x0+p.b.x1)/2,ty=p.b.y0+11.5;
+    labels+=`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--ink)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${esc(p.pt.label)}</text>`;
+  }
+  return `<figure class="st-map"><svg viewBox="0 0 ${W} ${H}" aria-label="${esc(locTxt(blk.title))}"><path d="${landPaths}" fill="var(--land)" stroke="var(--line)" stroke-width=".9"/>${arcs}${leaders}${dots}${labels}</svg><figcaption class="st-map-cap"><span>${esc(locTxt(blk.title))}</span></figcaption></figure>`;
 }
 function _chapterPids(ch){
   const s=new Set();
