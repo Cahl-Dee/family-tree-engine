@@ -5889,6 +5889,76 @@ function histSpan(b,d){
     ?`nació antes de ${firstAfter[2]} (${firstAfter[0]}) y vivió hasta después de ${lastBefore[2]} (${lastBefore[0]})`
     :`born before ${firstAfter[1]} (${firstAfter[0]}) and lived past ${lastBefore[1]} (${lastBefore[0]})`;
 }
+function _analyzeLine(anchorId,ancMap){
+  const allIds=[...ancMap.keys()];
+  const ancList=[...ancMap.entries()].filter(([,d])=>d>0);
+  const nonPub=allIds.filter(k=>N[k]&&!N[k].pub);
+  const confWalk=new Set([anchorId]),confQ=[anchorId];
+  for(let h=0;h<confQ.length;h++)for(const [p,st] of N[confQ[h]].pa||[])if(st==='confirmed'&&!confWalk.has(p)){confWalk.add(p);confQ.push(p)}
+
+  // Longest-lived deceased ancestor
+  const longLived=allIds.map(i=>[i,calcAge(N[i],N[i].dd||N[i].dt,N[i].d)])
+    .filter(([i,a])=>i!==anchorId&&N[i]&&!N[i].lv&&!N[i].pub&&a&&a.y>=65&&a.y<=112)
+    .sort((a,b)=>b[1].y-a[1].y||(b[1].exact-a[1].exact))[0]||null;
+
+  // Name chameleon (3+ recorded aliases)
+  const chameleon=ancList.map(([i])=>i)
+    .filter(i=>N[i]&&!N[i].lv&&!N[i].pub&&N[i].on&&N[i].on.length>=3)
+    .sort((a,b)=>N[b].on.length-N[a].on.length||((ancMap.get(a)||99)-(ancMap.get(b)||99)))[0]||null;
+
+  // Documented migrations & arrivals (deceased ancestors)
+  const journeys=[];
+  const seenJ=new Set();
+  for(const i of allIds){
+    const n=N[i];
+    if(!n||n.lv||!n.ev)continue;
+    for(const [y,ft,dt,loc,orig] of n.ev){
+      if(!y||(ft!=='Migration'&&ft!=='Arrival'))continue;
+      const key=`${i}|${y}|${ft}`;
+      if(seenJ.has(key))continue;
+      seenJ.add(key);
+      journeys.push([y,i,dt||'',loc||'',orig||'',ft]);
+    }
+  }
+  journeys.sort((a,b)=>a[0]-b[0]);
+  const youngMigs=journeys.map(([y,i,dt,loc,orig])=>{
+    const a=calcAge(N[i],dt||String(y),y);
+    return a&&a.y>=5&&a.y<=25?[a.y,a.exact,y,i,loc,orig]:null;
+  }).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
+
+  // Largest documented family (6+ children)
+  const bigFams=allIds.map(i=>[i,(kids[i]||[]).length])
+    .filter(([i,c])=>N[i]&&!N[i].lv&&!N[i].pub&&c>=6)
+    .sort((a,b)=>b[1]-a[1]||((ancMap.get(a[0])||99)-(ancMap.get(b[0])||99)));
+
+  // Unbroken hometown dynasty (consecutive non-public generations in same town)
+  const stMemo=new Map();
+  const townStreak=(id,tw)=>{
+    const k=id+'|'+tw;if(stMemo.has(k))return stMemo.get(k);
+    let best=1;
+    for(const [p] of N[id].pa||[])if(N[p]&&!N[p].pub&&N[p].pl===tw)best=Math.max(best,1+townStreak(p,tw));
+    stMemo.set(k,best);return best;
+  };
+  let bestDyn={len:0,town:'',id:null};
+  for(const i of allIds){
+    const n=N[i];if(!n||n.pub||!n.pl||BROAD_PL.has(n.pl))continue;
+    const s=townStreak(i,n.pl);
+    if(s>bestDyn.len||(s===bestDyn.len&&bestDyn.id&&(ancMap.get(i)||99)<(ancMap.get(bestDyn.id)||99)))bestDyn={len:s,town:n.pl,id:i};
+  }
+
+  // Careers, military, news, and earliest confirmed ancestor
+  const carAnc=allIds.filter(i=>N[i]&&careerProfile(N[i]).roles.length);
+  const milAnc=carAnc.filter(i=>(N[i].cr||[]).some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
+  const newsAnc=allIds.filter(i=>N[i]&&N[i].nw&&N[i].nw.length);
+  const oldestConf=confQ.filter(i=>i!==anchorId&&N[i]&&!N[i].pub&&!N[i].lv&&N[i].b&&N[i].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0]||null;
+
+  return {allIds,ancList,nonPub,confWalk,confQ,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn,carAnc,milAnc,newsAnc,oldestConf};
+}
+function _storyChapterFor(pid){
+  if(!pid||!STORY||!STORY.chapters)return null;
+  const hit=STORY.chapters.find(ch=>ch.branch_person===pid||_chapterPids(ch).includes(pid));
+  return hit?hit.id:null;
+}
 function buildFacts(baseId){
   const base=baseId||me||ROOT;
   let target=base,viaSp=null;
@@ -5897,23 +5967,20 @@ function buildFacts(baseId){
     const sp=N[base].sp[0][0];
     if(sp&&N[sp]){const su=anc[sp]||(anc[sp]=up(sp));if(su.size>1){target=sp;viaSp=sp;u=su}}
   }
-  const ancList=[...u.entries()].filter(([,d])=>d>0);
+  const info=_analyzeLine(target,u);
+  const {ancList,confQ,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn,oldestConf}=info;
   const name=first(base),tName=first(target);
   const posEn=viaSp?`${name}'s family (through ${tName})`:`${name}'s`;
   const posEs=viaSp?`de ${name} (por ${tName})`:`de ${name}`;
   const out=[];
   if(!ancList.length)return out;
 
-  const confSeen=new Set([target]),confQ=[target];
-  for(let h=0;h<confQ.length;h++)for(const [p,st] of N[confQ[h]].pa)if(st==='confirmed'&&!confSeen.has(p)){confSeen.add(p);confQ.push(p)}
-
   // 1. Longest-lived ancestor + historical eyewitness span
-  const longLived=ancList.map(([i])=>[i,calcAge(N[i],N[i].dd||N[i].dt,N[i].d)]).filter(([i,a])=>!N[i].lv&&!N[i].pub&&a&&a.y>=65&&a.y<=112).sort((a,b)=>b[1].y-a[1].y||(b[1].exact-a[1].exact))[0];
   if(longLived){
     const [lid,la]=longLived,n=N[lid],rTxt=rel(lid),pre=la.exact?'':'~';
     const span=histSpan(n.b,n.d);
     out.push({
-      k:'longevity',ico:'🎂',tag:tr('Longevity record','Récord de longevidad'),img:n.img||'',
+      k:'longevity',ico:'🎂',tag:tr('Longevity record','Récord de longevidad'),img:n.img||'',stch:_storyChapterFor(lid),
       h:tr(`Longest documented life: ${pre}${la.y} years`,`Vida más larga documentada: ${pre}${la.y} años`),
       p:span
         ?tr(`${dispName(lid)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d} — ${span}.`,`${dispName(lid)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}: ${span}.`)
@@ -5923,13 +5990,12 @@ function buildFacts(baseId){
   }
 
   // 2. Name chameleon (most recorded name/spelling variants across records)
-  const chameleon=ancList.map(([i])=>i).filter(i=>!N[i].lv&&!N[i].pub&&N[i].on&&N[i].on.length>=3).sort((a,b)=>N[b].on.length-N[a].on.length||(u.get(a)-u.get(b)))[0];
   if(chameleon){
     const n=N[chameleon],cnt=n.on.length,rTxt=rel(chameleon);
     const sample=n.on.map(o=>o.name).filter(Boolean).slice(0,3);
     const more=cnt-sample.length;
     out.push({
-      k:'aliases',ico:'🎭',tag:tr('Name chameleon','Camaleón de nombres'),img:n.img||'',
+      k:'aliases',ico:'🎭',tag:tr('Name chameleon','Camaleón de nombres'),img:n.img||'',stch:_storyChapterFor(chameleon),
       h:tr(`${dispName(chameleon)} went by ${cnt} names in records`,`${dispName(chameleon)} apareció con ${cnt} nombres`),
       p:tr(`Clerks recorded ${first(chameleon)}${rTxt?` (${rTxt})`:''} as “${sample.join('”, “')}”${more>0?` and ${more} more`:''}.`,`En los registros, ${first(chameleon)}${rTxt?` (${rTxt})`:''} figura como «${sample.join('», «')}»${more>0?` y ${more} más`:''}.`),
       act:tr(`View ${first(chameleon)}`,`Ver a ${first(chameleon)}`),attr:`data-go="${esc(chameleon)}"`
@@ -5937,13 +6003,12 @@ function buildFacts(baseId){
   }
 
   // 3. Youngest documented migrant (boldest leap)
-  const arrivals=[];
-  ancList.forEach(([i])=>{const n=N[i];if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{if(y&&(ft==='Migration'||ft==='Arrival'))arrivals.push([y,i,dt,loc,orig||''])})});
-  const youngMigs=arrivals.map(([y,i,dt,loc,orig])=>{const a=calcAge(N[i],dt||String(y),y);return a&&a.y>=5&&a.y<=25?[a.y,a.exact,y,i,loc,orig]:null}).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
-  if(youngMigs.length){
-    const [ageY,exact,yr,yid,loc,orig]=youngMigs[0],rTxt=rel(yid),rt=fmtMigration(orig,loc,true),pre=exact?'':'~';
+  const arrivals=journeys.filter(([,i])=>i!==target);
+  const ancYoungMigs=youngMigs.filter(([,,,i])=>i!==target);
+  if(ancYoungMigs.length){
+    const [ageY,exact,yr,yid,loc,orig]=ancYoungMigs[0],rTxt=rel(yid),rt=fmtMigration(orig,loc,true),pre=exact?'':'~';
     out.push({
-      k:'young_migrant',ico:'🎒',tag:tr('Boldest leap','Salto más valiente'),img:N[yid].img||'',
+      k:'young_migrant',ico:'🎒',tag:tr('Boldest leap','Salto más valiente'),img:N[yid].img||'',stch:_storyChapterFor(yid),
       h:tr(`Migrated at just age ${pre}${ageY}`,`Emigró con solo ${pre}${ageY} años`),
       p:tr(`${dispName(yid)}${rTxt?` (${rTxt})`:''} made the move in ${yr}${rt?` — ${rt}`:''}.`,`${dispName(yid)}${rTxt?` (${rTxt})`:''} emprendió el viaje en ${yr}${rt?` — ${rt}`:''}.`),
       act:tr(`View ${first(yid)}`,`Ver a ${first(yid)}`),attr:`data-go="${esc(yid)}"`
@@ -5951,14 +6016,14 @@ function buildFacts(baseId){
   }
 
   // 4. Full house (largest documented family / most children)
-  const bigFams=ancList.map(([i])=>[i,(kids[i]||[]).length]).filter(([i,c])=>!N[i].lv&&!N[i].pub&&c>=6).sort((a,b)=>b[1]-a[1]||(u.get(a[0])-u.get(b[0])));
-  if(bigFams.length){
-    const [topId,topC]=bigFams[0];
+  const ancBigFams=bigFams.filter(([i])=>i!==target);
+  if(ancBigFams.length){
+    const [topId,topC]=ancBigFams[0];
     const spPair=(N[topId].sp||[]).map(([s])=>s).find(s=>u.has(s)&&(kids[s]||[]).length===topC);
     const coupleSet=new Set([topId,spPair].filter(Boolean));
     const tiedOthers=[];
     const seenTie=new Set(coupleSet);
-    for(const [id,c] of bigFams){
+    for(const [id,c] of ancBigFams){
       if(c!==topC||seenTie.has(id))continue;
       tiedOthers.push(id);seenTie.add(id);
       for(const [s] of N[id].sp||[])if((kids[s]||[]).length===topC)seenTie.add(s);
@@ -5967,7 +6032,7 @@ function buildFacts(baseId){
     const rTxt=spPair?'':rel(topId);
     const tieTxt=tiedOthers.length?tr(` — tied with ${tiedOthers.length} other ${tiedOthers.length===1?'family':'families'} in ${posEn} line`,` — empatado con ${tiedOthers.length} ${tiedOthers.length===1?'otra familia':'otras familias'} en la línea ${posEs}`):tr(` — the largest recorded family in ${posEn} line`,` — la familia más numerosa registrada en la línea ${posEs}`);
     out.push({
-      k:'big_family',ico:'🏡',tag:tr('Full house','Casa llena'),img:N[topId].img||(spPair&&N[spPair].img)||'',
+      k:'big_family',ico:'🏡',tag:tr('Full house','Casa llena'),img:N[topId].img||(spPair&&N[spPair].img)||'',stch:_storyChapterFor(topId),
       h:tr(`${topC} children under one roof`,`${topC} hijos bajo un mismo techo`),
       p:tr(`${whoLbl}${rTxt?` (${rTxt})`:''} raised ${topC} children${tieTxt}.`,`${whoLbl}${rTxt?` (${rTxt})`:''} criaron ${topC} hijos${tieTxt}.`),
       act:tr(`View ${first(topId)}`,`Ver a ${first(topId)}`),attr:`data-go="${esc(topId)}"`
@@ -6006,23 +6071,10 @@ function buildFacts(baseId){
   }
 
   // 6. Unbroken hometown dynasty (consecutive non-public generations in the same town)
-  const stMemo=new Map();
-  const townStreak=(id,tw)=>{
-    const k=id+'|'+tw;if(stMemo.has(k))return stMemo.get(k);
-    let best=1;
-    for(const [p] of N[id].pa||[])if(N[p]&&!N[p].pub&&N[p].pl===tw)best=Math.max(best,1+townStreak(p,tw));
-    stMemo.set(k,best);return best;
-  };
-  let bestDyn={len:0,town:'',id:null};
-  for(const [i] of ancList){
-    const n=N[i];if(n.pub||!n.pl||BROAD_PL.has(n.pl))continue;
-    const s=townStreak(i,n.pl);
-    if(s>bestDyn.len||(s===bestDyn.len&&bestDyn.id&&u.get(i)<u.get(bestDyn.id)))bestDyn={len:s,town:n.pl,id:i};
-  }
-  if(bestDyn.len>=4&&bestDyn.id){
+  if(bestDyn.len>=4&&bestDyn.id&&bestDyn.id!==target){
     const rTxt=rel(bestDyn.id);
     out.push({
-      k:'town_streak',ico:'🏛️',tag:tr('Hometown dynasty','Dinastía local'),img:N[bestDyn.id].img||'',
+      k:'town_streak',ico:'🏛️',tag:tr('Hometown dynasty','Dinastía local'),img:N[bestDyn.id].img||'',stch:_storyChapterFor(bestDyn.id),
       h:tr(`${bestDyn.len} straight generations in ${bestDyn.town}`,`${bestDyn.len} generaciones seguidas en ${bestDyn.town}`),
       p:tr(`From ${dispName(bestDyn.id)}${rTxt?` (${rTxt})`:''} back through ${bestDyn.len-1} more documented generations, this branch stayed rooted in ${bestDyn.town}.`,`Desde ${dispName(bestDyn.id)}${rTxt?` (${rTxt})`:''} hasta ${bestDyn.len-1} generaciones atrás, esta rama permaneció en ${bestDyn.town}.`),
       act:tr(`See ${bestDyn.town} on map`,`Ver ${bestDyn.town} en el mapa`),attr:`data-map-place="${esc(target)}|${esc(bestDyn.town)}"`
@@ -6030,12 +6082,12 @@ function buildFacts(baseId){
   }
 
   // 7. Military service across the family line
-  const carAnc=ancList.map(([i])=>i).filter(i=>careerProfile(N[i]).roles.length);
-  const milAnc=carAnc.filter(i=>N[i].cr.some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
+  const carAnc=info.carAnc.filter(i=>i!==target);
+  const milAnc=info.milAnc.filter(i=>i!==target);
   if(milAnc.length){
     const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
     out.push({
-      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',
+      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',stch:_storyChapterFor(milAnc[0]),
       h:tr(`${milAnc.length} ancestor${milAnc.length===1?'':'s'} served in the military`,`${milAnc.length} antepasado${milAnc.length===1?'':'s'} sirvieron en las fuerzas armadas`),
       p:tr(`Documented service includes ${topMil}${milAnc.length>2?` and ${milAnc.length-2} more`:''}.`,`El servicio documentado incluye a ${topMil}${milAnc.length>2?` y ${milAnc.length-2} más`:''}.`),
       act:milAnc.length>1?tr(`See all ${milAnc.length} veterans`,`Ver los ${milAnc.length} veteranos`):tr(`View ${first(milAnc[0])}`,`Ver a ${first(milAnc[0])}`),
@@ -6044,7 +6096,7 @@ function buildFacts(baseId){
   }
 
   // 8. Ancestors in the news & historical press (spotlighting an actual headline)
-  const newsAnc=ancList.map(([i])=>i).filter(i=>N[i].nw&&N[i].nw.length);
+  const newsAnc=info.newsAnc.filter(i=>i!==target);
   if(newsAnc.length){
     const totNews=newsAnc.reduce((a,i)=>a+N[i].nw.length,0);
     const allClips=newsAnc.flatMap(i=>N[i].nw.map(w=>({i,w,isObit:/obituar|funeral|guestbook|memorial/i.test(`${w.title||''} ${w.publication||''}`)})));
@@ -6106,12 +6158,11 @@ function buildFacts(baseId){
   }
 
   // 12. Oldest confirmed ancestor (Time machine)
-  const oldestConf=confQ.filter(i=>i!==target&&!N[i].pub&&!N[i].lv&&N[i].b&&N[i].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
   if(oldestConf){
     const n=N[oldestConf],yrs=new Date().getFullYear()-n.b,d=u.get(oldestConf);
     const rTxt=rel(oldestConf)||(lang==='es'?`${d} generaciones arriba`:`${d} generations up`);
     out.push({
-      k:'time',ico:'⏳',tag:tr('Time machine','Máquina del tiempo'),img:n.img||'',
+      k:'time',ico:'⏳',tag:tr('Time machine','Máquina del tiempo'),img:n.img||'',stch:_storyChapterFor(oldestConf),
       h:tr(`${posEn} deepest verified roots go back ${yrs} years`,`Las raíces confirmadas ${posEs} llegan ${yrs} años atrás`),
       p:tr(`${dispName(oldestConf)} (${rTxt}) was born in ${n.bt}${n.pl?` in ${n.pl}`:''} — confirmed by historical records.`,`${dispName(oldestConf)} (${rTxt}) nació en ${n.bt}${n.pl?` en ${n.pl}`:''}, confirmado con registros históricos.`),
       act:tr(`View ${first(oldestConf)}`,`Ver a ${first(oldestConf)}`),attr:`data-go="${esc(oldestConf)}"`
@@ -6377,10 +6428,11 @@ function factListPanel(kind,tid){
 function ffCardHtml(f,idx,total,compact){
   const vis=f.img?`<img class="ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="ff-ico" aria-hidden="true">${f.ico}</div>`;
   const nav=total>1?`<div class="ff-nav"><button data-ff="-1" aria-label="${tr('Previous fact','Dato anterior')}">&lsaquo;</button><button data-ff="1" aria-label="${tr('Next fact','Siguiente dato')}">&rsaquo;</button><button data-ff="rand" title="${tr('Surprise me','Sorpréndeme')}">&#8635; ${compact?'':tr('Shuffle','Otro')}</button></div>`:'';
+  const stBtn=!compact&&f.stch?`<button class="chip" style="margin:0" data-stch="${esc(f.stch)}">${tr('Read in Story','Leer historia')} &rarr;</button>`:'';
   return `<div class="ff-card">
     <div class="ff-top"><span class="ff-tag">${f.ico} ${esc(f.tag)}</span>${total>1?`<span class="ff-cnt">${idx+1} / ${total}</span>`:''}</div>
     <div class="ff-body">${vis}<div><div class="ff-h">${esc(f.h)}</div><div class="ff-p">${esc(f.p)}</div></div></div>
-    <div class="ff-ft">${f.act?`<button class="act" ${f.attr} title="${esc(f.act)}"><span class="ff-act-lbl">${esc(f.act)}</span><span class="ff-act-arr" aria-hidden="true">&rarr;</span></button>`:''}${nav}</div>
+    <div class="ff-ft"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">${f.act?`<button class="act" ${f.attr} title="${esc(f.act)}"><span class="ff-act-lbl">${esc(f.act)}</span><span class="ff-act-arr" aria-hidden="true">&rarr;</span></button>`:''}${stBtn}</div>${nav}</div>
   </div>`;
 }
 function renderFfBtn(){
@@ -6545,14 +6597,12 @@ function _pickBioSnippet(n){
 }
 function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   const bn=N[brId];if(!bn)return null;
-  const allIds=[...brAnc.keys()];
-  const nonPub=allIds.filter(k=>N[k]&&!N[k].pub);
-  const confWalk=(()=>{const seen=new Set([brId]),q=[brId];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(st==='confirmed'&&!seen.has(p)){seen.add(p);q.push(p)}return seen})();
+  const info=_analyzeLine(brId,brAnc);
+  const {allIds,nonPub,confWalk,oldestConf,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn}=info;
   const yrs=nonPub.map(k=>N[k].b).filter(y=>y&&y>=1550);
   const minY=yrs.length?Math.min(...yrs):null,maxY=yrs.length?Math.max(...yrs):null;
   const years=minY?(maxY&&maxY!==minY?`${minY}–${maxY}`:String(minY)):'';
-  const earlyId=nonPub.filter(k=>N[k].b&&N[k].b>=1550&&confWalk.has(k)).sort((a,b)=>N[a].b-N[b].b)[0]
-    ||nonPub.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
+  const earlyId=oldestConf||nonPub.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
   const plCnt={};
   nonPub.forEach(k=>{if(N[k].pl&&!BROAD_PL.has(N[k].pl))plCnt[N[k].pl]=(plCnt[N[k].pl]||0)+1});
   const topPl=Object.entries(plCnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
@@ -6579,14 +6629,16 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   const relStr=rel(brId);
   const brLife=!bn.lv&&life(bn)?` (${life(bn)})`:'';
   const earlyCr=earlyId&&N[earlyId].cr&&N[earlyId].cr[0]?`, ${N[earlyId].cr[0].role.toLowerCase()}`:'';
+  const dynEn=bestDyn.len>=4?` ${bestDyn.len} consecutive documented generations stayed rooted in ${bestDyn.town}.`:'';
+  const dynEs=bestDyn.len>=4?` ${bestDyn.len} generaciones consecutivas documentadas permanecieron en ${bestDyn.town}.`:'';
   const p1En=(earlyId&&earlyId!==brId
       ?`Tracing back to [[${earlyId}|${dispName(earlyId)}]] (born ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` in ${N[earlyId].bp}`:''}${earlyCr}), this line flows down to [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''} across ${allIds.length} ancestors (${Math.max(0,confWalk.size-1)} confirmed by primary records).`
       :`This line flows through [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''}, spanning ${allIds.length} ancestors in our tree (${Math.max(0,confWalk.size-1)} confirmed by primary records).`)
-    +(topPl.length?` Key family places include ${topPl.join(', ')}.`:'');
+    +dynEn+(topPl.length?` Key family places include ${topPl.join(', ')}.`:'');
   const p1Es=(earlyId&&earlyId!==brId
       ?`Desde [[${earlyId}|${dispName(earlyId)}]] (n. ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` en ${N[earlyId].bp}`:''}), esta línea desciende hasta [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''} a lo largo de ${allIds.length} antepasados (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`
       :`Esta línea proviene de [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''}, abarcando ${allIds.length} antepasados en nuestro árbol (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`)
-    +(topPl.length?` Los lugares principales incluyen ${topPl.join(', ')}.`:'');
+    +dynEs+(topPl.length?` Los lugares principales incluyen ${topPl.join(', ')}.`:'');
 
   const blocks=[{type:'p',en:p1En,es:p1Es}];
 
@@ -6607,30 +6659,42 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
     blocks.push({type:'crop',url:spotScan.u,box:co.box,caption:{en:capEn,es:capEn}});
   }
 
-  // Documented crossings & migrations on this branch (deceased ancestors)
-  const journeys=[];
-  const seenJ=new Set();
-  nonPub.forEach(k=>{
-    const n=N[k];
-    if(!n||n.lv||!n.ev)return;
-    n.ev.forEach(e=>{
-      const [y,ft,dt,loc]=e;
-      if(!y||(ft!=='Arrival'&&ft!=='Migration'))return;
-      const key=`${k}|${y}`;
-      if(seenJ.has(key))return;
-      seenJ.add(key);
-      journeys.push({y,k,ft,loc:loc||''});
-    });
-  });
-  journeys.sort((a,b)=>a.y-b.y);
+  // Documented crossings & migrations on this branch (using shared _analyzeLine journeys + youngest migrant)
   if(journeys.length){
     const pick=journeys.slice(0,4);
-    const jEn=pick.map(j=>`[[${j.k}|${dispName(j.k)}]] ${j.ft==='Arrival'?'arrived':'moved'} in ${j.y}${j.loc?` (${j.loc})`:''}`).join(', ');
-    const jEs=pick.map(j=>`[[${j.k}|${dispName(j.k)}]] (${j.y}${j.loc?`, ${j.loc}`:''})`).join(', ');
+    const jEn=pick.map(([y,k,,loc,,ft])=>`[[${k}|${dispName(k)}]] ${ft==='Arrival'?'arrived':'moved'} in ${y}${loc?` (${loc})`:''}`).join(', ');
+    const jEs=pick.map(([y,k,,loc])=>`[[${k}|${dispName(k)}]] (${y}${loc?`, ${loc}`:''})`).join(', ');
+    const ym=youngMigs[0];
+    const ymEn=ym?` Notably, [[${ym[3]}|${dispName(ym[3])}]] made the crossing at just age ${ym[1]?'':'~'}${ym[0]} in ${ym[2]}.`:'';
+    const ymEs=ym?` En particular, [[${ym[3]}|${dispName(ym[3])}]] emprendió el viaje con solo ${ym[1]?'':'~'}${ym[0]} años en ${ym[2]}.`:'';
     blocks.push({
       type:'p',
-      en:`Across generations, the family's documented journeys show how this line moved: ${jEn}.`,
-      es:`A lo largo de las generaciones, los registros muestran el recorrido de esta rama: ${jEs}.`
+      en:`Across generations, documented journeys trace how this line moved: ${jEn}.${ymEn}`,
+      es:`A lo largo de las generaciones, los registros trazan el recorrido de esta rama: ${jEs}.${ymEs}`
+    });
+  }
+
+  // Shared Fun-Fact highlights woven into prose (longevity eyewitness span, large household, or name chameleon)
+  const hiEn=[],hiEs=[];
+  if(longLived){
+    const [lid,la]=longLived,ln=N[lid],sp=histSpan(ln.b,ln.d),pre=la.exact?'':'~';
+    hiEn.push(`[[${lid}|${dispName(lid)}]] lived ${pre}${la.y} years (${ln.b}–${ln.d})${sp?` — ${sp}`:''}`);
+    hiEs.push(`[[${lid}|${dispName(lid)}]] vivió ${pre}${la.y} años (${ln.b}–${ln.d})${sp?`: ${sp}`:''}`);
+  }
+  if(bigFams.length){
+    const [bfId,bfC]=bigFams[0];
+    hiEn.push(`[[${bfId}|${dispName(bfId)}]] raised a household of ${bfC} children`);
+    hiEs.push(`[[${bfId}|${dispName(bfId)}]] crió una familia de ${bfC} hijos`);
+  }else if(chameleon){
+    const cn=N[chameleon];
+    hiEn.push(`clerks recorded [[${chameleon}|${dispName(chameleon)}]] under ${cn.on.length} different name variants`);
+    hiEs.push(`[[${chameleon}|${dispName(chameleon)}]] figuró bajo ${cn.on.length} variantes de nombre en los registros`);
+  }
+  if(hiEn.length){
+    blocks.push({
+      type:'p',
+      en:`Standout milestones on this branch: ${hiEn.join('; ')}.`,
+      es:`Hitos destacados de esta rama: ${hiEs.join('; ')}.`
     });
   }
 
@@ -6638,26 +6702,29 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   const scored=nonPub.filter(k=>N[k]&&!N[k].lv).map(k=>{
     const n=N[k];
     const snip=_pickBioSnippet(n);
-    const hasCr=Boolean(n.cr&&n.cr.length);
+    const crp=careerProfile(n);
+    const hasCr=Boolean(crp.roles.length);
     const hasNw=Boolean(n.nw&&n.nw.length);
     const hasDoc=Boolean(n.med&&n.med.some(m=>m.k==='doc'));
     const dist=brAnc.get(k)||0;
     const score=(hasCr?5:0)+(hasNw?3:0)+(snip?4:0)+(hasDoc?1:0)-(dist*0.25);
-    return {k,n,snip,hasCr,score};
+    return {k,n,snip,crp,hasCr,score};
   }).filter(x=>x.hasCr||x.snip).sort((a,b)=>b.score-a.score).slice(0,3);
 
   const autoSources=[];
   const addAutoSrc=sid=>{if(sid&&S[sid]&&!autoSources.includes(sid)&&autoSources.length<6&&!/^fs_/.test(sid))autoSources.push(sid)};
   if(earlyId)(N[earlyId].s||[]).slice(0,2).forEach(addAutoSrc);
 
-  scored.forEach(({k,n,snip,hasCr})=>{
+  scored.forEach(({k,n,snip,crp,hasCr})=>{
     const lf=life(n)?` (${life(n)})`:'';
+    const r0=hasCr?crp.roles[0]:null;
+    const rawCr=n.cr&&n.cr[0];
     const detailEn=hasCr
-      ?(n.cr[0].summary?_stripStoryMd(n.cr[0].summary).replace(/\.+$/,''):`${n.cr[0].role}${n.cr[0].years?` (${n.cr[0].years})`:''}`)
+      ?(rawCr&&rawCr.summary?_stripStoryMd(rawCr.summary).replace(/\.+$/,''):`${r0.role}${r0.years?` (${r0.years})`:''}`)
       :snip;
     const extraEn=hasCr&&snip&&!detailEn.toLowerCase().includes(snip.slice(0,24).toLowerCase())?` ${snip}.`:'.';
-    const detailEs=hasCr?`${n.cr[0].role}${n.cr[0].years?` (${n.cr[0].years})`:''}${n.bp?`, ${n.bp}`:''}`:(n.bp||tr('Documented in primary records','Documentado en registros primarios'));
-    if(hasCr&&n.cr[0].source)addAutoSrc(n.cr[0].source);
+    const detailEs=hasCr?`${r0.role}${r0.years?` (${r0.years})`:''}${n.bp?`, ${n.bp}`:''}`:(n.bp||tr('Documented in primary records','Documentado en registros primarios'));
+    if(rawCr&&rawCr.source)addAutoSrc(rawCr.source);
     (n.s||[]).slice(0,2).forEach(addAutoSrc);
     blocks.push({
       type:'p',
