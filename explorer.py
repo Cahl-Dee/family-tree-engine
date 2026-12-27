@@ -2021,6 +2021,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-quote cite{display:block;margin-top:6px;font-family:system-ui,-apple-system,sans-serif;font-style:normal;font-size:12px;color:var(--mut)}
 .st-fn{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mut)}
 .st-fn ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.st-fn li{scroll-margin-top:96px;border-radius:6px;padding:2px 4px;margin:0 -4px}
+.st-fn li.flash{animation:jumpFlash 1.2s var(--ease-out)}
 .st-fn a,.st-fn button{color:var(--ac);text-decoration:underline;font-size:12.5px;text-align:left}
 .st-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 @media(max-width:860px){
@@ -6920,13 +6922,14 @@ function buildPersonalChapters(viewerId){
 
   return {mine,ext};
 }
-function _fmtStoryPara(txt,fnMap,fnOrder){
+function _fmtStoryPara(txt,fnMap,fnOrder,chId){
   let h=esc(txt||'');
   h=h.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g,(_,pid,lbl)=>N[pid]?`<button type="button" class="st-plink" data-go="${esc(pid)}">${lbl}</button>`:lbl);
   h=h.replace(/\[\^([a-zA-Z0-9_-]+)\]/g,(_,sid)=>{
     if(!fnMap.has(sid)){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}
     const n=fnMap.get(sid);
-    return `<a class="fn-ref" href="#fn-${esc(sid)}" data-fn="${esc(sid)}">[${n}]</a>`;
+    const fnId=chId?`fn-${chId}-${sid}`:`fn-${sid}`;
+    return `<button type="button" class="fn-ref" data-fn="${esc(fnId)}" aria-label="${esc(tr(`Jump to source ${n}`,`Ir a la fuente ${n}`))}">[${n}]</button>`;
   });
   return `<p class="st-p">${h}</p>`;
 }
@@ -6944,7 +6947,7 @@ function renderStoryReader(scrollCh=null){
   const arts=ordered.map(({ch,direct,bpRel,isClose},ix)=>{
     const fnMap=new Map(),fnOrder=[];
     const body=(ch.blocks||[]).map(blk=>{
-      if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder);
+      if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder,ch.id);
       if(blk.type==='quote')return `<blockquote class="st-quote">${esc(locTxt(blk))}${blk.cite?`<cite>— ${esc(blk.cite)}</cite>`:''}</blockquote>`;
       if(blk.type==='map')return _storyMapSvg(blk);
       if(blk.type==='famgrid'){
@@ -6966,11 +6969,12 @@ function renderStoryReader(scrollCh=null){
     }).join('');
     (ch.sources||[]).forEach(sid=>{if(!fnMap.has(sid)&&S[sid]){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}});
     const fnHtml=fnOrder.length?`<div class="st-fn"><strong>${tr('Sources','Fuentes')}</strong><ol>`+fnOrder.map(sid=>{
-      const s=S[sid];if(!s)return `<li>${esc(sid)}</li>`;
+      const s=S[sid],fnId=`fn-${esc(ch.id)}-${esc(sid)}`;
+      if(!s)return `<li id="${fnId}">${esc(sid)}</li>`;
       const {imgs}=srcMedia(s);
-      if(imgs.length)return `<li id="fn-${esc(sid)}"><button type="button" data-lbs="${esc(sid)}">${esc(s.t)}</button></li>`;
-      if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="fn-${esc(sid)}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
-      return `<li id="fn-${esc(sid)}">${esc(s.t)}</li>`;
+      if(imgs.length)return `<li id="${fnId}"><button type="button" data-lbs="${esc(sid)}">${esc(s.t)}</button></li>`;
+      if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="${fnId}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
+      return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></div>':'';
     const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ch.ask_prompt?`<button type="button" class="act" data-stask="${esc(locTxt(ch.ask_prompt))}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button>`:''}</div>`;
     const badge=bpRel?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
@@ -7427,6 +7431,7 @@ document.addEventListener('click',e=>{
   if(d.ovm){ovMode=d.ovm;overview();syncUrl();return}
   if(d.stf){storyFilter=d.stf;renderStoryReader();return}
   if(d.stjump){const el=$('ch-'+d.stjump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(d.fn){const el=$(d.fn);if(el){el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
   if(d.stch){ovMode='story';pendingStoryCh=d.stch;built.o=0;go('overview');return}
   if(d.stask){toggleAsk(true);sendAsk(d.stask);return}
   if(d.tlv){tlView=d.tlv;timeline();syncUrl();return}
