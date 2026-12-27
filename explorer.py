@@ -4564,7 +4564,8 @@ function showLb(dir=0){resetLb();lbPendingBox=null;const it=lbList[lbIdx],img=$(
   $('lb-title').textContent=ttl;
   $('lb-cnt').textContent=lbList.length>1?tr(`${lbIdx+1} of ${lbList.length}`,`${lbIdx+1} de ${lbList.length}`):'';
   $('lb-prev').hidden=lbList.length<2;$('lb-next').hidden=lbList.length<2;
-  $('lb-open').href=safeHref(it.u)||'#';
+  const openEl=$('lb-open'),ou=safeHref(it.u);
+  if(ou){openEl.href=ou;openEl.hidden=false}else{openEl.hidden=true;openEl.removeAttribute('href')}
   const extEl=$('lb-ext'),eu=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
   if(eu){extEl.href=eu;extEl.hidden=false;extEl.innerHTML=tr('Original archive','Archivo original')+' &#8599;'}else{extEl.hidden=true;extEl.removeAttribute('href')}
   const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+dispName(it.i);w.dataset.go=it.i}else w.hidden=true;

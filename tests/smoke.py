@@ -6,6 +6,7 @@ import pathlib
 import re
 import struct
 import sys
+from urllib.parse import unquote
 import zlib
 from playwright.sync_api import sync_playwright
 
@@ -38,6 +39,110 @@ def _close_panel(page):
     if page.evaluate("() => document.getElementById('panel').classList.contains('on')"):
         page.click('#panel #x')
         page.wait_for_function("!document.getElementById('panel').classList.contains('on')")
+
+
+def _close_lb(page):
+    if page.evaluate("() => document.getElementById('lb').classList.contains('on')"):
+        if page.locator('#lb-sx').is_visible():
+            page.click('#lb-sx')
+        else:
+            page.click('#lb-x')
+        page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
+
+
+_VALID_SPA_HASH_RE = re.compile(r'^#(tree|records|timeline|places|overview)(?:/|\?|$)')
+
+
+def _audit_links(page, public: pathlib.Path, scope_sel: str, label: str, problems: list):
+    """Audit all visible <a> tags and internal data-* link targets inside scope_sel."""
+    info = page.evaluate("""(sel) => {
+        const root = document.querySelector(sel);
+        if (!root) return { missingRoot: true, anchors: [], badTargets: [] };
+        const isHidden = (el) => Boolean(el.closest('[hidden]'));
+        const anchors = [];
+        for (const a of root.querySelectorAll('a')) {
+            if (isHidden(a)) continue;
+            anchors.push({
+                href: a.getAttribute('href'),
+                target: a.getAttribute('target') || '',
+                rel: a.getAttribute('rel') || '',
+                nestedA: Boolean(a.querySelector('a')),
+                text: (a.textContent || '').trim().slice(0, 60),
+            });
+        }
+        const badTargets = [];
+        const hasN = typeof N !== 'undefined';
+        const hasS = typeof S !== 'undefined';
+        for (const el of root.querySelectorAll('[data-go]')) {
+            if (isHidden(el)) continue;
+            const id = el.dataset.go;
+            if (!id || (hasN && !N[id])) badTargets.push(`data-go=${id}`);
+        }
+        for (const el of root.querySelectorAll('[data-center]')) {
+            if (isHidden(el)) continue;
+            const id = el.dataset.center;
+            if (!id || (hasN && !N[id])) badTargets.push(`data-center=${id}`);
+        }
+        for (const el of root.querySelectorAll('[data-map]')) {
+            if (isHidden(el)) continue;
+            const id = el.dataset.map;
+            if (!id || (hasN && !N[id])) badTargets.push(`data-map=${id}`);
+        }
+        for (const el of root.querySelectorAll('[data-lbs]')) {
+            if (isHidden(el)) continue;
+            const sid = el.dataset.lbs;
+            if (!sid || (hasS && !S[sid])) badTargets.push(`data-lbs=${sid}`);
+        }
+        for (const el of root.querySelectorAll('[data-stjump]')) {
+            if (isHidden(el)) continue;
+            const cid = el.dataset.stjump;
+            if (!cid || !document.getElementById('ch-' + cid)) badTargets.push(`data-stjump=${cid}`);
+        }
+        for (const el of root.querySelectorAll('.fn-ref')) {
+            if (isHidden(el)) continue;
+            const fnId = el.dataset.fn;
+            const ch = el.closest('.st-ch');
+            const tgt = fnId ? document.getElementById(fnId) : null;
+            if (!fnId || !tgt || (ch && !ch.contains(tgt))) badTargets.push(`data-fn=${fnId}`);
+        }
+        return { missingRoot: false, anchors, badTargets };
+    }""", scope_sel)
+
+    if info['missingRoot']:
+        problems.append(f'{label}: scope {scope_sel!r} missing for link audit')
+        return
+    for bt in info['badTargets'][:10]:
+        problems.append(f'{label}: broken internal link target {bt}')
+
+    seen_local = set()
+    for a in info['anchors']:
+        href = a['href']
+        if not href or not href.strip():
+            problems.append(f"{label}: empty <a> href ({a['text']!r})")
+            continue
+        href = href.strip()
+        if a['nestedA']:
+            problems.append(f"{label}: nested <a> inside link {href!r}")
+        if href.lower().startswith('javascript:'):
+            problems.append(f"{label}: javascript: link {href!r}")
+        elif href.startswith('#'):
+            if not _VALID_SPA_HASH_RE.match(href):
+                problems.append(f"{label}: bare/non-route hash link {href!r} ({a['text']!r}) would hijack SPA router")
+        elif href.startswith(('http://', 'https://')):
+            if a['target'] != '_blank' or 'noopener' not in a['rel']:
+                problems.append(f"{label}: external link {href!r} missing target=_blank/noopener")
+        else:
+            rel_path = unquote(href.split('#', 1)[0].split('?', 1)[0])
+            if rel_path not in seen_local:
+                seen_local.add(rel_path)
+                target_file = (public / rel_path).resolve()
+                try:
+                    target_file.relative_to(public.resolve())
+                except ValueError:
+                    problems.append(f"{label}: local link escapes public/: {href!r}")
+                    continue
+                if not target_file.exists():
+                    problems.append(f"{label}: broken local link {href!r} (file missing in public/)")
 
 
 def _set_lang(page, code):
@@ -284,6 +389,11 @@ def main():
                     page.click('#panel [data-plt="events"]')
                     if not page.locator('#pl-body').count():
                         problems.append(f"places inspector events tab failed at width {width}")
+                _audit_links(page, public, '#panel', f'places inspector w={width}', problems)
+                if page.locator('#panel [data-go]').count():
+                    page.locator('#panel [data-go]').first.click()
+                    if not _visible(page, '#panel [data-pt]', timeout=2000):
+                        problems.append(f"clicking person in places inspector did not open profile at width {width}")
                 _close_panel(page)
 
             # 0c. Interactive Document Reader, Illustrated Story Reader, and Timeline Stories (when present)
@@ -291,6 +401,7 @@ def main():
             if first_ann:
                 page.evaluate("u => openLbUrl(u)", first_ann)
                 page.wait_for_selector('#lb.on')
+                _audit_links(page, public, '#lb', f'document reader w={width}', problems)
                 if not page.evaluate("() => document.getElementById('lb').classList.contains('has-doc')"):
                     problems.append(f"annotated document {first_ann!r} did not activate #lb.has-doc at width {width}")
                 if page.locator('#lb-side .lb-co').count():
@@ -317,28 +428,113 @@ def main():
             if page.evaluate("() => Boolean(typeof ids !== 'undefined' && ids.length)"):
                 page.goto(f'{url}#overview')
                 page.wait_for_selector('#v-overview.on')
+                _audit_links(page, public, '#overview', f'overview dashboard w={width}', problems)
+                if page.locator('#overview [data-flist]').count():
+                    page.locator('#overview [data-flist]').first.click()
+                    if not _visible(page, '#panel.on', timeout=2000):
+                        problems.append(f"overview [data-flist] link did not open panel at width {width}")
+                    _close_panel(page)
                 page.locator('#overview [data-ovm="story"]').first.click()
                 if not page.locator('#overview .st-ch').count():
                     problems.append(f"Family Story reader rendered 0 chapters at width {width}")
                 if not page.locator('#overview .st-fam').count():
                     problems.append(f"Family Story reader missing Close Family section at width {width}")
-                if page.locator('#overview .fn-ref').count():
-                    fn_btn = page.locator('#overview .fn-ref').first
-                    fn_target = fn_btn.get_attribute('data-fn')
-                    fn_btn.click()
-                    if not _visible(page, '#v-overview.on', timeout=2000):
-                        problems.append(f"Clicking story superscript source link left Overview at width {width}")
-                    elif fn_target and not page.locator(f'#{fn_target}').count():
-                        problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
                 if page.locator('#overview [data-stf="all"]').count():
                     page.click('#overview [data-stf="all"]')
+                _audit_links(page, public, '#overview', f'family story w={width}', problems)
+                fn_refs = page.locator('#overview .fn-ref')
+                fn_count = fn_refs.count()
+                if fn_count:
+                    sample_idxs = sorted({0, fn_count // 2, fn_count - 1})
+                    for idx in sample_idxs:
+                        fn_btn = fn_refs.nth(idx)
+                        fn_target = fn_btn.get_attribute('data-fn')
+                        before_hash = page.evaluate("() => location.hash")
+                        fn_btn.click()
+                        after_hash = page.evaluate("() => location.hash")
+                        if not _visible(page, '#v-overview.on', timeout=2000):
+                            problems.append(f"Clicking story superscript source link #{idx} left Overview at width {width}")
+                        elif after_hash != before_hash:
+                            problems.append(f"Clicking story superscript source link #{idx} mutated hash {before_hash!r} -> {after_hash!r} at width {width}")
+                        elif fn_target and not page.locator(f'#{fn_target}').count():
+                            problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
+                if page.locator('#overview .st-nav[data-stjump]').count() > 1:
+                    page.locator('#overview .st-nav[data-stjump]').nth(1).click()
+                    if not _visible(page, '#v-overview.on', timeout=2000):
+                        problems.append(f"Clicking story chapter rail link left Overview at width {width}")
+                if page.locator('#overview .st-plink[data-go]').count():
+                    page.locator('#overview .st-plink[data-go]').first.click()
+                    if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-overview.on', timeout=2000):
+                        problems.append(f"Clicking story inline person link failed at width {width}")
+                    _close_panel(page)
+                if page.locator('#overview .st-fn [data-lbs]').count():
+                    page.locator('#overview .st-fn [data-lbs]').first.click()
+                    if not _visible(page, '#lb.on', timeout=2000):
+                        problems.append(f"Clicking story source scan button did not open lightbox at width {width}")
+                    else:
+                        _audit_links(page, public, '#lb', f'story source lightbox w={width}', problems)
+                    _close_lb(page)
+                if page.locator('#overview .st-acts [data-map]').count():
+                    page.locator('#overview .st-acts [data-map]').first.click()
+                    if not _visible(page, '#v-places.on', timeout=2000):
+                        problems.append(f"Story chapter View on Map button did not open Places at width {width}")
+                    page.goto(f'{url}#overview?st=1')
+                    page.wait_for_selector('#v-overview.on')
+                if page.locator('#overview .st-acts [data-center]').count():
+                    page.locator('#overview .st-acts [data-center]').first.click()
+                    if not _visible(page, '#v-tree.on', timeout=2000):
+                        problems.append(f"Story chapter Explore on Tree button did not open Tree at width {width}")
+                    page.goto(f'{url}#overview?st=1')
+                    page.wait_for_selector('#v-overview.on')
+                if page.locator('#overview [data-stf="mine"]').count():
                     page.click('#overview [data-stf="mine"]')
                 page.locator('#overview [data-ovm="dash"]').first.click()
+
+            # 0d. Records (Gallery & Sources) and Timeline (Events & Stories) link audits
+            page.goto(f'{url}#records')
+            page.wait_for_selector('#v-records.on')
+            _audit_links(page, public, '#records', f'records gallery w={width}', problems)
+            if page.locator('#records [data-lb]').count():
+                page.locator('#records [data-lb]').first.click()
+                if not _visible(page, '#lb.on', timeout=2000):
+                    problems.append(f"Records gallery item did not open lightbox at width {width}")
+                else:
+                    _audit_links(page, public, '#lb', f'records gallery lightbox w={width}', problems)
+                _close_lb(page)
+            if page.locator('#records [data-rm="src"]').count():
+                page.click('#records [data-rm="src"]')
+                _audit_links(page, public, '#records', f'records sources w={width}', problems)
+                if page.locator('#records [data-lbs]').count():
+                    page.locator('#records [data-lbs]').first.click()
+                    if not _visible(page, '#lb.on', timeout=2000):
+                        problems.append(f"Records source scan button did not open lightbox at width {width}")
+                    else:
+                        _audit_links(page, public, '#lb', f'records source lightbox w={width}', problems)
+                    _close_lb(page)
+                if page.locator('#records [data-go]').count():
+                    page.locator('#records [data-go]').first.click()
+                    if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-records.on', timeout=2000):
+                        problems.append(f"Records source person link failed at width {width}")
+                    _close_panel(page)
+
+            page.goto(f'{url}#timeline')
+            page.wait_for_selector('#v-timeline.on')
+            _audit_links(page, public, '#timeline', f'timeline events w={width}', problems)
+            if page.locator('#timeline [data-jump]').count():
+                page.locator('#timeline [data-jump]').first.click()
+                if not _visible(page, '#v-timeline.on', timeout=2000):
+                    problems.append(f"Timeline century jump link left Timeline at width {width}")
+            if page.locator('#timeline [data-go]').count():
+                page.locator('#timeline [data-go]').first.click()
+                if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-timeline.on', timeout=2000):
+                    problems.append(f"Timeline person link failed at width {width}")
+                _close_panel(page)
 
             if page.evaluate("() => Boolean(STORY && STORY.timeline && STORY.timeline.length)"):
                 page.goto(f'{url}#timeline')
                 page.wait_for_selector('#v-timeline.on')
                 page.click('#timeline [data-tlv="stories"]')
+                _audit_links(page, public, '#timeline', f'timeline stories w={width}', problems)
                 if not page.locator('#timeline .tl-st').count():
                     problems.append(f"Timeline Stories rendered 0 cards at width {width}")
                 if page.locator('#timeline .tl-st-ch').count():
@@ -450,6 +646,17 @@ def main():
                         problems.append(f"deceased {dec_info['id']} missing .news-src at width {width}")
                     if page.locator('#panel a.news-card a').count():
                         problems.append(f"deceased {dec_info['id']} has nested <a> inside a.news-card at width {width}")
+                for pt in ('story', 'family', 'sources'):
+                    if page.locator(f'#panel [data-pt="{pt}"]').count():
+                        page.click(f'#panel [data-pt="{pt}"]')
+                        _audit_links(page, public, '#panel', f'profile {dec_info["id"]} tab={pt} w={width}', problems)
+                        if pt == 'sources' and page.locator('#panel [data-lbs]').count():
+                            page.locator('#panel [data-lbs]').first.click()
+                            if not _visible(page, '#lb.on', timeout=2000):
+                                problems.append(f"profile {dec_info['id']} source scan button did not open lightbox at width {width}")
+                            else:
+                                _audit_links(page, public, '#lb', f'profile source lightbox w={width}', problems)
+                            _close_lb(page)
 
                 _close_panel(page)
                 _set_lang(page, 'es')
