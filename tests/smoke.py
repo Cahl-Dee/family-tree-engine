@@ -304,14 +304,14 @@ def main():
                     page.click('#lb-side [data-lbtab="inspect"]')
                 if page.locator('#lb-side [data-lbcmp]').count():
                     page.locator('#lb-side [data-lbcmp]').first.click()
-                    if not page.evaluate("() => document.getElementById('lb').classList.contains('comparing') && !document.getElementById('lb-cmp-pane').hidden"):
-                        problems.append(f"Compare link on {first_ann!r} did not open side-by-side compare pane at width {width}")
-                    page.click('#lb-side [data-lbcmp-x]')
+                    if not page.locator('#lb-side [data-lbback]').count():
+                        problems.append(f"Related record link on {first_ann!r} did not show back button at width {width}")
+                    page.click('#lb-side [data-lbback]')
                 # Verify URL state persistence across page reload
                 page.reload()
                 if not _visible(page, '#lb.on', timeout=4000):
                     problems.append(f"Document reader did not persist across reload for {first_ann!r} at width {width}")
-                page.click('#lb-x')
+                page.click('#lb-sx')
                 page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
             if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)"):
@@ -328,7 +328,14 @@ def main():
                 page.click('#timeline [data-tlv="stories"]')
                 if not page.locator('#timeline .tl-st').count():
                     problems.append(f"Timeline Stories rendered 0 cards at width {width}")
-                page.click('#timeline [data-tlv="events"]')
+                if page.locator('#timeline .tl-st-ch').count():
+                    page.locator('#timeline .tl-st-ch').first.click()
+                    if not _visible(page, '#v-overview.on', timeout=4000) or not page.locator('#overview .st-ch').count():
+                        problems.append(f"Read in Family Story link did not navigate to Story chapter at width {width}")
+                    page.goto(f'{url}#timeline')
+                    page.wait_for_selector('#v-timeline.on')
+                if page.locator('#timeline [data-tlv="events"]').count():
+                    page.click('#timeline [data-tlv="events"]')
 
             page.goto(f'{url}#tree')
             page.wait_for_selector('#v-tree.on')
