@@ -57,7 +57,10 @@ Work on one person, family or register at a time, query with `research.py` inste
 
 ### Document Scan Annotations (`annotate_documents`)
 
-Interactive document annotations (`documents/annotations.json` — callout boxes, full transcriptions, and bilingual translations) are **opt-in** and default to `"annotate_documents": false` in `site.json`. Do **not** spend vision tokens annotating primary document scans automatically unless the repo sets `"annotate_documents": true` in `site.json` or the user explicitly asks to annotate scans. Never annotate scans involving living people or children under 13.
+Interactive document annotations (`documents/annotations.json` — callout boxes, full transcriptions, and bilingual translations) are **opt-in** and default to `"annotate_documents": false` in `site.json`.
+- **When `"annotate_documents"` is `false` or unset:** Do **not** spend vision tokens annotating primary document scans automatically unless the user explicitly asks.
+- **When `"annotate_documents": true` in `site.json`:** Whenever you capture or archive any new **deceased-only** primary document scan (`documents/` or `ancestry/media/`), send it through the annotation pipeline **in the same PR** (delegate high-resolution visual inspection to a short-lived vision subagent so main context stays lean): add its entry to `documents/annotations.json` with bilingual `title` (`en`/`es`), `date`, `archive`, `lang`, `summary` (`en`/`es`), verified deceased `people` IDs, 2–4 normalized `[x, y, w, h]` `callouts`, complete verbatim `transcription`, full bilingual `translation` (`en`/`es`), and optional `notes`/`compare` links, then rebuild `explorer.py`.
+- **Privacy:** Never annotate scans involving living people or children under 13, pure portraits, blank covers, or viewer screenshots.
 
 ### Reporting Findings & Relationship Clarity (Mandatory)
 
