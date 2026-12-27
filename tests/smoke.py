@@ -314,12 +314,17 @@ def main():
                 page.click('#lb-sx')
                 page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
-            if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)"):
+            if page.evaluate("() => Boolean(typeof ids !== 'undefined' && ids.length)"):
                 page.goto(f'{url}#overview')
                 page.wait_for_selector('#v-overview.on')
                 page.locator('#overview [data-ovm="story"]').first.click()
                 if not page.locator('#overview .st-ch').count():
                     problems.append(f"Family Story reader rendered 0 chapters at width {width}")
+                if not page.locator('#overview .st-fam').count():
+                    problems.append(f"Family Story reader missing Close Family section at width {width}")
+                if page.locator('#overview [data-stf="all"]').count():
+                    page.click('#overview [data-stf="all"]')
+                    page.click('#overview [data-stf="mine"]')
                 page.locator('#overview [data-ovm="dash"]').first.click()
 
             if page.evaluate("() => Boolean(STORY && STORY.timeline && STORY.timeline.length)"):

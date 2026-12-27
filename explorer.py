@@ -1934,6 +1934,12 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-kicker{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ac);font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .st-badge{font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ac) 12%,var(--card));color:var(--ac)}
 .st-div{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600;padding:8px 0 4px;border-top:2px solid var(--line);margin-top:4px}
+.st-fam{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:14px 0}
+.st-fgrp{padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--card)}
+.st-fgrp h4{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
+.st-fgrp .chips{display:flex;flex-wrap:wrap;gap:6px}
+.st-scans{margin:14px 0}
+.st-scans .mstrip{margin-top:6px}
 .st-ch h2{font-size:clamp(24px,3.2vw,31px);line-height:1.2;margin:0 0 6px}
 .st-sub{font-size:15px;color:var(--mut);margin:0 0 16px;font-style:italic;font-family:"Iowan Old Style",Palatino,Georgia,serif}
 .st-p{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:16.5px;line-height:1.72;margin:0 0 12px;color:var(--ink)}
@@ -6281,7 +6287,7 @@ function renderOvFacts(){
 
 /* ---------- overview ---------- */
 let featGal=[];
-let ovMode='dash',storyScrollBound=false,storyFilter='all',pendingStoryCh=null;
+let ovMode='dash',storyScrollBound=false,storyFilter='mine',pendingStoryCh=null,storyMed=[];
 function _storyMapSvg(blk){
   const pts=blk.points||[];if(pts.length<2)return '';
   const lons=pts.map(p=>p.lon),lats=pts.map(p=>p.lat);
@@ -6339,16 +6345,198 @@ function _chapterPids(ch){
   });
   return [...s];
 }
-function _classifyChapters(chs){
-  const meAnc=anc[me]||(anc[me]=up(me));
-  const mine=[],ext=[];
-  chs.forEach(ch=>{
-    const pids=_chapterPids(ch);
-    const direct=pids.some(pid=>meAnc.has(pid));
-    const bpRel=ch.branch_person&&N[ch.branch_person]?rel(ch.branch_person):'';
-    const item={ch,direct,bpRel};
-    if(direct)mine.push(item);else ext.push(item);
+function _surnameOf(id){
+  const n=N[id];if(!n)return '';
+  if(n.ln)return n.ln;
+  const parts=dispName(id).replace(/\([^)]*\)/g,'').trim().split(/\s+/);
+  return parts[parts.length-1]||dispName(id);
+}
+function _branchMigrationPts(brId,brAnc){
+  const list=[...brAnc.keys()].filter(k=>N[k]&&!N[k].lv&&!N[k].pub&&N[k].ll&&N[k].pl&&!BROAD_PL.has(N[k].pl));
+  list.sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
+  const pts=[];
+  for(const k of list){
+    const n=N[k];
+    if(pts.some(p=>haversineKm([p.lat,p.lon],n.ll)<55))continue;
+    pts.push({label:n.pl.split(',')[0].trim(),lat:n.ll[0],lon:n.ll[1]});
+    if(pts.length>=4)break;
+  }
+  return pts.length>=2?pts:null;
+}
+function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
+  const bn=N[brId];if(!bn)return null;
+  const allIds=[...brAnc.keys()];
+  const nonPub=allIds.filter(k=>N[k]&&!N[k].pub);
+  const confWalk=(()=>{const seen=new Set([brId]),q=[brId];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(st==='confirmed'&&!seen.has(p)){seen.add(p);q.push(p)}return seen})();
+  const yrs=nonPub.map(k=>N[k].b).filter(y=>y&&y>=1550);
+  const minY=yrs.length?Math.min(...yrs):null,maxY=yrs.length?Math.max(...yrs):null;
+  const years=minY?(maxY&&maxY!==minY?`${minY}–${maxY}`:String(minY)):'';
+  const earlyId=nonPub.filter(k=>N[k].b&&N[k].b>=1550&&confWalk.has(k)).sort((a,b)=>N[a].b-N[b].b)[0]
+    ||nonPub.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
+  const plCnt={};
+  nonPub.forEach(k=>{if(N[k].pl&&!BROAD_PL.has(N[k].pl))plCnt[N[k].pl]=(plCnt[N[k].pl]||0)+1});
+  const topPl=Object.entries(plCnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+  const sn=_surnameOf(brId);
+  const titleEn=topPl.length?`${sn} Roots in ${topPl[0].split(',')[0]}`:`The ${sn} Branch`;
+  const titleEs=topPl.length?`Raíces ${sn} en ${topPl[0].split(',')[0]}`:`La rama ${sn}`;
+  const subEn=topPl.length?topPl.join(' · '):`${nonPub.length} documented ancestors`;
+  const subEs=topPl.length?topPl.join(' · '):`${nonPub.length} antepasados documentados`;
+
+  const relStr=rel(brId);
+  const p1En=`This branch flows through [[${brId}|${dispName(brId)}]]${relStr?` (${relStr})`:''}, spanning ${allIds.length} ancestors in our tree (${Math.max(0,confWalk.size-1)} verified by primary records).`
+    +(earlyId&&earlyId!==brId?` The earliest documented ancestor on this line is [[${earlyId}|${dispName(earlyId)}]] (born ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` in ${N[earlyId].bp}`:''}).`:'')
+    +(topPl.length?` Key family towns include ${topPl.join(', ')}.`:'');
+  const p1Es=`Esta rama proviene de [[${brId}|${dispName(brId)}]]${relStr?` (${relStr})`:''}, abarcando ${allIds.length} antepasados en nuestro árbol (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`
+    +(earlyId&&earlyId!==brId?` El ancestro documentado más antiguo de esta línea es [[${earlyId}|${dispName(earlyId)}]] (n. ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` en ${N[earlyId].bp}`:''}).`:'')
+    +(topPl.length?` Los pueblos principales incluyen ${topPl.join(', ')}.`:'');
+
+  const blocks=[{type:'p',en:p1En,es:p1Es}];
+  // Notable verified deceased ancestors with careers or rich records
+  const notable=nonPub.filter(k=>k!==brId&&!N[k].lv&&((N[k].cr&&N[k].cr.length)||(N[k].med&&N[k].med.some(m=>m.k==='doc')))).slice(0,3);
+  if(notable.length){
+    const partsEn=notable.map(k=>{const cr=N[k].cr&&N[k].cr[0]?` (${N[k].cr[0].role})`:'';const lf=life(N[k])?`, ${life(N[k])}`:'';return `[[${k}|${dispName(k)}]]${lf}${cr}`});
+    blocks.push({
+      type:'p',
+      en:`Notable figures documented on this line include ${partsEn.join('; ')}.`,
+      es:`Entre las figuras documentadas en esta línea se encuentran ${partsEn.join('; ')}.`
+    });
+  }
+  const mPts=_branchMigrationPts(brId,brAnc);
+  if(mPts){
+    const lbl=mPts.map(p=>p.label).join(' → ');
+    blocks.push({type:'map',title:{en:lbl,es:lbl},points:mPts});
+  }
+  // Collect up to 6 local archive scans from this branch (prefer annotated first)
+  const seenU=new Set(),scans=[];
+  nonPub.forEach(k=>{(N[k].med||[]).forEach(m=>{if(m.k==='doc'&&!seenU.has(m.u)){seenU.add(m.u);scans.push({...m,i:k})}})});
+  scans.sort((a,b)=>(ANNOT[b.u]?1:0)-(ANNOT[a.u]?1:0));
+  if(scans.length)blocks.push({type:'scans',items:scans.slice(0,6)});
+  return {
+    ch:{
+      id:'br-'+brId,years,title:{en:titleEn,es:titleEs},subtitle:{en:subEn,es:subEs},
+      branch_person:brId,blocks,sources:[],
+      ask_prompt:{
+        en:`Tell me the full story of the ${sn} branch starting from ${dispName(brId)} — who are the key ancestors, where did they live, and what records do we have?`,
+        es:`Cuéntame la historia completa de la rama ${sn} desde ${dispName(brId)}: quiénes son los ancestros clave, dónde vivieron y qué registros tenemos?`
+      }
+    },
+    direct,bpRel:badgeLabel||relStr,auto:true
+  };
+}
+function _closeFamilyChapter(viewerId){
+  const vn=N[viewerId];if(!vn)return null;
+  const parents=(vn.pa||[]).map(([p])=>p).filter(p=>N[p]);
+  const spouses=(vn.sp||[]).map(([p])=>p).filter(p=>N[p]);
+  const siblings=sibs(viewerId).filter(p=>N[p]);
+  const children=(kids[viewerId]||[]).map(([c])=>c).filter(c=>N[c]);
+  const grandkids=[];
+  children.forEach(c=>(kids[c]||[]).forEach(([g])=>{if(N[g]&&!grandkids.includes(g))grandkids.push(g)}));
+  const vAnc=anc[viewerId]||(anc[viewerId]=up(viewerId));
+  const confCnt=(()=>{const seen=new Set([viewerId]),q=[viewerId];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(st==='confirmed'&&!seen.has(p)){seen.add(p);q.push(p)}return seen.size-1})();
+  const cos=new Set();
+  for(const [k,d] of vAnc){if(d>0&&!N[k].pub){const c=originOf(N[k]);if(c!=='unk')cos.add(c)}}
+  const groups=[
+    parents.length?[tr('Parents','Padres'),parents]:null,
+    spouses.length?[tr('Partner & Spouse','Pareja / Cónyuge'),spouses]:null,
+    siblings.length?[tr('Siblings','Hermanos'),siblings]:null,
+    children.length?[tr('Children','Hijos'),children]:null,
+    grandkids.length?[tr('Grandchildren','Nietos'),grandkids]:null,
+  ].filter(Boolean);
+  const introEn=`Your story begins with ${dispName(viewerId)} and your close family`
+    +(vAnc.size>1?`, backed by ${(vAnc.size-1).toLocaleString()} documented ancestors (${confCnt.toLocaleString()} confirmed by primary records)`+(cos.size?` across ${cos.size} countries`:'')+'.':'.');
+  const introEs=`Tu historia comienza con ${dispName(viewerId)} y tu familia cercana`
+    +(vAnc.size>1?`, respaldada por ${(vAnc.size-1).toLocaleString()} antepasados documentados (${confCnt.toLocaleString()} confirmados con registros primarios)`+(cos.size?` en ${cos.size} países`:'')+'.':'.');
+  return {
+    ch:{
+      id:'close-'+viewerId,years:'',
+      title:{en:`${first(viewerId)} & Close Family`,es:`${first(viewerId)} y familia cercana`},
+      subtitle:{en:'Your generation, parents, and descendants',es:'Tu generación, padres y descendientes'},
+      branch_person:viewerId,
+      blocks:[{type:'p',en:introEn,es:introEs},{type:'famgrid',groups}],
+      sources:[]
+    },
+    direct:true,bpRel:tr('Your close family','Tu familia cercana'),isClose:true
+  };
+}
+function buildPersonalChapters(viewerId){
+  const allEditorial=(STORY&&STORY.chapters)||[];
+  const vAnc=anc[viewerId]||(anc[viewerId]=up(viewerId));
+  const mine=[],ext=[],usedEditorial=new Set(),coveredAnc=new Set();
+
+  // 1. Opening chapter: Close family (sideways & down)
+  const closeCh=_closeFamilyChapter(viewerId);
+  if(closeCh)mine.push(closeCh);
+
+  // 2. Collect viewer's direct branch roots (grandparents, falling back to parents)
+  const branchRoots=[];
+  const addBr=id=>{if(id&&N[id]&&!branchRoots.includes(id))branchRoots.push(id)};
+  const vPa=(N[viewerId]&&N[viewerId].pa)||[];
+  vPa.forEach(([p])=>{
+    const gps=(N[p]&&N[p].pa)||[];
+    if(gps.length)gps.forEach(([g])=>addBr(g));
+    else addBr(p);
   });
+
+  // Match each direct branch root to a hand-written chapter OR auto-generate an illustrated branch chapter
+  branchRoots.forEach(brId=>{
+    const brAnc=up(brId);
+    brAnc.forEach((_,k)=>coveredAnc.add(k));
+    const match=allEditorial.find(ch=>!usedEditorial.has(ch.id)&&((ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).some(pid=>brAnc.has(pid)&&pid!==viewerId)));
+    if(match){
+      usedEditorial.add(match.id);
+      mine.push({ch:match,direct:true,bpRel:rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`)});
+    }else if(brAnc.size>=2){
+      const auto=_autoBranchChapter(brId,brAnc,true,'');
+      if(auto)mine.push(auto);
+    }
+  });
+
+  // Include any remaining hand-written editorial chapters that belong to viewer's direct ancestry
+  allEditorial.forEach(ch=>{
+    if(usedEditorial.has(ch.id))return;
+    const pids=_chapterPids(ch);
+    const direct=pids.some(pid=>vAnc.has(pid));
+    const bpRel=ch.branch_person&&N[ch.branch_person]?rel(ch.branch_person):'';
+    if(direct){
+      usedEditorial.add(ch.id);
+      mine.push({ch,direct:true,bpRel:bpRel||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`)});
+    }else{
+      usedEditorial.add(ch.id);
+      ext.push({ch,direct:false,bpRel});
+    }
+  });
+
+  // 3. Discover major researched horizontal / in-law / step-family branches for "All Stories" (e.g. Maria's branches, Elaine's branches)
+  const extCandidates=[];
+  const addExtCand=(pid,viaLabel)=>{if(pid&&N[pid]&&!vAnc.has(pid)&&!extCandidates.some(x=>x.pid===pid))extCandidates.push({pid,viaLabel})};
+  // Partner/spouse of viewer, spouses of viewer's parents (e.g. Elaine!), spouses of siblings
+  (N[viewerId].sp||[]).forEach(([sp])=>addExtCand(sp,`${first(sp)}'s side`));
+  vPa.forEach(([p])=>(N[p].sp||[]).forEach(([sp])=>{if(!vAnc.has(sp))addExtCand(sp,`${first(sp)}'s side`)}));
+  sibs(viewerId).forEach(sb=>(N[sb].sp||[]).forEach(([sp])=>addExtCand(sp,`${first(sp)}'s side`)));
+  // Also partner/root if viewer is not ROOT
+  if(PARTNER&&!vAnc.has(PARTNER))addExtCand(PARTNER,`${first(PARTNER)}'s side`);
+
+  const extCovered=new Set([...coveredAnc]);
+  ext.forEach(({ch})=>{if(ch.branch_person)up(ch.branch_person).forEach((_,k)=>extCovered.add(k))});
+  extCandidates.forEach(({pid,viaLabel})=>{
+    const pPa=(N[pid]&&N[pid].pa)||[];
+    const roots=[];
+    pPa.forEach(([p])=>{
+      const gps=(N[p]&&N[p].pa)||[];
+      if(gps.length)gps.forEach(([g])=>roots.push(g));
+      else roots.push(p);
+    });
+    if(!roots.length&&pPa.length)roots.push(pid);
+    roots.forEach(brId=>{
+      const brAnc=up(brId);
+      const fresh=[...brAnc.keys()].filter(k=>!extCovered.has(k)&&!N[k].pub);
+      if(fresh.length<6)return;
+      brAnc.forEach((_,k)=>extCovered.add(k));
+      const auto=_autoBranchChapter(brId,brAnc,false,viaLabel);
+      if(auto)ext.push(auto);
+    });
+  });
+
   return {mine,ext};
 }
 function _fmtStoryPara(txt,fnMap,fnOrder){
@@ -6362,22 +6550,31 @@ function _fmtStoryPara(txt,fnMap,fnOrder){
   return `<p class="st-p">${h}</p>`;
 }
 function renderStoryReader(scrollCh=null){
-  const allChs=(STORY&&STORY.chapters)||[];
-  const {mine,ext}=_classifyChapters(allChs);
+  const {mine,ext}=buildPersonalChapters(me);
   const canFilter=mine.length>0&&ext.length>0;
   if(!canFilter)storyFilter='all';
-  if(scrollCh&&storyFilter==='mine'&&!mine.some(x=>x.ch.id===scrollCh))storyFilter='all';
+  if(scrollCh&&storyFilter==='mine'&&!mine.some(x=>x.ch.id===scrollCh)&&ext.some(x=>x.ch.id===scrollCh))storyFilter='all';
   const ordered=storyFilter==='mine'?mine:[...mine,...ext];
-  const seg=`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash">${tr('Overview','Resumen')}</button><button data-ovm="story" class="on">${tr('Family Story','Historia Familiar')}</button></div>${canFilter?`<div class="pill"><button data-stf="mine" class="${storyFilter==='mine'?'on':''}">${tr(`For ${esc(first(me))}`,`Para ${esc(first(me))}`)} (${mine.length})</button><button data-stf="all" class="${storyFilter==='all'?'on':''}">${tr('All chapters','Todos')} (${allChs.length})</button></div>`:''}</div>`;
+  storyMed=[];
+  const seg=`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash">${tr('Overview','Resumen')}</button><button data-ovm="story" class="on">${tr('Family Story','Historia Familiar')}</button></div>${canFilter?`<div class="pill"><button data-stf="mine" class="${storyFilter==='mine'?'on':''}">${tr(`${esc(first(me))}'s Story`,`Historia de ${esc(first(me))}`)} (${mine.length})</button><button data-stf="all" class="${storyFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${mine.length+ext.length})</button></div>`:''}</div>`;
   const rail=`<nav class="st-rail" aria-label="${tr('Chapters','Capítulos')}"><div class="st-rail-h">${tr('Chapters','Capítulos')}</div>`+
-    ordered.map(({ch},ix)=>`<button type="button" class="st-nav${ix===0?' on':''}" data-stjump="${esc(ch.id)}">${tr('Ch.','Cap.')} ${ix+1} · ${esc(locTxt(ch.title))}<small>${esc(ch.years)}</small></button>`).join('')+
+    ordered.map(({ch,isClose},ix)=>`<button type="button" class="st-nav${ix===0?' on':''}" data-stjump="${esc(ch.id)}">${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${ix} · ${esc(locTxt(ch.title))}`}<small>${esc(ch.years||(isClose?tr('Close family','Familia cercana'):''))}</small></button>`).join('')+
     `<div class="st-prog"><i id="st-prog-bar"></i></div></nav>`;
-  const arts=ordered.map(({ch,direct,bpRel},ix)=>{
+  const arts=ordered.map(({ch,direct,bpRel,isClose},ix)=>{
     const fnMap=new Map(),fnOrder=[];
     const body=(ch.blocks||[]).map(blk=>{
       if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder);
       if(blk.type==='quote')return `<blockquote class="st-quote">${esc(locTxt(blk))}${blk.cite?`<cite>— ${esc(blk.cite)}</cite>`:''}</blockquote>`;
       if(blk.type==='map')return _storyMapSvg(blk);
+      if(blk.type==='famgrid'){
+        return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>`<button type="button" class="chip" data-go="${esc(pid)}">${esc(dispName(pid))}</button>`).join('')}</div></div>`).join('')+`</div>`;
+      }
+      if(blk.type==='scans'&&blk.items&&blk.items.length){
+        const baseIdx=storyMed.length;
+        blk.items.forEach(m=>storyMed.push(m));
+        return `<div class="st-scans"><div class="sm mut">${tr('Primary archive scans from this branch','Registros de archivo de esta rama')}</div><div class="mstrip">`+
+          blk.items.map((m,j)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button type="button" class="mcard" data-lb="st:${baseIdx+j}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+`</div></div>`;
+      }
       if(blk.type==='crop'&&blk.box&&blk.box.length===4){
         const [x,y,w,h]=blk.box;
         const sc=(1/Math.max(w,0.12))*100;
@@ -6395,13 +6592,17 @@ function renderStoryReader(scrollCh=null){
       return `<li id="fn-${esc(sid)}">${esc(s.t)}</li>`;
     }).join('')+'</ol></div>':'';
     const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ch.ask_prompt?`<button type="button" class="act" data-stask="${esc(locTxt(ch.ask_prompt))}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button>`:''}</div>`;
-    const badge=canFilter?(direct?`<span class="st-badge">${tr(`${first(me)}'s direct line`,`Línea directa de ${first(me)}`)}</span>`:`<span class="st-badge" style="opacity:.75">${bpRel?esc(bpRel):tr('Extended family','Familia extendida')}</span>`):'';
+    const badge=bpRel?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
-    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${tr('Chapter','Capítulo')} ${ix+1}${ch.years?` · ${esc(ch.years)}`:''}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${body}${fnHtml}${acts}</article>`;
+    const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
+    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${body}${fnHtml}${acts}</article>`;
   }).join('');
-  const stTitle=canFilter?tr(`${first(me)}'s Family Story`,`Historia Familiar de ${first(me)}`):(locTxt(STORY.title)||tr('The Family Story','La Historia Familiar'));
+  const stTitle=storyFilter==='mine'?tr(`${first(me)}'s Family Story`,`Historia Familiar de ${first(me)}`):tr('The Complete Family Story','La Historia Familiar Completa');
+  const stSub=storyFilter==='mine'
+    ?tr(`Personalized for ${first(me)} — tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(me)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
+    :tr(`Exploring ${first(me)}'s direct lines alongside extended and in-law branches across the tree.`,`Explorando las líneas directas de ${first(me)} junto con las ramas políticas y extendidas del árbol.`);
   $('overview').classList.add('story-mode');
-  $('overview').innerHTML=seg+`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(locTxt(STORY.subtitle))}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
+  $('overview').innerHTML=seg+`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
   requestAnimationFrame(()=>$('overview').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)));
   if(!storyScrollBound){
     storyScrollBound=true;
@@ -6422,7 +6623,7 @@ function renderStoryReader(scrollCh=null){
   if(scrollCh){setTimeout(()=>{const el=$('ch-'+scrollCh);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60)}
 }
 function overview(){
-  const hasStory=Boolean(STORY&&STORY.chapters&&STORY.chapters.length);
+  const hasStory=Boolean(ids.length);
   if(hasStory&&ovMode==='story')return renderStoryReader();
   $('overview').classList.remove('story-mode');
   const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(!seen.has(p)&&(!ok||ok.includes(st))){seen.add(p);q.push(p)}return q};
@@ -6481,8 +6682,8 @@ function overview(){
       ovSubEs=`Explora la historia familiar y los registros de ${esc(first(base))}.`;
     }
   }
-  const stSeg=hasStory?`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash" class="on">${tr('Overview','Resumen')}</button><button data-ovm="story">${tr('Family Story','Historia Familiar')} (${STORY.chapters.length})</button></div></div>`:'';
-  const stBanner=hasStory?`<div class="st-banner"><div><h3>${esc(locTxt(STORY.title)||tr('Read the Family Story','Leer la Historia Familiar'))}</h3><p>${esc(locTxt(STORY.subtitle))}</p></div><button type="button" class="act on" data-ovm="story">${tr('Read chapters','Leer capítulos')} &rarr;</button></div>`:'';
+  const stSeg=hasStory?`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash" class="on">${tr('Overview','Resumen')}</button><button data-ovm="story">${tr(`${esc(first(me))}'s Story`,`Historia de ${esc(first(me))}`)}</button></div></div>`:'';
+  const stBanner=hasStory?`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(me))}'s Family Story`,`Lee la Historia Familiar de ${esc(first(me))}`)}</h3><p>${tr(`A personalized illustrated book tracing ${esc(first(me))}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado personalizado que recorre la familia cercana y cada rama ancestral directa de ${esc(first(me))}, con mapas y actas originales.`)}</p></div><button type="button" class="act on" data-ovm="story">${tr('Read your story','Leer tu historia')} &rarr;</button></div>`:'';
   $('overview').innerHTML=`${stSeg}<h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p>
   <div class="stats">
    <button class="stat stagger" style="--d:0ms" data-tab="tree"><b data-cnt="${ids.length}">${ids.length.toLocaleString()}</b><span>${tr('People in the tree','Personas en el árbol')}</span></button>
@@ -6697,7 +6898,7 @@ function render(){
     const qCh=qs.get('ch')||pendingStoryCh;
     if(nOv!==ovMode||qCh){ovMode=nOv;built.o=0}
     if(!built.o){
-      if(ovMode==='story'&&STORY&&STORY.chapters&&STORY.chapters.length){renderStoryReader(qCh);pendingStoryCh=null}
+      if(ovMode==='story'){renderStoryReader(qCh);pendingStoryCh=null}
       else overview();
       built.o=1;
     }
@@ -6772,7 +6973,7 @@ function setFocus(i){focus=i;treeExp=null;treeDirty=true;built.t=0;renderOpts()}
 function tap(t){toggleOpts(false);toggleLegMenu(false);if(t.dataset.exp)return toggleBranch(t.dataset.exp);if(t.dataset.fam)return toggleFam(t.dataset.fam);if(t.dataset.desc)return toggleDesc(t.dataset.desc);if(t.dataset.gap)return gapPanel(t.dataset.gap);if(t.dataset.pin!==undefined)pinList(+t.dataset.pin);else go('tree',t.dataset.i)}
 document.addEventListener('click',e=>{
   const lbuEl=e.target.closest('[data-lburl]');if(lbuEl){const bx=lbuEl.dataset.lbbox?lbuEl.dataset.lbbox.split(',').map(Number):null;return openLbUrl(lbuEl.dataset.lburl,bx)}
-  const lbEl=e.target.closest('[data-lb]');if(lbEl){const [src,ix]=lbEl.dataset.lb.split(':');const list=src==='p'?curMed:src==='g'?curGal:src==='pl'?placeMed:featGal;return openLb(list,+ix)}
+  const lbEl=e.target.closest('[data-lb]');if(lbEl){const [src,ix]=lbEl.dataset.lb.split(':');const list=src==='p'?curMed:src==='g'?curGal:src==='pl'?placeMed:src==='st'?storyMed:featGal;return openLb(list,+ix)}
   const lbsEl=e.target.closest('[data-lbs]');if(lbsEl){const k=lbsEl.dataset.lbs,s=S[k];if(s){const {imgs}=srcMedia(s);if(imgs.length){const eu=/^https?:\/\//.test(s.u||'')?s.u:'';return openLb(imgs.map(u=>{const g=GAL.find(x=>x.u===u);return {u,t:s.t,eu:eu||(g&&g.eu)||''}}),0)}}}
   if($('opts').classList.contains('on')&&!e.target.closest('#opts')&&!e.target.closest('#optbtn'))toggleOpts(false);
   if($('leg-menu')&&$('leg-menu').classList.contains('on')&&!e.target.closest('#leg-menu')&&!e.target.closest('#leg-cb-btn'))toggleLegMenu(false);
