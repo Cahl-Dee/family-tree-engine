@@ -24,6 +24,7 @@ After modifying engine scripts or server code, run the full demo pipeline:
 ```bash
 # 1. Validate demo dataset and engine regression guards
 python3 check_integrity.py --data demo
+python3 story_check.py --data demo   # read docs/STORY_GUIDE.md before touching story text
 
 # 2. Sync runtime JS and build all demo views into a temp directory
 rm -rf /tmp/demo-build && mkdir -p /tmp/demo-build

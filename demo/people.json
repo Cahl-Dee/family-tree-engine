@@ -380,6 +380,18 @@
     ],
     "careers": [
       {
+        "role": "Army baker (WWII)",
+        "org": "U.S. Army",
+        "years": "1942–1945",
+        "summary": "Baked for his unit during the Second World War.",
+        "confidence": "confirmed",
+        "source": "src_1950_census",
+        "story": {
+          "en": "In the army [[marco_rossi|Marco Rossi]] baked bread for his unit, and came home sure he could run an oven of his own.",
+          "es": "En el ejército, [[marco_rossi|Marco Rossi]] horneaba pan para su unidad, y volvió seguro de que podía tener su propio horno."
+        }
+      },
+      {
         "role": "Baker and owner",
         "org": "Rossi & Son Bakery",
         "years": "1946–1985",
