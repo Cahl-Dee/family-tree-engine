@@ -1476,6 +1476,11 @@ function getStats({ id }, viewer) {
     top_towns: Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 8),
     top_first_names: Object.entries(firstNames).sort((a, b) => b[1] - a[1]).slice(0, 8),
     top_surnames: Object.entries(surnames).sort((a, b) => b[1] - a[1]).slice(0, 8),
+    name_variations: [...all.keys()]
+      .filter((aid) => aid !== pid && N[aid]?.on?.length)
+      .sort((a, b) => N[b].on.length - N[a].on.length)
+      .slice(0, 6)
+      .map((aid) => ({ ...summaryOf(aid, pid), recorded_as: N[aid].on.slice(0, 12) })),
     namesakes: {
       count: namesakes.length,
       earliest: namesakes.length ? summaryOf(namesakes[0], pid) : null,
