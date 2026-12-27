@@ -43,7 +43,10 @@ def _close_panel(page):
 
 def _close_lb(page):
     if page.evaluate("() => document.getElementById('lb').classList.contains('on')"):
-        page.click('#lb-x')
+        if page.locator('#lb-sx').is_visible():
+            page.click('#lb-sx')
+        else:
+            page.click('#lb-x')
         page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
 
