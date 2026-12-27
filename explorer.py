@@ -8407,6 +8407,8 @@ async function sendAsk(text,quote){
     if(m.role==='user'){
       const nx=askMsgs[i+1];
       if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push(turn(m,1500),{role:'model',text:nx.text.slice(0,i+2===askMsgs.length?8000:2000)});i++}
+      // A follow-up to a question that just failed still needs to know what it was about
+      else if(i+2===askMsgs.length)history.push(turn(m,1500),{role:'model',text:'(No answer was produced for that question.)'});
     }
   }
   const asked={role:'user',text:q,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null};

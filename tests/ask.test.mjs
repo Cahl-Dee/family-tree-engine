@@ -83,6 +83,7 @@ assert.equal(stats.total_media_items_in_line, 5);
 assert.equal(stats.total_documented_migrations, 1);
 assert.equal(stats.documented_migrations[0].from, 'Prussia, Germany');
 assert.equal(stats.namesakes.count, 1);
+assert.deepEqual(stats.name_variations.map((p) => p.id).sort(), ['henrik', 'sam']);
 assert.equal(stats.namesakes.earliest.id, 'missing_d');
 assert.equal(stats.careers_summary.ancestors_with_careers, 2);
 assert.equal(stats.careers_summary.military_veterans_count, 1);
