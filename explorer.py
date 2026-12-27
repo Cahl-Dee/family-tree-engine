@@ -2113,6 +2113,20 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .ask-starters button:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,var(--bg));transform:translateX(2px)}
 .ask-starters button:active{transform:scale(.985)}
 .ask-ft{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end;background:var(--card)}
+.ask-quote{display:flex;align-items:flex-start;gap:8px;margin:0;padding:9px 12px 0;border-top:1px solid var(--line);background:var(--card)}
+.ask-quote[hidden]{display:none}
+.ask-quote+.ask-ft{border-top:0}
+.ask-quote-t{flex:1;min-width:0;border-left:2px solid var(--ac);padding:1px 0 1px 9px;font-size:12.5px;line-height:1.4;color:var(--mut)}
+.ask-quote-t b{display:block;color:var(--ink);font-weight:500}
+.ask-quote-t span,.ask-msg .ask-q span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ask-quote .ib{flex-shrink:0}
+.ask-msg .ask-q{border-left:2px solid currentColor;padding-left:8px;margin-bottom:6px;font-size:12.5px;line-height:1.4;opacity:.8}
+.ask-msg .ask-q b{display:block;font-weight:600}
+.ask-stopped{color:var(--mut);font-size:12.5px;margin-top:6px}
+.ask-retry{margin:8px 0 0}
+#selask{position:fixed;z-index:12;display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:500;box-shadow:0 6px 20px #00000040;white-space:nowrap}
+#selask[hidden]{display:none}
+#selask .sp{color:var(--ac)}
 .ask-ft textarea{flex:1;resize:none;max-height:110px;min-height:40px;padding:9px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.35;outline:none;transition:border-color var(--dur-fast) ease}
 .ask-ft textarea:focus{border-color:var(--ac)}
 .ask-ft .ask-send{width:40px;height:40px;border-radius:50%;background:var(--ac);color:var(--aci);display:grid;place-items:center;font-size:17px;flex-shrink:0;transition:transform 140ms var(--ease-out),opacity 150ms ease}
@@ -2265,7 +2279,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
   <div style="display:flex;gap:6px;align-items:center"><button class="chip" id="ask-clr" style="margin:0" hidden>Clear</button><button class="ib" id="ask-x" aria-label="Close">&times;</button></div>
  </div>
  <div class="ask-log" id="ask-log"></div>
- <form class="ask-ft" id="ask-form">
+ <div class="ask-quote" id="ask-quote" hidden></div>
+<form class="ask-ft" id="ask-form">
   <textarea id="ask-in" rows="1" placeholder="Ask anything about the family…"></textarea>
   <button class="ask-send" id="ask-send" type="submit" aria-label="Send">&#8593;</button>
  </form>
@@ -7591,7 +7606,7 @@ function renderStoryReader(scrollCh=null){
       if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="${fnId}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
       return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></div>':'';
-    const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ch.ask_prompt?`<button type="button" class="act" data-stask="${esc(locTxt(ch.ask_prompt))}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button>`:''}</div>`;
+    const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
     const badge=bpRel?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
@@ -7990,7 +8005,9 @@ document.addEventListener('click',e=>{
   if(t.id==='askbtn'){askFocus=null;askOffer=false;return toggleAsk()}
   if(d.askp)return askAbout(d.askp);
   if(t.id==='ask-x')return toggleAsk(false);
-  if(t.id==='ask-clr'){if(askAbort){askAbort.abort();askAbort=null}askBusy=false;$('ask-send').disabled=false;askMsgs=[];askFocus=null;askOffer=false;renderAsk();$('ask-in').focus();return}
+  if(t.id==='ask-clr'){if(askAbort){askAbort.abort();askAbort=null}askBusy=false;askMsgs=[];askFocus=null;askOffer=false;askQuote=null;renderAsk();$('ask-in').focus();return}
+  if(t.id==='ask-unquote'){askQuote=null;renderAsk();$('ask-in').focus();return}
+  if(d.askretry){const u=askMsgs[askMsgs.length-2];if(u&&!askBusy){askMsgs.splice(-2);sendAsk(u.text,u.quote||null)}return}
   if(d.askq){sendAsk(d.askq);return}
   if(t.id==='ffbtn')return toggleFfPop();
   if(t.id==='ff-x')return toggleFfPop(false);
@@ -8048,7 +8065,7 @@ document.addEventListener('click',e=>{
   if(d.stjump){const el=$('ch-'+d.stjump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(d.fn){const el=$(d.fn);if(el){el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
   if(d.stch){ovMode='story';pendingStoryCh=d.stch;built.o=0;go('overview');return}
-  if(d.stask){toggleAsk(true);sendAsk(d.stask);return}
+  if(d.stask){askChapter(d.stask,d.stq);return}
   if(d.tlv){tlView=d.tlv;timeline();syncUrl();return}
   if(d.plt){placeTab=d.plt;if(placeK>=0&&pins[placeK])renderPinList(placeK);return}
   if(t.id==='x')return go(view);if(t.id==='bk')return depth>0?(depth--,history.back()):go(view);
@@ -8183,9 +8200,22 @@ if(location.protocol.startsWith('http')){
   }).catch(()=>{maybeShowWelcome()});
 }else{maybeShowWelcome()}
 /* ---------- ask the tree (AI family historian) ---------- */
-let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null;
+let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null,askQuote=null;
+// Attach a passage to the next question and leave the typing to the user
+function askQuoting(quote){
+  askQuote=quote;askFocus=null;askOffer=false;
+  toggleAsk(true);
+  $('ask-log').scrollTop=$('ask-log').scrollHeight;
+  $('ask-in').focus({preventScroll:true});
+}
+function askChapter(id,suggest){
+  const art=$('ch-'+id);if(!art)return;
+  const text=[...art.querySelectorAll('.st-sub,.st-p,.st-quote')].map(el=>el.textContent.replace(/\[\d+\]/g,'').trim()).filter(Boolean).join('\n').slice(0,6000);
+  const h=art.querySelector('h2');
+  askQuoting({text,label:h?h.textContent.trim():'',whole:true,suggest:suggest||''});
+}
 function askAbout(i){
-  askFocus=i;askOffer=true;
+  askFocus=i;askOffer=true;askQuote=null;
   toggleAsk(true);
   $('ask-log').scrollTop=$('ask-log').scrollHeight;
 }
@@ -8307,14 +8337,33 @@ function renderTrace(m){
 }
 let askRaf=0;
 function schedAskRender(){if(!askRaf)askRaf=requestAnimationFrame(()=>{askRaf=0;renderAsk()})}
+function askQuoteHtml(q){
+  return q.whole?`<b>${tr('About the chapter','Sobre el capítulo')}</b><span>${esc(q.label)}</span>`
+    :`${q.label?`<b>${esc(q.label)}</b>`:''}<span>&ldquo;${esc(q.text)}&rdquo;</span>`;
+}
+// While an answer is on its way the send button becomes a stop button
+function syncAskSend(){
+  const b=$('ask-send');
+  b.innerHTML=askBusy?'&#9632;':'&#8593;';
+  b.setAttribute('aria-label',askBusy?tr('Stop','Detener'):tr('Send','Enviar'));
+  b.title=askBusy?tr('Stop','Detener'):'';
+}
+function stopAsk(){if(askAbort)askAbort.abort()}
 function renderAsk(){
+  syncAskSend();
   const nm=first(me);
   $('ask-sub').textContent=tr(`Framed for ${nm} · Grounded in tree records`,`Desde ${nm} · Basado en los registros`);
   $('ask-clr').hidden=!askMsgs.length;
   const log=$('ask-log');
   $('ask-in').placeholder=askFocus?tr(`Ask about ${first(askFocus)}…`,`Pregunta sobre ${first(askFocus)}…`):tr('Ask anything about the family…','Pregunta sobre la familia…');
+  const qb=$('ask-quote');
+  qb.hidden=!askQuote;
+  qb.innerHTML=askQuote?`<div class="ask-quote-t">${askQuoteHtml(askQuote)}</div><button type="button" class="ib" id="ask-unquote" aria-label="${tr('Remove quoted text','Quitar el texto citado')}">&times;</button>`:'';
+  if(askQuote)$('ask-in').placeholder=askQuote.whole?tr('Ask a question about this chapter…','Pregunta algo sobre este capítulo…'):tr('Ask a question about this text…','Pregunta algo sobre este texto…');
+  const suggest=askQuote&&askQuote.suggest&&!askBusy?`<div class="ask-starters"><button data-askq="${esc(askQuote.suggest)}">${esc(askQuote.suggest)}</button></div>`:'';
   const offer=askOffer&&askFocus&&!askBusy?`<div class="ask-starters">${personQs(askFocus).map(q=>`<button data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`:'';
   if(!askMsgs.length&&!askBusy){
+    if(askQuote){log.innerHTML=`<div class="sm mut">${askQuote.suggest?tr('Type your question below, or pick this one.','Escribe tu pregunta abajo o elige esta.'):tr('Type your question below.','Escribe tu pregunta abajo.')}</div>`+suggest;return}
     if(offer){log.innerHTML=`<div class="sm mut">${tr('About','Sobre')} ${esc(dispName(askFocus))}</div>`+offer;return}
     const qs=lang==='es'?[
       `¿De qué países y pueblos vienen los antepasados de ${nm}?`,
@@ -8334,41 +8383,48 @@ function renderAsk(){
     return;
   }
   log.innerHTML=askMsgs.map(m=>{
-    if(m.role==='user')return `<div class="ask-msg u">${esc(m.text)}</div>`;
+    if(m.role==='user')return `<div class="ask-msg u">${m.quote?`<div class="ask-q">${askQuoteHtml(m.quote)}</div>`:''}${esc(m.text)}</div>`;
     const trace=renderTrace(m);
     const active=(m.steps||[]).some(s=>!s.done);
     const liveHint=m.streaming&&!m.text?`<div class="ask-live"><span class="ask-spin"></span><span>${active?tr('Looking up records…','Consultando registros…'):(m.steps&&m.steps.length?tr('Thinking & writing answer…','Pensando y redactando…'):tr('Thinking…','Pensando…'))}</span></div>`:'';
     const body=m.text?fmtAsk(m.text):liveHint;
-    return `<div class="ask-msg m${m.err?' err':''}${m.streaming&&m.text?' streaming':''}">${trace}${body}</div>`;
-  }).join('')+offer;
+    const stopped=m.stopped?`<div class="ask-stopped">${tr('Stopped.','Detenido.')}</div>`:'';
+    const retry=(m.err||m.stopped)&&!askBusy&&m===askMsgs[askMsgs.length-1]?`<button type="button" class="chip ask-retry" data-askretry="1">&#8635; ${tr('Try again','Intentar de nuevo')}</button>`:'';
+    return `<div class="ask-msg m${m.err?' err':''}${m.streaming&&m.text?' streaming':''}">${trace}${body}${stopped}${retry}</div>`;
+  }).join('')+offer+suggest;
   log.scrollTop=log.scrollHeight;
 }
-async function sendAsk(text){
+async function sendAsk(text,quote){
   const q=String(text||'').trim();
   if(!q||askBusy)return;
+  if(quote===undefined){quote=askQuote;askQuote=null}
+  // The server takes 2000 characters a message; a passage already discussed is shortened to keep the request small
+  const turn=(m,max)=>({role:'user',text:m.text.slice(0,2000),...(m.quote?{quote:{label:m.quote.label,text:m.quote.text.slice(0,max)}}:{})});
   // Build clean history skipping failed user/assistant pairs so retries don't send broken turns
   const history=[];
   for(let i=0;i<askMsgs.length;i++){
     const m=askMsgs[i];
     if(m.role==='user'){
       const nx=askMsgs[i+1];
-      if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push({role:'user',text:m.text},{role:'model',text:nx.text});i++}
+      if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push(turn(m,1500),{role:'model',text:nx.text.slice(0,2000)});i++}
     }
   }
-  history.push({role:'user',text:q});
-  askMsgs.push({role:'user',text:q});
+  const asked={role:'user',text:q,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null};
+  history.push(turn(asked,6000));
+  askMsgs.push(asked);
   const live={role:'model',text:'',steps:[],thinking:'',streaming:true};
   askMsgs.push(live);
   askBusy=true;askOffer=false;
   const ctrl=new AbortController();
   askAbort=ctrl;
-  $('ask-in').value='';$('ask-in').style.height='';$('ask-send').disabled=true;
+  $('ask-in').value='';$('ask-in').style.height='';
   renderAsk();
+  let finished=false;
   try{
     const resp=await fetch('/api/ask',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({me,lang,focus:askFocus,messages:history}),
+      body:JSON.stringify({me,lang,focus:askFocus,messages:history.slice(-12)}),
       signal:ctrl.signal
     });
     const ct=resp.headers.get('content-type')||'';
@@ -8394,7 +8450,8 @@ async function sendAsk(text){
         }
         else if(ev.type==='thinking'){live.thinking+=(ev.text||'');schedAskRender()}
         else if(ev.type==='delta'){live.text+=(ev.text||'');schedAskRender()}
-        else if(ev.type==='error'){live.err=true;live.text=ev.error||'Error';schedAskRender()}
+        else if(ev.type==='error'){live.err=true;live.text=(live.text?live.text+'\n\n':'')+(ev.error||'Error');schedAskRender()}
+        if(ev.type==='done'||ev.type==='error')finished=true;
       };
       while(true){
         const {done,value}=await reader.read();
@@ -8410,23 +8467,69 @@ async function sendAsk(text){
     }else{
       throw new Error(tr('Unexpected response from assistant. Please refresh and try again.','Respuesta inesperada del asistente. Recarga e intenta de nuevo.'));
     }
+    if(live.text&&!live.err&&!finished&&ct.includes('text/event-stream')){
+      live.text+='\n\n*'+tr('This answer was cut off before it finished.','La respuesta se cortó antes de terminar.')+'*';
+    }
     if(!live.text&&!live.err){
       live.err=true;
       live.text=tr('The connection closed before an answer finished. Please try again.','La conexión se cerró antes de terminar la respuesta. Intenta de nuevo.');
     }
   }catch(err){
-    if(err&&err.name==='AbortError')return;
+    if(err&&err.name==='AbortError'){live.stopped=true;return}
     live.err=true;
     live.text=location.protocol==='file:'?tr('The AI assistant works on the live hosted site (needs /api/ask).','El asistente funciona en el sitio publicado (requiere /api/ask).'):(err.message||tr('Could not reach the assistant.','No se pudo conectar con el asistente.'));
   }finally{
     for(const s of live.steps)s.done=true;
     live.streaming=false;
-    if(askAbort===ctrl){askAbort=null;askBusy=false;$('ask-send').disabled=false;renderAsk()}
+    if(askAbort===ctrl){askAbort=null;askBusy=false;renderAsk()}
   }
 }
-$('ask-form').onsubmit=e=>{e.preventDefault();sendAsk($('ask-in').value)};
+$('ask-form').onsubmit=e=>{e.preventDefault();if(askBusy)return stopAsk();sendAsk($('ask-in').value)};
 $('ask-in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAsk($('ask-in').value)}};
 $('ask-in').oninput=e=>{e.target.style.height='auto';e.target.style.height=Math.min(110,e.target.scrollHeight)+'px'};
+
+/* ---------- highlight text, then Ask about it ---------- */
+const selBtn=document.createElement('button');
+selBtn.id='selask';selBtn.type='button';selBtn.hidden=true;
+document.body.appendChild(selBtn);
+let selPick=null,selTimer=0;
+function readSelection(){
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed||!sel.rangeCount)return null;
+  const text=sel.toString().replace(/\[\d+\]/g,'').replace(/\n{3,}/g,'\n\n').trim();
+  if(text.length<3)return null;
+  const range=sel.getRangeAt(0),node=range.commonAncestorContainer,el=node.nodeType===1?node:node.parentElement;
+  const box=el&&el.closest('#v-overview,#v-timeline,#v-records,#panel,#ask-log .ask-msg.m');
+  if(!box||el.closest('input,textarea'))return null;
+  const rects=range.getClientRects(),rect=rects.length?rects[rects.length-1]:range.getBoundingClientRect();
+  const head=(el.closest('.st-ch')||(box.id==='panel'?box:null))?.querySelector('h2');
+  const label=box.classList.contains('ask-msg')?tr('Earlier answer','Respuesta anterior'):(head?head.textContent.trim():'');
+  return {text:text.slice(0,2000),label,rect};
+}
+function placeSelBtn(){
+  const pick=readSelection();
+  selPick=pick;
+  if(!pick||pick.rect.bottom<0||pick.rect.top>innerHeight){selBtn.hidden=true;return}
+  selBtn.innerHTML=`<span class="sp">&#10022;</span>${tr('Ask about this','Preguntar sobre esto')}`;
+  selBtn.hidden=false;
+  // Below the selection on touch screens, where the system menu sits above it
+  const touch=matchMedia('(pointer:coarse)').matches,w=selBtn.offsetWidth,h=selBtn.offsetHeight;
+  let y=touch?pick.rect.bottom+14:pick.rect.top-h-8;
+  if(y<8)y=pick.rect.bottom+8;
+  selBtn.style.top=Math.min(y,innerHeight-h-8)+'px';
+  selBtn.style.left=Math.max(8,Math.min(pick.rect.right-w/2,innerWidth-w-8))+'px';
+}
+const schedSelBtn=()=>{clearTimeout(selTimer);selTimer=setTimeout(placeSelBtn,180)};
+document.addEventListener('selectionchange',schedSelBtn);
+document.addEventListener('scroll',()=>{if(!selBtn.hidden)schedSelBtn()},{capture:true,passive:true});
+addEventListener('resize',schedSelBtn);
+selBtn.onpointerdown=e=>e.preventDefault();
+selBtn.onclick=e=>{
+  e.stopPropagation();
+  const pick=selPick;if(!pick)return;
+  selBtn.hidden=true;window.getSelection().removeAllRanges();
+  askQuoting({text:pick.text,label:pick.label});
+};
 
 $('signout').onclick=()=>{fetch('/api/auth/logout',{method:'POST'}).finally(()=>location.replace('/login.html'))};
 applyLang();
@@ -8474,6 +8577,11 @@ if api_dir.exists():
         'auth_from_email': SITE.get('auth_from_email') or f"{SITE_JS['title']} <onboarding@resend.dev>",
         'country_patterns': RULES.get('country_patterns') or {},
     }
+    try:
+        _vc = json.loads((OUT / 'vercel.json').read_text(encoding='utf-8'))
+        api_cfg['ask_max_seconds'] = int(_vc['functions']['api/ask.js']['maxDuration'])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     (api_dir / '_config.json').write_text(json.dumps(api_cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if (DATA / 'privacy.json').exists() or not (api_dir / '_privacy.json').exists():
         (api_dir / '_privacy.json').write_text(json.dumps(PRIV, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

@@ -137,14 +137,14 @@ function makeSSE(chunks) {
   return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
 
-async function runAsk(mockFetch) {
+async function runAsk(mockFetch, messages = [{ role: 'user', text: 'Did any relatives fight on opposing sides?' }]) {
   const orig = globalThis.fetch;
   globalThis.fetch = mockFetch;
   const events = [];
   const req = {
     method: 'POST',
     headers: { cookie: `${auth.SESSION_COOKIE}=${encodeURIComponent(sessionToken)}` },
-    body: { me: 'alex', lang: 'en', messages: [{ role: 'user', text: 'Did any relatives fight on opposing sides?' }] },
+    body: { me: 'alex', lang: 'en', messages },
   };
   const res = {
     setHeader() {},
@@ -226,6 +226,33 @@ const evD = await runAsk(async (_url, opts) => {
 });
 assert(evD.filter((e) => e.type === 'delta').map((e) => e.text).join('').includes('Recovered cleanly'));
 assert(evD.some((e) => e.type === 'done'));
+
+// Scenario E: final synthesis times out after the tool budget -> recovery pass still answers
+const toolCall = (n) => makeSSE([{ choices: [{ delta: { tool_calls: Array.from({ length: n }, (_, i) => ({ index: i, id: `e_${i}`, type: 'function', function: { name: 'get_person', arguments: '{"id":"henrik"}' } })) } }] }]);
+const abortError = () => Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
+const textOf = (events) => events.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+let eStep = 0;
+const evE = await runAsk(async (_url, opts) => {
+  eStep++;
+  assert.equal(JSON.parse(opts.body).reasoning_effort, 'low');
+  if (eStep === 1) return toolCall(20);
+  if (eStep === 2) throw abortError();
+  return makeSSE([{ choices: [{ delta: { content: 'Answered on the second try.' } }] }]);
+});
+assert.equal(textOf(evE), 'Answered on the second try.');
+assert(!evE.some((e) => e.type === 'error'));
+
+// Scenario F: an answer that stops mid-way is kept and marked as cut off
+const evF = await runAsk(async () => makeSSE([{ choices: [{ delta: { content: 'Half an ans' }, finish_reason: 'length' }] }]));
+assert(textOf(evF).startsWith('Half an ans') && textOf(evF).includes('cut off'));
+
+// Scenario G: a highlighted passage reaches the model along with the question
+let sent;
+await runAsk(async (_url, opts) => {
+  sent = JSON.parse(opts.body).messages.at(-1).content;
+  return makeSSE([{ choices: [{ delta: { content: 'ok' } }] }]);
+}, [{ role: 'user', text: 'Were these clerk errors?', quote: { label: 'Chapter "1"', text: 'Eleven spellings.' } }]);
+assert(sent.includes('<passage>\nEleven spellings.\n</passage>') && sent.endsWith('Were these clerk errors?') && sent.includes('from "Chapter  1 "'));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ask.test.mjs passed');
