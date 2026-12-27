@@ -6687,9 +6687,98 @@ function _chapterPids(ch){
 }
 function _surnameOf(id){
   const n=N[id];if(!n)return '';
-  if(n.ln)return n.ln;
-  const parts=dispName(id).replace(/\([^)]*\)/g,'').trim().split(/\s+/);
-  return parts[parts.length-1]||dispName(id);
+  const rawName=String(n.n||'');
+  // Prefer explicit birth/maiden surname: "(born X)", "(née X)", or single-word "(Maiden) Married"
+  const explicit=rawName.match(/\((?:born|née|nee|maiden)\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'\-]+(?:\s+[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'\-]+)?)\)/i);
+  if(explicit)return explicit[1].trim();
+  const singleMaiden=rawName.match(/\(([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'\-]+)\)\s+[A-ZÁÉÍÓÚÑ]/);
+  if(singleMaiden&&!/^(?:Jr|Sr|II|III|IV|formerly)$/i.test(singleMaiden[1]))return singleMaiden[1].trim();
+  const stripSfx=s=>String(s||'').replace(/\s+(?:Jr\.?|Sr\.?|II|III|IV)$/i,'').trim();
+  if(n.ln){const cl=stripSfx(n.ln);if(cl)return cl}
+  const cleaned=stripSfx(dispName(id).replace(/\([^)]*\)/g,'').trim());
+  const parts=cleaned.split(/\s+/);
+  return parts[parts.length-1]||cleaned;
+}
+function _dedupPlaces(list){
+  const out=[];
+  for(const raw of list){
+    const s=String(raw||'').trim();if(!s)continue;
+    const f=fold(s).replace(/\s+/g,'');
+    const dupIdx=out.findIndex(x=>{
+      const xf=fold(x).replace(/\s+/g,'');
+      return xf===f||(f.length>=6&&xf.startsWith(f))||(xf.length>=6&&f.startsWith(xf));
+    });
+    if(dupIdx===-1)out.push(s);
+    else if(s.length>out[dupIdx].length&&!s.includes(' '))out[dupIdx]=s;
+  }
+  return out;
+}
+function _joinList(items,isEs){
+  if(!items||!items.length)return '';
+  if(items.length===1)return items[0];
+  if(items.length===2)return `${items[0]} ${isEs?'y':'and'} ${items[1]}`;
+  return `${items.slice(0,-1).join(', ')}${isEs?' y ':', and '}${items[items.length-1]}`;
+}
+function _joinSents(...parts){
+  const out=[];
+  for(const raw of parts){
+    const s=String(raw||'').trim();
+    if(!s)continue;
+    out.push(/[.!?…"”]$/.test(s)?s:s+'.');
+  }
+  return out.join(' ');
+}
+function _shortLoc(loc){
+  if(!loc)return '';
+  const parts=String(loc).split(',').map(x=>x.trim()).filter(Boolean);
+  if(parts.length>=2){
+    const last=parts[parts.length-1];
+    if(/^(United States|USA|Italy|Italia|Switzerland|Germany|Venezuela)$/i.test(last)){
+      if(parts.length>=3){
+        if(fold(parts[0])===fold(parts[parts.length-2]))return parts[0];
+        return `${parts[0]}, ${parts[parts.length-2]}`;
+      }
+      return parts[0];
+    }
+    if(fold(parts[0])===fold(parts[1]))return parts[0];
+    return `${parts[0]}, ${parts[1]}`;
+  }
+  return parts[0]||'';
+}
+const _TRADE_MAP={
+  bracciale:['agricultural day laborer','jornalero agrícola'],
+  contadino:['farmer','agricultor'],
+  contadina:['farmer','agricultora'],
+  calzolaio:['shoemaker','zapatero'],
+  filatrice:['spinner','hilandera'],
+  muratore:['stonemason','albañil'],
+  tinaro:['cooper','tonelero'],
+  bovaro:['herdsman','boyero'],
+  pastore:['shepherd','pastor'],
+  falegname:['carpenter','carpintero'],
+  sarto:['tailor','sastre'],
+  sarta:['seamstress','costurera'],
+  pescatore:['fisherman','pescador'],
+  fornaio:['baker','panadero'],
+  fabbro:['blacksmith','herrero'],
+  commerciante:['merchant','comerciante'],
+  casalinga:['homemaker','ama de casa'],
+  'al hogar':['homemaker','ama de casa'],
+};
+function _humanRole(role,isEs){
+  const r=String(role||'').trim();if(!r)return '';
+  const low=r.toLowerCase();
+  if(_TRADE_MAP[low])return isEs?_TRADE_MAP[low][1]:_TRADE_MAP[low][0];
+  // Normalize verbose archival roles like "Bracciale (Agricultural Day-Laborer)" or "Peasant Farmer (Contadina)"
+  const stripped=low.replace(/\s*\([^)]*\)/g,'').trim();
+  if(_TRADE_MAP[stripped])return isEs?_TRADE_MAP[stripped][1]:_TRADE_MAP[stripped][0];
+  if(/\b(bracciale|day[- ]laborer)\b/.test(low))return isEs?'jornalero agrícola':'agricultural day laborer';
+  if(/\b(contadin[oa]|peasant farmer)\b/.test(low))return isEs?'agricultor':'farmer';
+  if(/\b(calzolaio|shoemaker)\b/.test(low))return isEs?'zapatero':'shoemaker';
+  if(/\b(filatrice|spinner)\b/.test(low))return isEs?'hilandera':'spinner';
+  if(/\b(tinaro|cooper)\b/.test(low))return isEs?'tonelero':'cooper';
+  if(/\b(bovaro|ox-driver|herdsman)\b/.test(low))return isEs?'boyero':'herdsman';
+  return r;
 }
 function _branchMigrationPts(brId,brAnc){
   const list=[...brAnc.keys()].filter(k=>N[k]&&!N[k].lv&&!N[k].pub);
@@ -6719,78 +6808,276 @@ function _stripStoryMd(s){
   return String(s||'')
     .replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1')
     .replace(/\*\*([^*]+)\*\*/g,'$1')
-    .replace(/\s*\((?:FamilySearch|Ancestry|Find a Grave|DGS|FS|Act #)[^)]*\)/gi,'')
+    .replace(/\s*\((?:FamilySearch|Ancestry|Find a Grave|DGS|FS|Act #|Acta #|Folio |NYC Marriage Index|VA BIRLS)[^)]*\)/gi,'')
     .replace(/\s+/g,' ')
     .trim();
 }
+function _splitSents(txt){
+  if(!txt)return [];
+  const abbr=/\b(?:c|ca|b|d|m|n|f|S|St|Sta|Sr|Jr|Dr|Mr|Mrs|Ms|No|Fol|Vol|Ed|Co|Inc|approx|est|Jan|Feb|Mar|Apr|Aug|Sep|Sept|Oct|Nov|Dec|Ill|U\.S|N\.Y|N\.J|[A-Z])\./g;
+  const safe=txt.replace(abbr,m=>m.replace(/\./g,'\u0001'));
+  return safe.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ"“])/).map(s=>s.replace(/\u0001/g,'.').trim()).filter(Boolean);
+}
+function _isCleanSent(s){
+  if(!s||s.length<26||s.length>280)return false;
+  if(/^[a-z0-9)\],;:]/.test(s))return false;
+  if(/\b(?:c|ca|b|d|m|S|No|Fol|St)\.$/.test(s))return false;
+  const op=(s.match(/\(/g)||[]).length,cl=(s.match(/\)/g)||[]).length;
+  if(op!==cl)return false;
+  if(/^(?:recorded in|recorded on|recorded as (?:deceased|alive|widow|married|single|born|aged|living|father|mother|son|daughter|witness|godfather|godmother|head|wife|husband|native|resident|legitimate|illegitimate)|listed in|probable gen|confirmed as|exact (?:birth|death)|primary \w+ civil|native of|died in [^.]+\.$|burial certificate|presented and baptized|original \w+ civil|ancestry|familysearch|pending primary|named on (?:daughter|son|mother|father))/i.test(s))return false;
+  if(/\b(?:pending primary|DeGidio Family Tree|FamilySearch|Ancestry\.com|film \d+|DGS )\b/i.test(s))return false;
+  return true;
+}
+function _polishStorySent(s){
+  let out=String(s||'').trim();
+  const nonJob=/^(?:recorded|enumerated|listed) as (?:deceased|alive|widow|widowed|married|single|born|aged|living|father|mother|son|daughter|witness|godfather|godmother|head|wife|husband|native|resident|legitimate|illegitimate|the )/i;
+  if(!nonJob.test(out)){
+    out=out.replace(/^(?:Recorded|Enumerated|Listed) as (?:a |an )?/i,'Worked as a ');
+    out=out.replace(/^Worked as a ([aeiou])/i,'Worked as an $1');
+  }
+  out=out.replace(/\b(bracciale|contadino|contadina|calzolaio|filatrice|muratore|tinaro|bovaro)\b(?!\s*\()/gi,(m)=>{
+    const trm=_TRADE_MAP[m.toLowerCase()];
+    return trm&&!new RegExp(trm[0],'i').test(out)?`${m.toLowerCase()} (${trm[0]})`:m;
+  });
+  return out;
+}
 function _pickBioSnippet(n){
   if(!n||n.lv||n.pub||!n.no||!n.no.length)return '';
-  const skip=/^(recorded in|recorded on|listed in|probable gen|confirmed as|exact (?:birth|death)|primary \w+ civil|native of|died in [^.]+\.$|burial certificate|presented and baptized|original \w+ civil|ancestry|familysearch)/i;
   let best='',bestScore=-1;
   for(const raw of n.no){
     const clean=_stripStoryMd(raw);
-    if(!clean||clean.length<24)continue;
-    const sents=clean.split(/(?<=[.!?])\s+/);
-    for(const s0 of sents){
-      const s=s0.trim();
-      if(s.length<24||s.length>280||skip.test(s))continue;
+    if(!clean||clean.length<26)continue;
+    for(const s of _splitSents(clean)){
+      if(!_isCleanSent(s))continue;
       let sc=0;
-      if(/\b(married|wed|immigrated|arrived|sailed|settled|worked|served|veteran|draft|naturalized|owned|co-owned|shoemaker|calzolaio|spinner|filatrice|mason|muratore|farmer|contadino|tailor|merchant|carpenter|baker|police|nurse|teacher|produce|store|seamstress|convent|foundling|rota|voyages|property|bombing)\b/i.test(s))sc+=3;
+      if(/\b(married|wed|immigrated|arrived|sailed|settled|worked|served|veteran|enlisted|naturalized|owned|co-owned|shoemaker|calzolaio|spinner|filatrice|mason|muratore|farmer|contadino|tailor|merchant|carpenter|baker|police|nurse|teacher|produce|store|seamstress|convent|foundling|rota|voyages|property|bombing|literate|signed|headstone|donated|school|supreme court|autobiography|bodyguard|doll|dolls)\b/i.test(s))sc+=4;
       if(/\b\d{4}\b/.test(s))sc+=1;
       if(s.length>=55&&s.length<=210)sc+=2;
+      if(/^(?:Worked|Married|Immigrated|Enlisted|Served|Partnered|Sailed|Born|Lived|Owned|Donated|Deeply)\b/i.test(s))sc+=2;
       if(sc>bestScore){bestScore=sc;best=s}
     }
   }
   if(!best)return '';
-  const trimmed=best.length>220?best.slice(0,217).replace(/\s+\S*$/,'')+'…':best;
-  return trimmed.replace(/\.+$/,'');
+  const pol=_polishStorySent(best);
+  const trimmed=pol.length>230?pol.slice(0,227).replace(/\s+\S*$/,'')+'…':pol;
+  return /[.!?…]$/.test(trimmed)?trimmed:trimmed+'.';
+}
+function _pickBranchQuote(brId,brAnc,info){
+  // 1. Rich news / court / autobiography / obituary item on a deceased ancestor
+  const nwCands=[];
+  for(const k of info.newsAnc){
+    const n=N[k];if(!n||n.lv||n.pub||!n.nw)continue;
+    for(const item of n.nw){
+      const sum=_stripStoryMd(item.summary||'');
+      if(sum.length<45)continue;
+      let sc=0;
+      if(/supreme court|district court|autobiography|memoir|newspaper|tribune|newsday|times/i.test(`${item.title||''} ${item.publication||''}`))sc+=5;
+      if(/obituary/i.test(item.title||'')&&sum.length<110)sc-=2;
+      if(sum.length>=80&&sum.length<=240)sc+=2;
+      nwCands.push({k,n,item,sum,sc});
+    }
+  }
+  nwCands.sort((a,b)=>b.sc-a.sc);
+  if(nwCands.length){
+    const {k,item,sum}=nwCands[0];
+    const cite=[item.title,item.publication,item.date].filter(Boolean).join(' · ');
+    const txt=sum.length>230?sum.slice(0,227).replace(/\s+\S*$/,'')+'…':sum;
+    return {type:'quote',en:txt,es:txt,cite,usedNewsKey:`${k}|${item.title||''}`,source:item.source||''};
+  }
+  // 2. Quoted headstone inscription or archival voice in notes
+  for(const k of info.nonPub){
+    const n=N[k];if(!n||n.lv||!n.no)continue;
+    for(const raw of n.no){
+      const hm=raw.match(/(?:headstone|marker|stone|epitaph)[^"]*?"([^"]{14,120})"/i);
+      if(hm){
+        const q=hm[1].trim();
+        return {
+          type:'quote',
+          en:`“${q}”`,
+          es:`«${q}»`,
+          cite:`${dispName(k)}${life(n)?` (${life(n)})`:''}`
+        };
+      }
+    }
+  }
+  // 3. Historical eyewitness span for a remarkably long-lived ancestor (75+ yrs)
+  if(info.longLived){
+    const [lid,la]=info.longLived,ln=N[lid];
+    if(la.y>=75&&ln.b&&ln.d){
+      const firstAfter=HIST_MARKS.find(([y])=>y>ln.b&&y<ln.d-10);
+      const lastBefore=[...HIST_MARKS].reverse().find(([y])=>y<ln.d&&y>ln.b+15);
+      if(firstAfter&&lastBefore&&firstAfter[0]<lastBefore[0]){
+        const pre=la.exact?'':'nearly ';
+        const preEs=la.exact?'':'casi ';
+        return {
+          type:'quote',
+          en:`Born in ${ln.b} before ${firstAfter[1]} and living ${pre}${la.y} years until ${ln.d} — long enough to see ${lastBefore[1]} — ${dispName(lid)}'s single lifetime bridged two worlds.`,
+          es:`Nacido/a en ${ln.b} antes de ${firstAfter[2]} y viviendo ${preEs}${la.y} años hasta ${ln.d} —lo suficiente para presenciar ${lastBefore[2]}—, la vida de ${dispName(lid)} unió dos mundos.`,
+          cite:`${dispName(lid)} (${ln.b}–${ln.d})`
+        };
+      }
+    }
+  }
+  return null;
+}
+function _pickSpotlightScan(scans){
+  const goodCoRx=/birth|marriage|groom|bride|parent|name|occupation|signature|death|baptism|ration|draft|manifest|autobiography|record|entry/i;
+  const badCoRx=/header|page number|margin|index/i;
+  let best=null,bestSc=-1;
+  for(const m of scans){
+    if(m.k!=='doc')continue;
+    const ann=ANNOT[m.u];
+    if(!ann||!Array.isArray(ann.callouts))continue;
+    const boxes=ann.callouts.filter(c=>Array.isArray(c.box)&&c.box.length===4);
+    if(!boxes.length)continue;
+    for(const co of boxes){
+      const lbl=co.label?(co.label.en||co.label.es||String(co.label)):'';
+      let sc=2;
+      if(goodCoRx.test(lbl))sc+=4;
+      if(badCoRx.test(lbl))sc-=3;
+      if(ann.summary&&(ann.summary.en||ann.summary.es))sc+=2;
+      if(sc>bestSc){bestSc=sc;best={m,ann,co}}
+    }
+  }
+  return best;
+}
+function _narrateJourneys(journeys,youngMigs){
+  if(!journeys.length)return null;
+  // Deduplicate per person+year, preferring Arrival over Migration
+  const byPY=new Map();
+  for(const j of journeys){
+    const key=`${j[1]}|${j[0]}`;
+    const prev=byPY.get(key);
+    if(!prev||(j[5]==='Arrival'&&prev[5]!=='Arrival'))byPY.set(key,j);
+  }
+  const clean=[...byPY.values()].sort((a,b)=>a[0]-b[0]);
+  // Group by year + destination city so families traveling together read as one wave
+  const waves=[];
+  for(const j of clean){
+    const [y,k,,loc,orig]=j;
+    const dShort=_shortLoc(loc);
+    const oShort=_shortLoc(orig);
+    const wKey=`${y}|${fold(dShort)}`;
+    let w=waves.find(x=>x.key===wKey);
+    if(!w){w={key:wKey,y,dest:dShort,orig:oShort,people:[]};waves.push(w)}
+    if(!w.people.includes(k))w.people.push(k);
+    if(!w.orig&&oShort)w.orig=oShort;
+  }
+  const pick=waves.slice(0,3);
+  const mkEn=(w,withWhen)=>{
+    const who=_joinList(w.people.slice(0,3).map(k=>`[[${k}|${dispName(k)}]]`),false);
+    const fromTxt=w.orig?` from ${w.orig}`:'';
+    const toTxt=w.dest?` to ${w.dest}`:'';
+    const verb=w.people.length>1?'made the journey':'crossed';
+    return withWhen?`in ${w.y}, when ${who} ${verb}${fromTxt}${toTxt}`:`in ${w.y}, ${who} ${verb}${fromTxt}${toTxt}`;
+  };
+  const mkEs=(w,withWhen)=>{
+    const who=_joinList(w.people.slice(0,3).map(k=>`[[${k}|${dispName(k)}]]`),true);
+    const fromTxt=w.orig?` desde ${w.orig}`:'';
+    const toTxt=w.dest?` hacia ${w.dest}`:'';
+    const verb=w.people.length>1?'emprendieron el viaje':'partió';
+    return withWhen?`en ${w.y}, cuando ${who} ${verb}${fromTxt}${toTxt}`:`en ${w.y}, ${who} ${verb}${fromTxt}${toTxt}`;
+  };
+  const leadEn=pick.length===1
+    ?`In ${pick[0].y}, ${_joinList(pick[0].people.slice(0,3).map(k=>`[[${k}|${dispName(k)}]]`),false)} ${pick[0].people.length>1?'made the journey':'crossed'}${pick[0].orig?` from ${pick[0].orig}`:''}${pick[0].dest?` to ${pick[0].dest}`:''}.`
+    :`A turning point came ${mkEn(pick[0],true)}; later, ${pick.slice(1).map(w=>mkEn(w,false)).join(', and ')}.`;
+  const leadEs=pick.length===1
+    ?`En ${pick[0].y}, ${_joinList(pick[0].people.slice(0,3).map(k=>`[[${k}|${dispName(k)}]]`),true)} ${pick[0].people.length>1?'emprendieron el viaje':'partió'}${pick[0].orig?` desde ${pick[0].orig}`:''}${pick[0].dest?` hacia ${pick[0].dest}`:''}.`
+    :`Un punto de inflexión llegó ${mkEs(pick[0],true)}; más tarde, ${pick.slice(1).map(w=>mkEs(w,false)).join(' y ')}.`;
+  const ym=youngMigs[0];
+  let ymEn='',ymEs='';
+  if(ym&&ym[0]<=18){
+    ymEn=`[[${ym[3]}|${dispName(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old when making that crossing in ${ym[2]}.`;
+    ymEs=`[[${ym[3]}|${dispName(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años al emprender esa travesía en ${ym[2]}.`;
+  }
+  return {en:_joinSents(leadEn,ymEn),es:_joinSents(leadEs,ymEs)};
 }
 function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   const bn=N[brId];if(!bn)return null;
   const info=_analyzeLine(brId,brAnc);
-  const {allIds,nonPub,confWalk,oldestConf,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn}=info;
+  const {allIds,nonPub,confWalk,oldestConf,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn,milAnc}=info;
   const yrs=nonPub.map(k=>N[k].b).filter(y=>y&&y>=1550);
   const minY=yrs.length?Math.min(...yrs):null,maxY=yrs.length?Math.max(...yrs):null;
   const years=minY?(maxY&&maxY!==minY?`${minY}–${maxY}`:String(minY)):'';
   const earlyId=oldestConf||nonPub.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
   const plCnt={};
   nonPub.forEach(k=>{if(N[k].pl&&!BROAD_PL.has(N[k].pl))plCnt[N[k].pl]=(plCnt[N[k].pl]||0)+1});
-  const topPl=Object.entries(plCnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+  const topPl=_dedupPlaces(Object.entries(plCnt).sort((a,b)=>b[1]-a[1]).map(x=>x[0])).slice(0,3);
   const sn=_surnameOf(brId);
   const mPts=_branchMigrationPts(brId,brAnc);
 
-  // Evocative, migration-aware chapter title
+  // Collect distinct human-readable trades across the branch for subtitle & trade arc
+  const tradeListEn=[],tradeListEs=[];
+  const chronCar=[...info.carAnc].filter(k=>N[k]&&!N[k].lv&&!N[k].pub).sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
+  for(const k of chronCar){
+    const r0=(careerProfile(N[k]).roles[0]||{}).role||'';
+    if(!r0||r0.length>38)continue;
+    const enR=_humanRole(r0,false),esR=_humanRole(r0,true);
+    if(enR&&!tradeListEn.some(x=>fold(x)===fold(enR))){tradeListEn.push(enR);tradeListEs.push(esR)}
+  }
+
+  // Evocative, varied chapter title & subtitle
   let titleEn,titleEs;
   if(mPts&&mPts.length>=2&&mPts[0].label!==mPts[mPts.length-1].label){
     const fromL=mPts[0].label,toL=mPts[mPts.length-1].label;
-    titleEn=`From ${fromL} to ${toL}: The ${sn} Line`;
-    titleEs=`De ${fromL} a ${toL}: La línea ${sn}`;
+    if(bestDyn.len>=5){
+      titleEn=`${bestDyn.len} Generations in ${fromL}, Then ${toL}: The ${sn} Line`;
+      titleEs=`${bestDyn.len} generaciones en ${fromL} rumbo a ${toL}: La línea ${sn}`;
+    }else{
+      titleEn=`From ${fromL} to ${toL}: The ${sn} Line`;
+      titleEs=`De ${fromL} a ${toL}: La línea ${sn}`;
+    }
+  }else if(bestDyn.len>=4){
+    const tp=bestDyn.town.split(',')[0];
+    titleEn=`${bestDyn.len} Generations in ${tp}: The ${sn} Line`;
+    titleEs=`${bestDyn.len} generaciones en ${tp}: La línea ${sn}`;
   }else if(topPl.length){
     const tp=topPl[0].split(',')[0];
-    titleEn=`Generations in ${tp}: The ${sn} Line`;
-    titleEs=`Generaciones en ${tp}: La línea ${sn}`;
+    titleEn=`Roots in ${tp}: The ${sn} Line`;
+    titleEs=`Raíces en ${tp}: La línea ${sn}`;
   }else{
     titleEn=`The ${sn} Line`;
     titleEs=`La línea ${sn}`;
   }
-  const subEn=topPl.length?topPl.join(' · '):`${nonPub.length} documented ancestors`;
-  const subEs=topPl.length?topPl.join(' · '):`${nonPub.length} antepasados documentados`;
+  const subPartsEn=[],subPartsEs=[];
+  if(tradeListEn.length>=2){
+    const tEn=tradeListEn.slice(0,3).map((x,i)=>i===0?x.charAt(0).toUpperCase()+x.slice(1):x.toLowerCase()).join(', ');
+    const tEs=tradeListEs.slice(0,3).map((x,i)=>i===0?x.charAt(0).toUpperCase()+x.slice(1):x.toLowerCase()).join(', ');
+    subPartsEn.push(tEn);subPartsEs.push(tEs);
+  }
+  if(topPl.length){subPartsEn.push(topPl.join(' · '));subPartsEs.push(topPl.join(' · '))}
+  const subEn=subPartsEn.length?subPartsEn.join(' — '):`${nonPub.length} documented ancestors`;
+  const subEs=subPartsEs.length?subPartsEs.join(' — '):`${nonPub.length} antepasados documentados`;
 
   const relStr=rel(brId);
   const brLife=!bn.lv&&life(bn)?` (${life(bn)})`:'';
-  const earlyCr=earlyId&&N[earlyId].cr&&N[earlyId].cr[0]?`, ${N[earlyId].cr[0].role.toLowerCase()}`:'';
-  const dynEn=bestDyn.len>=4?` ${bestDyn.len} consecutive documented generations stayed rooted in ${bestDyn.town}.`:'';
-  const dynEs=bestDyn.len>=4?` ${bestDyn.len} generaciones consecutivas documentadas permanecieron en ${bestDyn.town}.`:'';
-  const p1En=(earlyId&&earlyId!==brId
-      ?`Tracing back to [[${earlyId}|${dispName(earlyId)}]] (born ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` in ${N[earlyId].bp}`:''}${earlyCr}), this line flows down to [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''} across ${allIds.length} ancestors (${Math.max(0,confWalk.size-1)} confirmed by primary records).`
-      :`This line flows through [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''}, spanning ${allIds.length} ancestors in our tree (${Math.max(0,confWalk.size-1)} confirmed by primary records).`)
-    +dynEn+(topPl.length?` Key family places include ${topPl.join(', ')}.`:'');
-  const p1Es=(earlyId&&earlyId!==brId
-      ?`Desde [[${earlyId}|${dispName(earlyId)}]] (n. ${N[earlyId].bt||N[earlyId].b}${N[earlyId].bp?` en ${N[earlyId].bp}`:''}), esta línea desciende hasta [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''} a lo largo de ${allIds.length} antepasados (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`
-      :`Esta línea proviene de [[${brId}|${dispName(brId)}]]${brLife}${relStr?` (${relStr})`:''}, abarcando ${allIds.length} antepasados en nuestro árbol (${Math.max(0,confWalk.size-1)} confirmados con registros primarios).`)
-    +dynEs+(topPl.length?` Los lugares principales incluyen ${topPl.join(', ')}.`:'');
+  const earlyRoleRaw=earlyId&&N[earlyId].cr&&N[earlyId].cr[0]?N[earlyId].cr[0].role:'';
+  const earlyCrEn=earlyRoleRaw?`, a ${_humanRole(earlyRoleRaw,false).toLowerCase()}`:'';
+  const earlyCrEs=earlyRoleRaw?`, ${_humanRole(earlyRoleRaw,true).toLowerCase()}`:'';
+  const earlyPl=earlyId&&N[earlyId].bp?_shortLoc(N[earlyId].bp):'';
+  const confN=Math.max(0,confWalk.size-1);
 
-  const blocks=[{type:'p',en:p1En,es:p1Es}];
+  // Beat 1: Human opening hook
+  const openEn=(earlyId&&earlyId!==brId
+    ?`This branch begins with [[${earlyId}|${dispName(earlyId)}]] (born ${N[earlyId].bt||N[earlyId].b}${earlyPl?` in ${earlyPl}`:''}${earlyCrEn}) and runs down through ${allIds.length} ancestors to [[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr}`:''}.`
+    :`This branch centers on [[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr}`:''}, connecting ${allIds.length} documented ancestors in the tree.`);
+  const openEs=(earlyId&&earlyId!==brId
+    ?`Esta rama comienza con [[${earlyId}|${dispName(earlyId)}]] (n. ${N[earlyId].bt||N[earlyId].b}${earlyPl?` en ${earlyPl}`:''}${earlyCrEs}) y desciende a través de ${allIds.length} antepasados hasta [[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr}`:''}.`
+    :`Esta rama se centra en [[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr}`:''}, reuniendo ${allIds.length} antepasados documentados en el árbol.`);
+  const dynEn=bestDyn.len>=4
+    ?(mPts&&mPts.length>=2
+      ?`For ${bestDyn.len} unbroken generations, the family stayed rooted in ${bestDyn.town} before migration carried them to ${mPts[mPts.length-1].label}.`
+      :`For ${bestDyn.len} unbroken generations, the family remained rooted in ${bestDyn.town}.`)
+    :(topPl.length>1?`Across the generations, their lives unfolded across ${_joinList(topPl,false)}.`:'');
+  const dynEs=bestDyn.len>=4
+    ?(mPts&&mPts.length>=2
+      ?`Durante ${bestDyn.len} generaciones ininterrumpidas, la familia permaneció arraigada en ${bestDyn.town} antes de que la migración los llevara a ${mPts[mPts.length-1].label}.`
+      :`Durante ${bestDyn.len} generaciones ininterrumpidas, la familia permaneció arraigada en ${bestDyn.town}.`)
+    :(topPl.length>1?`A lo largo de las generaciones, sus vidas transcurrieron entre ${_joinList(topPl,true)}.`:'');
+  const proofEn=confN>=3?`Primary records confirm ${confN} ancestors along this line.`:'';
+  const proofEs=confN>=3?`Los registros primarios confirman ${confN} antepasados en esta línea.`:'';
+
+  const blocks=[{type:'p',en:_joinSents(openEn,dynEn,proofEn),es:_joinSents(openEs,dynEs,proofEs)}];
 
   // Collect local portraits & archive scans (prefer annotated & portraits first)
   const seenU=new Set(),scans=[];
@@ -6800,86 +7087,130 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
   });
   scans.sort((a,b)=>((ANNOT[b.u]?2:0)+(b.k==='photo'?1:0))-((ANNOT[a.u]?2:0)+(a.k==='photo'?1:0)));
 
-  // If the branch has an annotated document with a callout box, spotlight it as a zoomed crop
-  const spotScan=scans.find(m=>m.k==='doc'&&ANNOT[m.u]&&Array.isArray(ANNOT[m.u].callouts)&&ANNOT[m.u].callouts.some(c=>Array.isArray(c.box)&&c.box.length===4));
-  if(spotScan){
-    const ann=ANNOT[spotScan.u];
-    const co=ann.callouts.find(c=>Array.isArray(c.box)&&c.box.length===4);
-    const capEn=[ann.title?locTxt(ann.title):medTitle(spotScan.t),co.label?locTxt(co.label):''].filter(Boolean).join(' — ');
-    blocks.push({type:'crop',url:spotScan.u,box:co.box,caption:{en:capEn,es:capEn}});
+  // Beat 2: Best spotlight document crop (prefer meaningful human callout over generic header)
+  const spotPick=_pickSpotlightScan(scans);
+  const spotScan=spotPick?spotPick.m:null;
+  if(spotPick){
+    const {m,ann,co}=spotPick;
+    const tEn=(ann.title&&(ann.title.en||ann.title.es))||medTitle(m.t);
+    const tEs=(ann.title&&(ann.title.es||ann.title.en))||medTitle(m.t);
+    const sEn=(ann.summary&&ann.summary.en)||((co.label&&co.label.en)||'');
+    const sEs=(ann.summary&&ann.summary.es)||((co.label&&co.label.es)||sEn);
+    const capEn=sEn&&sEn.length<190?`${tEn} — ${sEn}`:tEn;
+    const capEs=sEs&&sEs.length<190?`${tEs} — ${sEs}`:tEs;
+    blocks.push({type:'crop',url:m.u,box:co.box,caption:{en:capEn,es:capEs}});
   }
 
-  // Documented crossings & migrations on this branch (using shared _analyzeLine journeys + youngest migrant)
-  if(journeys.length){
-    const pick=journeys.slice(0,4);
-    const jEn=pick.map(([y,k,,loc,,ft])=>`[[${k}|${dispName(k)}]] ${ft==='Arrival'?'arrived':'moved'} in ${y}${loc?` (${loc})`:''}`).join(', ');
-    const jEs=pick.map(([y,k,,loc])=>`[[${k}|${dispName(k)}]] (${y}${loc?`, ${loc}`:''})`).join(', ');
-    const ym=youngMigs[0];
-    const ymEn=ym?` Notably, [[${ym[3]}|${dispName(ym[3])}]] made the crossing at just age ${ym[1]?'':'~'}${ym[0]} in ${ym[2]}.`:'';
-    const ymEs=ym?` En particular, [[${ym[3]}|${dispName(ym[3])}]] emprendió el viaje con solo ${ym[1]?'':'~'}${ym[0]} años en ${ym[2]}.`:'';
-    blocks.push({
-      type:'p',
-      en:`Across generations, documented journeys trace how this line moved: ${jEn}.${ymEn}`,
-      es:`A lo largo de las generaciones, los registros trazan el recorrido de esta rama: ${jEs}.${ymEs}`
-    });
+  // Beat 3: Grouped crossings, military service, and naturalization
+  const jNarr=_narrateJourneys(journeys,youngMigs);
+  const milList=milAnc.filter(k=>N[k]&&!N[k].lv&&!N[k].pub).slice(0,2);
+  const natList=nonPub.filter(k=>N[k]&&!N[k].lv&&(N[k].ev||[]).some(e=>e[1]==='Naturalization')).slice(0,2);
+  let turnEn=jNarr?jNarr.en:'',turnEs=jNarr?jNarr.es:'';
+  if(milList.length){
+    const mWhoEn=_joinList(milList.map(k=>`[[${k}|${dispName(k)}]]`),false);
+    const mWhoEs=_joinList(milList.map(k=>`[[${k}|${dispName(k)}]]`),true);
+    turnEn=_joinSents(turnEn,`In uniform, ${mWhoEn} served in the military.`);
+    turnEs=_joinSents(turnEs,`En uniforme, ${mWhoEs} prestó servicio militar.`);
+  }
+  if(natList.length){
+    const nWhoEn=_joinList(natList.map(k=>`[[${k}|${dispName(k)}]]`),false);
+    const nWhoEs=_joinList(natList.map(k=>`[[${k}|${dispName(k)}]]`),true);
+    turnEn=_joinSents(turnEn,`Citizenship records preserve ${nWhoEn} taking the oath of naturalization.`);
+    turnEs=_joinSents(turnEs,`Los registros de ciudadanía conservan la naturalización de ${nWhoEs}.`);
+  }
+  if(turnEn)blocks.push({type:'p',en:turnEn,es:turnEs});
+
+  // Beat 4: Pull-quote from real news/court/autobiography, headstone inscription, or eyewitness longevity
+  const quoteBlk=_pickBranchQuote(brId,brAnc,info);
+  const autoSources=[];
+  const addAutoSrc=sid=>{if(sid&&S[sid]&&!autoSources.includes(sid)&&autoSources.length<6&&!/^fs_/.test(sid))autoSources.push(sid)};
+  if(earlyId)(N[earlyId].s||[]).slice(0,2).forEach(addAutoSrc);
+  if(quoteBlk){
+    if(quoteBlk.source)addAutoSrc(quoteBlk.source);
+    blocks.push({type:'quote',en:quoteBlk.en,es:quoteBlk.es,cite:quoteBlk.cite});
   }
 
-  // Shared Fun-Fact highlights woven into prose (longevity eyewitness span, large household, or name chameleon)
-  const hiEn=[],hiEs=[];
-  if(longLived){
-    const [lid,la]=longLived,ln=N[lid],sp=histSpan(ln.b,ln.d),pre=la.exact?'':'~';
-    hiEn.push(`[[${lid}|${dispName(lid)}]] lived ${pre}${la.y} years (${ln.b}–${ln.d})${sp?` — ${sp}`:''}`);
-    hiEs.push(`[[${lid}|${dispName(lid)}]] vivió ${pre}${la.y} años (${ln.b}–${ln.d})${sp?`: ${sp}`:''}`);
-  }
+  // Family milestones woven warmly (only what isn't already in the quote)
+  const mileEn=[],mileEs=[];
   if(bigFams.length){
     const [bfId,bfC]=bigFams[0];
-    hiEn.push(`[[${bfId}|${dispName(bfId)}]] raised a household of ${bfC} children`);
-    hiEs.push(`[[${bfId}|${dispName(bfId)}]] crió una familia de ${bfC} hijos`);
-  }else if(chameleon){
-    const cn=N[chameleon];
-    hiEn.push(`clerks recorded [[${chameleon}|${dispName(chameleon)}]] under ${cn.on.length} different name variants`);
-    hiEs.push(`[[${chameleon}|${dispName(chameleon)}]] figuró bajo ${cn.on.length} variantes de nombre en los registros`);
+    mileEn.push(`[[${bfId}|${dispName(bfId)}]] raised a lively household of ${bfC} children`);
+    mileEs.push(`[[${bfId}|${dispName(bfId)}]] crió una numerosa familia de ${bfC} hijos`);
   }
-  if(hiEn.length){
+  if(longLived&&(!quoteBlk||!quoteBlk.cite.includes(dispName(longLived[0])))){
+    const [lid,la]=longLived,ln=N[lid],sp=histSpan(ln.b,ln.d),pre=la.exact?'':'about ';
+    const preEs=la.exact?'':'unos ';
+    mileEn.push(`[[${lid}|${dispName(lid)}]] lived ${pre}${la.y} years (${ln.b}–${ln.d})${sp?`, ${sp}`:''}`);
+    mileEs.push(`[[${lid}|${dispName(lid)}]] vivió ${preEs}${la.y} años (${ln.b}–${ln.d})${sp?`, ${sp}`:''}`);
+  }
+  if(chameleon&&mileEn.length<2){
+    const cn=N[chameleon];
+    mileEn.push(`clerks spelled [[${chameleon}|${dispName(chameleon)}]]'s name ${cn.on.length} different ways across borders and decades`);
+    mileEs.push(`los escribanos anotaron el nombre de [[${chameleon}|${dispName(chameleon)}]] de ${cn.on.length} maneras distintas a lo largo de los años`);
+  }
+  if(tradeListEn.length>=2){
+    const firstT=tradeListEn[0].toLowerCase(),lastT=tradeListEn[tradeListEn.length-1].toLowerCase();
+    const firstTEs=tradeListEs[0].toLowerCase(),lastTEs=tradeListEs[tradeListEs.length-1].toLowerCase();
+    if(firstT!==lastT){
+      mileEn.push(`work shifted across generations from ${firstT} to ${lastT}`);
+      mileEs.push(`el oficio familiar evolucionó con las generaciones de ${firstTEs} a ${lastTEs}`);
+    }
+  }
+  if(mileEn.length){
     blocks.push({
       type:'p',
-      en:`Standout milestones on this branch: ${hiEn.join('; ')}.`,
-      es:`Hitos destacados de esta rama: ${hiEs.join('; ')}.`
+      en:mileEn.map((s,i)=>i===0?s.charAt(0).toUpperCase()+s.slice(1):s).join('; ')+'.',
+      es:mileEs.map((s,i)=>i===0?s.charAt(0).toUpperCase()+s.slice(1):s).join('; ')+'.'
     });
   }
 
-  // Highlight up to 3 deceased ancestors with the richest careers, news, or biographical notes as readable vignettes
+  // Beat 5: Human portraits of up to 3 standout deceased ancestors (clean punctuation, spouse/kids, news, full Spanish)
+  const usedNewsKey=quoteBlk&&quoteBlk.usedNewsKey?quoteBlk.usedNewsKey:'';
   const scored=nonPub.filter(k=>N[k]&&!N[k].lv).map(k=>{
     const n=N[k];
     const snip=_pickBioSnippet(n);
     const crp=careerProfile(n);
     const hasCr=Boolean(crp.roles.length);
-    const hasNw=Boolean(n.nw&&n.nw.length);
+    const nwItem=(n.nw||[]).find(x=>`${k}|${x.title||''}`!==usedNewsKey&&x.summary&&x.summary.length>=40)||null;
     const hasDoc=Boolean(n.med&&n.med.some(m=>m.k==='doc'));
     const dist=brAnc.get(k)||0;
-    const score=(hasCr?5:0)+(hasNw?3:0)+(snip?4:0)+(hasDoc?1:0)-(dist*0.25);
-    return {k,n,snip,crp,hasCr,score};
-  }).filter(x=>x.hasCr||x.snip).sort((a,b)=>b.score-a.score).slice(0,3);
+    const score=(hasCr?5:0)+(nwItem?4:0)+(snip?4:0)+(hasDoc?1:0)-(dist*0.25);
+    return {k,n,snip,crp,hasCr,nwItem,score};
+  }).filter(x=>x.hasCr||x.snip||x.nwItem).sort((a,b)=>b.score-a.score).slice(0,3);
 
-  const autoSources=[];
-  const addAutoSrc=sid=>{if(sid&&S[sid]&&!autoSources.includes(sid)&&autoSources.length<6&&!/^fs_/.test(sid))autoSources.push(sid)};
-  if(earlyId)(N[earlyId].s||[]).slice(0,2).forEach(addAutoSrc);
-
-  scored.forEach(({k,n,snip,crp,hasCr})=>{
+  scored.forEach(({k,n,snip,crp,hasCr,nwItem})=>{
     const lf=life(n)?` (${life(n)})`:'';
     const r0=hasCr?crp.roles[0]:null;
     const rawCr=n.cr&&n.cr[0];
-    const detailEn=hasCr
-      ?(rawCr&&rawCr.summary?_stripStoryMd(rawCr.summary).replace(/\.+$/,''):`${r0.role}${r0.years?` (${r0.years})`:''}`)
-      :snip;
-    const extraEn=hasCr&&snip&&!detailEn.toLowerCase().includes(snip.slice(0,24).toLowerCase())?` ${snip}.`:'.';
-    const detailEs=hasCr?`${r0.role}${r0.years?` (${r0.years})`:''}${n.bp?`, ${n.bp}`:''}`:(n.bp||tr('Documented in primary records','Documentado en registros primarios'));
+    let mainEn='';
+    if(hasCr){
+      const rawSum=rawCr&&rawCr.summary?_polishStorySent(_stripStoryMd(rawCr.summary)):'';
+      mainEn=rawSum&&rawSum.length>=20?rawSum:`Worked as ${_humanRole(r0.role,false).toLowerCase()}${r0.org?` at ${r0.org}`:''}${r0.years?` (${r0.years})`:''}.`;
+    }else if(nwItem){
+      mainEn=_stripStoryMd(nwItem.summary);
+    }else{
+      mainEn=snip;
+    }
+    const extraEn=(hasCr&&snip&&!fold(mainEn).includes(fold(snip).slice(0,26)))?snip
+      :(nwItem&&hasCr&&!fold(mainEn).includes(fold(nwItem.title||'').slice(0,18)))?_stripStoryMd(nwItem.summary):'';
+
+    // Spouse & children context in Spanish (and as fallback in English when brief)
+    const spId=(n.sp||[]).map(([s])=>s).find(s=>N[s]&&!N[s].lv);
+    const kc=(kids[k]||[]).length;
+    const famEs=[];
+    if(hasCr)famEs.push(`${_humanRole(r0.role,true)}${r0.org?` en ${r0.org}`:''}${r0.years?` (${r0.years})`:''}`);
+    if(n.bp)famEs.push(`natural de ${_shortLoc(n.bp)}`);
+    if(spId)famEs.push(`casado/a con [[${spId}|${dispName(spId)}]]`);
+    if(kc>=4)famEs.push(`con ${kc} hijos`);
+    const bodyEs=famEs.length?famEs.join(', ')+'.':(tr('Documented in primary records.','Documentado en registros primarios.'));
+
     if(rawCr&&rawCr.source)addAutoSrc(rawCr.source);
+    if(nwItem&&nwItem.source)addAutoSrc(nwItem.source);
     (n.s||[]).slice(0,2).forEach(addAutoSrc);
     blocks.push({
       type:'p',
-      en:`[[${k}|${dispName(k)}]]${lf}: ${detailEn}${extraEn}`,
-      es:`[[${k}|${dispName(k)}]]${lf}: ${detailEs}.`
+      en:_joinSents(`[[${k}|${dispName(k)}]]${lf}: ${mainEn}`,extraEn),
+      es:`[[${k}|${dispName(k)}]]${lf}: ${bodyEs}`
     });
   });
 
@@ -6903,6 +7234,7 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel){
 }
 function _closeFamilyChapter(viewerId){
   const vn=N[viewerId];if(!vn)return null;
+  const isU13=Boolean(vn.u13);
   const parents=(vn.pa||[]).map(([p])=>p).filter(p=>N[p]);
   const spouses=(vn.sp||[]).map(([p])=>p).filter(p=>N[p]);
   const siblings=sibs(viewerId).filter(p=>N[p]);
@@ -6911,8 +7243,18 @@ function _closeFamilyChapter(viewerId){
   children.forEach(c=>(kids[c]||[]).forEach(([g])=>{if(N[g]&&!grandkids.includes(g))grandkids.push(g)}));
   const vAnc=anc[viewerId]||(anc[viewerId]=up(viewerId));
   const confCnt=(()=>{const seen=new Set([viewerId]),q=[viewerId];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(st==='confirmed'&&!seen.has(p)){seen.add(p);q.push(p)}return seen.size-1})();
-  const cos=new Set();
-  for(const [k,d] of vAnc){if(d>0&&!N[k].pub){const c=originOf(N[k]);if(c!=='unk')cos.add(c)}}
+  const cos=[];
+  const coSeen=new Set();
+  for(const [k,d] of vAnc){
+    if(d>0&&!N[k].pub){
+      const c=originOf(N[k]);
+      if(c!=='unk'&&COUNTRIES[c]&&!coSeen.has(c)){coSeen.add(c);cos.push(c)}
+    }
+  }
+  const coEn=_joinList(cos.map(c=>COUNTRIES[c][1]),false);
+  const coEs=_joinList(cos.map(c=>COUNTRIES[c][2]),true);
+  const earliest=[...vAnc.keys()].filter(k=>k!==viewerId&&N[k]&&!N[k].lv&&!N[k].pub&&N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
+
   const groups=[
     parents.length?[tr('Parents','Padres'),parents]:null,
     spouses.length?[tr('Partner & Spouse','Pareja / Cónyuge'),spouses]:null,
@@ -6920,17 +7262,60 @@ function _closeFamilyChapter(viewerId){
     children.length?[tr('Children','Hijos'),children]:null,
     grandkids.length?[tr('Grandchildren','Nietos'),grandkids]:null,
   ].filter(Boolean);
-  const introEn=`Your story begins with ${dispName(viewerId)} and your close family`
-    +(vAnc.size>1?`, backed by ${(vAnc.size-1).toLocaleString()} documented ancestors (${confCnt.toLocaleString()} confirmed by primary records)`+(cos.size?` across ${cos.size} countries`:'')+'.':'.');
-  const introEs=`Tu historia comienza con ${dispName(viewerId)} y tu familia cercana`
-    +(vAnc.size>1?`, respaldada por ${(vAnc.size-1).toLocaleString()} antepasados documentados (${confCnt.toLocaleString()} confirmados con registros primarios)`+(cos.size?` en ${cos.size} países`:'')+'.':'.');
+
+  const linkList=(arr,isEs)=>arr.length>4
+    ?arr.slice(0,4).map(p=>`[[${p}|${dispName(p)}]]`).join(', ')+(isEs?` y ${arr.length-4} más`:`, and ${arr.length-4} more`)
+    :_joinList(arr.slice(0,4).map(p=>`[[${p}|${dispName(p)}]]`),isEs);
+  const sEn=[],sEs=[];
+  if(vAnc.size>1){
+    const backEn=earliest?`, reaching back to [[${earliest}|${dispName(earliest)}]] (${N[earliest].b})`:'';
+    const backEs=earliest?`, remontándose hasta [[${earliest}|${dispName(earliest)}]] (${N[earliest].b})`:'';
+    sEn.push(`Your story begins with ${dispName(viewerId)} — anchored by ${(vAnc.size-1).toLocaleString()} documented ancestors (${confCnt.toLocaleString()} confirmed by primary records)${coEn?` across ${coEn}`:''}${backEn}.`);
+    sEs.push(`Tu historia comienza con ${dispName(viewerId)}, respaldada por ${(vAnc.size-1).toLocaleString()} antepasados documentados (${confCnt.toLocaleString()} confirmados con registros primarios)${coEs?` en ${coEs}`:''}${backEs}.`);
+  }else if(!isU13&&spouses.length){
+    const sp0=spouses[0],spAnc=anc[sp0]||(anc[sp0]=up(sp0));
+    const spCos=[];const spSeen=new Set();
+    for(const [k,d] of spAnc){if(d>0&&!N[k].pub){const c=originOf(N[k]);if(c!=='unk'&&COUNTRIES[c]&&!spSeen.has(c)){spSeen.add(c);spCos.push(c)}}}
+    if(spAnc.size>1){
+      const spCoEn=_joinList(spCos.map(c=>COUNTRIES[c][1]),false);
+      const spCoEs=_joinList(spCos.map(c=>COUNTRIES[c][2]),true);
+      sEn.push(`Your story begins with ${dispName(viewerId)}. Through [[${sp0}|${dispName(sp0)}]], your household connects to ${(spAnc.size-1).toLocaleString()} documented ancestors${spCoEn?` across ${spCoEn}`:''} — switch to All Stories above to explore every branch.`);
+      sEs.push(`Tu historia comienza con ${dispName(viewerId)}. A través de [[${sp0}|${dispName(sp0)}]], tu hogar se conecta con ${(spAnc.size-1).toLocaleString()} antepasados documentados${spCoEs?` en ${spCoEs}`:''}: cambia a «Todas» arriba para explorar cada rama.`);
+    }else{
+      sEn.push(`Your story begins with ${dispName(viewerId)} and your close family.`);
+      sEs.push(`Tu historia comienza con ${dispName(viewerId)} y tu familia cercana.`);
+    }
+  }else{
+    sEn.push(`Your story begins with ${dispName(viewerId)} and your close family.`);
+    sEs.push(`Tu historia comienza con ${dispName(viewerId)} y tu familia cercana.`);
+  }
+
+  // Warm close-family sentence naming parents, partner, children (privacy-safe even for under-13: names & relations only!)
+  const kinEn=[],kinEs=[];
+  if(parents.length){
+    kinEn.push(`Child of ${linkList(parents,false)}`);
+    kinEs.push(`Hijo/a de ${linkList(parents,true)}`);
+  }
+  if(!isU13&&spouses.length){
+    kinEn.push(`married to ${linkList(spouses,false)}`);
+    kinEs.push(`casado/a con ${linkList(spouses,true)}`);
+  }
+  if(!isU13&&children.length){
+    kinEn.push(`parent of ${linkList(children,false)}`);
+    kinEs.push(`padre/madre de ${linkList(children,true)}`);
+  }
+  if(kinEn.length){
+    sEn.push(kinEn[0]+(kinEn.length>1?', '+kinEn.slice(1).join(', '):'')+'.');
+    sEs.push(kinEs[0]+(kinEs.length>1?', '+kinEs.slice(1).join(', '):'')+'.');
+  }
+
   return {
     ch:{
       id:'close-'+viewerId,years:'',
       title:{en:`${first(viewerId)} & Close Family`,es:`${first(viewerId)} y familia cercana`},
       subtitle:{en:'Your generation, parents, and descendants',es:'Tu generación, padres y descendientes'},
       branch_person:viewerId,
-      blocks:[{type:'p',en:introEn,es:introEs},{type:'famgrid',groups}],
+      blocks:[{type:'p',en:_joinSents(...sEn),es:_joinSents(...sEs)},{type:'famgrid',groups}],
       sources:[]
     },
     direct:true,bpRel:tr('Your close family','Tu familia cercana'),isClose:true
@@ -6956,16 +7341,23 @@ function buildPersonalChapters(viewerId){
   });
 
   // Match each direct branch root to a hand-written chapter OR auto-generate an illustrated branch chapter
+  // Strict lineage check: an editorial chapter with branch_person ONLY matches if branch_person is in brAnc
+  const edMatchesBr=(ch,brAnc)=>ch.branch_person
+    ?brAnc.has(ch.branch_person)
+    :_chapterPids(ch).some(pid=>brAnc.has(pid)&&pid!==viewerId);
   branchRoots.forEach(brId=>{
     const brAnc=up(brId);
     brAnc.forEach((_,k)=>coveredAnc.add(k));
-    const match=allEditorial.find(ch=>!usedEditorial.has(ch.id)&&((ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).some(pid=>brAnc.has(pid)&&pid!==viewerId)));
+    const match=allEditorial.find(ch=>!usedEditorial.has(ch.id)&&edMatchesBr(ch,brAnc));
     if(match){
       usedEditorial.add(match.id);
-      mine.push({ch:match,direct:true,bpRel:rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`)});
+      const bpRel=(match.branch_person&&vAnc.has(match.branch_person)?rel(match.branch_person):'')||rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`);
+      mine.push({ch:match,direct:true,bpRel});
     }else{
-      const alreadyCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&((ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).includes(brId)));
-      if(!alreadyCovered&&brAnc.size>=2){
+      const alreadyCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&edMatchesBr(ch,brAnc));
+      const bn=N[brId];
+      const hasRichRoot=bn&&!bn.lv&&((bn.no&&bn.no.length)||(bn.cr&&bn.cr.length)||(bn.med&&bn.med.length));
+      if(!alreadyCovered&&(brAnc.size>=2||hasRichRoot)){
         const auto=_autoBranchChapter(brId,brAnc,true,'');
         if(auto)mine.push(auto);
       }
@@ -6975,8 +7367,9 @@ function buildPersonalChapters(viewerId){
   // Include any remaining hand-written editorial chapters that belong to viewer's direct ancestry
   allEditorial.forEach(ch=>{
     if(usedEditorial.has(ch.id))return;
-    const pids=_chapterPids(ch);
-    const direct=pids.some(pid=>vAnc.has(pid));
+    const direct=ch.branch_person
+      ?vAnc.has(ch.branch_person)
+      :_chapterPids(ch).some(pid=>vAnc.has(pid)&&pid!==viewerId);
     const bpRel=ch.branch_person&&N[ch.branch_person]?rel(ch.branch_person):'';
     if(direct){
       usedEditorial.add(ch.id);
