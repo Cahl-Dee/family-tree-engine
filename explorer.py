@@ -8406,7 +8406,7 @@ async function sendAsk(text,quote){
     const m=askMsgs[i];
     if(m.role==='user'){
       const nx=askMsgs[i+1];
-      if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push(turn(m,1500),{role:'model',text:nx.text.slice(0,2000)});i++}
+      if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push(turn(m,1500),{role:'model',text:nx.text.slice(0,i+2===askMsgs.length?8000:2000)});i++}
     }
   }
   const asked={role:'user',text:q,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null};

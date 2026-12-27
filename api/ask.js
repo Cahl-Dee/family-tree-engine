@@ -253,12 +253,22 @@ function toolSummary(name, res, lang) {
   }
 }
 
-async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs = 45000, stopSignal = null) {
+// timeoutMs is how long to wait for the model to start writing; once text is flowing it gets until writeMs,
+// so a long answer is not chopped off halfway.
+async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs = 45000, stopSignal = null, writeMs = timeoutMs) {
   const ctrl = new AbortController();
   const onStop = () => ctrl.abort();
   if (stopSignal?.aborted) onStop();
   stopSignal?.addEventListener('abort', onStop, { once: true });
-  const timer = timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  const startedAt = Date.now();
+  let timer = timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  let writing = false;
+  const allowWriting = () => {
+    if (writing || !timer) return;
+    writing = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => ctrl.abort(), Math.max(1000, writeMs - (Date.now() - startedAt)));
+  };
   try {
     const resp = await fetch(GATEWAY_URL, {
       method: 'POST',
@@ -335,6 +345,7 @@ async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs 
 
       if (typeof delta.content === 'string' && delta.content) {
         content += delta.content;
+        allowWriting();
         onDelta(delta.content);
       }
 
@@ -504,9 +515,10 @@ module.exports = async function handler(req, res) {
 
   const messages = [
     { role: 'system', content: systemText },
-    ...rawMsgs.slice(-12).map((m) => {
+    ...rawMsgs.slice(-12).map((m, i, all) => {
       const role = m.role === 'model' || m.role === 'assistant' ? 'assistant' : 'user';
-      const text = String(m.text || '').slice(0, 2000);
+      // The latest answer is kept nearly whole so follow-ups ("continue", "that last point") make sense
+      const text = String(m.text || '').slice(0, role === 'assistant' && i === all.length - 2 ? 8000 : 2000);
       const quote = role === 'user' && m.quote ? String(m.quote.text || '').slice(0, MAX_QUOTE_CHARS).trim() : '';
       if (!quote) return { role, content: text };
       const source = String(m.quote.label || '').replace(/[\r\n"]+/g, ' ').slice(0, 200);
@@ -580,7 +592,7 @@ module.exports = async function handler(req, res) {
 
       const callTimeout = isFinal
         ? Math.max(8000, remaining - RECOVERY_RESERVE_MS)
-        : Math.min(22000, Math.max(8000, remaining - RECOVERY_RESERVE_MS));
+        : Math.min(35000, Math.max(8000, remaining - RECOVERY_RESERVE_MS));
 
       let stepDeltaSent = false;
       let resCall;
@@ -595,7 +607,8 @@ module.exports = async function handler(req, res) {
             send({ type: 'delta', text: t });
           },
           callTimeout,
-          stop.signal
+          stop.signal,
+          remaining
         );
       } catch (stepErr) {
         if (stop.signal.aborted) return;
