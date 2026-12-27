@@ -641,7 +641,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
-        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[]))}
+        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
     i=back.get(pid,pid); ys=v['dates'].split('–')
@@ -656,27 +656,67 @@ for pid,v in M.items():
         N[i]={'n':nm_clean,'g':v['gen'],'born':b,'died':d,'bp':v['place'],'bur':'','pa':par,'sp':[],'no':[note],'s':[key],'pub':1}
 for i,n in N.items():
     n['pa']=[x for x in n['pa'] if x[0] in N]; n['sp']=[x for x in n['sp'] if x[0] in N]
-    born,died,pno,explicit_lv,migs=n.pop('born'),n.pop('died'),n.pop('pno',[]),n.pop('_lv',False),n.pop('_mig',[])
+    born,died,pno,explicit_lv,migs,raw_ev=n.pop('born'),n.pop('died'),n.pop('pno',[]),n.pop('_lv',False),n.pop('_mig',[]),n.pop('_ev',[])
     for x in pno:
         if x not in n['no']: n['no'].append(x)
     if living(born,died,n['g'],explicit_lv):
         bp=state_only_place(safe_city(n['bp'])); ll,pl=geo(bp)
         n.pop('dp',None)
         n.update({'lv':1,'b':yr(born),'d':None,'bt':when(born),'dt':'','bd':'','dd':'','bp':bp,'bur':'','ll':ll,'pl':pl})
+        # Privacy-safe state/country-level moves for living adults (under-13 wiped later)
+        if migs:
+            ev_lv=[]
+            for m in migs:
+                if not isinstance(m,dict): continue
+                to_st=state_only_place(safe_city(m.get('to') or ''))
+                fr_st=state_only_place(safe_city(m.get('from') or ''))
+                if not to_st or (fr_st and to_st.lower()==fr_st.lower()) or (not fr_st and bp and to_st.lower()==bp.lower()): continue
+                dt=when(m.get('date') or '')
+                y=yr(dt) or 0
+                tll,tpl=geo(to_st)
+                fll,fpl=geo(fr_st) if fr_st else (None,None)
+                row=[y,'Migration',dt,to_st,fr_st]
+                if tll: row+=[tll,tpl,fll,fpl]
+                ev_lv.append(row)
+            if ev_lv:
+                n['ev']=ev_lv
     else:
         ll,pl=geo(n['bp'])
         if not n.get('dp'): n.pop('dp',None)
         n.update({'b':yr(born),'d':yr(died),'bt':when(born),'dt':when(died),'bd':exact_date(born),'dd':exact_date(died),'ll':ll,'pl':pl})
+        if n.get('dp'):
+            dll,dpl=geo(n['dp'])
+            if dll: n['dll'],n['dpl']=dll,dpl
+        if n.get('bur'):
+            bll,bpl=geo(n['bur'])
+            if bll: n['bll'],n['bpl']=bll,bpl
+        ev_cur=[]
         if migs:
-            ev_m=[]
             for m in migs:
                 if not isinstance(m,dict): continue
-                dt=(m.get('date') or '').strip(); y=yr(dt)
-                if not y: continue
-                ev_m.append([y,'Migration',dt,(m.get('to') or '').strip(),(m.get('from') or '').strip()])
-            if ev_m:
-                n['ev']=sorted(ev_m,key=lambda x:(x[0],x[1],x[2]))
-                n['_has_curated_mig']=True
+                dt=(m.get('date') or '').strip(); y=yr(dt) or 0
+                to_p=(m.get('to') or '').strip(); fr_p=(m.get('from') or '').strip()
+                if not to_p and not fr_p: continue
+                tll,tpl=geo(to_p); fll,fpl=geo(fr_p) if fr_p else (None,None)
+                row=[y,'Migration',dt,to_p,fr_p]
+                if tll or fll: row+=[tll,tpl,fll,fpl]
+                ev_cur.append(row)
+            if ev_cur: n['_has_curated_mig']=True
+        if raw_ev:
+            for e in raw_ev:
+                if not isinstance(e,dict): continue
+                ft=(e.get('type') or '').strip()
+                dt=(e.get('date') or '').strip(); y=yr(dt) or 0
+                loc=(e.get('place') or '').strip()
+                orig=(e.get('from') or '').strip()
+                if not ft: continue
+                ell,epl=geo(loc); fll,fpl=geo(orig) if orig else (None,None)
+                row=[y,ft,dt,loc,orig]
+                if ell or fll: row+=[ell,epl,fll,fpl]
+                ev_cur.append(row)
+            n['_has_curated_ev']=True
+        if ev_cur:
+            n['ev']=sorted(ev_cur,key=lambda x:(x[0] or 9999,x[1],x[2]))
 # sibling links both ways (for people whose parents are not known)
 for i,n in list(N.items()):
     n['sb']=[x for x in n.get('sb',[]) if x in N]
@@ -831,12 +871,17 @@ if anc_trees_p.exists() and anc_man_p.exists():
                 if ft=='Death':
                     if not n.get('dp') and pl:
                         n['dp']=pl
+                        dll,dpl=geo(pl)
+                        if dll: n['dll'],n['dpl']=dll,dpl
                     continue
                 if ft=='Burial':
                     if not n.get('bur') and pl:
                         bur_loc=f'{pl}, {ds}' if (ds and ds.lower() not in pl.lower()) else pl
                         n['bur']=f'{bur_loc} ({dt})' if dt else bur_loc
+                        bll,bpl=geo(bur_loc)
+                        if bll: n['bll'],n['bpl']=bll,bpl
                     continue
+                if n.get('_has_curated_ev'): continue
                 y=yr(dt)
                 if not y: continue
                 if ds and pl and ds.lower() not in pl.lower():
@@ -845,19 +890,27 @@ if anc_trees_p.exists() and anc_man_p.exists():
                     loc=pl or ds
                 if ft=='Residence' and not loc: continue
                 if ft in ('Arrival','Immigration') and not loc and not n.get('bp'): continue
+                ell,epl=geo(loc)
                 if ft in ('Arrival','Immigration'):
                     ft='Migration'
                     orig=n.get('bp','')
+                    fll,fpl=geo(orig) if orig else (None,None)
                     key=(ft,y,_loc_key(loc))
-                    cand=[y,ft,dt,loc,orig]
+                    cand=[y,ft,dt,loc,orig,ell,epl,fll,fpl] if (ell or fll) else [y,ft,dt,loc,orig]
+                elif ft=='Residence':
+                    # Deduplicate Ancestry Residence spam to one entry per distinct non-birthplace city
+                    if n.get('pl') and epl and epl.lower()==n['pl'].lower(): continue
+                    city_k=(epl or _loc_key(loc)).lower()
+                    key=(ft,city_k)
+                    cand=[y,ft,dt,loc,'',ell,epl,None,None] if ell else [y,ft,dt,loc,'']
                 else:
-                    key=(ft,y,_loc_key(loc)) if ft=='Residence' else (ft,y)
-                    cand=[y,ft,dt,loc]
+                    key=(ft,y)
+                    cand=[y,ft,dt,loc,'',ell,epl,None,None] if ell else [y,ft,dt,loc,'']
                 prev=ev_map.get(key)
-                if not prev or (len(dt),len(loc))>(len(prev[2]),len(prev[3])):
+                if not prev or (ft=='Residence' and y<prev[0]) or (ft!='Residence' and (len(dt),len(loc))>(len(prev[2]),len(prev[3]))):
                     ev_map[key]=cand
-        if ev_map:
-            n['ev']=sorted(ev_map.values(),key=lambda x:(x[0],x[1],x[2]))
+        if ev_map and not n.get('_has_curated_ev'):
+            n['ev']=sorted(ev_map.values(),key=lambda x:(x[0] or 9999,x[1],x[2]))
     # Cross-sync Marriage events between single-spouse deceased couples when only one spouse had the fact
     for pid,n in N.items():
         if n.get('lv') or len(n['sp'])!=1 or len(n['sp'][0])>2: continue
@@ -878,6 +931,7 @@ if anc_trees_p.exists() and anc_man_p.exists():
             sn['ev']=sorted(sp_ev,key=lambda x:(x[0],x[1],x[2]))
     for n in N.values():
         n.pop('_has_curated_mig',None)
+        n.pop('_has_curated_ev',None)
     for mi in AM:
         if ANC_MEDIA_TREES and mi.get('tree') not in ANC_MEDIA_TREES: continue
         u=mi.get('local_path','')
@@ -1011,7 +1065,7 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'bur':''})
+    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
@@ -1228,7 +1282,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
+    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -4612,23 +4666,26 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       const body=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
       pushEv('born',tr('Born','Nacimiento'),dt,n.b,0,body,'',false);
     }
-    const rawEv=(n.ev||[]).filter(e=>e[0]);
+    const rawEv=(n.ev||[]);
     const marrCount=rawEv.filter(e=>e[1]==='Marriage').length;
     const singleSp=n.sp.length===1&&n.sp[0][2]!=='divorced'&&marrCount===1?n.sp[0][0]:null;
     rawEv.forEach(([y,ft,dt,loc,orig])=>{
-      const ds=dt||String(y);
+      const ds=dt||(y?String(y):tr('Later','Posterior'));
+      const sy=y||9998;
       if(ft==='Migration'||ft==='Arrival'||ft==='Immigration'){
         const rt=fmtMigration(orig,loc);
-        pushEv('migration',tr('Migrated','Migró'),ds,y,1,rt||(loc?esc(loc):''),'',true);
+        pushEv('migration',tr('Migrated','Migró'),ds,sy,1,rt||(loc?esc(loc):''),'',true);
       }else if(ft==='Marriage'){
         const spHtml=singleSp?`<button type="button" class="life-link" data-go="${esc(singleSp)}">${esc(dispName(singleSp))}</button>`:'';
-        pushEv('marriage',tr('Married','Matrimonio'),ds,y,2,spHtml||(loc?esc(loc):''),spHtml&&loc?esc(loc):'',true);
+        pushEv('marriage',tr('Married','Matrimonio'),ds,sy,2,spHtml||(loc?esc(loc):''),spHtml&&loc?esc(loc):'',true);
+      }else if(ft==='Naturalization'){
+        pushEv('other',tr('Naturalized','Naturalización'),ds,sy,3,loc?esc(loc):'','',true);
       }else if(ft==='Residence'){
-        pushEv('residence',tr('Residence','Residencia'),ds,y,4,loc?esc(loc):'','',true);
+        pushEv('residence',tr('Residence','Residencia'),ds,sy,4,loc?esc(loc):'','',true);
       }else if(ft==='Military'){
-        pushEv('military',tr('Military','Militar'),ds,y,5,loc?esc(loc):'','',true);
+        pushEv('military',tr('Military','Militar'),ds,sy,5,loc?esc(loc):'','',true);
       }else{
-        pushEv('other',esc(ft),ds,y,5,loc?esc(loc):'','',true);
+        pushEv('other',esc(ft),ds,sy,5,loc?esc(loc):'','',true);
       }
     });
     (kids[i]||[]).forEach(([cid])=>{
@@ -4975,7 +5032,7 @@ function timeline(){
 /* ---------- places ---------- */
 const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-58,84]};
 const REG_LBL=C.regionLabels||{NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']};
-let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapFrontier=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
+let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapEndpoints=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
 let showArcs=true,showHeat=true,showPhotoPins=true;
 const TL_SPEEDS=[0.5,1,1.5,2];
 let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null,tlSpeed=1;
@@ -5029,7 +5086,6 @@ function mapYearBounds(){
     const n=N[i];
     if(!n.ll||!n.b)return;
     if(set&&!set.has(i))return;
-    if(mapFrontier&&(n.pub||n.pa.length>=2))return;
     if(n.b<minB)minB=n.b;
     if(n.b>maxB)maxB=n.b;
   });
@@ -5070,14 +5126,14 @@ function renderMapOpts(shownCount){
   if($('m-yrscale'))$('m-yrscale').innerHTML=`<span>${lo}</span><span>${Math.round((lo+hi)/2)}</span><span>${hi}</span>`;
   const set=mapSet(),nb=12,bSpan=Math.max(1,Math.ceil((hi-lo)/nb));
   const buckets=[];for(let k=0;k<nb;k++){const y0=lo+k*bSpan,y1=Math.min(hi,y0+bSpan-1);if(y0<=hi)buckets.push([y0,y1,0])}
-  ids.forEach(i=>{const n=N[i];if(!n.ll||(set&&!set.has(i))||(mapFrontier&&(n.pub||n.pa.length>=2)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-lo)/bSpan)));buckets[idx][2]++});
+  ids.forEach(i=>{const n=N[i];if(!n.ll||(set&&!set.has(i)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-lo)/bSpan)));buckets[idx][2]++});
   const peak=Math.max(1,...buckets.map(b=>b[2]));
   const yrFiltered=mapMinYr!==null||mapMaxYr!==null;
   $('m-spark').innerHTML=buckets.map(([y0,y1,c])=>`<i class="${!yrFiltered||(y1>=effMin&&y0<=effMax)?'on':''}" style="height:${c?Math.max(14,Math.round(Math.sqrt(c/peak)*100)):6}%" title="${y0}–${y1}: ${c} ${tr('births','nacimientos')}"></i>`).join('');
   const yrTxt=!yrFiltered?tr('All years','Todos los años'):effMin===effMax?String(effMin):`${effMin} – ${effMax}`;
   $('m-yrval').textContent=yrTxt+(shownCount!==undefined?` · ${shownCount} ${tr('people','personas')}`:'');
-  const active=mapBranch!=='all'||yrFiltered||mapFrontier;
-  if($('m-front'))$('m-front').innerHTML=`<button data-mf="0" class="${!mapFrontier?'on':''}">${tr('All places','Todos los lugares')}</button><button data-mf="1" class="${mapFrontier?'on':''}">${tr('Research frontier (?)','Aún buscando (?)')}</button>`;
+  const active=mapBranch!=='all'||yrFiltered||mapEndpoints;
+  if($('m-front'))$('m-front').innerHTML=`<button data-mf="0" class="${!mapEndpoints?'on':''}">${tr('All moves','Todos los viajes')}</button><button data-mf="1" class="${mapEndpoints?'on':''}">${tr('Birth & final place','Origen y destino')}</button>`;
   if($('m-layers'))$('m-layers').innerHTML=`<button data-ml="photos" class="${showPhotoPins?'on':''}">${tr('Photo pins','Fotos')}</button><button data-ml="heat" class="${showHeat?'on':''}">${tr('Heatmap','Calor')}</button><button data-ml="arcs" class="${showArcs?'on':''}">${tr('Journeys','Rutas')}</button>`;
   $('m-rst-wrap').hidden=!active;
   $('moptbtn').classList.toggle('active',active);
@@ -5085,7 +5141,7 @@ function renderMapOpts(shownCount){
   const parts=[];
   if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)parts.push(nm)}
   if(yrFiltered)parts.push(`${effMin}–${effMax}`);
-  if(mapFrontier)parts.push(tr('Frontier','Aún buscando'));
+  if(mapEndpoints)parts.push(tr('Birth & final','Origen y destino'));
   $('moptlbl').textContent=parts.length?parts.join(' · '):tr('Filters','Filtros');
 }
 let mapAnimRaf=0;
@@ -5166,39 +5222,82 @@ function buildMapPaths(){
   for(let lat=-60;lat<=60;lat+=30){const y=-lat;_gratPath.moveTo(-180*KX,y);_gratPath.lineTo(180*KX,y)}
 }
 function getMapGroups(){
-  const key=`${mapBranch}|${onlyId||''}|${mapMinYr??''}|${mapMaxYr??''}|${mapFrontier?1:0}`;
+  const key=`${mapBranch}|${onlyId||''}|${mapMinYr??''}|${mapMaxYr??''}|${mapEndpoints?1:0}`;
   if(_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
   const set=mapSet(),yrFiltered=mapMinYr!==null||mapMaxYr!==null;
   const shown=[];
   const by=Object.create(null);
-  let mapped=0,placeCount=0;
+  const mappedPeople=new Set();
+  let placeCount=0;
+  const ensureGrp=(ll,name)=>{
+    const k=ll[0]+','+ll[1];
+    let g=by[k];
+    if(!g){g=by[k]={ll,name,ids:[],photos:[],people:new Set()};placeCount++}
+    return g;
+  };
+  const finalStopOf=n=>{
+    if(!n.lv&&n.dll&&n.dpl)return [n.dll,n.dpl];
+    if(!n.lv&&n.bll&&n.bpl)return [n.bll,n.bpl];
+    if(n.ev&&n.ev.length){
+      for(let ei=n.ev.length-1;ei>=0;ei--){
+        const e=n.ev[ei];
+        if(e[5]&&e[6])return [e[5],e[6]];
+      }
+    }
+    return null;
+  };
   for(let idx=0;idx<ids.length;idx++){
     const i=ids[idx],n=N[i];
     if(set&&!set.has(i))continue;
-    if(mapFrontier&&(n.pub||n.pa.length>=2))continue;
     if(yrFiltered){const y=n.b;if(!y||(mapMinYr!==null&&y<mapMinYr)||(mapMaxYr!==null&&y>mapMaxYr))continue}
     shown.push(i);
-    if(!n.ll)continue;
-    mapped++;
-    const k=n.ll[0]+','+n.ll[1];
-    let g=by[k];
-    if(!g){g=by[k]={ll:n.ll,name:n.pl,ids:[],photos:[]};placeCount++}
-    g.ids.push(i);
-    if(n.img&&!n.lv)g.photos.push(i);
+    if(n.ll){
+      const g=ensureGrp(n.ll,n.pl);
+      g.ids.push(i);g.people.add(i);mappedPeople.add(i);
+      if(n.img&&!n.lv)g.photos.push(i);
+    }
+    if(mapEndpoints){
+      const fin=finalStopOf(n);
+      if(fin){const g=ensureGrp(fin[0],fin[1]);g.people.add(i);mappedPeople.add(i)}
+    }else{
+      if(n.ev){
+        for(let ei=0;ei<n.ev.length;ei++){
+          const e=n.ev[ei],ell=e[5],epl=e[6],fll=e[7],fpl=e[8];
+          if(ell&&epl){const g=ensureGrp(ell,epl);g.people.add(i);mappedPeople.add(i)}
+          if(fll&&fpl){const g=ensureGrp(fll,fpl);g.people.add(i);mappedPeople.add(i)}
+        }
+      }
+      if(!n.lv&&n.dll&&n.dpl){
+        const g=ensureGrp(n.dll,n.dpl);g.people.add(i);mappedPeople.add(i);
+      }else if(!n.lv&&n.bll&&n.bpl){
+        const g=ensureGrp(n.bll,n.bpl);g.people.add(i);mappedPeople.add(i);
+      }
+    }
   }
-  const rawGroups=Object.values(by).sort((a,b)=>b.ids.length-a.ids.length);
-  const idToGrp=new Map();
+  const mapped=mappedPeople.size;
+  const rawGroups=Object.values(by).sort((a,b)=>(b.ids.length||b.people.size)-(a.ids.length||a.people.size));
+  const idToGrp=new Map(),llToGrp=new Map();
   for(let gi=0;gi<rawGroups.length;gi++){
     const g=rawGroups[gi];
+    llToGrp.set(g.ll[0]+','+g.ll[1],gi);
     if(g.photos.length>1)g.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
     for(let ii=0;ii<g.ids.length;ii++)idToGrp.set(g.ids[ii],gi);
   }
   // Precompute unique place-to-place migration edges once per filter (not per pan/zoom frame!)
   const rawEdgeMap=new Map();
-  if(!mapFrontier){
-    for(let si=0;si<shown.length;si++){
-      const cid=shown[si],toG=idToGrp.get(cid);if(toG===undefined)continue;
-      const cll=N[cid].ll,pa=N[cid].pa;
+  const addEdge=(fromG,toG,fll,tll)=>{
+    if(fromG===undefined||toG===undefined||fromG===toG)return;
+    if(fll&&tll&&haversineKm(fll,tll)<40)return;
+    const ek=fromG+'>'+toG;
+    let cur=rawEdgeMap.get(ek);
+    if(!cur){cur={fg:fromG,fll:null,tg:toG,cnt:0};rawEdgeMap.set(ek,cur)}
+    cur.cnt++;
+  };
+  for(let si=0;si<shown.length;si++){
+    const cid=shown[si],cn=N[cid],toG=idToGrp.get(cid);
+    // 1. Intergenerational parent -> child birthplace edges
+    if(toG!==undefined){
+      const cll=cn.ll,pa=cn.pa;
       for(let pi=0;pi<pa.length;pi++){
         const pid=pa[pi][0],pn=N[pid];if(!pn||!pn.ll)continue;
         if(set&&!set.has(pid))continue;
@@ -5211,6 +5310,33 @@ function getMapGroups(){
         cur.cnt++;
       }
     }
+    // 2. Person-level life journey edges (all moves vs birth -> final/death place only)
+    const stops=[];
+    const pushStop=(ll)=>{
+      if(!ll)return;
+      const gi=llToGrp.get(ll[0]+','+ll[1]);
+      if(gi===undefined)return;
+      if(stops.length){const prev=stops[stops.length-1];if(prev.gi===gi||haversineKm(prev.ll,ll)<40)return}
+      stops.push({gi,ll});
+    };
+    if(mapEndpoints){
+      if(cn.ll)pushStop(cn.ll);
+      else if(cn.ev&&cn.ev.length&&cn.ev[0][7])pushStop(cn.ev[0][7]);
+      const fin=finalStopOf(cn);
+      if(fin)pushStop(fin[0]);
+    }else{
+      if(cn.ll)pushStop(cn.ll);
+      if(cn.ev){
+        for(let ei=0;ei<cn.ev.length;ei++){
+          const e=cn.ev[ei],ell=e[5],fll=e[7];
+          if(fll)pushStop(fll);
+          if(ell)pushStop(ell);
+        }
+      }
+      if(!cn.lv&&cn.dll)pushStop(cn.dll);
+      else if(!cn.lv&&cn.bll)pushStop(cn.bll);
+    }
+    for(let k=0;k<stops.length-1;k++)addEdge(stops[k].gi,stops[k+1].gi,stops[k].ll,stops[k+1].ll);
   }
   const rawEdges=[...rawEdgeMap.values()];
   _mapCacheKey=key;
@@ -5235,7 +5361,7 @@ function syncArcFlowHover(){
 function renderArcFlows(moving=false){
   clearTimeout(_arcFlowTimer);_arcFlowTimer=0;
   const svg=$('map');if(!svg)return;
-  if(!showArcs||mapFrontier||!pinArcs.length||REDUCED()){
+  if(!showArcs||!pinArcs.length||REDUCED()){
     if(svg.firstChild)svg.innerHTML='';
     svg.classList.remove('arc-focus');
     return;
@@ -5280,16 +5406,18 @@ function showMapHover(k){
   const p=pins[k],mh=$('maphover'),m=$('map-cv')||$('map');
   if(!p||!mh)return;
   if(showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
-  const yrs=p.ids.map(i=>N[i].b).filter(Boolean);
+  const allIds=p.people?[...p.people]:p.ids;
+  const cnt=allIds.length;
+  const yrs=allIds.map(i=>N[i].b).filter(Boolean);
   const span=yrs.length?(Math.min(...yrs)===Math.max(...yrs)?String(Math.min(...yrs)):`${Math.min(...yrs)}–${Math.max(...yrs)}`):'';
-  const co=originOf(N[p.ids[0]]);
+  const co=allIds[0]?originOf(N[allIds[0]]):'';
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
   const faces=p.photos.slice(0,4).map(i=>`<img src="${esc(th(N[i].img))}" alt="" decoding="async">`).join('');
-  const sample=[...p.ids].sort((a,b)=>!!N[a].pub-!!N[b].pub||(N[a].g-N[b].g)).slice(0,2).map(i=>dispName(i)).join(', ');
+  const sample=[...allIds].sort((a,b)=>!!N[a].pub-!!N[b].pub||(N[a].g-N[b].g)).slice(0,2).map(i=>dispName(i)).join(', ');
   mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(p.places.length>1?p.name+tr(' & nearby',' y alrededores'):p.name)}</span></div>`+
-    `<div class="mh-m">${p.ids.length} ${lang==='es'?(p.ids.length===1?'persona':'personas'):(p.ids.length===1?'person':'people')}${span?` · ${span}`:''}</div>`+
+    `<div class="mh-m">${cnt} ${lang==='es'?(cnt===1?'persona':'personas'):(cnt===1?'person':'people')}${span?` · ${span}`:''}</div>`+
     (faces?`<div class="mh-faces">${faces}</div>`:'')+
-    (sample?`<div class="mh-names">${esc(sample)}${p.ids.length>2?` +${p.ids.length-2}`:''}</div>`:'');
+    (sample?`<div class="mh-names">${esc(sample)}${cnt>2?` +${cnt-2}`:''}</div>`:'');
   const rect=m.getBoundingClientRect();
   const px=Math.max(145,Math.min(innerWidth-145,rect.left+p.x));
   const py=Math.max(125,rect.top+p.y-p.r);
@@ -5344,7 +5472,7 @@ function renderMapCanvas(){
 
   const {rawGroups}=getMapGroups();
   // 2. Heatmap glow layer
-  if(showHeat&&!mapFrontier){
+  if(showHeat){
     for(let i=0;i<rawGroups.length;i++){
       const g=rawGroups[i];
       const x=sx0+g.ll[1]*KX*M.k,y=sy0-g.ll[0]*M.k;
@@ -5360,7 +5488,7 @@ function renderMapCanvas(){
   }
 
   // 3. Migration arcs
-  if(showArcs&&!mapFrontier&&pinArcs.length){
+  if(showArcs&&pinArcs.length){
     let hasFocusArc=false;
     if(hoverPin>=0){
       for(let i=0;i<pinArcs.length;i++){if(pinArcs[i].f===hoverPin||pinArcs[i].t===hoverPin){hasFocusArc=true;break}}
@@ -5418,7 +5546,7 @@ function renderMapCanvas(){
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max((ir*2)/iw,(ir*2)/ih);
       ctx.drawImage(img,p.x-iw*sc/2,p.y-ir,iw*sc,ih*sc);
       ctx.restore();
-      const cntStr=String(p.ids.length),bw=Math.max(18,cntStr.length*6.8+8);
+      const cntStr=String(p.people?p.people.size:p.ids.length),bw=Math.max(18,cntStr.length*6.8+8);
       const bx=p.x+r*0.72,by=p.y-r*0.72;
       rrect(ctx,bx-bw/2,by-9,bw,18,9);
       ctx.fillStyle=thm.ac;ctx.fill();
@@ -5427,10 +5555,10 @@ function renderMapCanvas(){
       ctx.fillText(cntStr,bx,by+0.5);
     }else{
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
-      ctx.fillStyle=mapFrontier?'#b4572f':thm.ac;ctx.fill();
+      ctx.fillStyle=thm.ac;ctx.fill();
       ctx.strokeStyle=isHov?thm.ink:thm.card;ctx.lineWidth=isHov?2.5:1.8;ctx.stroke();
-      ctx.font=`600 11.5px ${thm.sans}`;ctx.fillStyle=mapFrontier?'#fff':thm.aci;
-      ctx.fillText(String(p.ids.length),p.x,p.y+0.5);
+      ctx.font=`600 11.5px ${thm.sans}`;ctx.fillStyle=thm.aci;
+      ctx.fillText(String(p.people?p.people.size:p.ids.length),p.x,p.y+0.5);
     }
     const text=p.name+(p.places.length>1?' +':''),half=text.length*3.9+5,ly=p.y+r+13;
     if(labelFree(p.x,ly,half,p)){
@@ -5463,7 +5591,7 @@ function drawMap(moving=false,animPins=false){
   for(let gi=0;gi<rawGroups.length;gi++){
     const g=rawGroups[gi];
     const x=W/2+(g.ll[1]-M.lon)*KX*M.k,y=H/2-(g.ll[0]-M.lat)*M.k;
-    const gr=radOf(g.ids.length);
+    const gr=radOf(g.people?g.people.size:g.ids.length);
     const gx=Math.floor(x/PCELL),gy=Math.floor(y/PCELL);
     let hitIdx=-1;
     outer:for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
@@ -5471,29 +5599,30 @@ function drawMap(moving=false,animPins=false){
       if(!b)continue;
       for(let bi=0;bi<b.length;bi++){
         const idx=b[bi],p=pins[idx];
-        if(Math.hypot(p.x-x,p.y-y)<radOf(p.ids.length)+gr+6){hitIdx=idx;break outer}
+        if(Math.hypot(p.x-x,p.y-y)<radOf(p.people?p.people.size:p.ids.length)+gr+6){hitIdx=idx;break outer}
       }
     }
     if(hitIdx>=0){
       const p=pins[hitIdx];
       p.ids.push(...g.ids);p.places.push(g);
+      if(g.people)g.people.forEach(pid=>p.people.add(pid));
       if(g.photos.length)p.photos.push(...g.photos);
     }else{
       hitIdx=pins.length;
-      pins.push({x,y,name:g.name,ids:[...g.ids],places:[g],photos:g.photos.length?[...g.photos]:[],r:14});
+      pins.push({x,y,name:g.name,ids:[...g.ids],people:new Set(g.people||g.ids),places:[g],photos:g.photos.length?[...g.photos]:[],r:14});
       const ck=gx+','+gy;let b=pGrid.get(ck);if(!b){b=[];pGrid.set(ck,b)}b.push(hitIdx);
     }
     grpToPin[gi]=hitIdx;
   }
   for(let k=0;k<pins.length;k++){
-    const p=pins[k];
+    const p=pins[k],pcnt=p.people?p.people.size:p.ids.length;
     if(p.places.length>1&&p.photos.length>1)p.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
-    p.r=(showPhotoPins&&p.photos.length)?Math.min(28,16+Math.sqrt(p.ids.length)*1.1):Math.min(26,11+Math.sqrt(p.ids.length));
+    p.r=(showPhotoPins&&p.photos.length)?Math.min(28,16+Math.sqrt(pcnt)*1.1):Math.min(26,11+Math.sqrt(pcnt));
   }
 
   // Migration arcs (O(unique place edges) instead of O(N) per pan/zoom frame!)
   pinArcs=[];
-  if(showArcs&&!mapFrontier&&rawEdges.length){
+  if(showArcs&&rawEdges.length){
     const edgeMap=new Map();
     for(let ei=0;ei<rawEdges.length;ei++){
       const re=rawEdges[ei],toIdx=grpToPin[re.tg];
@@ -5532,7 +5661,7 @@ function drawMap(moving=false,animPins=false){
       $('mt-scrub').value=String(cur);
       $('mt-cnt').textContent=`${mapped.toLocaleString()} ${tr('people','personas')}`;
     }
-    $('mapnote').innerHTML=`<div class="leg-h">${mapFrontier?tr('Still searching','Aún buscando'):tr('Birthplaces','Lugares de nacimiento')}</div><span style="color:var(--ink)">${mapped.toLocaleString()} ${mapFrontier?tr('open leads','líneas abiertas'):tr('people','personas')} ${tr('in','en')} ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}</span>${mapBranch==='one'&&onlyId?`<span>${tr(`Showing ${esc(dispName(onlyId))} and ancestors`,`Mostrando a ${esc(dispName(onlyId))} y antepasados`)}</span>`:''}<div class="leg-tip">${showArcs&&!mapFrontier?tr('Hover pins to trace journeys · Tap to explore','Pasa sobre un punto para ver rutas · Toca para explorar'):tr('Tap any pin to see who was born there','Toca cualquier punto para ver quién nació allí')}</div>`;
+    $('mapnote').innerHTML=`<div class="leg-h">${mapEndpoints?tr('Birth & final places','Origen y destino'):tr('Places & journeys','Lugares y viajes')}</div><span style="color:var(--ink)">${mapped.toLocaleString()} ${tr('people','personas')} ${tr('in','en')} ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}</span>${mapBranch==='one'&&onlyId?`<span>${tr(`Showing ${esc(dispName(onlyId))} and ancestors`,`Mostrando a ${esc(dispName(onlyId))} y antepasados`)}</span>`:''}<div class="leg-tip">${showArcs?tr('Hover pins to trace journeys · Tap to explore','Pasa sobre un punto para ver rutas · Toca para explorar'):tr('Tap any pin to see births & events','Toca cualquier punto para ver nacimientos y eventos')}</div>`;
   }
 }
 const mappedIds=ids.filter(i=>N[i].ll);
@@ -5628,12 +5757,14 @@ function _placeEvents(p){
   ids.forEach(i=>{
     const n=N[i];if(!n)return;
     if(pSet.has(i)&&(n.b||n.bp))evs.push({y:n.b||9999,dt:n.bd||n.bt||'',kind:tr('Born','Nacimiento'),i,detail:n.bp||p.name});
-    if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{
+    if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{
+      if(n.lv&&ft!=='Migration')return;
       if(matchLoc(loc)||matchLoc(orig)){
-        const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?tr('Migrated','Migración'):ft==='Residence'?tr('Residence','Residencia'):ft;
+        const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?tr('Migrated','Migración'):ft==='Naturalization'?tr('Naturalized','Naturalización'):ft==='Residence'?tr('Residence','Residencia'):ft==='Military'?tr('Military','Militar'):ft;
         evs.push({y:y||9999,dt:dt||(y?String(y):''),kind:lbl,i,detail:[orig,loc].filter(Boolean).join(' → ')});
       }
     });
+    if(!n.lv&&n.dp&&matchLoc(n.dp))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
     if(!n.lv&&n.bur&&matchLoc(n.bur))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Buried','Sepultura'),i,detail:n.bur});
   });
   evs.sort((a,b)=>a.y-b.y);
@@ -5655,14 +5786,14 @@ function showMapToast(msg){const mt=$('map-toast');if(!mt)return;mt.innerHTML=`<
 function renderPinList(k){
   hideMapHover();hideMapToast();
   const p=pins[k];if(!p)return;
-  if(k!==placeK){placeK=k;placeQ='';placeTab='people'}
-  sel=null;
   const l=[...p.ids].sort((a,b)=>(N[a].b||9999)-(N[b].b||9999)),el=$('panel');
   const evs=_placeEvents(p);
+  if(k!==placeK){placeK=k;placeQ='';placeTab=(l.length===0&&evs.length>0)?'events':'people'}
+  sel=null;
   const wasOpen=el.classList.contains('on');
   const allYrs=[...l.map(i=>N[i].b),...evs.map(e=>e.y<9999?e.y:0)].filter(Boolean);
   const span=allYrs.length?(Math.min(...allYrs)===Math.max(...allYrs)?String(Math.min(...allYrs)):`${Math.min(...allYrs)}–${Math.max(...allYrs)}`):'';
-  const co=originOf(N[l[0]]);
+  const co=l[0]?originOf(N[l[0]]):(evs[0]?originOf(N[evs[0].i]):'');
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
   const title=p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name;
   const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(th(N[i].img))}" alt="${esc(dispName(i))}" loading="lazy" decoding="async"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
@@ -6592,7 +6723,7 @@ function buildHash(v,p,drawer){
     if(mapBranch!=='all'){const br=mapBranch==='one'?onlyId:mapBranch;if(br)qs.set('br',br)}
     if(mapMinYr!==null)qs.set('y0',String(mapMinYr));
     if(mapMaxYr!==null)qs.set('y1',String(mapMaxYr));
-    if(mapFrontier)qs.set('fr','1');
+    if(mapEndpoints)qs.set('ep','1');
     if(!showArcs)qs.set('arcs','0');
     if(!showHeat)qs.set('heat','0');
     if(!showPhotoPins)qs.set('photos','0');
@@ -6711,7 +6842,7 @@ function render(){
     }else if(qs.has('br')||viewChanged||!built.m){mapBranch='all';onlyId=null}
     mapMinYr=qs.has('y0')&&isFinite(+qs.get('y0'))?+qs.get('y0'):null;
     mapMaxYr=qs.has('y1')&&isFinite(+qs.get('y1'))?+qs.get('y1'):null;
-    mapFrontier=qs.get('fr')==='1';
+    mapEndpoints=qs.get('ep')==='1';
     showArcs=qs.get('arcs')!=='0';
     showHeat=qs.get('heat')!=='0';
     showPhotoPins=qs.get('photos')!=='0';
@@ -6815,7 +6946,7 @@ document.addEventListener('click',e=>{
   if(d.galLine){toggleFfPop(false);rmode='gal';gkind='all';galLine=d.galLine;built.r=0;return go('records')}
   if(d.recJump){toggleFfPop(false);const [tid,rf]=d.recJump.split('|');if(rf==='cited'){rmode='src';gkind='all';galLine=null}else{rmode='gal';gkind=rf==='photo'?'photo':rf==='doc'?'doc':rf==='grave'?'headstone':'all';galLine=tid&&N[tid]?tid:null}built.r=0;return go('records')}
   if(d.tlFilter){toggleFfPop(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlLine=tid&&N[tid]?tid:null;tkind=tk==='arrived'?'migrated':(tk||'all');tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode='all';built.t=0;return go('timeline')}
-  if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapFrontier=false;go('places',null,{place:pl});return}
+  if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;go('places',null,{place:pl});return}
   if(t.id==='leg-cb-btn')return toggleLegMenu();
   if(t.id==='optbtn')return toggleOpts();
   if(t.id==='moptbtn')return toggleMapOpts();
@@ -6828,8 +6959,8 @@ document.addEventListener('click',e=>{
   if(d.fly){const [coords,nm]=d.fly.split('|');const [la,lo]=coords.split(',').map(Number);flyToPlace(la,lo,nm);return}
   if(t.id==='mebtn')return toggleMePop();
   if(t.id==='mfit')return region(curReg,true);
-  if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=null;mapMaxYr=null;mapFrontier=false;onlyId=null;drawMap(false,true);syncUrl();return}
-  if(d.mf!==undefined){mapFrontier=d.mf==='1';clampMapYears();drawMap(false,true);syncUrl();return}
+  if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;onlyId=null;drawMap(false,true);syncUrl();return}
+  if(d.mf!==undefined){mapEndpoints=d.mf==='1';clampMapYears();drawMap(false,true);syncUrl();return}
   if(d.gp!==undefined){showGaps=d.gp==='1';try{localStorage.setItem('ft_gaps',showGaps?'1':'0')}catch{}drawChart(false);renderOpts();mark();syncUrl();return}
   if(d.mb){mapBranch=d.mb;$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);syncUrl();return}
   if(d.msel){onlyId=d.msel;mapBranch='one';$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);fitMapPins(true);syncUrl();return}
