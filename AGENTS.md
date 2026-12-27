@@ -55,6 +55,10 @@ python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photo
 
 Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
 
+### Document Scan Annotations (`annotate_documents`)
+
+Interactive document annotations (`documents/annotations.json` — callout boxes, full transcriptions, and bilingual translations) are **opt-in** and default to `"annotate_documents": false` in `site.json`. Do **not** spend vision tokens annotating primary document scans automatically unless the repo sets `"annotate_documents": true` in `site.json` or the user explicitly asks to annotate scans. Never annotate scans involving living people or children under 13.
+
 ### Reporting Findings & Relationship Clarity (Mandatory)
 
 Whenever you report new people, upgraded records, or research updates to the user:

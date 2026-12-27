@@ -153,6 +153,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
    Optional `site.json` fields:
    - `admin_name_es`: Spanish admin label (defaults to `admin_name`, or `"el administrador del sitio"` if `admin_name` is unset).
    - `welcome`: First-visit intro modal shown once per device (enabled by default). Set `"welcome": false` to disable, or pass an object `{ "version": "1", "en": { "title", "intro", "items", "privacyNote", "cta", "menuLabel" }, "es": { ... } }` to customize any field (supports `{title}`, `{title_es}`, `{admin_name}`, `{admin_name_es}`).
+   - `annotate_documents`: Opt-in boolean (defaults to `false`) controlling whether AI research agents should automatically transcribe, translate, and annotate archived primary document scans into `documents/annotations.json`. Left `false` by default so users only spend vision tokens on document annotations if they explicitly opt in.
 4. **Sync runtime files, build views (and optional thumbnails), and validate:**
    ```bash
    python3 engine/sync.py --data . --out .
