@@ -1878,8 +1878,10 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .ff-list{flex:1;overflow:auto;padding:14px 16px 18px;display:grid;gap:10px;align-content:start;overscroll-behavior:contain}
 #ffpop .ff-h{font-size:17px}#ffpop .ff-p{font-size:13.5px}
 @media(max-width:520px){.ff-ft{flex-direction:column;align-items:flex-start;gap:10px}.ff-nav{align-self:flex-end}}
-.trail{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}
-.trail .chip{margin:0;padding:3px 9px;font-size:12.5px}.trail .arr{color:var(--mut);font-size:12px}
+.trail{display:flex;flex-wrap:wrap;align-items:center;gap:5px 4px;margin-top:8px}
+.trail .chip{margin:0;padding:3px 9px;font-size:12.5px}
+.trail .arr{color:var(--mut);font-size:11px;line-height:1;padding:0 2px;white-space:nowrap;user-select:none}
+.trail .arr-sp{font-style:italic;opacity:.9}
 .ptabs{display:flex;gap:4px;margin:16px -22px 14px;padding:0 22px;border-bottom:1px solid var(--line);position:sticky;top:57px;background:var(--card);z-index:2}
 .ptabs button{padding:9px 10px 10px;font-size:13.5px;font-weight:500;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color var(--dur-fast) ease,border-color 200ms var(--ease-out)}
 .ptabs button:hover{color:var(--ink)}
@@ -2665,6 +2667,39 @@ function setMe(id){
 function path(i,r){for(const ok of [['confirmed'],['confirmed','probable'],null]){
   const prev=new Map([[r,null]]),q=[r];for(let h=0;h<q.length;h++){const k=q[h];if(k===i)break;for(const [p,st] of N[k].pa)if((!ok||ok.includes(st))&&!prev.has(p)){prev.set(p,[k,st]);q.push(p)}}
   if(prev.has(i)&&i!==r){const out=[];for(let k=i;prev.get(k);k=prev.get(k)[0])out.unshift([k,prev.get(k)[1]]);return out}}return null}
+/* shortest connection path from r to i across parent, child, and spouse links */
+function connectPath(i,r){
+  if(!N[i]||!N[r]||i===r)return null;
+  if(!anc[r])anc[r]=up(r);
+  if(anc[r].has(i)){
+    const ap=path(i,r);
+    return ap?ap.map(([k,st])=>[k,st,'up']):null;
+  }
+  for(const ok of [['confirmed'],['confirmed','probable'],null]){
+    const prev=new Map([[r,null]]),q=[r];
+    for(let h=0;h<q.length;h++){
+      const k=q[h];
+      if(k===i)break;
+      const nbrs=[];
+      for(const [p,st] of N[k].pa)nbrs.push([p,st,'up']);
+      for(const [c,st] of (kids[k]||[]))nbrs.push([c,st,'down']);
+      for(const [sp,st,rt] of N[k].sp)if(rt!=='divorced')nbrs.push([sp,st,rt==='partner'?'partner':'spouse']);
+      for(const [sp,st,rt] of N[k].sp)if(rt==='divorced')nbrs.push([sp,st,'ex']);
+      for(const [nxt,st,dir] of nbrs){
+        if(!N[nxt]||prev.has(nxt))continue;
+        if(ok&&!ok.includes(st))continue;
+        prev.set(nxt,[k,st,dir]);
+        q.push(nxt);
+      }
+    }
+    if(prev.has(i)){
+      const out=[];
+      for(let k=i;prev.get(k);k=prev.get(k)[0]){const e=prev.get(k);out.unshift([k,e[1],e[2]])}
+      return out;
+    }
+  }
+  return null;
+}
 /* distinct simple ancestor paths from r up to i (pedigree collapse / multi-path kinship) */
 function allPaths(i,r,limit=20){
   if(!N[i]||!N[r]||i===r)return [];
@@ -4631,7 +4666,7 @@ function gapPanel(id){if(!N[id])return;go('tree',null,{gap:id})}
 const LINK_ICO='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
 function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').hidden=true;
   if(!anc[me])anc[me]=up(me);
-  const r=anc[me].has(i)?me:ROOT,p=path(i,r);
+  const r=me,p=connectPath(i,r);
   curMed=(n.med||[]).map(m=>({...m,i}));
   curMed.sort((a,b)=>(b.u===n.img?2:ANNOT[b.u]?1:0)-(a.u===n.img?2:ANNOT[a.u]?1:0));
   let imgIdx=n.img?curMed.findIndex(m=>m.u===n.img):-1;
@@ -4769,19 +4804,33 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       if(cnt.public)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${cnt.public} ${tr('unverified','sin verificar')}</span>`);
       if(cnt.unproven)parts.push(`${cnt.unproven} ${tr('unproven','sin confirmar')}`);
     }
-    const allP=allPaths(i,r,12);
-    sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`} · ${parts.join(', ')}</div>`;
-    const steps=[[r,null],...p];
+    const allUp=p.every(x=>x[2]==='up'),allDn=p.every(x=>x[2]==='down'),isSp=p.length===1&&(p[0][2]==='spouse'||p[0][2]==='partner'||p[0][2]==='ex');
+    const distLbl=allUp?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`}`
+      :allDn?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' abajo':`generation${p.length>1?'s':''} down`}`
+      :isSp?(p[0][2]==='ex'?tr('Former spouse','Ex cónyuge'):p[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge'))
+      :`${p.length} ${tr(p.length===1?'step':'steps',p.length===1?'paso':'pasos')}`;
+    const mixed=!allUp&&!allDn;
+    const edgeHtml=(dir,forceCompact)=>{
+      if(dir==='up')return `<span class="arr arr-up" title="${tr('Parent','Padre/madre')}">&uarr;${(!forceCompact&&mixed)?' '+tr('parent','padre/madre'):''}</span>`;
+      if(dir==='down')return `<span class="arr arr-dn" title="${tr('Child','Hijo/a')}">&darr;${(!forceCompact&&mixed)?' '+tr('child','hijo/a'):''}</span>`;
+      if(dir==='spouse')return `<span class="arr arr-sp">${tr('married','casado/a')}</span>`;
+      if(dir==='partner')return `<span class="arr arr-sp">${tr('partner','pareja')}</span>`;
+      if(dir==='ex')return `<span class="arr arr-sp">${tr('ex-spouse','ex cónyuge')}</span>`;
+      return '<span class="arr">&middot;</span>';
+    };
+    const allP=allUp?allPaths(i,r,12):[];
+    sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${distLbl} · ${parts.join(', ')}</div>`;
+    const steps=[[r,null,null],...p];
     const chipOf=([k])=>`<button class="chip" data-go="${esc(k)}">${esc(shortName(k))}</button>`;
     const shown=steps.length>8?[...steps.slice(0,3),null,...steps.slice(-3)]:steps;
-    sH+='<div class="trail">'+shown.map((s,idx)=>(idx?'<span class="arr">&rarr;</span>':'')+(s?chipOf(s):`<span class="sm mut">… ${steps.length-6} ${tr('more','más')} …</span>`)).join('')+'</div>';
+    sH+='<div class="trail">'+shown.map((s,idx)=>(idx?edgeHtml(s?s[2]:(allUp?'up':allDn?'down':null)):'')+(s?chipOf(s):`<span class="sm mut">… ${steps.length-6} ${tr('more','más')} …</span>`)).join('')+'</div>';
     if(allP.length>1){
       const extra=allP.slice(1);
       sH+=`<button type="button" class="mp-btn" data-mptog="1">${tr(`${allP.length} family paths to ${first(r)}`,`${allP.length} caminos familiares hacia ${first(r)}`)} &#9662;</button><div class="mp-list" id="mp-list" hidden>`+
         extra.map((ep,ix)=>{
           const est=[[r,null],...ep];
           const esh=est.length>8?[...est.slice(0,3),null,...est.slice(-3)]:est;
-          return `<div class="mp-row"><div class="sm mut">${tr(`Path ${ix+2}`,`Camino ${ix+2}`)} · ${ep.length} ${tr('gens','gen.')}</div><div class="trail">${esh.map((s,idx)=>(idx?'<span class="arr">&rarr;</span>':'')+(s?chipOf(s):`<span class="sm mut">… ${est.length-6} ${tr('more','más')} …</span>`)).join('')}</div></div>`;
+          return `<div class="mp-row"><div class="sm mut">${tr(`Path ${ix+2}`,`Camino ${ix+2}`)} · ${ep.length} ${tr('gens','gen.')}</div><div class="trail">${esh.map((s,idx)=>(idx?edgeHtml('up',true):'')+(s?chipOf(s):`<span class="sm mut">… ${est.length-6} ${tr('more','más')} …</span>`)).join('')}</div></div>`;
         }).join('')+'</div>';
     }}
   if(n.cr&&n.cr.length){
