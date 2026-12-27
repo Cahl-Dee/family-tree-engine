@@ -254,5 +254,22 @@ await runAsk(async (_url, opts) => {
 }, [{ role: 'user', text: 'Were these clerk errors?', quote: { label: 'Chapter "1"', text: 'Eleven spellings.' } }]);
 assert(sent.includes('<passage>\nEleven spellings.\n</passage>') && sent.endsWith('Were these clerk errors?') && sent.includes('from "Chapter  1 "'));
 
+// Scenario H: an answer still being written outlives the wait-to-start limit (timers run 100x faster here)
+const realSetTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...rest) => realSetTimeout(fn, ms / 100, ...rest);
+const evH = await runAsk(async (_url, opts) => {
+  const enc = new TextEncoder();
+  const part = (content) => enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+  return new Response(new ReadableStream({
+    start(c) {
+      opts.signal.addEventListener('abort', () => c.error(abortError()));
+      c.enqueue(part('Long '));
+      realSetTimeout(() => { try { c.enqueue(part('answer.')); c.close(); } catch {} }, 440);
+    },
+  }), { headers: { 'content-type': 'text/event-stream' } });
+});
+globalThis.setTimeout = realSetTimeout;
+assert.equal(textOf(evH), 'Long answer.');
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ask.test.mjs passed');
