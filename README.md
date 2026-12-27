@@ -110,6 +110,7 @@ cd family-tree-engine
 
 # Validate, build Markdown/HTML, and open the fictional demo explorer
 python3 check_integrity.py --data demo
+python3 story_check.py --data demo
 python3 build.py --data demo --out /tmp/demo-out
 python3 explorer.py --data demo --out /tmp/demo-out
 open /tmp/demo-out/explorer.html
@@ -182,7 +183,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 - `parents`, `spouses`: arrays of `{"id": "...", "status": "confirmed" | "probable" | "unproven", "divorced": false, "partner": false}`
 - `siblings`: array of person IDs (optional)
 - `other_names`: array of `{"name": "...", "where": "..."}`
-- `careers`: array of `{"role": "...", "org": "...", "years": "...", "place": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`
+- `careers`: array of `{"role": "...", "org": "...", "years": "...", "place": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`. A military entry may add `"story": {"en": "…", "es": "…"}`, which generated Family Stories quote as written ([writing standard](docs/STORY_GUIDE.md))
 - `news`: array of `{"title": "...", "publication": "...", "date": "...", "url": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`
 - `notes`, `public_notes`: arrays of strings (inline Markdown links `[label](url)` supported)
 - `sources`: array of source IDs from `sources.json` (every person must have at least one source)

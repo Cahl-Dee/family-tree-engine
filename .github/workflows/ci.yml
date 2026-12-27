@@ -29,6 +29,9 @@ jobs:
       - name: Run integrity check on demo dataset
         run: python3 check_integrity.py --data demo
 
+      - name: Check the demo family stories are still readable
+        run: python3 story_check.py --data demo
+
       - name: Build demo site and sync runtime files
         run: |
           mkdir -p /tmp/demo-build
