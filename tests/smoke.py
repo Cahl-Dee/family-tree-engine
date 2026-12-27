@@ -322,6 +322,14 @@ def main():
                     problems.append(f"Family Story reader rendered 0 chapters at width {width}")
                 if not page.locator('#overview .st-fam').count():
                     problems.append(f"Family Story reader missing Close Family section at width {width}")
+                if page.locator('#overview .fn-ref').count():
+                    fn_btn = page.locator('#overview .fn-ref').first
+                    fn_target = fn_btn.get_attribute('data-fn')
+                    fn_btn.click()
+                    if not _visible(page, '#v-overview.on', timeout=2000):
+                        problems.append(f"Clicking story superscript source link left Overview at width {width}")
+                    elif fn_target and not page.locator(f'#{fn_target}').count():
+                        problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
                 if page.locator('#overview [data-stf="all"]').count():
                     page.click('#overview [data-stf="all"]')
                     page.click('#overview [data-stf="mine"]')
