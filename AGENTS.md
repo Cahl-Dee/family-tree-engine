@@ -55,6 +55,13 @@ python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photo
 
 Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
 
+### Reporting Findings & Relationship Clarity (Mandatory)
+
+Whenever you report new people, upgraded records, or research updates to the user:
+1. **Lead with a tight summary table up front** before any detailed notes.
+2. **Always state whose line each person belongs to and their exact role** — never list historical names or towns without anchoring them to a living/primary family member (e.g., `"<Root>'s maternal 4x great-grandparents"`, `"<Spouse>'s paternal line"`, `"<In-law>'s maternal grandparents"`, `"collateral sibling (aunt/uncle line)"`, or `"married-in line"`). Verify the path in `people.json` rather than guessing.
+3. **Group details by family branch** (matching the table) so the user can tell at a glance whose ancestry changed and what was added vs. upgraded vs. still open.
+
 ## Architecture Overview
 
 - `privacy_rules.py` — Shared `site.json` / `site_rules.json` loader, 50-state allowlist, living-person PII/city detectors, under-13 classifier.
