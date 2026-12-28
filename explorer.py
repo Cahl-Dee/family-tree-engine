@@ -2065,7 +2065,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 #st-peek b{display:block;font-size:13.5px;color:var(--ink)}
 #st-peek .st-peek-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 44px;color:var(--mut)}
 .st-scene{margin:18px auto;max-width:440px}
-.st-scene img{display:block;width:100%;height:auto;max-height:300px;object-fit:cover;border-radius:10px}
+.st-scene img{display:block;width:auto;height:auto;max-width:100%;max-height:360px;margin:0 auto;border-radius:10px}
 .st-scene figcaption{margin-top:6px;font-size:13px;color:var(--mut);text-align:center}
 .st-scene small{display:block;font-size:11px;opacity:.8}
 .st-scene small a{color:inherit}
