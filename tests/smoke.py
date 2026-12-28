@@ -385,6 +385,22 @@ def main():
                     problems.append(f"clicking places pin {places_state['visPin']['name']!r} showed no people at width {width}")
                 if not page.locator('#pl-q').count():
                     problems.append(f"places inspector missing #pl-q filter input at width {width}")
+                # A pin's People tab lists everyone its map badge counts, including people not born there.
+                # The demo family has no such visitor, so add one to the pin for this check.
+                counts = page.evaluate("""() => {
+                    const k = 0, p = pins[k], visitor = ids.find(i => !p.people.has(i));
+                    p.people.add(visitor);
+                    renderPinList(k);
+                    document.querySelector('#panel [data-plt="people"]').click();
+                    const got = {badge: p.people.size, born: p.ids.length,
+                        tab: Number(document.querySelector('#panel [data-plt="people"]').textContent.replace(/\\D/g, '')),
+                        rows: document.querySelectorAll('#pl-body .per').length};
+                    p.people.delete(visitor);
+                    renderPinList(k);
+                    return got;
+                }""")
+                if counts['tab'] != counts['badge'] or counts['rows'] != min(counts['badge'], 150):
+                    problems.append(f"places People tab differs from map badge at width {width}: {counts}")
                 if page.locator('#panel [data-plt="events"]').count():
                     page.click('#panel [data-plt="events"]')
                     if not page.locator('#pl-body').count():
