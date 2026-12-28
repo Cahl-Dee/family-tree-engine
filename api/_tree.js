@@ -275,6 +275,10 @@ const greatEn = (n, w) => (n < 2 ? w : n === 2 ? 'grand' + w : (n === 3 ? 'great
 const COUSIN_DEG = ['', 'first', 'second', 'third'];
 
 const bloodRelCache = new Map();
+// Kinship words stay neutral unless the records state the relative's sex
+const GENDERED = { 'aunt or uncle': ['aunt', 'uncle'], 'niece or nephew': ['niece', 'nephew'], sibling: ['sister', 'brother'], parent: ['mother', 'father'], child: ['daughter', 'son'] };
+const gendered = (w, x) => (w && (x === 'f' || x === 'm')
+  ? w.replace(/aunt or uncle|niece or nephew|sibling|parent|child/, (m) => GENDERED[m][x === 'f' ? 0 : 1]) : w);
 const relationLabelCache = new Map();
 
 function bloodRel(i, r) {
@@ -285,10 +289,10 @@ function bloodRel(i, r) {
 
   const R = up(r);
   const dR = R.get(i);
-  if (dR !== undefined) return cacheSet(bloodRelCache, key, greatEn(dR, 'parent'), 8192);
+  if (dR !== undefined) return cacheSet(bloodRelCache, key, gendered(greatEn(dR, 'parent'), N[i]?.x), 8192);
   const U = up(i);
   const dU = U.get(r);
-  if (dU !== undefined) return cacheSet(bloodRelCache, key, greatEn(dU, 'child'), 8192);
+  if (dU !== undefined) return cacheSet(bloodRelCache, key, gendered(greatEn(dU, 'child'), N[i]?.x), 8192);
 
   let bestSum = Infinity;
   let bestA = 0;
@@ -312,7 +316,7 @@ function bloodRel(i, r) {
       res = (COUSIN_DEG[deg] || `${deg}th`) + ' cousin' + (rem ? `, ${rem} removed` : '');
     }
   }
-  return cacheSet(bloodRelCache, key, res, 8192);
+  return cacheSet(bloodRelCache, key, gendered(res, N[i]?.x), 8192);
 }
 
 // Only a marriage is "married to"; partners and ex-spouses are named as such

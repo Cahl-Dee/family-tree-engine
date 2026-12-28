@@ -248,6 +248,8 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
 
     for p in people:
         pid = p["id"]
+        if p.get("sex") not in (None, "f", "m"):
+            errors.append(f'{pid}: sex must be "f" or "m" when set')
         for rel_field in ("parents", "spouses"):
             rels = p.get(rel_field)
             if rels:

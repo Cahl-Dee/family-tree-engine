@@ -642,6 +642,7 @@ for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
         'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
+    if p.get('sex') in ('f','m'): N[p['id']]['x']=p['sex']
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
     i=back.get(pid,pid); ys=v['dates'].split('–')
@@ -1065,7 +1066,7 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
+    if i in N: N[i].update({'x':None,'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
@@ -1284,7 +1285,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med'):
+    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -2677,11 +2678,19 @@ const great=(n,w)=>{
   }
   return n<2?w:n===2?'grand'+w:(n===3?'great-grand':(n-2)+'x great-grand')+w;
 };
+/* Kinship words stay neutral unless the records state the relative's sex (x is 'f' or 'm') */
+function gendered(w,x){
+  if(!w||(x!=='f'&&x!=='m'))return w;
+  const f=x==='f';
+  if(lang==='es')return w.replace('padre/madre',f?'madre':'padre').replace(/o\/a(?![a-z])/g,f?'a':'o').replace(f?/\bmedio hermana/:/(?!)/,'media hermana');
+  const by={'aunt or uncle':['aunt','uncle'],'niece or nephew':['niece','nephew'],sibling:['sister','brother'],parent:['mother','father'],child:['daughter','son']};
+  return w.replace(/aunt or uncle|niece or nephew|sibling|parent|child/,m=>by[m][f?0:1]);
+}
 function blood(i,r){ // i relative to r
-  if(i===r)return '';const R=anc[r]||up(r);if(R.has(i))return great(R.get(i),'parent');
-  const U=up(i);if(U.has(r)){return great(U.get(r),'child')}
+  if(i===r)return '';const R=anc[r]||up(r);if(R.has(i))return gendered(great(R.get(i),'parent'),N[i].x);
+  const U=up(i);if(U.has(r)){return gendered(great(U.get(r),'child'),N[i].x)}
   let best=null;for(const [a,db] of U)if(R.has(a)){const da=R.get(a);if(!best||da+db<best[0]+best[1])best=[da,db]}
-  return best?kinWord(best[0],best[1]):null}
+  return best?gendered(kinWord(best[0],best[1]),N[i].x):null}
 /* a = generations from the viewer up to the shared ancestor, b = from the relative up to it */
 function kinWord(a,b){
   if(!b)return great(a,'parent');if(!a)return great(b,'child');
@@ -2754,10 +2763,10 @@ function connectSummary(r,p){
   const clash=(f,i)=>ids.some(k=>k!==i&&f(k)===f(i));
   const nm=i=>!clash(first,i)?first(i):clash(shortName,i)&&N[i].b?`${shortName(i)} (${tr('born','n.')} ${N[i].b})`:shortName(i);
   const word=x=>{
-    const w=kinWord(x.a,x.b);
-    if(!x.half)return w;
-    if(x.a===1&&x.b===1)return tr('half-sibling','medio hermano/a');
-    return lang==='es'?`${w} (por un solo progenitor)`:(w.includes('cousin')?'half ':'half-')+w;
+    const g=N[x.v].x,w=kinWord(x.a,x.b);
+    if(!x.half)return gendered(w,g);
+    if(x.a===1&&x.b===1)return gendered(tr('half-sibling','medio hermano/a'),g);
+    return lang==='es'?`${gendered(w,g)} (por un solo progenitor)`:(w.includes('cousin')?'half ':'half-')+gendered(w,g);
   };
   const out=[];
   for(let k=parts.length-1;k>=0;k--){
@@ -5011,15 +5020,14 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     const distLbl=allUp?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`}`
       :allDn?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' abajo':`generation${p.length>1?'s':''} down`}`
       :isSp?(p[0][2]==='ex'?tr('Former spouse','Ex cónyuge'):p[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge'))
-      :hops===1&&steps[1][2]==='sib'?tr('Sibling','Hermano/a')
-      :hops===1&&steps[1][2]==='half'?tr('Half-sibling','Medio hermano/a')
+      :hops===1&&(steps[1][2]==='sib'||steps[1][2]==='half')?gendered(steps[1][2]==='sib'?tr('sibling','hermano/a'):tr('half-sibling','medio hermano/a'),N[steps[1][0]].x).replace(/^./,c=>c.toUpperCase())
       :`${hops} ${tr(hops===1?'step':'steps',hops===1?'paso':'pasos')}`;
     const mixed=!allUp&&!allDn;
-    const edgeHtml=(dir,forceCompact)=>{
-      if(dir==='up')return `<span class="arr arr-up" title="${tr('Parent','Padre/madre')}">&uarr;${(!forceCompact&&mixed)?' '+tr('parent','padre/madre'):''}</span>`;
-      if(dir==='down')return `<span class="arr arr-dn" title="${tr('Child','Hijo/a')}">&darr;${(!forceCompact&&mixed)?' '+tr('child','hijo/a'):''}</span>`;
-      if(dir==='sib')return `<span class="arr arr-sib">${tr('sibling','hermano/a')}</span>`;
-      if(dir==='half')return `<span class="arr arr-sib">${tr('half-sibling','medio hermano/a')}</span>`;
+    const edgeHtml=(dir,forceCompact,x)=>{
+      if(dir==='up')return `<span class="arr arr-up" title="${tr('Parent','Padre/madre')}">&uarr;${(!forceCompact&&mixed)?' '+gendered(tr('parent','padre/madre'),x):''}</span>`;
+      if(dir==='down')return `<span class="arr arr-dn" title="${tr('Child','Hijo/a')}">&darr;${(!forceCompact&&mixed)?' '+gendered(tr('child','hijo/a'),x):''}</span>`;
+      if(dir==='sib')return `<span class="arr arr-sib">${gendered(tr('sibling','hermano/a'),x)}</span>`;
+      if(dir==='half')return `<span class="arr arr-sib">${gendered(tr('half-sibling','medio hermano/a'),x)}</span>`;
       if(dir==='spouse')return `<span class="arr arr-sp">${tr('married','casado/a')}</span>`;
       if(dir==='partner')return `<span class="arr arr-sp">${tr('partner','pareja')}</span>`;
       if(dir==='ex')return `<span class="arr arr-sp">${tr('ex-spouse','ex cónyuge')}</span>`;
@@ -5032,7 +5040,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     // each arrow stays on the same line as the person it leads to
     sH+='<div class="trail">'+trailShown(steps).map((t,idx)=>{
       const body=t.s?chipOf(t.s):`<span class="sm mut">… ${t.n} ${tr('more','más')} …</span>`;
-      return idx?`<span class="hop">${edgeHtml(t.s?t.s[2]:t.dir)}${body}</span>`:body;
+      return idx?`<span class="hop">${edgeHtml(t.s?t.s[2]:t.dir,false,t.s?N[t.s[0]].x:null)}${body}</span>`:body;
     }).join('')+'</div>';
     if(allP.length>1){
       const extra=allP.slice(1);
@@ -8809,7 +8817,7 @@ if api_dir.exists():
         for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
             if k in v:
                 out[k] = v[k]
-        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev'):
+        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'x'):
             val = v.get(k)
             if val:
                 out[k] = val
