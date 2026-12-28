@@ -315,6 +315,13 @@ function bloodRel(i, r) {
   return cacheSet(bloodRelCache, key, res, 8192);
 }
 
+// Only a marriage is "married to"; partners and ex-spouses are named as such
+function tieLabel(tie, name, married) {
+  if (tie[2] === 'partner') return `partner of ${name}`;
+  if (tie[2] === 'divorced') return `former spouse of ${name}`;
+  return `${married} ${name}`;
+}
+
 function relationLabel(i, base) {
   if (!N[i] || !N[base]) return '';
   if (i === base) return 'self';
@@ -327,7 +334,7 @@ function relationLabel(i, base) {
   if (baseSp && baseSp.length) {
     for (let j = 0; j < baseSp.length; j++) {
       if (baseSp[j][0] === i) {
-        res = `spouse of ${first(base)}`;
+        res = tieLabel(baseSp[j], first(base), 'spouse of');
         return cacheSet(relationLabelCache, key, res, 8192);
       }
     }
@@ -352,7 +359,7 @@ function relationLabel(i, base) {
     for (let j = 0; j < iSp.length; j++) {
       const spId = iSp[j][0];
       if (spId !== i && N[spId]) {
-        res = `married to ${cleanName(spId)}`;
+        res = tieLabel(iSp[j], cleanName(spId), 'married to');
         return cacheSet(relationLabelCache, key, res, 8192);
       }
     }
@@ -409,7 +416,8 @@ function shortestPath(fromId, toId) {
       for (let j = 0; j < sp.length; j++) {
         const nx = sp[j][0];
         if (N[nx] && !prev.has(nx)) {
-          prev.set(nx, [k, `spouse (${sp[j][1]})`]);
+          const tie = sp[j][2] === 'partner' ? 'partner' : sp[j][2] === 'divorced' ? 'former spouse' : 'spouse';
+          prev.set(nx, [k, `${tie} (${sp[j][1]})`]);
           if (nx === toId) { found = true; break; }
           q.push(nx);
         }
