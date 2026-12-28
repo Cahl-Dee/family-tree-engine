@@ -2694,16 +2694,20 @@ const defaultMe=()=>(authPid&&N[authPid])?authPid:ROOT;
 const homeFocus=()=>(N[me]&&N[me].pa.length)?me:defaultMe();
 try{const qp=new URLSearchParams(location.search).get('me');if(qp&&N[qp]){me=qp;localStorage.setItem('ft_me',me)}else{const sm=localStorage.getItem('ft_me');if(sm&&N[sm])me=sm}}catch{}
 const relCache={};
+/* How spouse/partner entry x of a person reads: only a marriage is "married to" */
+function tieLabel(x,name){
+  return x[2]==='partner'?tr(`partner of ${name}`,`pareja de ${name}`):x[2]==='divorced'?tr(`former spouse of ${name}`,`ex cónyuge de ${name}`):tr(`married to ${name}`,`casado/a con ${name}`);
+}
 function rel(i){const base=me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)return relCache[ck];
   if(!anc[base])anc[base]=up(base);
   const fSp=N[base].sp.map(x=>x[0]);let t='';
   const fmtRel=(r,b)=>lang==='es'?`${b} de ${first(r)}`:`${first(r)}'s ${b}`;
-  if(i===base)t='';else if(fSp.includes(i))t=tr(`married to ${first(base)}`,`casado/a con ${first(base)}`);else{
+  if(i===base)t='';else if(fSp.includes(i))t=tieLabel(N[base].sp[fSp.indexOf(i)],first(base));else{
     const b=blood(i,base);
     if(b)t=fmtRel(base,b);
     else{
       for(const sp of fSp){if(!anc[sp])anc[sp]=up(sp);const sb=blood(i,sp);if(sb){t=fmtRel(sp,sb);break}}
-      if(!t)for(const [j] of N[i].sp){if(j!==i&&N[j]){t=tr(`married to ${dispName(j)}`,`casado/a con ${dispName(j)}`);break}}
+      if(!t)for(const x of N[i].sp){if(x[0]!==i&&N[x[0]]){t=tieLabel(x,dispName(x[0]));break}}
     }
   }return relCache[ck]=t}
 function toggleMePop(on){
@@ -4886,7 +4890,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       }
       const dt=sn.dd||sn.dt||String(sn.d);
       const body=`<button type="button" class="life-link" data-go="${esc(sid)}">${esc(dispName(sid))}</button>`;
-      pushEv('spouse_died',tr('Spouse died','Falleció cónyuge'),dt,sn.d,7,body,sn.dp?esc(sn.dp):'',true);
+      pushEv('spouse_died',relType==='partner'?tr('Partner died','Falleció su pareja'):tr('Spouse died','Falleció cónyuge'),dt,sn.d,7,body,sn.dp?esc(sn.dp):'',true);
     });
     if(n.dd||n.dt||n.d){
       const dt=n.dd||n.dt||String(n.d);
