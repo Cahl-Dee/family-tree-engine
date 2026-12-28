@@ -7,12 +7,13 @@ const src = fs.readFileSync(fileURLToPath(new URL('../explorer.py', import.meta.
 const grab = re => { const m = src.match(re); assert.ok(m, `${re} not found in explorer.py`); return m[0]; };
 const code = [
   grab(/const great=\(n,w\)=>\{[\s\S]*?\n\};/),
+  grab(/function gendered\(w,x\)\{[\s\S]*?\n\}/),
   grab(/function kinWord\(a,b\)\{[\s\S]*?cousin'\+[^\n]*\}/),
   grab(/function isHalf\(x,y\)\{[\s\S]*?(?=\/\* How spouse\/partner)/),
 ].join('\n');
 
-const make = (parents, lang = 'en') => {
-  const N = new Proxy(parents, { get: (t, k) => ({ pa: (t[k] || []).map(p => [p, 'confirmed']) }) });
+const make = (parents, lang = 'en', sex = {}) => {
+  const N = new Proxy(parents, { get: (t, k) => ({ pa: (t[k] || []).map(p => [p, 'confirmed']), x: sex[k] }) });
   return new Function('N', 'lang', `const tr=(en,es)=>lang==='es'?es:en, first=i=>i.split('_')[0], shortName=i=>i.replace('_',' ');
     ${code}; return {foldSiblings, trailShown, connectSummary};`)(N, lang);
 };
@@ -43,6 +44,17 @@ assert.equal(half.foldSiblings('Me', steps('up:Dad down:Cy'))[1][2], 'sib', 'one
 const long = en.foldSiblings('a', steps('up:b up:c up:d up:e up:f spouse:g down:h down:i down:j down:k down:l'));
 const shown = en.trailShown(long);
 assert.deepEqual(shown.map(t => t.s ? t.s[0] : `+${t.n}${t.dir}`), ['a', 'b', '+3up', 'f', 'g', '+3down', 'k', 'l']);
+
+// stated sex picks the word; anyone without one stays neutral
+const sex = { Jan: 'f', Sal: 'm', Margie: 'f' };
+assert.equal(make(family, 'en', sex).connectSummary('Me', path),
+  "Jan is Sal's niece. Sal is married to Margie, Me's great-aunt.");
+assert.equal(make(family, 'es', sex).connectSummary('Me', path),
+  'Jan es sobrina de Sal. Sal está casado/a con Margie, tía abuela de Me.');
+assert.equal(make({ Me: ['Dad', 'Mom'], Bo: ['Dad', 'Other'] }, 'es', { Bo: 'f' }).connectSummary('Me', steps('up:Dad down:Bo')),
+  'Bo es media hermana de Me.');
+assert.equal(make({ Me: ['Dad', 'Mom'], Bo: ['Dad', 'Other'] }, 'en', { Bo: 'm' }).connectSummary('Me', steps('up:Dad down:Bo')),
+  "Bo is Me's half-brother.");
 
 console.log('connection card tests passed');
 

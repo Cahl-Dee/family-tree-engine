@@ -186,6 +186,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 - `gen` (integer, required): generation number (`0` youngest, `1` current, `2` parents, `3` grandparents…)
 - `born`, `birthplace`, `died`, `buried` (strings, optional)
 - `living` (boolean, optional), `under13` (boolean, optional), `adult` (boolean, optional)
+- `sex` (string, optional): `"f"` or `"m"`, only when a record states it. Relationship words stay neutral without it
 - `photo` (string, optional): relative path under `documents/`
 - `parents`, `spouses`: arrays of `{"id": "...", "status": "confirmed" | "probable" | "unproven", "divorced": false, "partner": false}`
 - `siblings`: array of person IDs (optional)
