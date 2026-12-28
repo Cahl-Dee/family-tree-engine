@@ -1412,7 +1412,7 @@ if _st_file.exists():
                     'id': _ch['id'], 'num': _ch.get('num', len(_chs) + 1), 'years': _ch.get('years', ''),
                     'title': _ch.get('title') or {}, 'subtitle': _ch.get('subtitle') or {},
                     'branch_person': _bp if (_bp in N and _bp not in _kid_ids) else None,
-                    'map_region': _ch.get('map_region', ''),
+                    'map_region': _ch.get('map_region', ''), 'before': str(_ch.get('before') or ''),
                     'ask_prompt': _ch.get('ask_prompt') or {},
                     'blocks': _blks, 'sources': _srcs,
                 })
@@ -7536,6 +7536,14 @@ function buildPersonalChapters(viewerId){
       ext.push({ch,direct:false,bpRel});
     }
   });
+
+  // A chapter marked "before" reads just ahead of the chapter it names
+  for(const x of mine.filter(x=>x.ch.before)){
+    const at=mine.findIndex(y=>y.ch.id===x.ch.before);
+    if(at<0)continue;
+    mine.splice(mine.indexOf(x),1);
+    mine.splice(mine.findIndex(y=>y.ch.id===x.ch.before),0,x);
+  }
 
   // 3. Discover major researched horizontal / in-law / step-family branches for "All Stories" (e.g. Maria's branches, Elaine's branches)
   const extCandidates=[];

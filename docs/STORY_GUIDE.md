@@ -60,6 +60,10 @@ wording, put towns in `site_rules.json`:
 `about` is one short, sourced sentence that sets the scene, not a guidebook entry. A chapter
 shows at most two, and skips one whose `cue` word it already uses.
 
+## Reading order
+
+A branch with a long past can take more than one written chapter. Chapters follow the reader's family branches; to make one read just ahead of another, give it `"before": "<chapter id>"`.
+
 ## Photos of places and events
 
 At most two a chapter, small, and only where a picture adds what words cannot. Use public
