@@ -5934,6 +5934,7 @@ function drawMap(moving=false,animPins=false){
       $('mt-scrub').value=String(cur);
       $('mt-cnt').textContent=`${mapped.toLocaleString()} ${tr('people','personas')}`;
     }
+    syncPlacePanel();
     $('mapnote').innerHTML=`<div class="leg-h">${mapEndpoints?tr('Birth & final places','Origen y destino'):tr('Places & journeys','Lugares y viajes')}</div><span style="color:var(--ink)">${mapped.toLocaleString()} ${tr('people','personas')} ${tr('in','en')} ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}</span>${mapBranch==='one'&&onlyId?`<span>${tr(`Showing ${esc(dispName(onlyId))} and ancestors`,`Mostrando a ${esc(dispName(onlyId))} y antepasados`)}</span>`:''}<div class="leg-tip">${showArcs?tr('Hover pins to trace journeys · Tap to explore','Pasa sobre un punto para ver rutas · Toca para explorar'):tr('Tap any pin to see births & events','Toca cualquier punto para ver nacimientos y eventos')}</div>`;
   }
 }
@@ -6016,7 +6017,18 @@ function flyToPlace(lat,lon,name){
     if(px>=0)pinList(px);
   });
 }
-let placeTab='people',placeQ='',placeK=-1,placeMed=[];
+let placeTab='people',placeQ='',placeK=-1,placeMed=[],placePin=null,placeFilters='';
+// An open place panel follows the map filters: re-read its pin, or close if nothing is left there
+function syncPlacePanel(){
+  const el=$('panel');
+  if(!placePin||placeFilters===_mapCacheKey||!el.classList.contains('on')||!$('pl-body'))return;
+  let k=-1;
+  for(const g of [placePin,...placePin.places]){k=pins.findIndex(p=>p.places.some(x=>x.name===g.name));if(k>=0)break}
+  if(k<0){el.classList.remove('on');placePin=null;syncUrl();return}
+  const top=el.scrollTop;
+  placeK=k;renderPinList(k);
+  el.scrollTop=top;
+}
 function _placeTokens(p){
   const toks=new Set();
   const add=s=>{const t=fold(String(s||'').split(',')[0]).trim();if(t.length>=3)toks.add(t)};
@@ -6056,11 +6068,14 @@ function renderPinBody(p,l,evs){
 }
 function hideMapToast(){const mt=$('map-toast');if(mt)mt.hidden=true}
 function showMapToast(msg){const mt=$('map-toast');if(!mt)return;mt.innerHTML=`<span>${esc(msg)}</span><button type="button" id="map-toast-x" aria-label="${tr('Dismiss','Cerrar')}">&times;</button>`;mt.hidden=false}
-function renderPinList(k){
+function renderPinList(k,p=pins[k]){
   hideMapHover();hideMapToast();
-  const p=pins[k];if(!p)return;
+  if(!p)return;
+  placePin=p;placeFilters=_mapCacheKey;
   const byBirth=(a,b)=>(N[a].b||9999)-(N[b].b||9999),born=[...p.ids].sort(byBirth),l=[...(p.people||p.ids)].sort(byBirth),el=$('panel');
-  const evs=_placeEvents(p);
+  // With a map filter on, events come from the same people the pin counts
+  const filtered=mapBranch!=='all'||mapMinYr!==null||mapMaxYr!==null||mapEndpoints;
+  const evs=filtered?_placeEvents(p).filter(e=>l.includes(e.i)):_placeEvents(p);
   if(k!==placeK){placeK=k;placeQ='';placeTab=(l.length===0&&evs.length>0)?'events':'people'}
   sel=null;
   const wasOpen=el.classList.contains('on');
@@ -8318,7 +8333,7 @@ document.addEventListener('click',e=>{
   if(d.stch){ovMode='story';pendingStoryCh=d.stch;built.o=0;go('overview');return}
   if(d.stask){askChapter(d.stask,d.stq);return}
   if(d.tlv){tlView=d.tlv;timeline();syncUrl();return}
-  if(d.plt){placeTab=d.plt;if(placeK>=0&&pins[placeK])renderPinList(placeK);return}
+  if(d.plt){placeTab=d.plt;if(placePin)renderPinList(placeK,placePin);return}
   if(t.id==='x')return go(view);if(t.id==='bk')return depth>0?(depth--,history.back()):go(view);
   if(d.tab){toggleOpts(false);toggleLegMenu(false);if(d.rm){rmode=d.rm;built.r=0}return go(d.tab)}if(t.id==='home'){toggleOpts(false);toggleLegMenu(false);setFocus(homeFocus());go('tree');return}if(t.id==='open'){toggleOpts(false);toggleLegMenu(false);return search()}if(t.id==='fit')return fit(true);
   if(d.ly){layout=d.ly;try{localStorage.setItem('ft_layout',layout)}catch{}drawChart(true);renderOpts();fit(false);mark();syncUrl();return}
@@ -8336,7 +8351,7 @@ document.addEventListener('click',e=>{
   if(d.go){toggleOpts(false);toggleLegMenu(false);if(innerWidth<1060)toggleFfPop(false);if(innerWidth<1060)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
   if(d.center){toggleFfPop(false);const cid=d.center,kidsOnly=!N[cid].pa.length&&kids[cid]&&kids[cid].length;if(kidsOnly){layout='tree';try{localStorage.setItem('ft_layout',layout)}catch{}}setFocus(cid);if(kidsOnly){initTreeExp(Math.min(3,gens));descExp.add(cid)}return go('tree')}
   if(d.map){toggleFfPop(false);onlyId=d.map;mapBranch='one';mapMinYr=null;mapMaxYr=null;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
-  if(d.zpin!==undefined){const p=pins[+d.zpin],la=p.places.map(g=>g.ll[0]),lo=p.places.map(g=>g.ll[1]),m=$('map'),cnt=p.places.length,nm=p.name;activePlace=null;$('panel').classList.remove('on');
+  if(d.zpin!==undefined){const p=placePin,la=p.places.map(g=>g.ll[0]),lo=p.places.map(g=>g.ll[1]),m=$('map'),cnt=p.places.length,nm=p.name;activePlace=null;$('panel').classList.remove('on');
     const target={lat:(Math.min(...la)+Math.max(...la))/2,lon:(Math.min(...lo)+Math.max(...lo))/2,k:Math.min(6000,Math.max(M.k*1.8,.55*Math.min(m.clientWidth/((Math.max(...lo)-Math.min(...lo))*KX||1),m.clientHeight/(Math.max(...la)-Math.min(...la)||1))))};
     return animateMapTo(target,400,()=>showMapToast(tr(`Showing ${cnt} places near ${nm} — tap any pin to inspect`,`Mostrando ${cnt} lugares cerca de ${nm} — toca cualquier punto para ver`)))}
   if(d.rm){rmode=d.rm;records();syncUrl();return}
