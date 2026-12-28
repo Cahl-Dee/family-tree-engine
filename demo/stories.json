@@ -32,6 +32,7 @@
           "en": "In May 1938 [[marco_rossi|Marco Rossi]] walked aboard a ship at Naples. He was seventeen. In the column for his occupation he gave one word, baker, and for where he was going, Brooklyn.[^src_rossi_manifest]",
           "es": "En mayo de 1938, [[marco_rossi|Marco Rossi]] subió a un barco en Nápoles. Tenía diecisiete años. En la columna del oficio dio una sola palabra, panadero, y como destino, Brooklyn.[^src_rossi_manifest]"
         },
+        {"type": "scene", "url": "documents/places/demo_harbor.png", "caption": {"en": "A harbor like the one Marco sailed from", "es": "Un puerto como el que dejó Marco"}, "credit": "Illustration made for this demo", "source": "https://example.org/demo-harbor"},
         {
           "type": "crop",
           "url": "documents/sample_manifest.png",

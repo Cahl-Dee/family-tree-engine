@@ -2090,6 +2090,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .pl-ev{margin-bottom:7px}
 .ev-row{margin-bottom:0}
 .st-scene{margin:18px auto;max-width:440px}
+.st-scene button{display:block;width:fit-content;max-width:100%;margin:0 auto;padding:0;border:0;background:none;cursor:zoom-in}
 .st-scene img{display:block;width:auto;height:auto;max-width:100%;max-height:360px;margin:0 auto;border-radius:10px}
 .st-scene figcaption{margin-top:6px;font-size:13px;color:var(--mut);text-align:center}
 .st-scene small{display:block;font-size:11px;opacity:.8}
@@ -4753,7 +4754,7 @@ function openLbUrl(url,box=null,pushHistory=false){
   }else if(!pushHistory){
     lbHistory=[];
   }
-  const g=GAL.find(x=>x.u===url);
+  const g=GAL.find(x=>x.u===url)||storyMed.find(x=>x.u===url);
   const ann=ANNOT[url];
   const item=g?{...g}:{u:url,k:'doc',t:ann?locTxt(ann.title):url.split('/').pop(),i:(ann&&ann.people&&ann.people[0])||''};
   lbList=[item];lbIdx=0;lbTab='inspect';clearTimeout(lbTimer);showLb(0);$('lb').classList.add('on');syncUrl();
@@ -7844,7 +7845,10 @@ function renderStoryReader(scrollCh=null){
       if(blk.type==='scene'&&blk.url){
         const cap=locTxt(blk.caption),src=/^https:\/\//.test(blk.source||'')?blk.source:'';
         const credit=esc(blk.credit||'');
-        return `<figure class="st-scene"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"><figcaption>${esc(cap)}<small>${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}</small></figcaption></figure>`;
+        // Opens in the lightbox like any other picture, keeping its credit and source link there
+        const idx=storyMed.length;
+        storyMed.push({u:blk.url,k:'photo',t:[cap,blk.credit].filter(Boolean).join(' · '),eu:src});
+        return `<figure class="st-scene"><button type="button" data-lb="st:${idx}"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"></button><figcaption>${esc(cap)}<small>${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}</small></figcaption></figure>`;
       }
       if(blk.type==='famgrid'){
         return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>ppChip(pid)).join('')}</div></div>`).join('')+`</div>`;
