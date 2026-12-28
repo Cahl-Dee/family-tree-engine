@@ -7852,6 +7852,13 @@ function storyTreeModel(ch,viewer){
   return {root:tree,named:isNamed,others:named.filter(x=>!at.has(x)),size:at.size};
 }
 /* Top-to-bottom story tree: oldest generation first, the reader at the bottom, the way the story is told */
+let _pillCtx=null;
+// A name pill is only as wide as its face and name, like the site's chips
+function pillWidth(name){
+  _pillCtx=_pillCtx||document.createElement('canvas').getContext('2d');
+  _pillCtx.font=`600 12px ${getTheme().sans}`;
+  return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+4+24+8+13));
+}
 function storyTreeDown(chId,model,wide){
   const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:10,YG=26;
   const cards=[],folds=[],edges=[],roles=model.roles;
@@ -7885,6 +7892,7 @@ function storyTreeDown(chId,model,wide){
       it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
+      if(pill)it.w=pillWidth(it.name);
       if(wide&&!pill){
         const col=Math.min(3,nd.slot);
         Object.assign(it,{gap:false,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,26)});
@@ -7952,15 +7960,15 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   };
   ctx.textAlign='center';ctx.textBaseline='alphabetic';
   if(c.pill){
-    const ax=c.x+17,ay=c.y+c.h/2,r=12,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
+    const ax=c.x+16,ay=c.y+c.h/2,r=12,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
     if(img){
       ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
       ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
     }else drawAvPh(ctx,ax,ay,r,thm);
     ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;
-    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-42)t=t.slice(0,-2)+'…';
-    ctx.fillText(t,c.x+(c.w+26)/2,ay+4);return;
+    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-48)t=t.slice(0,-2)+'…';
+    ctx.textAlign='left';ctx.fillText(t,ax+r+8,ay+4);return;
   }
   const ay=c.y+28,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
   if(img){
