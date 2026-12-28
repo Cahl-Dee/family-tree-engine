@@ -7860,7 +7860,7 @@ function pillWidth(name){
   return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+4+24+8+13));
 }
 function storyTreeDown(chId,model,wide){
-  const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:10,YG=26;
+  const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
   const cards=[],folds=[],edges=[],roles=model.roles;
   const small=n=>!model.named.has(n.id)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
@@ -7900,16 +7900,18 @@ function storyTreeDown(chId,model,wide){
       return it;
     };
     const item=card(node,fold);
-    item.x=cx-item.w/2;
+    // Spouses stay next to their partner; brothers and sisters follow, oldest first
+    const sorted=nd=>[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
+    const flat=nd=>sorted(nd).flatMap(x=>[x,...flat(x.node)]);
+    const wrap=!wide&&row===0&&!fold&&flat(node).length>2;
+    item.x=cx-(wrap?3*W+2*XG:item.w)/2;
     if(!fold&&key)item.closeKey=key;
     (fold?folds:cards).push(item);
     edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
     // Brothers and sisters go on the outer side of a couple, spouses on the other
     const own=[item],ends={l:item.x,r:item.x+item.w};
     const hang=(nd,anchorItem,side)=>{
-      // Spouses stay next to their partner; brothers and sisters follow, oldest first
-      const order=[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
-      for(const {node:o,kind} of order){
+      for(const {node:o,kind} of sorted(nd)){
         const it=card(o,false);
         if(side<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
         cards.push(it);own.push(it);
@@ -7917,7 +7919,17 @@ function storyTreeDown(chId,model,wide){
         hang(o,it,side);
       }
     };
-    if(!fold)hang(node,item,first_?-1:1);
+    if(wrap){
+      const left=item.x;
+      flat(node).forEach(({node:o,kind},i)=>{
+        const it=card(o,false),at=i+1,r=Math.floor(at/3);
+        it.row=row-r;it.x=left+(at%3)*(W+XG);it.w=W;it.h=H;it.pill=false;
+        cards.push(it);own.push(it);
+        if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:item,b:it});
+        merged.set(it.row,[left,left+3*W+2*XG]);
+      });
+      ends.r=left+3*W+2*XG;
+    }else if(!fold)hang(node,item,first_?-1:1);
     merged.set(row,[ends.l,ends.r]);
     const all=[...own,...items.flatMap(c=>c.all)];
     return {item,cx,span:merged,all,shift:dx=>all.forEach(o=>o.x+=dx)};
@@ -7934,11 +7946,18 @@ function storyTreeDown(chId,model,wide){
     const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.y-YG/2;
     lines.push({unsure,x0,y0:to.y+to.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
   }
-  for(const {a,b,unsure} of sibs){
+  for(const {a,b,trunk,unsure} of sibs){
     const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.y-YG/2;
+    if(trunk){
+      // A wrapped row hangs from a line run down between the second and third columns
+      const tx=a.x+trunk,yb=b.y-YG/2;
+      lines.push({unsure,x0,y0:ym,x1:tx,y1:ym},{unsure,x0:tx,y0:ym,x1:tx,y1:yb},{unsure,x0:tx,y0:yb,x1,y1:yb},{unsure,x0:x1,y0:yb,x1,y1:b.y});
+      continue;
+    }
     lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
   }
   for(const {a,b} of mates){
+    if(a.row!==b.row)continue;
     const [l,r]=a.x<b.x?[a,b]:[b,a],y=Math.max(a.y,b.y)+Math.min(a.h,b.h)/2;
     lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
   }
@@ -8003,7 +8022,7 @@ function paintStoryTree(cv){
   if(L.w*.9>box.clientWidth-PAD*2)L=storyTreeDown(key,t.model,false);
   t.layout=L;
   // Shrink to fit down to a readable size, then scroll sideways
-  const k=t.k=Math.max(.68,Math.min(1,(box.clientWidth-PAD*2)/L.w));
+  const k=t.k=Math.max(.64,Math.min(1,(box.clientWidth-PAD*2)/L.w));
   const W=Math.ceil(L.w*k+PAD*2),H=Math.ceil(L.h*k+PAD*2+12),dpr=devicePixelRatio||1;
   t.pad=PAD;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
   const ctx=cv.getContext('2d'),thm=getTheme();
@@ -8029,6 +8048,40 @@ function paintStoryTree(cv){
   }
   // When it has to scroll, open on the older end: that is who the story is about
   if(!t.placed){t.placed=true;box.scrollLeft=0}
+}
+// Classic view from the story's end point (the reader, when the story reaches them) up to everyone it names
+function openStoryOnTree(chId){
+  const t=stTrees.get(chId);if(!t)return;
+  const root=t.model.root.id,named=[...t.model.named],anc0=up(root),depth=Math.max(1,...named.map(x=>anc0.get(x)||0));
+  layout='tree';
+  gens=Math.max(gens,Math.min(20,depth+1));
+  setFocus(root);initTreeExp(0);
+  // Open a parent step only where the story lies above it
+  for(const id of anc0.keys())if(N[id].pa.some(([p])=>p&&N[p]&&named.some(x=>up(p).has(x))))treeExp.add(id);
+  // Brothers, sisters and their families: open children from the nearest direct ancestor down to them
+  const reveal=x=>{
+    const line=[...up(x).keys()].find(a=>a!==x&&anc0.has(a));
+    if(!line)return false;
+    for(let k=x;k!==line;){
+      const next=N[k].pa.map(q=>q[0]).find(q=>q&&N[q]&&up(q).has(line));
+      if(!next)break;
+      descExp.add(next);
+      // The line itself has to be on screen for its children to hang from it
+      for(const id of anc0.keys())if(up(id).has(next)&&N[id].pa.some(([p])=>p&&up(p).has(next)))treeExp.add(id);
+      k=next;
+    }
+    return true;
+  };
+  for(const x of named)if(!anc0.has(x)&&!reveal(x))(N[x].sp||[]).some(([y])=>N[y]&&!anc0.has(y)&&reveal(y));
+  go('tree');
+  // Frame the story's people rather than whatever else is open
+  setTimeout(()=>{
+    const pts=[root,...named].map(id=>cardPos.get(id)).filter(Boolean);if(!pts.length)return;
+    const x0=Math.min(...pts.map(q=>q.x)),x1=Math.max(...pts.map(q=>q.x+206)),y0=Math.min(...pts.map(q=>q.y)),y1=Math.max(...pts.map(q=>q.y+62));
+    const W=$('fan').clientWidth||innerWidth,H=$('fan').clientHeight||innerHeight,small=W<860,top=small?112:96,bot=small?122:86,side=small?12:28;
+    const k=Math.max(.22,Math.min(1,(W-2*side)/(x1-x0),(H-top-bot)/(y1-y0)));
+    animateFanTo({k,x:W/2-(x0+x1)/2*k,y:top+(H-top-bot)/2-(y0+y1)/2*k},300);
+  },80);
 }
 function paintStoryTrees(){document.querySelectorAll('canvas[data-sttree]').forEach(paintStoryTree)}
 function hitStoryTree(cv,e){
@@ -8173,8 +8226,8 @@ function renderStoryReader(scrollCh=null){
       if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="${fnId}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
       return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></details>':'';
-    const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
     const tree=isClose?'':storyTreeHtml(ch);
+    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
     const line=isClose?'':_storyLine(ch),badge=bpRel&&!line&&!isClose?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
@@ -8659,6 +8712,7 @@ document.addEventListener('click',e=>{
   if(d.gn){gens=+d.gn;drawChart(false);renderOpts();fit(true);mark();syncUrl();return}
   if(d.z){const [w,f]=d.z.split(':');return w==='fan'?zoomFan(+f,innerWidth/2,innerHeight/2,true):zoomMap(+f,innerWidth/2,innerHeight/2,true)}
   if(d.go){toggleOpts(false);toggleLegMenu(false);if(innerWidth<1060)toggleFfPop(false);if(innerWidth<1060)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
+  if(d.stfull){toggleFfPop(false);return openStoryOnTree(d.stfull)}
   if(d.center){toggleFfPop(false);const cid=d.center,kidsOnly=!N[cid].pa.length&&kids[cid]&&kids[cid].length;if(kidsOnly){layout='tree';try{localStorage.setItem('ft_layout',layout)}catch{}}setFocus(cid);if(kidsOnly){initTreeExp(Math.min(3,gens));descExp.add(cid)}return go('tree')}
   if(d.map){toggleFfPop(false);onlyId=d.map;mapBranch='one';mapMinYr=null;mapMaxYr=null;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
   if(d.zpin!==undefined){const p=placePin,la=p.places.map(g=>g.ll[0]),lo=p.places.map(g=>g.ll[1]),m=$('map'),cnt=p.places.length,nm=p.name;activePlace=null;$('panel').classList.remove('on');
