@@ -2928,7 +2928,7 @@ function countryOfPlace(raw){
   if(/\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto)\b/.test(s))return 'it';
   if(/\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|aargau|lucerne)\b/.test(s))return 'ch';
   if(/\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|swabia|berlin|hamburg|munich)\b/.test(s))return 'de';
-  if(/\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska)\b/.test(s))return 'us';
+  if(/\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|north dakota|south dakota|alabama|alaska|arizona|arkansas|hawaii|idaho|louisiana|mississippi|montana|nevada|new hampshire|new mexico|oklahoma|rhode island|utah|west virginia|wyoming|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska)\b/.test(s))return 'us';
   if(/\b(austria|osterreich|styria|steiermark|tyrol|tirol|salzburg|vienna|wien|graz)\b/.test(s))return 'at';
   if(/\b(belgium|belgie|belgique|antwerp|brussels|bruxelles|ghent|bruges)\b/.test(s))return 'be';
   if(/\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/.test(s))return 'nl';
@@ -7611,6 +7611,17 @@ function _storyLine(ch){
       return path.length>6&&i===0?item+`<span class="more"><i aria-hidden="true">&#8250;</i><button type="button" data-stline>${tr(`${path.length-3} generations`,`${path.length-3} generaciones`)}</button></span>`:item;
     }).join(' ')+`</div>`;
 }
+// Lifespan for the name preview: a flag beside each year for where they were born and died, plus age at death
+function peekLifeHtml(n){
+  const born=flagHtml(n,true)+esc(n.bt);
+  if(n.lv)return n.bt?`${tr('born','n.')} ${born}`:'';
+  const dc=countryOfPlace(n.dp),co=COUNTRIES[dc];
+  const lbl=co&&co[0]?tr(`Died in ${co[1]}`,`Falleció en ${co[2]}`):'';
+  const died=(lbl?`<span class="bflag-lead" title="${esc(lbl)}" aria-label="${esc(lbl)}">${co[0]}</span>`:'')+esc(n.dt);
+  const age=fmtAge(calcAge(n,n.dd||n.dt,n.d));
+  if(n.bt&&n.dt)return `${born} - ${died}${age?` · ${esc(age)}`:''}`;
+  return n.bt?`${tr('born','n.')} ${born}`:n.dt?`${tr('died','f.')} ${died}`:'';
+}
 // Hover or focus a name in a story to see who it is without leaving the page
 function _storyPeek(el){
   let box=$('st-peek');
@@ -7618,7 +7629,7 @@ function _storyPeek(el){
   const id=el&&el.dataset.go;
   if(!id||!N[id]){box.hidden=true;return}
   const r=rel(id);
-  box.innerHTML=avaHtml(N[id],'st-peek-av')+`<div><b>${esc(dispName(id))}</b>${[r?esc(r):'',esc(life(N[id]))].filter(Boolean).join('<br>')}</div>`;
+  box.innerHTML=avaHtml(N[id],'st-peek-av')+`<div><b>${esc(dispName(id))}</b>${[r?esc(r):'',peekLifeHtml(N[id])].filter(Boolean).join('<br>')}</div>`;
   box.hidden=false;
   const a=el.getBoundingClientRect(),h=box.offsetHeight,w=box.offsetWidth;
   box.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))+'px';
