@@ -1245,6 +1245,7 @@ SITE_JS = {
     },
     'extraCountries': RULES.get('country_patterns_by_code') or {},
     'broadPlaces': RULES.get('broad_places') or [],
+    'placeContext': RULES.get('place_context') or {},
     'extraRecordDomains': RULES.get('extra_record_domains') or [],
     'medTransEs': RULES.get('media_title_translations_es') or [],
 }
@@ -6903,6 +6904,40 @@ function _pickSpotlightScan(scans){
 function _cityOnly(loc){
   return String(loc||'').split(',')[0].trim();
 }
+// Stories place events in their time rather than quoting a year. [en, es], lower case.
+function _era(y,intl){
+  y=+y;
+  if(!y)return null;
+  if(y>=1990)return ['in recent decades','en las últimas décadas'];
+  if(y>=1960)return [`in the ${Math.floor(y/10)*10}s`,`en los años ${Math.floor(y/10)*10}`];
+  if(y>=1946)return ['in the years after the Second World War','en los años que siguieron a la Segunda Guerra Mundial'];
+  if(y>=1939)return ['while the Second World War was raging','en plena Segunda Guerra Mundial'];
+  if(y>=1930)return ['in the hard years of the Great Depression','en los años duros de la Gran Depresión'];
+  if(y>=1919)return ['between the two world wars','entre las dos guerras mundiales'];
+  if(y>=1914)return ['while the First World War was raging','en plena Primera Guerra Mundial'];
+  if(y>=1880)return intl
+    ?['in the great age of the emigrant steamships','en la gran época de los vapores de emigrantes']
+    :['in the years before the First World War','en los años anteriores a la Primera Guerra Mundial'];
+  if(y>=1840)return ['in the days when steam was overtaking sail','en tiempos en que el vapor desplazaba a la vela'];
+  if(y>=1800)return ['in the early 1800s','a comienzos del siglo XIX'];
+  return [`in the ${Math.floor(y/100)*100}s`,`en el siglo ${y>=1700?'XVIII':y>=1600?'XVII':'XVI'}`];
+}
+const _cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// A war named is worth more than the years someone was in uniform
+function _serviceWhen(years,org){
+  const m=/^(\d{4})(?:\s*[–-]\s*(\d{4}))?$/.exec(years||'');
+  if(!m)return null;
+  const a=+m[1],b=+(m[2]||m[1]);
+  if(b-a>10)return null;
+  const us=/\b(u\.?s\.?|united states|union|confederate)\b/i.test(org||'');
+  const wars=[[1861,1865,'the American Civil War','la guerra civil estadounidense',us],
+    [1914,1918,'the First World War','la Primera Guerra Mundial',true],
+    [1940,1945,'the Second World War','la Segunda Guerra Mundial',true],
+    [1950,1953,'the Korean War','la guerra de Corea',us],
+    [1965,1973,'the Vietnam War','la guerra de Vietnam',us]];
+  const w=wars.find(([x,z,,,ok])=>ok&&a<=z&&b>=x);
+  return w?[` during ${w[2]}`,` durante ${w[3]}`]:null;
+}
 function _narrateJourneys(journeys,youngMigs){
   if(!journeys.length)return null;
   // Deduplicate per person+year, preferring Arrival over Migration
@@ -6940,19 +6975,20 @@ function _narrateJourneys(journeys,youngMigs){
       const coNameEn=domestic&&coCode&&COUNTRIES[coCode]?` across ${COUNTRIES[coCode][1]}`:'';
       const coNameEs=domestic&&coCode&&COUNTRIES[coCode]?` por ${COUNTRIES[coCode][2]}`:'';
       const firstCity=stops[0].city;
-      const restEn=_joinList(stops.slice(1,5).map(s=>s.yr?`${s.city} (${s.yr})`:s.city),false);
-      const restEs=_joinList(stops.slice(1,5).map(s=>s.yr?`${s.city} (${s.yr})`:s.city),true);
-      const leadEn=stops.length===2&&stops[1].yr
-        ?`In ${stops[1].yr}, ${whoEn} ${domestic?'moved':'crossed'} from ${firstCity} to ${stops[1].city}.`
-        :`Over the years, ${whoEn} ${domestic?'moved':'traveled'}${coNameEn} from ${firstCity} to ${restEn}.`;
-      const leadEs=stops.length===2&&stops[1].yr
-        ?`En ${stops[1].yr}, ${whoEs} ${uniqPeople.length>1?'se trasladaron':'se trasladó'} de ${firstCity} a ${stops[1].city}.`
-        :`Con los años, ${whoEs} ${uniqPeople.length>1?'recorrieron':'recorrió'}${coNameEs} desde ${firstCity} hacia ${restEs}.`;
+      const restEn=_joinList(stops.slice(1,5).map(s=>s.city),false);
+      const restEs=_joinList(stops.slice(1,5).map(s=>s.city),true);
+      const era=_era((stops.slice(1).find(s=>s.yr)||{}).yr,!domestic);
+      const leadEn=stops.length===2
+        ?`${era?_cap(era[0]):'In time'}, ${whoEn} ${domestic?'moved':'crossed'} from ${firstCity} to ${stops[1].city}.`
+        :`${era?`Starting ${era[0]}`:'Over the years'}, ${whoEn} ${domestic?'moved':'traveled'}${coNameEn} from ${firstCity} to ${restEn}.`;
+      const leadEs=stops.length===2
+        ?`${era?_cap(era[1]):'Con el tiempo'}, ${whoEs} ${uniqPeople.length>1?'se trasladaron':'se trasladó'} de ${firstCity} a ${stops[1].city}.`
+        :`${era?_cap(era[1]):'Con los años'}, ${whoEs} ${uniqPeople.length>1?'recorrieron':'recorrió'}${coNameEs} desde ${firstCity} hacia ${restEs}.`;
       const ym=youngMigs[0];
       let ymEn='',ymEs='';
       if(ym&&ym[0]<=18){
-        ymEn=`[[${ym[3]}|${first(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old at the time (${ym[2]}).`;
-        ymEs=`[[${ym[3]}|${first(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años en ese momento (${ym[2]}).`;
+        ymEn=`[[${ym[3]}|${first(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old at the time.`;
+        ymEs=`[[${ym[3]}|${first(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años en ese momento.`;
       }
       return {en:_joinSents(leadEn,ymEn),es:_joinSents(leadEs,ymEs)};
     }
@@ -6977,13 +7013,14 @@ function _narrateJourneys(journeys,youngMigs){
   const w=pick[0],two=w.people.slice(0,2),more=w.people.length-two.length;
   const names=es=>_joinList([...two.map(k=>`[[${k}|${dispName(k)}]]`),...(more>0?[es?'otros familiares':'others in the family']:[])],es);
   const many=w.people.length>1;
-  const leadEn=`In ${w.y}, ${names(false)} ${w.intl?(many?'made the crossing':'crossed'):'moved'}${w.orig?` from ${w.orig}`:''}${w.dest?` to ${w.dest}`:''}.`;
-  const leadEs=`En ${w.y}, ${names(true)} ${w.intl?(many?'cruzaron':'cruzó'):(many?'se mudaron':'se mudó')}${w.orig?` desde ${w.orig}`:''}${w.dest?` hacia ${w.dest}`:''}.`;
+  const era=_era(w.y,w.intl)||[`in ${w.y}`,`en ${w.y}`];
+  const leadEn=`${_cap(era[0])}, ${names(false)} ${w.intl?(many?'made the crossing':'crossed'):'moved'}${w.orig?` from ${w.orig}`:''}${w.dest?` to ${w.dest}`:''}.`;
+  const leadEs=`${_cap(era[1])}, ${names(true)} ${w.intl?(many?'cruzaron':'cruzó'):(many?'se mudaron':'se mudó')}${w.orig?` desde ${w.orig}`:''}${w.dest?` hacia ${w.dest}`:''}.`;
   const ym=youngMigs[0];
   let ymEn='',ymEs='';
   if(ym&&ym[0]<=18){
-    ymEn=`[[${ym[3]}|${first(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old when making that journey in ${ym[2]}.`;
-    ymEs=`[[${ym[3]}|${first(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años al emprender ese viaje en ${ym[2]}.`;
+    ymEn=`[[${ym[3]}|${first(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old when making that journey.`;
+    ymEs=`[[${ym[3]}|${first(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años al emprender ese viaje.`;
   }
   return {en:_joinSents(leadEn,ymEn),es:_joinSents(leadEs,ymEs)};
 }
@@ -7026,7 +7063,8 @@ function _narrateService(info){
     if(f.told)return isEs?(f.c.story.es||f.c.story.en):f.c.story.en;
     const kin=rel(f.k);
     const who=`[[${f.k}|${dispName(f.k)}]]${kin?` (${kin})`:''}`,org=_serviceOrg(f.c.org,isEs);
-    const yrs=/^\d{4}(?:\s*[–-]\s*\d{4})?$/.test(f.c.years||'')?` (${f.c.years})`:'';
+    const war=_serviceWhen(f.c.years,f.c.org);
+    const yrs=war?war[isEs?1:0]:(/^\d{4}(?:\s*[–-]\s*\d{4})?$/.test(f.c.years||'')?` (${f.c.years})`:'');
     if(f.fell)return isEs?`${who} murió en combate${yrs}.`:`${who} was killed in action${yrs}.`;
     return (isEs?`${who} sirvió${org||' como militar'}${yrs}.`:`${who} served${org||' in uniform'}${yrs}.`).replace(/\.\.$/,'.');
   };
@@ -7035,6 +7073,81 @@ function _narrateService(info){
     en:_joinSents(...pick.map(f=>say(f,false)),more?'Others in this family wore a uniform too.':''),
     es:_joinSents(...pick.map(f=>say(f,true)),more?'Otros de esta familia también vistieron uniforme.':'')
   };
+}
+// A town means little on its own: say where it is the first time a chapter goes to that country.
+// Wording comes from site_rules.json "place_context"; otherwise the country in the records.
+let _placeIdx=null;
+function _places(){
+  if(_placeIdx)return _placeIdx;
+  const towns=new Map(),custom=C.placeContext||{};
+  for(const k in N)for(const raw of [N[k].bp,N[k].pl,N[k].bur]){
+    const parts=String(raw||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const co=countryOfPlace(raw),town=parts[0];
+    // Records also hold "of, Bern" and "about 1790"; a town is a capitalised name
+    if(!town||town.length<3||!/^\p{Lu}/u.test(town)||/^(of|near|about|prob)\b/i.test(town)||!COUNTRIES[co]||co==='unk')continue;
+    let t=towns.get(town);
+    if(!t){
+      // US towns are already followed by their state; countries and regions need no gloss
+      const named=parts.length>1&&co!=='us'&&!BROAD_PL.has(town);
+      t={co,tails:new Set(),en:named?`in ${COUNTRIES[co][1]}`:'',es:named?`en ${COUNTRIES[co][2]}`:''};
+      towns.set(town,t);
+    }
+    parts.slice(1).forEach(x=>t.tails.add(x));
+  }
+  for(const [town,v] of Object.entries(custom)){
+    const t=towns.get(town)||{co:countryOfPlace(`${town}, ${v.en||''}`),tails:new Set()};
+    towns.set(town,{...t,en:v.en||'',es:v.es||v.en||'',about:v.about,cue:v.cue});
+  }
+  const esc_=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const alt=list=>[...list].sort((a,b)=>b.length-a.length).map(esc_).join('|');
+  const glossed=[...towns].filter(([,t])=>t.en);
+  const tails=new Set(glossed.flatMap(([,t])=>[...t.tails]));
+  const tail=tails.size?`(?:, (?:${alt(tails)})(?![\\p{L}]))*`:'';
+  return _placeIdx={towns,rx:glossed.length?new RegExp(`(?<![\\p{L}])(${alt(glossed.map(([n])=>n))})(?![\\p{L}])(${tail})`,'gu'):null};
+}
+// Put a line straight after the sentence that first names the town
+function _after(text,town,line){
+  const end=/(?<!\b(?:St|Sr|Jr|Mr|Mrs|Dr|U|S|Mt))[.!?](?=\s|$)/g;
+  end.lastIndex=Math.max(0,text.indexOf(town))+town.length;
+  const m=end.exec(text);
+  const at=m?m.index+1:text.length;
+  return `${text.slice(0,at)} ${line}${text.slice(at)}`;
+}
+// One short line about a town, at most two a chapter, never repeating what the text already says
+function _paintPlaces(blocks,rx,towns){
+  const said=blocks.map(b=>`${b.en||''} ${(b.caption&&b.caption.en)||''}`).join(' ').toLowerCase();
+  const used=new Set();
+  return blocks.map(b=>{
+    if(b.type!=='p'||used.size>=2)return b;
+    const hit=[...b.en.replace(/\[\[[^\]]*\]\]/g,'').matchAll(rx)].map(m=>m[1]).find(n=>{
+      const t=towns.get(n);
+      return t.about&&!used.has(n)&&!(t.cue&&said.includes(t.cue.toLowerCase()));
+    });
+    if(!hit)return b;
+    used.add(hit);
+    const a=towns.get(hit).about;
+    return {...b,en:_after(b.en,hit,a.en),es:_after(b.es,hit,a.es||a.en)};
+  });
+}
+function _orientPlaces(blocks){
+  const {towns,rx}=_places();
+  if(!rx)return blocks;
+  return _paintPlaces(['en','es'].reduce((out,lang)=>{
+    const done=new Set();
+    return out.map(b=>{
+      if(b.type!=='p')return b;
+      // Never rewrite inside a [[person|label]] link
+      const text=b[lang].split(/(\[\[[^\]]*\]\])/).map((seg,i)=>i%2?seg:seg.replace(rx,(m,town,tail,at,whole)=>{
+        const t=towns.get(town);
+        const country=COUNTRIES[t.co]&&COUNTRIES[t.co][lang==='es'?2:1];
+        if(done.has(t.co)||(country&&whole.slice(0,at).includes(country))){done.add(t.co);return m}
+        done.add(t.co);
+        const after=whole.slice(at+m.length);
+        return `${town}, ${t[lang]}${/^ [\p{L}(]/u.test(after)?',':''}`;
+      })).join('');
+      return {...b,[lang]:text};
+    });
+  },blocks),rx,towns);
 }
 function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId=null){
   const bn=N[brId];if(!bn)return null;
@@ -7117,13 +7230,17 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
 
   // Beat 1: Human opening hook (zero database counts for shallow branches!)
   let openEn='',openEs='',dynEn='',dynEs='';
+  // Short lines have no crossing or war to date them, so the opening does
+  const bornEra=bn.b?_era(bn.b,false):null;
+  const famB=[bn.b,pn&&pn.b].filter(Boolean);
+  const famEra=famB.length?_era(Math.min(...famB)+25,false):null;
   if(pn&&allIds.length<=4){
     const sharedKids=(kids[brId]||[]).map(([c])=>c).filter(c=>N[c]&&!N[c].u13&&(kids[partnerId]||[]).some(([c2])=>c2===c));
     const kList=sharedKids.length?sharedKids:brKids;
     const plEn=topPl.length?` with roots in ${_joinList(topPl,false)}`:'';
     const plEs=topPl.length?` con raíces en ${_joinList(topPl,true)}`:'';
-    openEn=`[[${brId}|${dispName(brId)}]]${brLife} and [[${partnerId}|${dispName(partnerId)}]]${pnLife}${relStr?` (${relStr.replace(/parent\b/i,'parents')})`:''} built their family together${plEn}.`;
-    openEs=`[[${brId}|${dispName(brId)}]]${brLife} y [[${partnerId}|${dispName(partnerId)}]]${pnLife} formaron juntos su familia${plEs}.`;
+    openEn=`[[${brId}|${dispName(brId)}]]${brLife} and [[${partnerId}|${dispName(partnerId)}]]${pnLife}${relStr?` (${relStr.replace(/parent\b/i,'parents')})`:''} built their family together${plEn}${famEra?`, ${famEra[0]}`:''}.`;
+    openEs=`[[${brId}|${dispName(brId)}]]${brLife} y [[${partnerId}|${dispName(partnerId)}]]${pnLife} formaron juntos su familia${plEs}${famEra?`, ${famEra[1]}`:''}.`;
     if(kList.length){
       const featured=bridgeKid&&kList.includes(bridgeKid)?bridgeKid:null;
       const bridgeTxtEn=featured?`, among them [[${featured}|${dispName(featured)}]]${rel(featured)?` (${rel(featured)})`:''}`:'';
@@ -7134,8 +7251,10 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
   }else if(allIds.length<=4){
     const parEn=brPars.length?` was born to ${_joinList(brPars.map(p=>`[[${p}|${dispName(p)}]]`),false)}${topPl.length?` in ${topPl[0]}`:''}`:(topPl.length?` had roots in ${topPl[0]}`:'');
     const parEs=brPars.length?` nació de ${_joinList(brPars.map(p=>`[[${p}|${dispName(p)}]]`),true)}${topPl.length?` en ${topPl[0]}`:''}`:(topPl.length?` tenía raíces en ${topPl[0]}`:'');
-    openEn=`[[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr},`:''}${parEn||' anchors this branch of the family'}.`;
-    openEs=`[[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr},`:''}${parEs||' da origen a esta rama de la familia'}.`;
+    const whenEn=!bornEra?'':brPars.length?`, ${bornEra[0]}`:parEn?`, and was born ${bornEra[0]}`:'';
+    const whenEs=!bornEra?'':brPars.length?`, ${bornEra[1]}`:parEs?`, y nació ${bornEra[1]}`:'';
+    openEn=`[[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr},`:''}${parEn||(bornEra?` was born ${bornEra[0]}`:' anchors this branch of the family')}${whenEn}.`;
+    openEs=`[[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr},`:''}${parEs||(bornEra?` nació ${bornEra[1]}`:' da origen a esta rama de la familia')}${whenEs}.`;
     if(brSpId&&brKids.length){
       // Parents, self and partner are already four names; keep the child for the family tree
       if(brPars.length>1)bridgeKid=null;
@@ -7150,10 +7269,10 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
     }
   }else{
     openEn=(earlyId&&earlyId!==brId
-      ?`The furthest back we can follow this line is [[${earlyId}|${dispName(earlyId)}]], born ${N[earlyId].bt||N[earlyId].b}${earlyPl?` in ${earlyPl}`:''}${earlyCrEn}. From there it runs down the generations to [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`
+      ?`The furthest back we can follow this line is [[${earlyId}|${dispName(earlyId)}]], born ${N[earlyId].b?`in the ${Math.floor(N[earlyId].b/10)*10}s`:N[earlyId].bt}${earlyPl?` in ${earlyPl}`:''}${earlyCrEn}. From there it runs down the generations to [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`
       :`This line leads to [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`);
     openEs=(earlyId&&earlyId!==brId
-      ?`Lo más atrás que podemos seguir esta línea es hasta [[${earlyId}|${dispName(earlyId)}]], n. ${N[earlyId].bt||N[earlyId].b}${earlyPl?` en ${earlyPl}`:''}${earlyCrEs}. Desde ahí desciende generación tras generación hasta [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`
+      ?`Lo más atrás que podemos seguir esta línea es hasta [[${earlyId}|${dispName(earlyId)}]], ${N[earlyId].b?`que nació en la década de ${Math.floor(N[earlyId].b/10)*10}`:`n. ${N[earlyId].bt}`}${earlyPl?` en ${earlyPl}`:''}${earlyCrEs}. Desde ahí desciende generación tras generación hasta [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`
       :`Esta línea conduce hasta [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`);
     dynEn=bestDyn.len>=4
       ?(mPts&&mPts.length>=2
@@ -7399,7 +7518,7 @@ function buildPersonalChapters(viewerId){
   const told=new Set();
   for(const x of [...mine,...ext]){
     if(!x.auto)continue;
-    x.ch.blocks=x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en)));
+    x.ch.blocks=_orientPlaces(x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en))));
   }
 
   return {mine,ext};
