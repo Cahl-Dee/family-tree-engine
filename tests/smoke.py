@@ -479,6 +479,14 @@ def main():
                 if page.locator('#overview [data-stf="all"]').count():
                     page.click('#overview [data-stf="all"]')
                 _audit_links(page, public, '#overview', f'family story w={width}', problems)
+                dead = page.evaluate("() => [...document.querySelectorAll('#overview .st-ch img')].filter(i => !i.closest('[data-lb],[data-lburl],[data-lbs],[data-go]')).map(i => i.getAttribute('src'))")
+                if dead:
+                    problems.append(f"Story images that do not open anything at width {width}: {dead}")
+                if page.locator('#overview .st-scene [data-lb]').count():
+                    page.locator('#overview .st-scene [data-lb]').first.click()
+                    if not _visible(page, '#lb.on', timeout=2000):
+                        problems.append(f"Clicking a story photo did not open lightbox at width {width}")
+                    _close_lb(page)
                 fn_refs = page.locator('#overview .fn-ref')
                 fn_count = fn_refs.count()
                 if fn_count:
