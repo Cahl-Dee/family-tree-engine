@@ -1912,7 +1912,9 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .trail{display:flex;flex-wrap:wrap;align-items:center;gap:5px 4px;margin-top:8px}
 .trail .chip{margin:0;padding:3px 9px;font-size:12.5px}
 .trail .arr{color:var(--mut);font-size:11px;line-height:1;padding:0 2px;white-space:nowrap;user-select:none}
-.trail .arr-sp{font-style:italic;opacity:.9}
+.trail .arr-sp,.trail .arr-sib{font-style:italic;opacity:.9}
+.trail .hop{display:inline-flex;align-items:center;gap:4px}
+.conn-sum{margin:8px 0 0}
 .ptabs{display:flex;gap:4px;margin:16px -22px 14px;padding:0 22px;border-bottom:1px solid var(--line);position:sticky;top:57px;background:var(--card);z-index:2}
 .ptabs button{padding:9px 10px 10px;font-size:13.5px;font-weight:500;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color var(--dur-fast) ease,border-color 200ms var(--ease-out)}
 .ptabs button:hover{color:var(--ink)}
@@ -2679,7 +2681,10 @@ function blood(i,r){ // i relative to r
   if(i===r)return '';const R=anc[r]||up(r);if(R.has(i))return great(R.get(i),'parent');
   const U=up(i);if(U.has(r)){return great(U.get(r),'child')}
   let best=null;for(const [a,db] of U)if(R.has(a)){const da=R.get(a);if(!best||da+db<best[0]+best[1])best=[da,db]}
-  if(!best)return null;const [a,b]=best;
+  return best?kinWord(best[0],best[1]):null}
+/* a = generations from the viewer up to the shared ancestor, b = from the relative up to it */
+function kinWord(a,b){
+  if(!b)return great(a,'parent');if(!a)return great(b,'child');
   if(lang==='es'){
     if(a===1&&b===1)return 'hermano/a';
     if(b===1)return a===2?'tío/a':a===3?'tío/a abuelo/a':`${a-2}º tío/a abuelo/a`;
@@ -2694,6 +2699,79 @@ const defaultMe=()=>(authPid&&N[authPid])?authPid:ROOT;
 const homeFocus=()=>(N[me]&&N[me].pa.length)?me:defaultMe();
 try{const qp=new URLSearchParams(location.search).get('me');if(qp&&N[qp]){me=qp;localStorage.setItem('ft_me',me)}else{const sm=localStorage.getItem('ft_me');if(sm&&N[sm])me=sm}}catch{}
 const relCache={};
+/* A connection path climbs to a parent and comes back down to reach a sibling. Read that
+   pair as one step. Half-siblings need two recorded parents each with only one in common. */
+function isHalf(x,y){
+  const p=N[x].pa.map(e=>e[0]),q=N[y].pa.map(e=>e[0]);
+  return p.length===2&&q.length===2&&p.filter(k=>q.includes(k)).length===1;
+}
+function foldSiblings(r,p){
+  const out=[[r,null,null]];
+  for(let k=0;k<p.length;k++){
+    const next=p[k+1];
+    if(p[k][2]==='up'&&next&&next[2]==='down'){
+      const from=out.at(-1)[0];
+      out.push([next[0],next[1],isHalf(from,next[0])?'half':'sib']);k++;
+    }else out.push(p[k]);
+  }
+  return out;
+}
+/* Which steps of a long trail to name: both ends and every turn or marriage. Only the
+   middle of a straight parent or child run is folded away (null, with the count). */
+function trailShown(steps){
+  const all=steps.map(s=>({s}));
+  if(steps.length<=8)return all;
+  const straight=k=>{const d=steps[k][2];return (d==='up'||d==='down')&&steps[k+1]&&steps[k+1][2]===d};
+  const out=[];
+  for(let k=0;k<steps.length;k++){
+    let end=k;
+    while(end>1&&end<steps.length-2&&straight(end))end++;
+    if(k>1&&end-k>=2){out.push({s:null,n:end-k,dir:steps[k][2]});k=end-1}
+    else out.push(all[k]);
+  }
+  return out;
+}
+/* The connection in words, from the far end back to the viewer:
+   "Ana is Ben's niece or nephew. Ben is married to Cleo, Dev's great-aunt or uncle." */
+function connectSummary(r,p){
+  const parts=[];let from=r,a=0,b=0,half=false,prev=r;
+  const close=to=>{if(a||b)parts.push({u:from,v:to,a,b,half})};
+  const restart=at=>{from=at;a=0;b=0;half=false};
+  for(let k=0;k<p.length;k++){
+    const [id,,dir]=p[k];
+    if(dir==='up'){
+      if(b){close(prev);restart(prev)}
+      a++;
+    }else if(dir==='down'){
+      if(a&&!b)half=isHalf(p[k-2]?p[k-2][0]:r,id);
+      b++;
+    }else{close(prev);parts.push({u:prev,v:id,tie:dir});restart(id)}
+    prev=id;
+  }
+  close(prev);
+  const ids=[...new Set([r,...parts.flatMap(x=>[x.u,x.v])])];
+  // first name, then full name, then birth year, until no one else in the sentences shares it
+  const clash=(f,i)=>ids.some(k=>k!==i&&f(k)===f(i));
+  const nm=i=>!clash(first,i)?first(i):clash(shortName,i)&&N[i].b?`${shortName(i)} (${tr('born','n.')} ${N[i].b})`:shortName(i);
+  const word=x=>{
+    const w=kinWord(x.a,x.b);
+    if(!x.half)return w;
+    if(x.a===1&&x.b===1)return tr('half-sibling','medio hermano/a');
+    return lang==='es'?`${w} (por un solo progenitor)`:(w.includes('cousin')?'half ':'half-')+w;
+  };
+  const out=[];
+  for(let k=parts.length-1;k>=0;k--){
+    const x=parts[k],u=nm(x.u),v=nm(x.v);
+    if(!x.tie){out.push(tr(u.endsWith(')')?`${v} is the ${word(x)} of ${u}.`:`${v} is ${u}'s ${word(x)}.`,`${v} es ${word(x)} de ${u}.`));continue}
+    const tie=x.tie==='partner'?tr(`${v} is the partner of ${u}`,`${v} es pareja de ${u}`)
+      :x.tie==='ex'?tr(`${v} is the former spouse of ${u}`,`${v} es ex cónyuge de ${u}`)
+      :tr(`${v} is married to ${u}`,`${v} está casado/a con ${u}`);
+    const near=k&&!parts[k-1].tie&&parts[k-1].u===r?parts[k-1]:null;
+    if(near){out.push(tie+tr(`, ${nm(r)}'s ${word(near)}.`,`, ${word(near)} de ${nm(r)}.`));k--}
+    else out.push(tie+'.');
+  }
+  return out.join(' ').replace(/\b(Jr|Sr)\.\./g,'$1.');
+}
 /* How spouse/partner entry x of a person reads: only a marriage is "married to" */
 function tieLabel(x,name){
   return x[2]==='partner'?tr(`partner of ${name}`,`pareja de ${name}`):x[2]==='divorced'?tr(`former spouse of ${name}`,`ex cónyuge de ${name}`):tr(`married to ${name}`,`casado/a con ${name}`);
@@ -4929,14 +5007,19 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       if(cnt.unproven)parts.push(`${cnt.unproven} ${tr('unproven','sin confirmar')}`);
     }
     const allUp=p.every(x=>x[2]==='up'),allDn=p.every(x=>x[2]==='down'),isSp=p.length===1&&(p[0][2]==='spouse'||p[0][2]==='partner'||p[0][2]==='ex');
+    const steps=foldSiblings(r,p),hops=steps.length-1;
     const distLbl=allUp?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`}`
       :allDn?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' abajo':`generation${p.length>1?'s':''} down`}`
       :isSp?(p[0][2]==='ex'?tr('Former spouse','Ex cónyuge'):p[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge'))
-      :`${p.length} ${tr(p.length===1?'step':'steps',p.length===1?'paso':'pasos')}`;
+      :hops===1&&steps[1][2]==='sib'?tr('Sibling','Hermano/a')
+      :hops===1&&steps[1][2]==='half'?tr('Half-sibling','Medio hermano/a')
+      :`${hops} ${tr(hops===1?'step':'steps',hops===1?'paso':'pasos')}`;
     const mixed=!allUp&&!allDn;
     const edgeHtml=(dir,forceCompact)=>{
       if(dir==='up')return `<span class="arr arr-up" title="${tr('Parent','Padre/madre')}">&uarr;${(!forceCompact&&mixed)?' '+tr('parent','padre/madre'):''}</span>`;
       if(dir==='down')return `<span class="arr arr-dn" title="${tr('Child','Hijo/a')}">&darr;${(!forceCompact&&mixed)?' '+tr('child','hijo/a'):''}</span>`;
+      if(dir==='sib')return `<span class="arr arr-sib">${tr('sibling','hermano/a')}</span>`;
+      if(dir==='half')return `<span class="arr arr-sib">${tr('half-sibling','medio hermano/a')}</span>`;
       if(dir==='spouse')return `<span class="arr arr-sp">${tr('married','casado/a')}</span>`;
       if(dir==='partner')return `<span class="arr arr-sp">${tr('partner','pareja')}</span>`;
       if(dir==='ex')return `<span class="arr arr-sp">${tr('ex-spouse','ex cónyuge')}</span>`;
@@ -4944,10 +5027,13 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     };
     const allP=allUp?allPaths(i,r,12):[];
     sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${distLbl} · ${parts.join(', ')}</div>`;
-    const steps=[[r,null,null],...p];
+    if(mixed&&hops>1)sH+=`<p class="conn-sum">${esc(connectSummary(r,p))}</p>`;
     const chipOf=([k])=>ppChip(k,{label:esc(shortName(k))});
-    const shown=steps.length>8?[...steps.slice(0,3),null,...steps.slice(-3)]:steps;
-    sH+='<div class="trail">'+shown.map((s,idx)=>(idx?edgeHtml(s?s[2]:(allUp?'up':allDn?'down':null)):'')+(s?chipOf(s):`<span class="sm mut">… ${steps.length-6} ${tr('more','más')} …</span>`)).join('')+'</div>';
+    // each arrow stays on the same line as the person it leads to
+    sH+='<div class="trail">'+trailShown(steps).map((t,idx)=>{
+      const body=t.s?chipOf(t.s):`<span class="sm mut">… ${t.n} ${tr('more','más')} …</span>`;
+      return idx?`<span class="hop">${edgeHtml(t.s?t.s[2]:t.dir)}${body}</span>`:body;
+    }).join('')+'</div>';
     if(allP.length>1){
       const extra=allP.slice(1);
       sH+=`<button type="button" class="mp-btn" data-mptog="1">${tr(`${allP.length} family paths to ${first(r)}`,`${allP.length} caminos familiares hacia ${first(r)}`)} &#9662;</button><div class="mp-list" id="mp-list" hidden>`+
