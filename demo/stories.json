@@ -10,6 +10,10 @@
   "chapters": [
     {
       "id": "demo-crossing",
+      "tree": true,
+      "tree_roles": {
+        "marco_rossi": {"en": "Made the crossing", "es": "Hizo la travesía"}
+      },
       "num": 1,
       "years": "1938–1985",
       "title": {
