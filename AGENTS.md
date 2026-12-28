@@ -77,6 +77,7 @@ Whenever you report new people, upgraded records, or research updates to the use
 - `privacy_rules.py` — Shared `site.json` / `site_rules.json` loader, 50-state allowlist, living-person PII/city detectors, under-13 classifier.
 - `build.py` — Validates `people.json` + `sources.json` and generates `TREE.md`, `PEOPLE.md`, and fallback `index.html`.
 - `explorer.py` — Compiles the single-file interactive SPA (`explorer.html`), renders `login.html`, writes `child_photos.txt`, and exports privacy-safe `api/_tree_data.json` + `api/_config.json`.
+- `find_photos.py` — Finds openly licensed photos on Wikimedia Commons and saves them to `documents/places/`. When writing or refreshing stories, add them (see "Photos of places and events" in the writing standard): in `stories.json` for written chapters, in `site_rules.json` `place_context` for generated ones.
 - `story_check.py` — Readability limits for written Family Story chapters (rules in [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md)).
 - `check_integrity.py` — Reference, reciprocity, privacy, URL-scheme, and monotonic `--base` anti-overwrite guard.
 - `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `person`, `sql`, `stats`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`).

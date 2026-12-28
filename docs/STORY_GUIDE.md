@@ -60,6 +60,39 @@ wording, put towns in `site_rules.json`:
 `about` is one short, sourced sentence that sets the scene, not a guidebook entry. A chapter
 shows at most two, and skips one whose `cue` word it already uses.
 
+## Photos of places and events
+
+At most two a chapter, small, and only where a picture adds what words cannot. Use public
+domain or openly licensed images, keep the file with your data, and give the credit and source.
+The caption says what the picture shows and when; it never suggests a relative is in it.
+
+```json
+{"type": "scene", "url": "documents/places/example.jpg",
+ "caption": {"en": "Exampleton, on a 1940s postcard", "es": "Exampleton, en una postal de los años 40"},
+ "credit": "Unknown photographer · public domain", "source": "https://example.org/photo"}
+```
+
+Every written chapter should have at least one picture of where it happens, when a good one exists. Find one with:
+
+```bash
+python3 engine/find_photos.py search "Town name" "Event and year"
+python3 engine/find_photos.py get "File:Chosen picture.jpg" --data . --as town_1900
+```
+
+Look at the picture before using it. Prefer a view from the time of the story; a modern view must say "today" in its caption. Leave a chapter bare rather than use a weak or unrelated picture.
+
+A town can also carry a photo into generated chapters. Add `photo` to its `place_context` entry in `site_rules.json`:
+
+```json
+"Exampleton": {"en": "...", "es": "...", "photo": {
+  "url": "documents/places/exampleton_1900.jpg",
+  "caption": {"en": "Exampleton around 1900", "es": "Exampleton hacia 1900"},
+  "credit": "Jane Doe · CC BY-SA 4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Example.jpg"}}
+```
+
+A generated chapter shows at most one, and never repeats a photo already in the reader's story.
+
 ## Limits (enforced by `python3 story_check.py`)
 
 | Per | Limit |
