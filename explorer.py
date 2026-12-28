@@ -7853,7 +7853,7 @@ function storyTreeModel(ch,viewer){
 }
 /* Top-to-bottom story tree: oldest generation first, the reader at the bottom, the way the story is told */
 function storyTreeDown(chId,model,wide){
-  const W=wide?240:128,H=wide?62:132,PW=104,PH=28,XG=wide?16:10,YG=26;
+  const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:10,YG=26;
   const cards=[],folds=[],edges=[],roles=model.roles;
   const small=n=>!model.named.has(n.id)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
@@ -7951,7 +7951,17 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
     return out.map(fit);
   };
   ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  if(c.pill){ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;ctx.fillText(fit(c.name),cx,c.y+c.h/2+4);return}
+  if(c.pill){
+    const ax=c.x+17,ay=c.y+c.h/2,r=12,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
+    if(img){
+      ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
+      const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+      ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+    }else drawAvPh(ctx,ax,ay,r,thm);
+    ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;
+    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-42)t=t.slice(0,-2)+'…';
+    ctx.fillText(t,c.x+(c.w+26)/2,ay+4);return;
+  }
   const ay=c.y+28,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
   if(img){
     ctx.save();ctx.beginPath();ctx.arc(cx,ay,20,0,Math.PI*2);ctx.clip();
@@ -7973,7 +7983,7 @@ function storyTreeHtml(ch){
   model.roles=ch.tree_roles||{};
   stTrees.set(ch.id,{model});
   const people=[...model.named].map(id=>`<button type="button" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('');
-  const rest=model.others.length?`<div class="st-tree-also"><span>${tr('Also in this story','También en esta historia')}</span>${model.others.map(id=>`<button type="button" class="chip" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('')}</div>`:'';
+  const rest=model.others.length?`<div class="st-tree-also"><span>${tr('Also in this story','También en esta historia')}</span>${model.others.map(id=>ppChip(id)).join('')}</div>`:'';
   return `<figure class="st-tree"><figcaption>${tr('Who’s who in this story','Quién es quién en esta historia')}</figcaption><div class="st-tree-scroll"><canvas data-sttree="${esc(ch.id)}" role="img" aria-label="${esc(tr('Family tree of the people in this story','Árbol de las personas de esta historia'))}"></canvas></div><div class="vh">${people}</div><p class="st-tree-note">${tr('Dashed line: likely, not yet proven','Línea discontinua: probable, sin probar')}</p>${rest}</figure>`;
 }
 function paintStoryTree(cv){
