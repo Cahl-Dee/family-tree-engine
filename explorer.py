@@ -2002,25 +2002,50 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-fgrp{padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--card)}
 .st-fgrp h4{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
 .st-fgrp .chips{display:flex;flex-wrap:wrap;gap:6px}
-.st-scans{margin:14px 0}
-.st-scans .mstrip{margin-top:6px}
 .st-ch h2{font-size:clamp(24px,3.2vw,31px);line-height:1.2;margin:0 0 6px}
 .st-sub{font-size:15px;color:var(--mut);margin:0 0 16px;font-style:italic;font-family:"Iowan Old Style",Palatino,Georgia,serif}
 .st-p{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:16.5px;line-height:1.72;margin:0 0 12px;color:var(--ink)}
-.st-plink{display:inline;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--ac) 11%,transparent);color:var(--ac);font-family:inherit;font-size:inherit;font-weight:500;cursor:pointer;vertical-align:baseline}
-.st-plink:hover{background:color-mix(in srgb,var(--ac) 22%,transparent);text-decoration:underline}
+.st-plink{display:inline;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;vertical-align:baseline;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ac) 55%,transparent);text-decoration-thickness:1px;text-underline-offset:3px}
+.st-plink:hover{color:var(--ac);text-decoration-color:currentColor}
 .fn-ref{display:inline-block;font-family:system-ui,-apple-system,sans-serif;font-size:10.5px;font-weight:600;color:var(--ac);vertical-align:super;margin-left:1px;padding:0 3px;cursor:pointer;text-decoration:none}
 .fn-ref:hover{text-decoration:underline}
-.st-crop{margin:16px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);box-shadow:0 4px 18px #0000000d}
-.st-crop-v{position:relative;width:100%;aspect-ratio:16/5.4;overflow:hidden;background:#161614;cursor:zoom-in}
-.st-crop-v img{position:absolute;top:0;left:0;max-width:none;transform-origin:top left;display:block}
-.st-crop-cap{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);border-top:1px solid var(--line)}
+.st-rec{display:flex;align-items:baseline;gap:8px;margin:-2px 0 18px;padding:2px 0;border:0;background:none;text-align:left;font-size:13px;line-height:1.5;color:var(--mut);cursor:pointer}
+.st-rec svg{flex:0 0 12px;align-self:flex-start;margin-top:3px;color:var(--ac)}
+.st-rec:hover,.st-recs summary:hover .st-rec{color:var(--ink)}
+.st-rec-go{color:var(--ac)}
+.st-recs{margin:-2px 0 18px}
+.st-recs summary{list-style:none;cursor:pointer}
+.st-recs summary::-webkit-details-marker{display:none}
+.st-recs summary .st-rec{margin:0}
+.st-recs summary .st-rec-go{display:inline-block;transition:transform 140ms ease}
+.st-recs[open] summary .st-rec-go{transform:rotate(90deg)}
+.st-recs .mstrip{margin-top:10px}
+.st-pics{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 22px}
+.st-pics figure{margin:0;flex:1 1 200px;max-width:320px}
+.st-pics button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.st-pics figure:only-child{max-width:560px;margin:0 auto;text-align:center}
+.st-pics figure:only-child img{width:auto;max-width:100%;height:auto;max-height:520px;margin:0 auto}
+.st-pics img{display:block;width:100%;height:260px;object-fit:cover;object-position:50% 25%;border-radius:4px}
+.st-pics figcaption{margin-top:7px;font-size:12.5px;line-height:1.45;color:var(--mut);font-style:italic;font-family:"Iowan Old Style",Palatino,Georgia,serif}
+.st-line{margin:-6px 0 20px;font-size:12.5px;line-height:1.9;color:var(--mut)}
+.st-line button{padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.st-line button:hover{color:var(--ac);text-decoration:underline}
+.st-line i{font-style:normal;opacity:.45;margin:0 6px}
+.st-line .mid,.st-line.open .more{display:none}
+.st-line.open .mid{display:inline}
+.st-line .more button{text-decoration:underline dotted;text-underline-offset:3px}
+#st-peek{position:fixed;z-index:60;display:flex;gap:10px;align-items:center;max-width:300px;padding:9px 13px 9px 9px;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 28px #0003;font-size:12.5px;line-height:1.4;color:var(--mut);pointer-events:none}
+#st-peek[hidden]{display:none}
+#st-peek b{display:block;font-size:13.5px;color:var(--ink)}
+#st-peek .st-peek-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 44px;color:var(--mut)}
 .st-map{margin:16px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--sea)}
 .st-map svg{display:block;width:100%;height:auto}
 .st-map-cap{padding:8px 14px;font-size:12.5px;color:var(--mut);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 .st-quote{margin:16px 0;padding:14px 18px;border-left:3px solid var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--card));border-radius:0 12px 12px 0;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:17px;line-height:1.6}
 .st-quote cite{display:block;margin-top:6px;font-family:system-ui,-apple-system,sans-serif;font-style:normal;font-size:12px;color:var(--mut)}
 .st-fn{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mut)}
+.st-fn summary{cursor:pointer;margin:0;padding:0;font:600 12.5px/1.6 system-ui,-apple-system,sans-serif}
+.st-fn summary:hover{color:var(--ink)}
 .st-fn ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .st-fn li{scroll-margin-top:96px;border-radius:6px;padding:2px 4px;margin:0 -4px}
 .st-fn li.flash{animation:jumpFlash 1.2s var(--ease-out)}
@@ -7390,6 +7415,48 @@ function _fmtStoryPara(txt,fnMap,fnOrder,chId){
   });
   return `<p class="st-p">${h}</p>`;
 }
+const DOC_SVG='<svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M1 1h6.5L11 4.5V13H1z"/><path d="M3.5 7h5M3.5 9.5h5"/></svg>';
+// Parent-by-parent path from the viewer back to the earliest direct ancestor the chapter names
+function _storyLine(ch){
+  if(!me||!N[me])return '';
+  const vAnc=anc[me]||(anc[me]=up(me));
+  const pids=_chapterPids(ch).filter(p=>p!==me&&vAnc.has(p));
+  if(!pids.length)return '';
+  const born=p=>parseInt((String(N[p].bt||'').match(/\d{4}/)||[9999])[0],10);
+  const top=pids.sort((a,b)=>vAnc.get(b)-vAnc.get(a)||born(a)-born(b))[0];
+  if(vAnc.get(top)<2)return '';
+  const prev=new Map([[me,null]]),q=[me];
+  for(let h=0;h<q.length&&!prev.has(top);h++)for(const [p] of N[q[h]].pa)if(!prev.has(p)){prev.set(p,q[h]);q.push(p)}
+  const path=[];for(let k=top;k;k=prev.get(k))path.push(k);
+  return `<div class="st-line" role="group" aria-label="${tr('Line of descent','Línea de descendencia')}">${tr('Down to','Hasta')} ${esc(first(me))}: `+
+    path.map((p,i)=>{
+      const hid=path.length>6&&i>0&&i<path.length-2,sep=i?'<i aria-hidden="true">&#8250;</i>':'';
+      const label=i===0?dispName(p)+(born(p)<9999?` (${born(p)})`:''):first(p);
+      const item=`<span${hid?' class="mid"':''}>${sep}${p===me?esc(label):`<button type="button" data-go="${esc(p)}">${esc(label)}</button>`}</span>`;
+      return path.length>6&&i===0?item+`<span class="more"><i aria-hidden="true">&#8250;</i><button type="button" data-stline>${tr(`${path.length-3} generations`,`${path.length-3} generaciones`)}</button></span>`:item;
+    }).join(' ')+`</div>`;
+}
+// Hover or focus a name in a story to see who it is without leaving the page
+function _storyPeek(el){
+  let box=$('st-peek');
+  if(!box){box=document.createElement('div');box.id='st-peek';box.hidden=true;document.body.appendChild(box)}
+  const id=el&&el.dataset.go;
+  if(!id||!N[id]){box.hidden=true;return}
+  const r=rel(id);
+  box.innerHTML=avaHtml(N[id],'st-peek-av')+`<div><b>${esc(dispName(id))}</b>${[r?esc(r):'',esc(life(N[id]))].filter(Boolean).join('<br>')}</div>`;
+  box.hidden=false;
+  const a=el.getBoundingClientRect(),h=box.offsetHeight,w=box.offsetWidth;
+  box.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))+'px';
+  box.style.top=(a.top-h-8>8?a.top-h-8:a.bottom+8)+'px';
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stline]');if(b)b.closest('.st-line').classList.add('open')});
+if(matchMedia('(hover:hover)').matches){
+  for(const [on,off] of [['mouseover','mouseout'],['focusin','focusout']]){
+    document.addEventListener(on,e=>{const el=e.target.closest&&e.target.closest('.st-plink');if(el)_storyPeek(el)});
+    document.addEventListener(off,e=>{if(e.target.closest&&e.target.closest('.st-plink'))_storyPeek(null)});
+  }
+  for(const ev of ['scroll','click'])document.addEventListener(ev,()=>{const b=$('st-peek');if(b)b.hidden=true},true);
+}
 function renderStoryReader(scrollCh=null){
   const {mine,ext}=buildPersonalChapters(me);
   const canFilter=mine.length>0&&ext.length>0;
@@ -7413,31 +7480,32 @@ function renderStoryReader(scrollCh=null){
       if(blk.type==='scans'&&blk.items&&blk.items.length){
         const baseIdx=storyMed.length;
         blk.items.forEach(m=>storyMed.push(m));
-        return `<div class="st-scans"><div class="sm mut">${tr('Primary archive scans from this branch','Registros de archivo de esta rama')}</div><div class="mstrip">`+
-          blk.items.map((m,j)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button type="button" class="mcard" data-lb="st:${baseIdx+j}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+`</div></div>`;
+        const card=(m,j)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button type="button" class="mcard" data-lb="st:${baseIdx+j}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`};
+        // Photographs are part of the telling, so they stay on the page; only document scans fold away
+        const docs=[],pics=[];
+        blk.items.forEach((m,j)=>(!m.k||m.k==='doc'?docs:pics).push([m,j]));
+        const n=docs.length;
+        return (pics.length?`<div class="st-pics">${pics.map(([m,j])=>{const mt=medTitle(m.t);return `<figure><button type="button" data-lb="st:${baseIdx+j}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"></button><figcaption>${esc(mt)}</figcaption></figure>`}).join('')}</div>`:'')+(n?`<details class="st-recs"><summary><span class="st-rec">${DOC_SVG}<span>${n===1?tr('1 original record','1 registro original'):tr(`${n} original records`,`${n} registros originales`)} <span class="st-rec-go" aria-hidden="true">&#8250;</span></span></span></summary><div class="mstrip">${docs.map(([m,j])=>card(m,j)).join('')}</div></details>`:'');
       }
       if(blk.type==='crop'&&blk.box&&blk.box.length===4){
-        const [x,y,w,h]=blk.box;
-        const sc=(1/Math.max(w,0.12))*100;
-        const tx=(-x*100),ty=(-y*100);
-        return `<figure class="st-crop"><div class="st-crop-v" data-lburl="${esc(blk.url)}" data-lbbox="${blk.box.join(',')}"><img src="${esc(blk.url)}" alt="${esc(locTxt(blk.caption))}" style="width:${sc.toFixed(1)}%;transform:translate(${tx.toFixed(2)}%,${ty.toFixed(2)}%)" loading="lazy" decoding="async"></div><figcaption class="st-crop-cap"><span>${esc(locTxt(blk.caption))}</span><button type="button" class="chip" data-lburl="${esc(blk.url)}" data-lbbox="${blk.box.join(',')}">${tr('Inspect document','Inspeccionar acta')} &#8599;</button></figcaption></figure>`;
+        return `<button type="button" class="st-rec" data-lburl="${esc(blk.url)}" data-lbbox="${blk.box.join(',')}">${DOC_SVG}<span>${esc(locTxt(blk.caption))} <span class="st-rec-go" aria-hidden="true">&#8599;</span></span></button>`;
       }
       return '';
     }).join('');
     (ch.sources||[]).forEach(sid=>{if(!fnMap.has(sid)&&S[sid]){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}});
-    const fnHtml=fnOrder.length?`<div class="st-fn"><strong>${tr('Sources','Fuentes')}</strong><ol>`+fnOrder.map(sid=>{
+    const fnHtml=fnOrder.length?`<details class="st-fn"><summary>${tr('Sources','Fuentes')} (${fnOrder.length})</summary><ol>`+fnOrder.map(sid=>{
       const s=S[sid],fnId=`fn-${esc(ch.id)}-${esc(sid)}`;
       if(!s)return `<li id="${fnId}">${esc(sid)}</li>`;
       const {imgs}=srcMedia(s);
       if(imgs.length)return `<li id="${fnId}"><button type="button" data-lbs="${esc(sid)}">${esc(s.t)}</button></li>`;
       if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="${fnId}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
       return `<li id="${fnId}">${esc(s.t)}</li>`;
-    }).join('')+'</ol></div>':'';
+    }).join('')+'</ol></details>':'';
     const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
-    const badge=bpRel?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
+    const line=isClose?'':_storyLine(ch),badge=bpRel&&!line?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
-    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${body}${fnHtml}${acts}</article>`;
+    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${line}${body}${fnHtml}${acts}</article>`;
   }).join('');
   const stTitle=storyFilter==='mine'?tr(`${first(me)}'s Family Story`,`Historia Familiar de ${first(me)}`):tr('The Complete Family Story','La Historia Familiar Completa');
   const stSub=storyFilter==='mine'
@@ -7890,7 +7958,7 @@ document.addEventListener('click',e=>{
   if(d.ovm){ovMode=d.ovm;overview();syncUrl();return}
   if(d.stf){storyFilter=d.stf;renderStoryReader();return}
   if(d.stjump){const el=$('ch-'+d.stjump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
-  if(d.fn){const el=$(d.fn);if(el){el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
+  if(d.fn){const el=$(d.fn);if(el){const dt=el.closest('details');if(dt)dt.open=true;el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
   if(d.stch){ovMode='story';pendingStoryCh=d.stch;built.o=0;go('overview');return}
   if(d.stask){askChapter(d.stask,d.stq);return}
   if(d.tlv){tlView=d.tlv;timeline();syncUrl();return}

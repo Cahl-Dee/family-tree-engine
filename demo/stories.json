@@ -4,69 +4,197 @@
     "es": "La Historia Demo Alder–Rossi"
   },
   "subtitle": {
-    "en": "A synthetic sample chapter demonstrating inline crops, footnotes, migration maps, and bilingual narrative.",
-    "es": "Un capítulo sintético de ejemplo con recortes en línea, notas al pie, mapas migratorios y narrativa bilingüe."
+    "en": "Two fictional families who each started over in an American city.",
+    "es": "Dos familias ficticias que empezaron de nuevo en una ciudad estadounidense."
   },
   "chapters": [
     {
       "id": "demo-crossing",
       "num": 1,
-      "years": "1915–1988",
+      "years": "1938–1985",
       "title": {
-        "en": "Across the Atlantic to Chicago",
-        "es": "Cruzando el Atlántico hacia Chicago"
+        "en": "The baker with a jam jar",
+        "es": "El panadero del frasco de mermelada"
       },
       "subtitle": {
-        "en": "From European roots to a new home in Illinois",
-        "es": "De raíces europeas a un nuevo hogar en Illinois"
+        "en": "A teenager from Naples, a corner in Brooklyn and a queue on Sundays",
+        "es": "Un muchacho de Nápoles, una esquina en Brooklyn y una fila los domingos"
+      },
+      "branch_person": "marco_rossi",
+      "map_region": "World",
+      "ask_prompt": {
+        "en": "What happened to the Rossi bakery?",
+        "es": "¿Qué pasó con la panadería Rossi?"
+      },
+      "blocks": [
+        {
+          "type": "p",
+          "en": "In May 1938 [[marco_rossi|Marco Rossi]] walked aboard a ship at Naples. He was seventeen. In the column for his occupation he gave one word, baker, and for where he was going, Brooklyn.[^src_rossi_manifest]",
+          "es": "En mayo de 1938, [[marco_rossi|Marco Rossi]] subió a un barco en Nápoles. Tenía diecisiete años. En la columna del oficio dio una sola palabra, panadero, y como destino, Brooklyn.[^src_rossi_manifest]"
+        },
+        {
+          "type": "crop",
+          "url": "documents/sample_manifest.png",
+          "box": [
+            0.05,
+            0.25,
+            0.89,
+            0.22
+          ],
+          "caption": {
+            "en": "Marco's line on the 1938 passenger list",
+            "es": "La línea de Marco en la lista de pasajeros de 1938"
+          }
+        },
+        {
+          "type": "p",
+          "en": "The family says he carried one thing he could not replace: his sourdough starter, in a jam jar. A starter is flour and water kept alive by feeding. Leave it for long on a sea crossing and it dies, and the taste of home dies with it.[^src_family_note]",
+          "es": "La familia cuenta que llevaba algo que no podía reemplazar: su masa madre, en un frasco de mermelada. La masa madre es harina y agua que se mantienen vivas alimentándolas. Si se descuida en una travesía, muere, y con ella el sabor de casa.[^src_family_note]"
+        },
+        {
+          "type": "p",
+          "en": "War gave him more practice. In the army, from 1942 to 1945, he baked bread for his unit. He came home sure of something: he could run an oven of his own.[^src_family_note]",
+          "es": "La guerra le dio más práctica. En el ejército, de 1942 a 1945, horneó pan para su unidad. Volvió seguro de una cosa: podía tener su propio horno.[^src_family_note]"
+        },
+        {
+          "type": "p",
+          "en": "In 1946 he and his wife [[giulia_ferrari|Giulia Ferrari]] opened a corner bakery. She was a seamstress from Florence, and the one in the family who told the stories. The sign said Rossi & Son, and in 1948 there was a son, [[nico_rossi|Nico]].[^src_bakery_ad]",
+          "es": "En 1946, él y su esposa [[giulia_ferrari|Giulia Ferrari]] abrieron una panadería en una esquina. Ella era una costurera de Florencia y quien contaba las historias en la familia. El letrero decía Rossi & Son, y en 1948 llegó un hijo, [[nico_rossi|Nico]].[^src_bakery_ad]"
+        },
+        {
+          "type": "p",
+          "en": "Twenty-five years on, the neighborhood paper came to write about the Sunday bread and found people waiting around the block for it.[^src_bakery_news]",
+          "es": "Veinticinco años después, el periódico del barrio fue a escribir sobre el pan del domingo y encontró gente esperando alrededor de la manzana.[^src_bakery_news]"
+        },
+        {
+          "type": "map",
+          "title": {
+            "en": "Naples → Brooklyn",
+            "es": "Nápoles → Brooklyn"
+          },
+          "points": [
+            {
+              "label": "Naples",
+              "lat": 40.85,
+              "lon": 14.27
+            },
+            {
+              "label": "Brooklyn",
+              "lat": 40.68,
+              "lon": -73.94
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "en": "When Marco stepped back, Nico took over the ovens. The sign had promised a son from the start.[^src_bakery_ad]",
+          "es": "Cuando Marco se retiró, Nico se hizo cargo de los hornos. El letrero había prometido un hijo desde el principio.[^src_bakery_ad]"
+        }
+      ],
+      "sources": [
+        "src_rossi_manifest",
+        "src_family_note",
+        "src_bakery_ad",
+        "src_bakery_news"
+      ]
+    },
+    {
+      "id": "demo-chicago",
+      "num": 2,
+      "years": "1915–2019",
+      "title": {
+        "en": "Henry, as Chicago wrote it",
+        "es": "Henry, como lo escribió Chicago"
+      },
+      "subtitle": {
+        "en": "From Munich to Illinois, and a son who worked in steel",
+        "es": "De Múnich a Illinois, y un hijo que trabajó el acero"
       },
       "branch_person": "heinrich_alder",
       "map_region": "World",
       "blocks": [
         {
           "type": "p",
-          "en": "Born in 1915, [[heinrich_alder|Heinrich Alder]] and his wife [[anna_klein|Anna Klein]] built a new chapter in Chicago,[^src_sample_cert] while [[marco_rossi|Marco Rossi]] crossed from Naples to New York in 1938.[^src_rossi_manifest]",
-          "es": "Nacido en 1915, [[heinrich_alder|Heinrich Alder]] y su esposa [[anna_klein|Anna Klein]] comenzaron una nueva etapa en Chicago,[^src_sample_cert] mientras [[marco_rossi|Marco Rossi]] cruzaba de Nápoles a Nueva York en 1938.[^src_rossi_manifest]"
+          "en": "[[heinrich_alder|Heinrich Alder]] left Bavaria in 1936, at twenty-one. By the 1940 census a clerk in Illinois was writing him down as Henry.[^src_1940_census]",
+          "es": "[[heinrich_alder|Heinrich Alder]] dejó Baviera en 1936, a los veintiún años. En el censo de 1940, un funcionario de Illinois ya lo anotaba como Henry.[^src_1940_census]"
         },
         {
           "type": "crop",
           "url": "documents/sample_birth_cert.png",
-          "box": [0.1, 0.2, 0.8, 0.22],
+          "box": [
+            0.1,
+            0.2,
+            0.8,
+            0.22
+          ],
           "caption": {
-            "en": "Excerpt from the 1915 synthetic birth record for Heinrich Alder.",
-            "es": "Extracto del acta sintética de nacimiento de 1915 de Heinrich Alder."
+            "en": "Heinrich's 1915 birth record",
+            "es": "El acta de nacimiento de Heinrich, 1915"
           }
+        },
+        {
+          "type": "p",
+          "en": "In Chicago he married [[anna_klein|Anna Klein]], a typesetter's daughter from Frankfurt. Their son [[arthur_alder|Arthur]] made precision dies, the hard steel forms that stamp out metal parts, and spent four decades teaching apprentices to do it.[^src_arthur_obit]",
+          "es": "En Chicago se casó con [[anna_klein|Anna Klein]], hija de un tipógrafo de Fráncfort. Su hijo [[arthur_alder|Arthur]] fabricaba matrices de precisión, los moldes de acero duro que estampan piezas metálicas, y pasó cuatro décadas enseñando el oficio a aprendices.[^src_arthur_obit]"
         },
         {
           "type": "map",
           "title": {
-            "en": "Naples → New York → Chicago",
-            "es": "Nápoles → Nueva York → Chicago"
+            "en": "Munich → Chicago",
+            "es": "Múnich → Chicago"
           },
           "points": [
-            {"label": "Naples", "lat": 40.85, "lon": 14.27},
-            {"label": "New York", "lat": 40.71, "lon": -74.0},
-            {"label": "Chicago", "lat": 41.88, "lon": -87.63}
+            {
+              "label": "Munich",
+              "lat": 48.14,
+              "lon": 11.58
+            },
+            {
+              "label": "Chicago",
+              "lat": 41.88,
+              "lon": -87.63
+            }
           ]
         }
       ],
-      "sources": ["src_sample_cert", "src_rossi_manifest"]
+      "sources": [
+        "src_1940_census",
+        "src_sample_cert",
+        "src_arthur_obit"
+      ]
     }
   ],
   "timeline": [
     {
       "year": 1915,
-      "title": {"en": "Heinrich Alder's Birth Record", "es": "Acta de nacimiento de Heinrich Alder"},
-      "body": {"en": "Recorded in 1915 as the son of Friedrich Alder (synthetic demo event).", "es": "Registrado en 1915 como hijo de Friedrich Alder (evento sintético de ejemplo)."},
-      "people": ["heinrich_alder", "friedrich_alder"],
+      "title": {
+        "en": "Heinrich Alder's Birth Record",
+        "es": "Acta de nacimiento de Heinrich Alder"
+      },
+      "body": {
+        "en": "Recorded in 1915 as the son of Friedrich Alder (synthetic demo event).",
+        "es": "Registrado en 1915 como hijo de Friedrich Alder (evento sintético de ejemplo)."
+      },
+      "people": [
+        "heinrich_alder",
+        "friedrich_alder"
+      ],
       "image": "documents/sample_birth_cert.png",
-      "chapter": "demo-crossing"
+      "chapter": "demo-chicago"
     },
     {
       "year": 1938,
-      "title": {"en": "Marco Rossi Arrives in New York", "es": "Marco Rossi llega a Nueva York"},
-      "body": {"en": "Marco Rossi sailed from Naples to New York in 1938 (synthetic demo event).", "es": "Marco Rossi zarpó de Nápoles hacia Nueva York en 1938 (evento sintético de ejemplo)."},
-      "people": ["marco_rossi"],
+      "title": {
+        "en": "Marco Rossi Arrives in New York",
+        "es": "Marco Rossi llega a Nueva York"
+      },
+      "body": {
+        "en": "Marco Rossi sailed from Naples to New York in 1938 (synthetic demo event).",
+        "es": "Marco Rossi zarpó de Nápoles hacia Nueva York en 1938 (evento sintético de ejemplo)."
+      },
+      "people": [
+        "marco_rossi"
+      ],
       "image": "documents/sample_manifest.png",
       "chapter": "demo-crossing"
     }

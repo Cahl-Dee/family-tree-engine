@@ -11,6 +11,7 @@ See [AGENTS.md](AGENTS.md) for the full architecture, privacy/security invariant
 3. **Never commit `__pycache__/`, `*.pyc`, `research.db`, or build outputs** (`explorer.html`, `public/`, `api/_tree_data.json`, `api/_config.json`).
 4. **Always run validation before opening a PR:**
    - `python3 check_integrity.py --data demo`
+   - `python3 story_check.py --data demo` (read `docs/STORY_GUIDE.md` before changing story text)
    - `python3 sync.py --data demo --out /tmp/demo-build`
    - Node import checks on `middleware.js`, `api/*.js`, `api/auth/*.js`
    - `python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt` (when Playwright is installed)

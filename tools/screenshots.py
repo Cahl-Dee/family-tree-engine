@@ -22,6 +22,7 @@ SHOTS = [  # name, route, viewport, dark, steps
     ("records", "records", (1360, 850), False, ""),
     ("timeline", "timeline", (1360, 850), False, ""),
     ("overview", "overview", (1360, 1000), False, ""),
+    ("story", "overview?st=1&ch=demo-crossing", (1360, 1180), False, ""),
     ("ask", "tree", (1360, 850), False, "ask"),
     ("dark-mode", "tree", (1360, 850), True, "layout:radial"),
     ("mobile", "tree/marco_rossi", (390, 844), False, ""),
@@ -39,6 +40,8 @@ def main():
             b = p.chromium.launch()
             for name, route, (w, h), dark, step in SHOTS:
                 ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1.5, color_scheme="dark" if dark else "light", locale="en-US", reduced_motion="reduce")
+                # Skip the first-visit welcome dialog, which would cover every shot
+                ctx.add_init_script("try{Storage.prototype.getItem=(g=>function(k){return String(k).startsWith('ft_welcome_')?'1':g.call(this,k)})(Storage.prototype.getItem)}catch(e){}")
                 page = ctx.new_page()
                 page.goto(f"{url}#{route}")
                 page.wait_for_timeout(900)

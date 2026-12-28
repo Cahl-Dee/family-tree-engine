@@ -50,6 +50,7 @@ CI runs all of this on every pull request.
 ```bash
 # 1. Validate and build the demo
 python3 check_integrity.py --data demo
+python3 story_check.py --data demo   # read docs/STORY_GUIDE.md before changing story text
 rm -rf /tmp/demo-build && mkdir -p /tmp/demo-build
 python3 sync.py --data demo --out /tmp/demo-build
 cp -r demo/documents /tmp/demo-build/documents
@@ -65,6 +66,9 @@ done)
 node tests/auth.test.mjs
 node tests/ask.test.mjs
 python3 tests/privacy_test.py
+python3 tests/geocoder_test.py
+python3 tests/name_format_test.py
+python3 tests/career_classify_test.py
 
 # 4. Browser smoke tests
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
