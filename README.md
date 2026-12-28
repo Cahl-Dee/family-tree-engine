@@ -4,7 +4,7 @@
 
 **A privacy-first, zero-dependency static site generator, research CLI, and optional AI Historian for Git-backed family history.**
 
-Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`), Markdown archive, SQLite+FTS5 research database, and passwordless private Vercel site — without locking your family's history into a subscription service.
+Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`) with illustrated family stories, Markdown archive, SQLite+FTS5 research database, and passwordless private Vercel site — without locking your family's history into a subscription service.
 
 [![CI](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2d6a4f.svg)](LICENSE)
@@ -42,6 +42,7 @@ Help me launch my own private family tree site using https://github.com/Cahl-Dee
 - **Own your family history in Git.** Store people, relationships, citations, and primary record scans in plain JSON + local files. Every edit is diffable, reviewable, and portable — no proprietary database or recurring subscription.
 - **Privacy by construction.** Living people are automatically redacted at build time to birth year and state/country only. Children under 13 (flagged explicitly or detected dynamically by birth year) are stripped to name and relationships only, with their photos removed from deploys via `child_photos.txt`. Hosted sites fail closed (`503`) unless sign-in is configured.
 - **Zero-dependency single-file output.** One Python standard-library command compiles your tree into a fast, portable `explorer.html` with pan/zoom SVG charts, an interactive world map, dark mode, bilingual English/Spanish UI, and responsive mobile layout.
+- **Stories, not just charts.** Each relative gets an illustrated family story told from their own place in the tree, built from your records and improved by any chapters you write yourself.
 - **Clean two-repo architecture.** Keep your family's real data in a **private** repository and pull `family-tree-engine` in as a git submodule (`engine/`). Fork, contribute, and upgrade the engine without ever touching private family records.
 
 ```text
@@ -57,6 +58,10 @@ your-family-tree (private repo)              family-tree-engine (public repo)
 ## Screenshots
 
 Every person, portrait, and document below is 100% fictional (`demo/`). Portraits are illustrations and records are marked as samples.
+
+**Family Stories** — an illustrated book of your close family and direct ancestors, with footnoted sources, migration maps, and original records one click away.
+
+![A family story chapter from the fictional demo family](docs/screenshots/story.jpg)
 
 | | |
 |---|---|
@@ -80,6 +85,7 @@ Every person, portrait, and document below is 100% fictional (`demo/`). Portrait
 ### Interactive Single-File Explorer (`explorer.py` → `explorer.html`)
 - **Fan Chart & Classic Pedigree Tree** — Smooth pan/zoom, legend-integrated **Color by** selector (branch, country, confidence, media), research-gap highlights, progressive descendant expanders, active spouse & partner (`partner`) display, smart half-sibling grouping, birth country flags, and on-brand placeholder avatars.
 - **Birthplace & Migration Map** — Interactive world and regional views with curved migration journeys, dynamic year-range slider, branch/ancestor filters, and time-lapse playback with `0.5x`, `1x`, `1.5x`, and `2x` speed controls.
+- **Family Stories** — A personalized, readable story for whoever you view the tree as: a close-family opening, then a chapter for each branch of direct ancestors. Chapters are generated from your data, and you can write richer ones in an optional [`stories.json`](#data-schema) with footnotes, record excerpts, photos, quotations, and migration maps. `story_check.py` keeps written chapters from drifting into lists of names ([writing standard](docs/STORY_GUIDE.md)).
 - **Timeline & Media Gallery** — Century histogram with right-hand year scrubber, filterable Photos / Certificates / Headstones gallery, zoomable lightbox with first-class `local_file` and external archive links, and fast pre-generated thumbnails (`build_thumbs.py`).
 - **Unified Drawers & Perspective Picker** — Switch `"As: …"` in the top-left pill so any relative sees how everyone connects to them; open **Search** (`/`), **Ask**, or **Facts** in a unified right-hand drawer.
 - **Bilingual English / Spanish (`en` / `es`)** — Full UI localization including translated image, portrait, and document captions.
@@ -130,7 +136,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 > [!WARNING]
 > **Do not put family data in a fork of this repo.** GitHub forks of a public repo are always public. Create a separate private repo for your family and add the engine as a submodule, as below. Fork only to contribute code.
 
-1. **Create a private Git repository** for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`).
+1. **Create a private Git repository** for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`, and optionally `stories.json`).
 2. **Add `family-tree-engine` as a git submodule:**
    ```bash
    git submodule add https://github.com/Cahl-Dee/family-tree-engine.git engine
@@ -160,6 +166,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
    python3 engine/sync.py --data . --out .
    python3 engine/build_thumbs.py --data . --out .   # optional (macOS sips)
    python3 engine/check_integrity.py --data . --base origin/main
+   python3 engine/story_check.py --data .           # if you write stories.json
    ```
 5. **Pull engine updates anytime** (review the diff before updating):
    ```bash
@@ -198,6 +205,29 @@ Object mapping `source_id` → object:
 - `url` (string, optional): external archive URL (`https://…`) or local asset path
 - `local_file` (string, optional): first-class local archived scan under `documents/` or `ancestry/media/` (displayed in the lightbox alongside the external archive link in `url`)
 - `shows_child` (boolean, optional): set `true` for any image showing a child under 13 so it is excluded from `explorer.html` and deleted from `public/` at deploy time
+
+</details>
+
+<details>
+<summary><strong>Optional <code>stories.json</code></strong> — Written Family Story chapters</summary>
+
+Family Stories work without this file. Add it to replace generated chapters with ones you have written; see [`demo/stories.json`](demo/stories.json) for an example and [the writing standard](docs/STORY_GUIDE.md) before drafting.
+
+- `title`, `subtitle`: `{"en": "…", "es": "…"}`
+- `chapters`: array of chapters
+  - `id` (string, required), `num`, `years`, `title`, `subtitle`
+  - `branch_person`: the ancestor the chapter follows; it is shown as their own story to that person's descendants
+  - `sources`: source IDs from `sources.json`
+  - `ask_prompt` (optional): `{"en", "es"}` question offered to the AI Historian
+  - `blocks`, in reading order:
+    - `p`: `en` and `es` text, with `[[person_id|Name]]` links and `[^source_id]` footnotes
+    - `quote`: `en`, `es`, `cite` — words someone actually set down
+    - `crop`: an excerpt of a record, as `url`, `box` (`[x, y, width, height]`, each 0–1) and a short `caption`
+    - `scans`: `items` of `{"u": path, "t": caption, "k": "photo" | "doc"}`; photos are shown in the story, documents fold away
+    - `map`: `title` and at least two `points` of `{"label", "lat", "lon"}`
+- `timeline` (optional): dated events (`year`, `title`, `body`, `people`, `image`, `chapter`) shown on the Timeline view
+
+A military entry in a person's `careers` can also carry a `story`, which generated chapters quote as written.
 
 </details>
 
