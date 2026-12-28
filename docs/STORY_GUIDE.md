@@ -60,6 +60,10 @@ wording, put towns in `site_rules.json`:
 `about` is one short, sourced sentence that sets the scene, not a guidebook entry. A chapter
 shows at most two, and skips one whose `cue` word it already uses.
 
+A family photo from `documents/family_photos/` can also illustrate a chapter. It
+needs a credit but no source link. Never use one that shows a child who is under
+13 today. An old childhood picture of someone now 13 or older is fine.
+
 ## Reading order
 
 A branch with a long past can take more than one written chapter. Chapters follow the reader's family branches; to make one read just ahead of another, give it `"before": "<chapter id>"`.

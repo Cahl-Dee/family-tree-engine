@@ -62,12 +62,13 @@ def load(data_dir, name, default):
 
 
 def check_photo(data_dir, photo, where):
-    """A photo of a place or event needs its file, a credit, a source and a short caption."""
+    """A chapter photo needs its file, a credit, a short caption and, unless it is a family photo, a source."""
     errors = []
     if not (data_dir / str(photo.get('url', ''))).is_file():
         errors.append(f'{where}: photo file is missing')
-    if not photo.get('credit') or not str(photo.get('source', '')).startswith('https://'):
-        errors.append(f'{where}: photo needs a credit and a source link')
+    own = str(photo.get('url', '')).startswith('documents/family_photos/')
+    if not photo.get('credit') or not (own or str(photo.get('source', '')).startswith('https://')):
+        errors.append(f'{where}: photo needs a credit and, unless it is your own family photo, a source link')
     for lang in ('en', 'es'):
         text = (photo.get('caption') or {}).get(lang, '')
         if not text or len(text) > CAPTION_CHARS:
