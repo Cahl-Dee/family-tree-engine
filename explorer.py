@@ -2114,6 +2114,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-tree figcaption{padding:10px 14px 0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
 .st-tree-scroll{overflow-x:auto}.st-tree canvas{display:block;margin:0 auto}
 .st-tree .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.st-tree-note{display:none;margin:0;padding:0 14px 10px;text-align:center;font-size:12px;color:var(--mut)}.st-tree.unsure .st-tree-note{display:block}
 .st-tree-also{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
 .st-tree-also .chip{margin:0}
 .st-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -7789,40 +7790,82 @@ function storyTreeModel(ch,viewer){
   const named=[...new Set(_chapterPids(ch))].filter(id=>N[id]);
   if(!named.length)return null;
   const isNamed=new Set(named);
-  const count=id=>{const a=up(id);return named.filter(x=>a.has(x)).length};
-  // Start from the reader when the story reaches them, otherwise from the person who descends from most of it
+  const reach=id=>{const a=up(id);return named.filter(x=>a.has(x))};
   let root=viewer;
-  if(!N[root]||!named.some(x=>x!==root&&up(root).has(x)))
-    root=named.map((id,i)=>[count(id),-i,id]).sort((a,b)=>b[0]-a[0]||b[1]-a[1])[0][2];
-  const shown=new Set([root]);
-  const build=(id,g,slot,st,seen)=>{
-    const node={id,g,slot,st,pa:[]};
+  if(!N[root]||!reach(root).some(x=>x!==root)){
+    // The story does not reach the reader: end at whoever descends from most of it, by the shortest way
+    let best=null;
+    for(const id of ids){
+      const a=up(id),hit=named.filter(x=>a.has(x));
+      if(!hit.length)continue;
+      const wed=named.filter(x=>!a.has(x)&&(N[x].sp||[]).some(([y])=>a.has(y))).length;
+      const n=hit.length+wed,depth=Math.max(...hit.map(x=>a.get(x)));
+      if(!best||n>best.n||(n===best.n&&depth<best.depth))best={id,n,depth};
+    }
+    root=best.id;
+  }
+  const at=new Map();
+  const make=(id,g,slot,st)=>{const n={id,g,slot,st,pa:[],beside:[]};at.set(id,n);return n};
+  const build=(id,g,slot,st)=>{
+    const node=make(id,g,slot,st);
     N[id].pa.forEach(([p,pst],ix)=>{
-      if(!p||!N[p]||seen.has(p))return;
-      const a=up(p);if(!named.some(x=>a.has(x)))return;
-      seen.add(p);shown.add(p);
-      node.pa.push(build(p,g+1,g===0?ix*2:g===1?slot+ix:slot,pst,seen));
-      seen.delete(p);
+      if(!p||!N[p]||at.has(p)||!reach(p).length)return;
+      node.pa.push(build(p,g+1,g===0?ix*2:g===1?slot+ix:slot,pst));
     });
     return node;
   };
-  const tree=build(root,0,0,'confirmed',new Set([root]));
-  return {root:tree,named:isNamed,others:named.filter(x=>!shown.has(x)),size:shown.size};
+  const tree=build(root,0,0,'confirmed');
+  // Brothers, sisters and spouses the story names sit beside the person they belong to
+  const parentsOf=id=>N[id].pa.map(x=>x[0]).filter(p=>p&&N[p]);
+  const sharedParent=(a,b)=>parentsOf(a).find(p=>parentsOf(b).includes(p));
+  const spouses=(a,b)=>(N[a].sp||[]).some(x=>x[0]===b)||(N[b].sp||[]).some(x=>x[0]===a);
+  const beside=(anchor,id,kind)=>{
+    const n=make(id,anchor.g,anchor.slot,'confirmed');
+    anchor.beside.push({node:n,kind});return n;
+  };
+  const addSibling=(anchor,id)=>{
+    const shared=sharedParent(anchor.id,id);
+    if(!anchor.pa.some(q=>parentsOf(id).includes(q.id))){
+      if(at.has(shared))return null;
+      anchor.pa.push(make(shared,anchor.g+1,anchor.slot,'confirmed'));
+    }
+    return beside(anchor,id,'sib');
+  };
+  const inLine=()=>[...at.values()].filter(n=>!n.side);
+  let grew=true;
+  while(grew){
+    grew=false;
+    for(const x of named){
+      if(at.has(x))continue;
+      const partner=[...at.values()].find(n=>spouses(n.id,x));
+      if(partner){beside(partner,x,'spouse').side=true;grew=true;continue}
+      const kin=inLine().find(n=>sharedParent(n.id,x));
+      if(kin){const n=addSibling(kin,x);if(n){n.side=true;grew=true}continue}
+      // Married to an unnamed brother or sister of someone already here
+      for(const [y] of (N[x].sp||[])){
+        const via=N[y]&&!at.has(y)&&inLine().find(n=>sharedParent(n.id,y));
+        const n=via&&addSibling(via,y);
+        if(n){n.side=true;beside(n,x,'spouse').side=true;grew=true;break}
+      }
+    }
+  }
+  return {root:tree,named:isNamed,others:named.filter(x=>!at.has(x)),size:at.size};
 }
 /* Top-to-bottom story tree: oldest generation first, the reader at the bottom, the way the story is told */
 function storyTreeDown(chId,model,wide){
   const W=wide?240:128,H=wide?62:132,PW=104,PH=28,XG=wide?16:10,YG=26;
   const cards=[],folds=[],edges=[],roles=model.roles;
   const small=n=>!model.named.has(n.id)&&!roles[n.id];
-  const passing=n=>n.pa.length===1&&n.g>0&&small(n);
+  const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   // Each subtree keeps its left and right edge per row, so shorter branches tuck in beside taller ones
-  const place=(node,row)=>{
+  const sibs=[],mates=[];
+  const place=(node,row,first_=false)=>{
     let run=[],n=node;
     while(passing(n)){run.push(n);n=n.pa[0]}
     const key=run.length>1?chId+':'+run[0].id:'';
     const fold=key&&!stOpen.has(key);
     const parents=fold?[n]:node.pa;
-    const subs=parents.map(p=>place(p,row+1));
+    const subs=parents.map((p,i)=>place(p,row+1,i===0&&parents.length>1));
     const merged=new Map(),items=[];
     for(const sub of subs){
       let dx=0;
@@ -7833,27 +7876,42 @@ function storyTreeDown(chId,model,wide){
       sub.cx+=dx;items.push(sub);
     }
     const cx=items.length?(items[0].cx+items[items.length-1].cx)/2:W/2;
-    const pill=fold||small(node),w=pill?PW:W,h=pill?PH:H+(wide&&roles[node.id]?ROLE_H:0);
-    const item={x:cx-w/2,w,h,row,st:node.st,id:node.id,pill,title:''};
-    if(fold){
-      Object.assign(item,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
-    }else{
-      const n2=N[node.id],role=roles[node.id];
-      item.name=pill?(node.id===(me||ROOT)?tr('You','Tú'):first(node.id)):shortName(node.id);
-      item.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
-      item.role=role?locTxt(role):'';
-      item.imgUrl=n2.img||'';
+    const card=(nd,isFold)=>{
+      const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
+      const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
+      if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
+      const n2=N[nd.id],role=roles[nd.id];
+      it.name=pill?(nd.id===(me||ROOT)?tr('You','Tú'):first(nd.id)):shortName(nd.id);
+      it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
+      it.role=role?locTxt(role):'';
+      it.imgUrl=n2.img||'';
       if(wide&&!pill){
-        const col=Math.min(3,node.slot);
-        Object.assign(item,{gap:false,col,fill:cellFill(node.id,node.st,col,node.g<2),...pedCardText(node.id,undefined,26)});
+        const col=Math.min(3,nd.slot);
+        Object.assign(it,{gap:false,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,26)});
       }
-      if(key)item.closeKey=key;
-    }
+      return it;
+    };
+    const item=card(node,fold);
+    item.x=cx-item.w/2;
+    if(!fold&&key)item.closeKey=key;
     (fold?folds:cards).push(item);
-    merged.set(row,[cx-w/2,cx+w/2]);
-    const own=[item],link=items.map(c=>({from:item,to:c.item}));
-    edges.push(...link);
-    const all=[item,...items.flatMap(c=>c.all)];
+    edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
+    // Brothers and sisters go on the outer side of a couple, spouses on the other
+    const own=[item],ends={l:item.x,r:item.x+item.w};
+    const hang=(nd,anchorItem,side)=>{
+      // Spouses stay next to their partner; brothers and sisters follow, oldest first
+      const order=[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
+      for(const {node:o,kind} of order){
+        const it=card(o,false);
+        if(side<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
+        cards.push(it);own.push(it);
+        if(kind==='sib')sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:anchorItem,b:it});
+        hang(o,it,side);
+      }
+    };
+    if(!fold)hang(node,item,first_?-1:1);
+    merged.set(row,[ends.l,ends.r]);
+    const all=[...own,...items.flatMap(c=>c.all)];
     return {item,cx,span:merged,all,shift:dx=>all.forEach(o=>o.x+=dx)};
   };
   const root=place(model.root,0);
@@ -7864,9 +7922,17 @@ function storyTreeDown(chId,model,wide){
   const minX=Math.min(...root.all.map(o=>o.x));
   for(const o of root.all){o.x-=minX;o.y=top.get(o.row)+(rows.get(o.row)-o.h)}
   const lines=[];
-  for(const {from,to} of edges){
+  for(const {from,to,unsure} of edges){
     const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.y-YG/2;
-    lines.push({x0,y0:to.y+to.h,x1:x0,y1:ym},{x0,y0:ym,x1,y1:ym},{x0:x1,y0:ym,x1,y1:from.y});
+    lines.push({unsure,x0,y0:to.y+to.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+  }
+  for(const {a,b,unsure} of sibs){
+    const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.y-YG/2;
+    lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+  }
+  for(const {a,b} of mates){
+    const [l,r]=a.x<b.x?[a,b]:[b,a],y=Math.max(a.y,b.y)+Math.min(a.h,b.h)/2;
+    lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
   }
   for(const c of cards)if(c.closeKey&&stOpen.has(c.closeKey))folds.push({key:c.closeKey,x:c.x+c.w/2-34,y:c.y+c.h-10,w:68,h:20,open:true,label:tr('− fold','− plegar'),title:tr('Fold these generations','Plegar estas generaciones')});
   return {cards,folds,edges:lines,wide,w:Math.max(...root.all.map(o=>o.x+o.w)),h:y-YG};
@@ -7908,7 +7974,7 @@ function storyTreeHtml(ch){
   stTrees.set(ch.id,{model});
   const people=[...model.named].map(id=>`<button type="button" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('');
   const rest=model.others.length?`<div class="st-tree-also"><span>${tr('Also in this story','También en esta historia')}</span>${model.others.map(id=>`<button type="button" class="chip" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('')}</div>`:'';
-  return `<figure class="st-tree"><figcaption>${tr('Who’s who in this story','Quién es quién en esta historia')}</figcaption><div class="st-tree-scroll"><canvas data-sttree="${esc(ch.id)}" role="img" aria-label="${esc(tr('Family tree of the people in this story','Árbol de las personas de esta historia'))}"></canvas></div><div class="vh">${people}</div>${rest}</figure>`;
+  return `<figure class="st-tree"><figcaption>${tr('Who’s who in this story','Quién es quién en esta historia')}</figcaption><div class="st-tree-scroll"><canvas data-sttree="${esc(ch.id)}" role="img" aria-label="${esc(tr('Family tree of the people in this story','Árbol de las personas de esta historia'))}"></canvas></div><div class="vh">${people}</div><p class="st-tree-note">${tr('Dashed line: likely, not yet proven','Línea discontinua: probable, sin probar')}</p>${rest}</figure>`;
 }
 function paintStoryTree(cv){
   const t=stTrees.get(cv.dataset.sttree),box=cv.parentElement;
@@ -7924,9 +7990,15 @@ function paintStoryTree(cv){
   t.pad=PAD;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
   const ctx=cv.getContext('2d'),thm=getTheme();
   ctx.setTransform(dpr*k,0,0,dpr*k,dpr*PAD,dpr*PAD);
-  ctx.strokeStyle=thm.edge;ctx.globalAlpha=.42;ctx.lineWidth=1.5;ctx.beginPath();
-  for(const e of L.edges){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
-  ctx.stroke();ctx.globalAlpha=1;
+  ctx.strokeStyle=thm.edge;ctx.globalAlpha=.42;ctx.lineWidth=1.5;
+  // Solid lines go last, so a stretch shared with an unproven link still reads as proven
+  for(const unsure of [true,false]){
+    ctx.setLineDash(unsure?[4,4]:[]);ctx.beginPath();
+    for(const e of L.edges)if(!!e.unsure===unsure){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  cv.closest('figure').classList.toggle('unsure',L.edges.some(e=>e.unsure));
   const again=()=>requestAnimationFrame(()=>paintStoryTree(cv));
   for(const c of L.cards)if(c.pill||!L.wide)paintStoryCard(ctx,c,thm,again,t.hover===c);else paintPedCard(ctx,c,thm,1,false,t.hover===c,again);
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -7938,7 +8010,7 @@ function paintStoryTree(cv){
     ctx.fillText(f.label,f.x+f.w/2,f.y+f.h/2+.5);
   }
   // When it has to scroll, open on the older end: that is who the story is about
-  if(!t.placed){t.placed=true;box.scrollLeft=(box.scrollWidth-box.clientWidth)/2}
+  if(!t.placed){t.placed=true;box.scrollLeft=0}
 }
 function paintStoryTrees(){document.querySelectorAll('canvas[data-sttree]').forEach(paintStoryTree)}
 function hitStoryTree(cv,e){
