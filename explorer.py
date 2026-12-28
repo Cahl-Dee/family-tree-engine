@@ -1497,10 +1497,7 @@ header>.h-l{justify-self:start;min-width:0;max-width:100%}header>.h-r{justify-se
 #mepop{position:fixed;z-index:10;top:calc(max(12px,env(safe-area-inset-top)) + 52px);left:14px;width:min(320px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #00000033;padding:12px 14px;display:grid;gap:8px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:top left;transform:translateY(-8px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
 #mepop.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 240ms var(--ease-out),visibility 0s}
 #mehits{display:grid;gap:3px;max-height:220px;overflow:auto}
-#mehits button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:13px;transition:border-color var(--dur-fast) ease,background-color var(--dur-fast) ease,transform 120ms var(--ease-out)}
-#mehits button:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--bg))}
 #mehits button:active{transform:scale(.985)}
-#mehits button small{color:var(--mut);font-size:11.5px;white-space:nowrap}
 #home{font:italic 500 18px var(--serif);padding:5px 12px}
 nav{justify-self:center}
 .view{position:fixed;inset:0;display:none}body:has(.scroll.on) main::before{content:"";position:fixed;z-index:4;left:0;right:0;top:0;height:74px;background:linear-gradient(var(--bg) 60%,transparent);pointer-events:none}.view.on{display:block;animation:stageIn 220ms var(--ease-out) both}.view.scroll.on{animation:viewIn 240ms var(--ease-out) both}
@@ -1692,10 +1689,7 @@ body.ask-open #panel{right:522px;width:min(460px,calc(100vw - 542px))}
 .act{border:1px solid var(--line);border-radius:999px;padding:8px 16px;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease,border-color var(--dur-fast) ease,transform 120ms var(--ease-out)}.act:hover{border-color:var(--ac)}.act:active{transform:scale(.96)}.act.on{background:var(--ac);color:var(--aci);border-color:var(--ac)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mut{color:var(--mut)}.sm{font-size:13px}
 .row.acts{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}.row.acts::-webkit-scrollbar{display:none}.row.acts .act{flex:none;white-space:nowrap;padding:7px 10px;font-size:14px}
-.per{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0;min-height:44px;transition:border-color var(--dur-fast) ease,background-color var(--dur-fast) ease,transform 140ms var(--ease-out)}
-.per:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 5%,var(--card))}
 .per:active{transform:scale(.988)}
-.per small{color:var(--mut);display:block;font-size:12.5px}
 .step{margin-left:14px;border-left:2px solid var(--edge);padding:3px 0 3px 12px}.step.probable{border-left-style:dashed}.step.unproven{border-left:3px dotted #b4572f}.step.public{border-left:2px dotted var(--mut)}
 .find-bar{padding:12px 16px 6px}
 #q,#rq{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:11px 14px;font-size:16px;transition:border-color var(--dur-fast) ease}#q:focus,#rq:focus{border-color:var(--ac)}#hits{flex:1;overflow:auto;padding:4px 16px 16px;overscroll-behavior:contain}
@@ -1713,7 +1707,7 @@ body:has(#panel.on) #tlscrub,body.ask-open #tlscrub{opacity:0!important;pointer-
 #ts-tip{position:absolute;right:60px;top:0;transform:translateY(-50%) scale(.92);background:var(--ac);color:var(--aci);font:600 13.5px var(--serif);padding:5px 12px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 20px #00000038;pointer-events:none;opacity:0;transition:opacity 140ms ease,transform 140ms var(--ease-out);font-variant-numeric:tabular-nums}
 #tlscrub.showtip #ts-tip,#tlscrub.drag #ts-tip{opacity:1;transform:translateY(-50%) scale(1)}
 .ev{display:grid;grid-template-columns:76px 1fr;gap:12px;border-radius:10px;transition:background-color 200ms ease}.ev.flash{animation:jumpFlash 1.2s var(--ease-out)}.ev .yr{font:26px var(--serif);color:var(--mut);text-align:right;padding-top:2px}
-.ev .body{border-left:1px solid var(--line);padding:0 0 22px 16px}.ev h3{font-size:19px}.ev h3 button{text-align:left;font-family:var(--serif);transition:color var(--dur-fast) ease}.ev h3 button:hover{color:var(--ac)}
+.ev .body{border-left:1px solid var(--line);padding:0 0 22px 16px}
 .hist{display:flex;align-items:flex-end;gap:3px;height:120px;margin:4px 0 24px}.hist button{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%;font-size:10.5px;color:var(--mut);transition:color var(--dur-fast) ease}
 .hist button:hover{color:var(--ink)}
 .hist i{display:block;background:var(--ac);opacity:.72;border-radius:3px 3px 0 0;margin:2px 0;transform-origin:bottom;animation:barGrow 420ms var(--ease-out) both;animation-delay:var(--d,0ms);transition:opacity var(--dur-fast) ease,transform 180ms var(--ease-out)}
@@ -1933,9 +1927,6 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .ev-dot.born{background:var(--st-conf)}.ev-dot.married{background:var(--st-prob)}.ev-dot.arrived,.ev-dot.migrated{background:var(--co-us)}.ev-dot.died{background:var(--mut)}
 #hits .per.hi{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--card))}
 #m-hits{display:grid;gap:3px;max-height:140px;overflow:auto;margin-top:4px}
-#m-hits button{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:12.5px}
-#m-hits button:hover{border-color:var(--ac)}
-#m-hits button small{color:var(--mut);font-size:11px;white-space:nowrap}
 #lb{position:fixed;inset:0;z-index:20;background:rgba(12,13,11,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(58px,calc(env(safe-area-inset-top) + 52px)) 16px max(16px,env(safe-area-inset-bottom));color:#fff;user-select:none;-webkit-user-select:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 220ms var(--ease-out),visibility 0s linear 220ms}
 #lb.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity 240ms var(--ease-out),visibility 0s}
 #lb-stage{flex:1;width:100%;min-height:0;display:grid;place-items:center;overflow:hidden;touch-action:none;position:relative}
@@ -2074,10 +2065,27 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-line .mid,.st-line.open .more{display:none}
 .st-line.open .mid{display:inline}
 .st-line .more button{text-decoration:underline dotted;text-underline-offset:3px}
-#st-peek{position:fixed;z-index:60;display:flex;gap:10px;align-items:center;max-width:300px;padding:9px 13px 9px 9px;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 28px #0003;font-size:12.5px;line-height:1.4;color:var(--mut);pointer-events:none}
+#st-peek{position:fixed;z-index:200;display:flex;gap:10px;align-items:center;max-width:300px;padding:9px 13px 9px 9px;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 28px #0003;font-size:12.5px;line-height:1.4;color:var(--mut);pointer-events:none}
 #st-peek[hidden]{display:none}
-#st-peek b{display:block;font-size:13.5px;color:var(--ink)}
-#st-peek .st-peek-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 44px;color:var(--mut)}
+#st-peek b,.mh-card b{display:block;font-size:13.5px;color:var(--ink)}
+.pp-av{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 22%;flex:0 0 44px;color:var(--mut);border:1px solid var(--line)}
+.mh-card{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:12px;line-height:1.4;color:var(--mut)}
+.pp-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--ink);padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:13.5px;line-height:1.35;transition:border-color var(--dur-fast) ease,background-color var(--dur-fast) ease}
+.pp-row .ev-dot{margin-right:5px}
+.pp-row b{font-weight:600}
+.pp-row:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--bg))}
+.pp-n{flex:1;min-width:0;overflow-wrap:anywhere}
+.pp-nm{display:block}
+.pp-n small,.pp-m{color:var(--mut);font-size:12px}
+.pp-n small{display:block}
+.pp-m{flex:none;white-space:nowrap;text-align:right;font-size:11.5px}
+.pp-row .bflag-lead{margin-right:3px}
+.pp-chip{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+.chip.pp-chip{padding:3px 11px 3px 3px}
+.pp-chip img.ava-xs{object-fit:cover;object-position:50% 22%}
+.per{margin:6px 0;min-height:44px;background:var(--card)}
+.pl-ev{margin-bottom:7px}
+.ev-row{margin-bottom:0}
 .st-scene{margin:18px auto;max-width:440px}
 .st-scene img{display:block;width:auto;height:auto;max-width:100%;max-height:360px;margin:0 auto;border-radius:10px}
 .st-scene figcaption{margin-top:6px;font-size:13px;color:var(--mut);text-align:center}
@@ -2111,9 +2119,6 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .tl-st-img{width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid var(--line);margin-bottom:10px;cursor:zoom-in;display:block}
 .tl-st-foot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-top:10px;margin-top:6px;border-top:1px solid var(--line)}
 .tl-st-ppl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;color:var(--mut)}
-.tl-st-ppl button{font-size:12.5px;color:var(--ink);font-weight:500;padding:0;background:none;border:none}
-.tl-st-ppl button:hover{color:var(--ac);text-decoration:underline}
-.tl-st-sep{opacity:.4;user-select:none}
 .tl-st-ch{font-size:12.5px;font-weight:600;color:var(--ac);white-space:nowrap;padding:0;background:none;border:none;margin-left:auto}
 .tl-st-ch:hover{text-decoration:underline}
 @media(max-width:600px){.tl-st{grid-template-columns:1fr;gap:6px}}
@@ -2127,11 +2132,6 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .pl-tabs{display:flex;gap:6px;margin:8px 0 10px}
 .pl-tabs button{flex:1;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:12.5px;font-weight:500;color:var(--mut)}
 .pl-tabs button.on{background:var(--ac);color:var(--aci);border-color:var(--ac)}
-.pl-ev{display:flex;gap:10px;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);margin-bottom:7px;align-items:flex-start}
-.pl-ev-yr{font-weight:700;font-size:13px;min-width:44px;color:var(--ac)}
-.pl-ev-b{flex:1;min-width:0;font-size:13px;line-height:1.45}
-.pl-ev-b button{font-weight:600;color:var(--ink);text-align:left}
-.pl-ev-b button:hover{color:var(--ac);text-decoration:underline}
 .mp-btn{margin-top:8px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:12px;color:var(--ac);font-weight:500}
 .mp-btn:hover{border-color:var(--ac)}
 .mp-list{margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
@@ -2157,7 +2157,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .ask-msg.m blockquote{margin:6px 0 8px;padding:4px 10px;border-left:2px solid var(--ac);color:var(--mut);font-size:13.5px}
 .ask-msg.m hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 .ask-msg.m code{font:500 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
-.ask-msg .pchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ac);background:color-mix(in srgb,var(--ac) 11%,var(--card));color:var(--ink);border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:500;margin:1px 2px;vertical-align:baseline;cursor:pointer;line-height:1.35;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease,transform 120ms var(--ease-out)}
+.ask-msg .pchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ac);background:color-mix(in srgb,var(--ac) 11%,var(--card));color:var(--ink);border-radius:999px;padding:1px 9px 1px 2px;font-size:12.5px;font-weight:500;margin:1px 2px;vertical-align:baseline;cursor:pointer;line-height:1.35;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease,transform 120ms var(--ease-out)}
 .ask-msg .pchip:hover{background:var(--ac);color:var(--aci)}
 .ask-msg .pchip:active{transform:scale(.95)}
 .ask-msg.err{border-color:#b4572f;color:#b4572f}
@@ -2730,7 +2730,7 @@ function meHits(){
     let ok=true;for(let w=0;w<words.length;w++){if(!h.includes(words[w])){ok=false;break}}
     if(ok)l.push(i);
   }
-  $('mehits').innerHTML=l.length?l.map(i=>`<button data-me="${esc(i)}"><span>${esc(dispName(i))}</span><small>${esc(life(N[i])||N[i].pl||'')}</small></button>`).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
+  $('mehits').innerHTML=l.length?l.map(i=>ppRow(i,{attr:`data-me="${esc(i)}"`,right:lifeHtml(N[i])})).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
 }
 function setMe(id){
   if(id==='__ROOT__')id=defaultMe();
@@ -2969,6 +2969,31 @@ const AVA_PH_SVG='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circl
 function avaHtml(n,cls,alt='',extra=''){
   if(n&&n.img)return `<img class="${cls}" src="${esc(th(n.img))}" alt="${esc(alt)}"${extra}>`;
   return `<span class="${cls} ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
+}
+// People are shown four ways, chosen by room: a name in a sentence, a chip, a one-line row, or a card.
+// Chips and rows carry class "pp" so they open the same preview card as a name in a story.
+function lifeHtml(n,withAge=false){
+  const born=flagHtml(n,true)+esc(n.bt);
+  if(n.lv)return n.bt?`${tr('born','n.')} ${born}`:'';
+  const dc=countryOfPlace(n.dp),co=COUNTRIES[dc];
+  const lbl=co&&co[0]?tr(`Died in ${co[1]}`,`Falleció en ${co[2]}`):'';
+  const died=(lbl?`<span class="bflag-lead" title="${esc(lbl)}" aria-label="${esc(lbl)}">${co[0]}</span>`:'')+esc(n.dt);
+  const age=withAge?fmtAge(calcAge(n,n.dd||n.dt,n.d)):'';
+  if(n.bt&&n.dt)return `${born} &ndash; ${died}${age?` · ${esc(age)}`:''}`;
+  return n.bt?`${tr('born','n.')} ${born}`:n.dt?`${tr('died','f.')} ${died}`:'';
+}
+const faceHtml=(i,cls)=>avaHtml(N[i],cls,'',' loading="lazy" decoding="async"');
+function ppChip(i,{label,cls='chip',attr=`data-go="${esc(i)}"`,extra=''}={}){
+  return `<button type="button" class="${cls} pp pp-chip" ${attr}>${faceHtml(i,'ava-xs')}<span>${label||esc(dispName(i))}</span>${extra}</button>`;
+}
+// sub and right are HTML
+function ppRow(i,{attr=`data-go="${esc(i)}"`,cls='',sub='',right=''}={}){
+  return `<button type="button" class="pp pp-row ${cls}" ${attr}>${faceHtml(i,'ava-sm')}<span class="pp-n"><span class="pp-nm">${esc(dispName(i))}</span>${sub?`<small>${sub}</small>`:''}</span>${right?`<span class="pp-m">${right}</span>`:''}</button>`;
+}
+// The body of a card: face, name, relation, lifespan with age
+function ppCardInner(i,extra=''){
+  const r=rel(i);
+  return avaHtml(N[i],'pp-av')+`<div><b>${esc(dispName(i))}</b>${[r?esc(r):'',lifeHtml(N[i],true),extra?esc(extra):''].filter(Boolean).join('<br>')}</div>`;
 }
 function birthFlag(n){
   if(!n)return null;
@@ -4363,9 +4388,15 @@ function hitTreeAt(clientX,clientY){
   const wx=(clientX-r.left-T.x)/T.k,wy=(clientY-r.top-T.y)/T.k;
   return layout==='tree'?hitPed(wx,wy):hitFan(wx,wy);
 }
-function hideTreeTip(){const tp=$('tree-tip');if(tp)tp.classList.remove('on')}
+function hideTreeTip(){const tp=$('tree-tip');if(tp)tp.classList.remove('on');hidePeek()}
 function showTreeTip(hit,cx,cy){
   const tp=$('tree-tip');if(!tp||!hit||!hit.title)return hideTreeTip();
+  if((hit.kind==='cell'||hit.kind==='card'||hit.kind==='hub')&&N[hit.id]){
+    tp.classList.remove('on');
+    const extra=hit.kind==='hub'?'':colorBy==='career'?careerProfile(N[hit.id]).roles.slice(0,2).map(r=>r.role).join(' · '):colorBy==='media'?mediaTip(N[hit.id]):'';
+    return showPeek(hit.id,{left:cx+6,right:cx+6,top:cy-14,bottom:cy+14,height:28},false,extra);
+  }
+  hidePeek();
   tp.textContent=hit.title;
   tp.style.left=Math.max(110,Math.min(innerWidth-110,cx))+'px';
   tp.style.top=Math.max(54,cy)+'px';
@@ -4578,7 +4609,7 @@ function renderLbSide(it){
       body+=`<div class="lb-sh">${tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
         ppl.map(pid=>{
           const r=rel(pid);
-          return `<button type="button" class="lb-chip" data-go="${esc(pid)}">${esc(dispName(pid))}${r?` <span style="opacity:.65">· ${esc(r)}</span>`:''}</button>`;
+          return ppChip(pid,{cls:'lb-chip',extra:r?`<span style="opacity:.65">· ${esc(r)}</span>`:''});
         }).join('')+'</div>';
     }
     if(ann&&ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
@@ -4685,7 +4716,7 @@ const sub=i=>[rel(i),life(N[i])].filter(Boolean).join(' · ');
 const subHtml=i=>[rel(i)?esc(rel(i)):'',lifeFlagHtml(N[i])].filter(Boolean).join(' · ');
 const sibs=i=>ids.filter(k=>k!==i&&((N[i].sb||[]).includes(k)||N[k].pa.some(([p])=>N[i].pa.some(([q])=>q===p))));
 function kin(){}
-const per=(i,st,of,extra)=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(i))}<small>${[subHtml(i),extra?esc(extra):''].filter(Boolean).join(' · ')}</small>${of&&dispName(of)===dispName(i)?`<small>${tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.')}</small>`:''}</span></span>${st?tag(st):''}</button>`;
+const per=(i,st,of,extra)=>ppRow(i,{cls:'per',right:lifeHtml(N[i]),sub:[[esc(rel(i)),extra?esc(extra):''].filter(Boolean).join(' · '),of&&dispName(of)===dispName(i)?tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.'):'',st?tag(st):''].filter(Boolean).join('<br>')});
 const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
 const REC_RX=new RegExp('familysearch\\.org\\/ark|antenati|^documents\\/|^ancestry\\/media\\/|ancestry\\.com\\/search\\/collections|justia\\.com|courtlistener\\.com|casetext\\.com|case\\.law'+(EXTRA_REC_DOM.length?'|'+EXTRA_REC_DOM.join('|'):''));
 const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
@@ -4763,7 +4794,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   const pn=parenNote(i);
   const avaEl=n.img?`<img class="ava" src="${esc(th(n.img))}" alt="${esc(dispName(i))}" data-lb="p:${imgIdx}" decoding="async">`:`<span class="ava ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
   const relSub=rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):'');
-  const hdrSub=[relSub?esc(relSub):'',lifeFlagHtml(n)].filter(Boolean).join(' · ');
+  const hdrSub=[relSub?esc(relSub):'',lifeHtml(n,true)].filter(Boolean).join('<br>');
   let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
   <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
   const facts=[];
@@ -4910,7 +4941,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
     const allP=allUp?allPaths(i,r,12):[];
     sH+=`<h3>${tr(`How they connect to ${esc(first(r))}`,`Cómo se conecta con ${esc(first(r))}`)}</h3><div class="sm mut">${distLbl} · ${parts.join(', ')}</div>`;
     const steps=[[r,null,null],...p];
-    const chipOf=([k])=>`<button class="chip" data-go="${esc(k)}">${esc(shortName(k))}</button>`;
+    const chipOf=([k])=>ppChip(k,{label:esc(shortName(k))});
     const shown=steps.length>8?[...steps.slice(0,3),null,...steps.slice(-3)]:steps;
     sH+='<div class="trail">'+shown.map((s,idx)=>(idx?edgeHtml(s?s[2]:(allUp?'up':allDn?'down':null)):'')+(s?chipOf(s):`<span class="sm mut">… ${steps.length-6} ${tr('more','más')} …</span>`)).join('')+'</div>';
     if(allP.length>1){
@@ -5017,7 +5048,7 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
       return S[k]._f.includes(v);
     });
       if(!l.length)return '';tot+=l.length;const cap=60;
-      return `<details${g.startsWith('Public')&&!v?'':' open'}><summary>${esc(kindLbl(g))} <span class="mut">${l.length}</span></summary>`+l.slice(0,cap).map(k=>`<div class="rec">${link(k)}<div>${who[k].slice(0,12).map(i=>`<button class="chip" data-go="${esc(i)}">${esc(dispName(i))}</button>`).join('')}</div></div>`).join('')+(l.length>cap?`<p class="mut">${tr(`${l.length-cap} more. Type a name to narrow.`,`${l.length-cap} más. Escribe un nombre para filtrar.`)}</p>`:'')+'</details>'}).join('');
+      return `<details${g.startsWith('Public')&&!v?'':' open'}><summary>${esc(kindLbl(g))} <span class="mut">${l.length}</span></summary>`+l.slice(0,cap).map(k=>`<div class="rec">${link(k)}<div>${who[k].slice(0,12).map(i=>ppChip(i)).join('')}</div></div>`).join('')+(l.length>cap?`<p class="mut">${tr(`${l.length-cap} more. Type a name to narrow.`,`${l.length-cap} más. Escribe un nombre para filtrar.`)}</p>`:'')+'</details>'}).join('');
     $('rcnt').textContent=`${tot} ${lang==='es'?(tot===1?'fuente':'fuentes'):(tot===1?'source':'sources')}`;
     $('rlist').innerHTML=html||`<p class="mut">${tr('Nothing matches.','Sin resultados.')}</p>`};
   let rqt;
@@ -5036,7 +5067,7 @@ function renderTlRows(){
     const ag=what!=='born'?fmtAge(calcAge(n,t,y)):'';
     const migRoute=what==='migrated'?fmtMigration(orig,loc):'';
     const locPart=what==='migrated'?(migRoute?' · '+migRoute:''):(loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):''));
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body"><div class="per-l">${(what==='born'||what==='migrated')?avaHtml(n,'ava-sm','',' loading="lazy" decoding="async"'):''}<div><h3><button data-go="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut"><i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}</div></div></div>${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body">${ppRow(i,{cls:'ev-row',sub:`<i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}`})}${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -5128,7 +5159,7 @@ function renderTimelineStories(){
   const cards=sorted.map(st=>{
     const imgHtml=st.image?`<img class="tl-st-img" src="${esc(th(st.image))}" alt="${esc(locTxt(st.title))}" data-lburl="${esc(st.image)}" loading="lazy" decoding="async">`:'';
     const validPpl=(st.people||[]).filter(pid=>N[pid]);
-    const pplHtml=validPpl.length?`<div class="tl-st-ppl">${validPpl.map(pid=>`<button type="button" data-go="${esc(pid)}">${esc(dispName(pid))}</button>`).join('<span class="tl-st-sep">&middot;</span>')}</div>`:'';
+    const pplHtml=validPpl.length?`<div class="tl-st-ppl">${validPpl.map(pid=>ppChip(pid)).join('')}</div>`:'';
     const chObj=st.chapter&&STORY&&STORY.chapters?STORY.chapters.find(c=>c.id===st.chapter):null;
     const chBtn=st.chapter?`<button type="button" class="tl-st-ch" data-stch="${esc(st.chapter)}" title="${chObj?esc(locTxt(chObj.title)):''}">${tr('Read in Family Story','Leer en Historia Familiar')} &rarr;</button>`:'';
     return `<article class="tl-st"><div class="tl-st-yr">${esc(String(st.year))}</div><div class="tl-st-body"><h3>${esc(locTxt(st.title))}</h3>${imgHtml}<p>${esc(locTxt(st.body))}</p>${pplHtml||chBtn?`<div class="tl-st-foot">${pplHtml}${chBtn}</div>`:''}</div></article>`;
@@ -5565,10 +5596,11 @@ function showMapHover(k){
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
   const faces=p.photos.slice(0,4).map(i=>`<img src="${esc(th(N[i].img))}" alt="" decoding="async">`).join('');
   const sample=[...allIds].sort((a,b)=>!!N[a].pub-!!N[b].pub||(N[a].g-N[b].g)).slice(0,2).map(i=>dispName(i)).join(', ');
+  const one=cnt===1&&N[allIds[0]]?allIds[0]:null;
   mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(p.places.length>1?p.name+tr(' & nearby',' y alrededores'):p.name)}</span></div>`+
-    `<div class="mh-m">${cnt} ${lang==='es'?(cnt===1?'persona':'personas'):(cnt===1?'person':'people')}${span?` · ${span}`:''}</div>`+
+    (one?`<div class="mh-card">${ppCardInner(one)}</div>`:`<div class="mh-m">${cnt} ${lang==='es'?(cnt===1?'persona':'personas'):(cnt===1?'person':'people')}${span?` · ${span}`:''}</div>`+
     (faces?`<div class="mh-faces">${faces}</div>`:'')+
-    (sample?`<div class="mh-names">${esc(sample)}${cnt>2?` +${cnt-2}`:''}</div>`:'');
+    (sample?`<div class="mh-names">${esc(sample)}${cnt>2?` +${cnt-2}`:''}</div>`:''));
   const rect=m.getBoundingClientRect();
   const px=Math.max(145,Math.min(innerWidth-145,rect.left+p.x));
   const py=Math.max(125,rect.top+p.y-p.r);
@@ -5926,7 +5958,7 @@ function renderPinBody(p,l,evs){
   const box=$('pl-body');if(!box)return;
   if(placeTab==='events'){
     const f=q?evs.filter(e=>fold(dispName(e.i)+' '+e.kind+' '+e.dt+' '+e.detail).includes(q)):evs;
-    box.innerHTML=f.length?f.slice(0,180).map(e=>`<div class="pl-ev"><div class="pl-ev-yr">${esc(e.dt|| (e.y<9999?String(e.y):'—'))}</div><div class="pl-ev-b"><button type="button" data-go="${esc(e.i)}">${esc(dispName(e.i))}</button> · <span class="mut">${esc(e.kind)}${e.detail?` — ${esc(e.detail)}`:''}</span></div></div>`).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
+    box.innerHTML=f.length?f.slice(0,180).map(e=>ppRow(e.i,{cls:'pl-ev',sub:esc(e.detail),right:`${esc(e.kind)} <b>${esc(e.dt|| (e.y<9999?String(e.y):'—'))}</b>`})).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
   }else{
     const f=q?l.filter(i=>fold(dispName(i)+' '+(N[i].bt||'')+' '+(N[i].bp||'')).includes(q)):l;
     box.innerHTML=f.length?f.slice(0,150).map(i=>per(i)).join('')+(f.length>150?`<p class="mut">${tr(`${f.length-150} more. Narrow with the filter above.`,`${f.length-150} más. Filtra arriba para reducir.`)}</p>`:''):`<p class="mut sm">${tr('No matching people.','No hay personas que coincidan.')}</p>`;
@@ -6435,12 +6467,12 @@ function buildFacts(baseId){
 let crDrawerState={tid:null,cat:'all',era:null,mode:'gen'};
 function careerCardHtml(id){
   const n=N[id],crp=careerProfile(n);
-  const subParts=[rel(id),lifeFlagHtml(n)].filter(Boolean).join(' · ');
+  const subParts=[esc(rel(id)),lifeHtml(n,true)].filter(Boolean).join('<br>');
   const pills=crp.roles.map(r=>{
     const meta=[r.org,r.years].filter(Boolean).join(' · ');
     return `<span class="cr-pill"><i class="cr-dot" style="background:var(--cr-${r.cat})"></i><span class="cr-pill-role">${esc(r.role)}</span>${meta?`<span class="cr-pill-meta">· ${esc(meta)}</span>`:''}</span>`;
   }).join('');
-  return `<button class="cr-card" data-go="${esc(id)}"><div class="cr-card-hd">${avaHtml(n,'ava-sm')}<div style="min-width:0"><div class="cr-card-nm">${esc(dispName(id))}</div>${subParts?`<div class="cr-card-sub">${subParts}</div>`:''}</div></div><div class="cr-pills">${pills}</div></button>`;
+  return `<button class="cr-card" data-go="${esc(id)}"><div class="cr-card-hd">${avaHtml(n,'pp-av')}<div style="min-width:0"><div class="cr-card-nm">${esc(dispName(id))}</div>${subParts?`<div class="cr-card-sub">${subParts}</div>`:''}</div></div><div class="cr-pills">${pills}</div></button>`;
 }
 function renderCareersDrawer(tid,reset=false){
   const target=tid&&N[tid]?tid:me||ROOT;
@@ -7645,39 +7677,38 @@ function _storyLine(ch){
       return path.length>6&&i===0?item+`<span class="more"><i aria-hidden="true">&#8250;</i><button type="button" data-stline>${tr(`${path.length-3} generations`,`${path.length-3} generaciones`)}</button></span>`:item;
     }).join(' ')+`</div>`;
 }
-// Lifespan for the name preview: a flag beside each year for where they were born and died, plus age at death
-function peekLifeHtml(n){
-  const born=flagHtml(n,true)+esc(n.bt);
-  if(n.lv)return n.bt?`${tr('born','n.')} ${born}`:'';
-  const dc=countryOfPlace(n.dp),co=COUNTRIES[dc];
-  const lbl=co&&co[0]?tr(`Died in ${co[1]}`,`Falleció en ${co[2]}`):'';
-  const died=(lbl?`<span class="bflag-lead" title="${esc(lbl)}" aria-label="${esc(lbl)}">${co[0]}</span>`:'')+esc(n.dt);
-  const age=fmtAge(calcAge(n,n.dd||n.dt,n.d));
-  if(n.bt&&n.dt)return `${born} - ${died}${age?` · ${esc(age)}`:''}`;
-  return n.bt?`${tr('born','n.')} ${born}`:n.dt?`${tr('died','f.')} ${died}`:'';
-}
 // Hover or focus a name in a story to see who it is without leaving the page
-function _storyPeek(el){
+function peekBox(){
   let box=$('st-peek');
   if(!box){box=document.createElement('div');box.id='st-peek';box.hidden=true;document.body.appendChild(box)}
-  const id=el&&(el.dataset.go||el.dataset.peek);
-  if(!id||!N[id]){box.hidden=true;return}
-  const r=rel(id);
-  box.innerHTML=avaHtml(N[id],'st-peek-av')+`<div><b>${esc(dispName(id))}</b>${[r?esc(r):'',peekLifeHtml(N[id])].filter(Boolean).join('<br>')}</div>`;
+  return box;
+}
+function hidePeek(){const b=$('st-peek');if(b)b.hidden=true}
+// a is the rectangle to sit beside; rows try the side first so the card does not cover the next row
+function showPeek(id,a,side=false,extra=''){
+  if(!id||!N[id])return hidePeek();
+  const box=peekBox();
+  box.innerHTML=ppCardInner(id,extra);
   box.hidden=false;
-  const a=el.getBoundingClientRect(),h=box.offsetHeight,w=box.offsetWidth;
-  box.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))+'px';
-  box.style.top=(a.top-h-8>8?a.top-h-8:a.bottom+8)+'px';
+  const h=box.offsetHeight,w=box.offsetWidth,clampX=x=>Math.max(8,Math.min(x,innerWidth-w-8)),clampY=y=>Math.max(8,Math.min(y,innerHeight-h-8));
+  let x=clampX(a.left),y=a.top-h-8>8?a.top-h-8:a.bottom+8;
+  if(side&&(a.right+w+16<=innerWidth||a.left-w-16>=0)){x=a.right+w+16<=innerWidth?a.right+8:a.left-w-8;y=clampY(a.top+a.height/2-h/2)}
+  box.style.left=x+'px';box.style.top=y+'px';
+}
+function _storyPeek(el){
+  if(!el)return hidePeek();
+  const d=el.dataset;
+  showPeek(d.go||d.peek||d.me||d.msel,el.getBoundingClientRect(),el.classList.contains('pp-row'));
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stline]');if(b)b.closest('.st-line').classList.add('open')});
-// Story links, the line of descent and the close-family names all preview the same way
-const PEEK_SEL='.st-plink,.st-line [data-go],.st-fam [data-go],[data-peek]';
+// Story links, the line of descent, chips and rows all preview the same way
+const PEEK_SEL='.st-plink,.st-line [data-go],[data-peek],.pp';
 if(matchMedia('(hover:hover)').matches){
   for(const [on,off] of [['mouseover','mouseout'],['focusin','focusout']]){
     document.addEventListener(on,e=>{const el=e.target.closest&&e.target.closest(PEEK_SEL);if(el)_storyPeek(el)});
-    document.addEventListener(off,e=>{if(e.target.closest&&e.target.closest(PEEK_SEL))_storyPeek(null)});
+    document.addEventListener(off,e=>{const el=e.target.closest&&e.target.closest(PEEK_SEL);if(el&&!el.contains(e.relatedTarget))hidePeek()});
   }
-  for(const ev of ['scroll','click'])document.addEventListener(ev,()=>{const b=$('st-peek');if(b)b.hidden=true},true);
+  for(const ev of ['scroll','click','input','keydown'])document.addEventListener(ev,hidePeek,true);
 }
 function renderStoryReader(scrollCh=null){
   const {mine,ext}=buildPersonalChapters(me);
@@ -7703,7 +7734,7 @@ function renderStoryReader(scrollCh=null){
         return `<figure class="st-scene"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"><figcaption>${esc(cap)}<small>${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}</small></figcaption></figure>`;
       }
       if(blk.type==='famgrid'){
-        return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>`<button type="button" class="chip" data-go="${esc(pid)}">${esc(dispName(pid))}</button>`).join('')}</div></div>`).join('')+`</div>`;
+        return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>ppChip(pid)).join('')}</div></div>`).join('')+`</div>`;
       }
       if(blk.type==='scans'&&blk.items&&blk.items.length){
         const baseIdx=storyMed.length;
@@ -7775,10 +7806,9 @@ function overview(){
   const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(!seen.has(p)&&(!ok||ok.includes(st))){seen.add(p);q.push(p)}return q};
   const card=(i,c,ix)=>{const all=walk(i),conf=walk(i,['confirmed']),pl={};all.forEach(k=>{if(N[k].pl)pl[N[k].pl]=(pl[N[k].pl]||0)+1});
     const early=l=>l.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];const e=early(conf),top=Object.entries(pl).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
-    const pic=all.map(k=>N[k].img).find(Boolean);
     const hasM=all.some(k=>N[k].ll);
-    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${pic?`<img class="ava-sm" src="${esc(th(pic))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-sm ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</div></div></div>
-    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: <button class="chip" data-go="${esc(e)}">${esc(dispName(e))}, ${tr('born','n.')} ${esc(N[e].bt)}</button></div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
+    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${avaHtml(N[i],'pp-av','',' loading="lazy" decoding="async"')}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeHtml(N[i],true)].filter(Boolean).join('<br>')}</div></div></div>
+    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: ${ppChip(e)}</div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
   const base=me||ROOT;
   let ovRoot=base;
   if(!anc[ovRoot])anc[ovRoot]=up(ovRoot);
@@ -8305,7 +8335,7 @@ function mapHits(){
     if(ok)l.push(i);
   }
   $('m-hits').hidden=false;
-  $('m-hits').innerHTML=l.length?l.map(i=>`<button data-msel="${esc(i)}"><span>${esc(dispName(i))}</span><small>${esc(rel(i)||life(N[i]))}</small></button>`).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
+  $('m-hits').innerHTML=l.length?l.map(i=>ppRow(i,{attr:`data-msel="${esc(i)}"`,sub:esc(rel(i)),right:lifeHtml(N[i])})).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
 }
 $('mq').oninput=mapHits;
 $('mqx').onclick=()=>{$('mq').value='';mapHits();$('mq').focus()};
@@ -8413,7 +8443,7 @@ function fmtInline(raw){
   const stash=html=>{const k=`\u0000T${tokens.length}\u0000`;tokens.push(html);return k};
   // Protect inline code, person chips, and links before applying bold/italic
   s=s.replace(/`([^`]+)`/g,(_,c)=>stash(`<code>${c}</code>`));
-  s=s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(_,id,nm)=>stash(N[id]?`<button class="pchip" data-go="${esc(id)}">${nm}</button>`:`<strong>${nm}</strong>`));
+  s=s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(_,id,nm)=>stash(N[id]?ppChip(id,{cls:'pchip',label:nm}):`<strong>${nm}</strong>`));
   s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,lbl,u)=>stash(`<a class="nlink" href="${u}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a>`));
   s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
   s=s.replace(/__([^_]+)__/g,'<strong>$1</strong>');
