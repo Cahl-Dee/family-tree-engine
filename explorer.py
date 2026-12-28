@@ -5973,21 +5973,21 @@ function showMapToast(msg){const mt=$('map-toast');if(!mt)return;mt.innerHTML=`<
 function renderPinList(k){
   hideMapHover();hideMapToast();
   const p=pins[k];if(!p)return;
-  const l=[...p.ids].sort((a,b)=>(N[a].b||9999)-(N[b].b||9999)),el=$('panel');
+  const byBirth=(a,b)=>(N[a].b||9999)-(N[b].b||9999),born=[...p.ids].sort(byBirth),l=[...(p.people||p.ids)].sort(byBirth),el=$('panel');
   const evs=_placeEvents(p);
   if(k!==placeK){placeK=k;placeQ='';placeTab=(l.length===0&&evs.length>0)?'events':'people'}
   sel=null;
   const wasOpen=el.classList.contains('on');
-  const allYrs=[...l.map(i=>N[i].b),...evs.map(e=>e.y<9999?e.y:0)].filter(Boolean);
+  const allYrs=[...born.map(i=>N[i].b),...evs.map(e=>e.y<9999?e.y:0)].filter(Boolean);
   const span=allYrs.length?(Math.min(...allYrs)===Math.max(...allYrs)?String(Math.min(...allYrs)):`${Math.min(...allYrs)}–${Math.max(...allYrs)}`):'';
-  const co=l[0]?originOf(N[l[0]]):(evs[0]?originOf(N[evs[0].i]):'');
+  const co=born[0]?originOf(N[born[0]]):(evs[0]?originOf(N[evs[0].i]):'');
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
   const title=p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name;
   const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(th(N[i].img))}" alt="${esc(dispName(i))}" loading="lazy" decoding="async"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
 
   // Local archive scans & documents tied to people at this place
   const seenU=new Set();placeMed=[];
-  l.forEach(i=>{(N[i].med||[]).forEach(m=>{if(m.k!=='photo'&&!seenU.has(m.u)&&placeMed.length<12){seenU.add(m.u);placeMed.push({...m,i})}})});
+  born.forEach(i=>{(N[i].med||[]).forEach(m=>{if(m.k!=='photo'&&!seenU.has(m.u)&&placeMed.length<12){seenU.add(m.u);placeMed.push({...m,i})}})});
   const docsHtml=placeMed.length?`<h3 style="margin-top:12px">${tr('Archive records from here','Registros de archivo')} (${placeMed.length})</h3><div class="mstrip">`+placeMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="pl:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>':'';
 
   // Build migration connections (arrived from / moved to)
@@ -6014,9 +6014,9 @@ function renderPinList(k){
     if(topTo.length)connHtml+=`<div class="pconn-h" style="${topFrom.length?'margin-top:8px':''}">${tr('Children moved to','Hijos se mudaron a')}</div><div>${topTo.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8594; ${esc(c.name)} (${c.cnt})</button>`).join('')}</div>`;
     connHtml+='</div>';
   }
-  const subHtml=p.places.length>1?`<div style="margin:6px 0 4px">${p.places.slice(0,10).map(g=>`<button class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(g.name)} (${g.ids.length})</button>`).join('')}${p.places.length>10?`<span class="sm mut"> +${p.places.length-10}</span>`:''}</div><div class="row"><button class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
+  const subHtml=p.places.length>1?`<div style="margin:6px 0 4px">${p.places.slice(0,10).map(g=>`<button class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(g.name)} (${g.people.size})</button>`).join('')}${p.places.length>10?`<span class="sm mut"> +${p.places.length-10}</span>`:''}</div><div class="row"><button class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
 
-  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${l.length} ${tr('born here','nacidos aquí')} · ${evs.length} ${tr('events','eventos')}${span?` · ${span}`:''}</div>`+
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${born.length} ${tr('born here','nacidos aquí')} · ${evs.length} ${tr('events','eventos')}${span?` · ${span}`:''}</div>`+
   facesHtml+docsHtml+connHtml+subHtml+
   `<div class="pl-tabs"><button type="button" data-plt="people" class="${placeTab==='people'?'on':''}">${tr('People','Personas')} (${l.length})</button><button type="button" data-plt="events" class="${placeTab==='events'?'on':''}">${tr('Events','Eventos')} (${evs.length})</button></div>`+
   `<input class="pl-filter" id="pl-q" value="${esc(placeQ)}" placeholder="${tr('Filter by name, year, or event…','Filtrar por nombre, año o evento…')}" autocomplete="off"><div id="pl-body"></div></div>`;
