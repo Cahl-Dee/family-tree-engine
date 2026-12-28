@@ -8431,13 +8431,22 @@ const applyGens=()=>{clearTimeout(genTimer);if(layout==='tree')initTreeExp(Math.
 $('genslider').oninput=e=>{gens=+e.target.value;renderOpts();clearTimeout(genTimer);genTimer=setTimeout(applyGens,110)};
 $('genslider').onchange=applyGens;
 function fitMapPins(animate=true){
-  const set=mapSet();
-  const lls=ids.filter(i=>(!set||set.has(i))&&N[i].ll).map(i=>N[i].ll);
+  // fit every dot the map draws (births, moves, events, resting places), clear of the legend and dock
+  const lls=getMapGroups().rawGroups.map(g=>g.ll);
   if(!lls.length)return drawMap(false,true);
   const las=lls.map(x=>x[0]),los=lls.map(x=>x[1]),m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
   const la0=Math.min(...las),la1=Math.max(...las),lo0=Math.min(...los),lo1=Math.max(...los);
-  const lat=(la0+la1)/2,lon=(lo0+lo1)/2;
-  const k=(la1-la0<0.05&&lo1-lo0<0.05)?Math.max(M.k,60):Math.max(2,Math.min(120,0.72*Math.min(W/((lo1-lo0)*KX||1),(H-200)/(la1-la0||1))));
+  let top=76,bot=70;
+  for(const el of [$('mapnote'),document.querySelector('#v-places .dock')]){
+    const r=el&&el.getBoundingClientRect();
+    if(!r||!r.height)continue;
+    if(r.top<H/2)top=Math.max(top,r.bottom);else bot=Math.max(bot,H-r.top);
+  }
+  // room for a pin's radius around the outermost places
+  top+=30;bot+=30;const side=36;
+  const fitK=Math.min((W-side*2)/((lo1-lo0)*KX||1e-9),Math.max(80,H-top-bot)/((la1-la0)||1e-9));
+  const k=Math.max(mapMinK(),(la1-la0<0.05&&lo1-lo0<0.05)?60:Math.min(120,fitK));
+  const lat=(la0+la1)/2+(top-bot)/2/k,lon=(lo0+lo1)/2;
   const target=clampMap({lat,lon,k});
   if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}
 }

@@ -524,6 +524,10 @@ def main():
                     page.locator('#overview .st-acts [data-map]').first.click()
                     if not _visible(page, '#v-places.on', timeout=2000):
                         problems.append(f"Story chapter View on Map button did not open Places at width {width}")
+                    page.wait_for_timeout(900)
+                    off = page.evaluate("() => { const r = document.getElementById('map').getBoundingClientRect(); return pins.filter(p => p.x < 0 || p.x > r.width || p.y < 0 || p.y > r.height).length; }")
+                    if off:
+                        problems.append(f"Story View on Map left {off} map dots off screen at width {width}")
                     page.goto(f'{url}#overview?st=1')
                     page.wait_for_selector('#v-overview.on')
                 if page.locator('#overview .st-acts [data-center]').count():
