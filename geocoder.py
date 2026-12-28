@@ -67,6 +67,18 @@ DEFAULT_GEO: list[tuple[str, float, float]] = [
     ("Connecticut", 41.6, -72.7), ("Maryland", 39.0, -76.6), ("United States", 39.8, -98.6),
 ]
 
+# New York City and its boroughs share a segment list with New York State ("Brooklyn, New York").
+# The state centroid is far upstate, so these must win over the region match.
+_NYC: dict[str, tuple[str, float, float]] = {
+    "new york city": ("New York City", 40.713, -74.006),
+    "brooklyn": ("Brooklyn", 40.678, -73.944),
+    "manhattan": ("Manhattan", 40.783, -73.971),
+    "queens": ("Queens", 40.728, -73.795),
+    "bronx": ("Bronx", 40.845, -73.865),
+    "the bronx": ("Bronx", 40.845, -73.865),
+    "staten island": ("Staten Island", 40.579, -74.15),
+}
+
 _REGION_PREFIX_RE = re.compile(
     r"^(?:state of |estado(?: de)? |provincia(?: de)? |canton(?: of| de)? |region(?: of| de)? |dept\.?(?: of| de)? |departamento(?: de)? |municipio |edo\.?\s+)",
     re.I,
@@ -220,6 +232,17 @@ class Geocoder:
                     return hit[1], hit[0]
         return None
 
+    @staticmethod
+    def _match_nyc(parts: list[str]) -> tuple[str, float, float] | None:
+        keys = [norm_key(p) for p in parts]
+        for k in keys:
+            if k in _NYC:
+                return _NYC[k]
+        # "New York, New York[, United States]" names the city, then the state
+        if keys.count("new york") + keys.count("ny") >= 2:
+            return _NYC["new york city"]
+        return None
+
     def resolve(self, s: str) -> tuple[list[float] | None, str | None, str | None, str | None]:
         """Resolve a place string to (ll, label, level, source).
 
@@ -256,6 +279,11 @@ class Geocoder:
         c_name, c_ll, c_idx = self._identify_country(parts)
         reg_hit = self._match_gazetteer_region(parts, c_name, c_idx)
         if reg_hit:
+            city = self._match_nyc(parts) if reg_hit[1] == "New York" else None
+            if city:
+                res = ([city[1], city[2]], city[0], "locality", "default")
+                self._memo[s_clean] = res
+                return res
             res = (reg_hit[0], reg_hit[1], "region", "gazetteer")
             self._memo[s_clean] = res
             return res
