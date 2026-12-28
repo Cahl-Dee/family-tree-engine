@@ -1245,7 +1245,7 @@ SITE_JS = {
     },
     'extraCountries': RULES.get('country_patterns_by_code') or {},
     'broadPlaces': RULES.get('broad_places') or [],
-    'placeContext': RULES.get('place_context') or {},
+    'placeContext': {},
     'extraRecordDomains': RULES.get('extra_record_domains') or [],
     'medTransEs': RULES.get('media_title_translations_es') or [],
 }
@@ -1313,6 +1313,23 @@ def _safe_local_asset(u):
         return ''
     return u
 
+
+def _place_context():
+    """site_rules.json place_context, keeping a town's photo only when it is a safe local file."""
+    out = {}
+    for town, v in (RULES.get('place_context') or {}).items():
+        if not isinstance(v, dict):
+            continue
+        v, ph = dict(v), v.get('photo')
+        v.pop('photo', None)
+        if isinstance(ph, dict) and _safe_local_asset(ph.get('url', '')):
+            v['photo'] = {k: ph.get(k) or '' for k in ('url', 'caption', 'credit', 'source')}
+        out[town] = v
+    return out
+
+
+SITE_JS['placeContext'] = _place_context()
+
 ANNOTATIONS = {}
 _ann_file = DATA / 'documents' / 'annotations.json'
 if _ann_file.exists():
@@ -1373,6 +1390,10 @@ if _st_file.exists():
                         _cu = _safe_local_asset(_b.get('url', ''))
                         if _cu and isinstance(_b.get('box'), list) and len(_b['box']) == 4:
                             _blks.append({'type': 'crop', 'url': _cu, 'box': _b['box'], 'caption': _b.get('caption') or {}})
+                    elif _bt == 'scene':
+                        _su = _safe_local_asset(_b.get('url', ''))
+                        if _su:
+                            _blks.append({'type': 'scene', 'url': _su, 'caption': _b.get('caption') or {}, 'credit': _b.get('credit', ''), 'source': _b.get('source', '')})
                     elif _bt == 'map' and isinstance(_b.get('points'), list) and len(_b['points']) >= 2:
                         _blks.append({'type': 'map', 'title': _b.get('title') or {}, 'points': _b['points']})
                     elif _bt == 'quote':
@@ -2001,10 +2022,12 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-kicker{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ac);font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .st-badge{font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ac) 12%,var(--card));color:var(--ac)}
 .st-div{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600;padding:8px 0 4px;border-top:2px solid var(--line);margin-top:4px}
-.st-fam{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:14px 0}
-.st-fgrp{padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--card)}
-.st-fgrp h4{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
+.st-fam{margin:16px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:2px 16px}
+.st-fgrp{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:baseline;padding:11px 0}
+.st-fgrp+.st-fgrp{border-top:1px solid var(--line)}
+.st-fgrp h4{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
 .st-fgrp .chips{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:560px){.st-fgrp{grid-template-columns:1fr;gap:7px}}
 .st-ch h2{font-size:clamp(24px,3.2vw,31px);line-height:1.2;margin:0 0 6px}
 .st-sub{font-size:15px;color:var(--mut);margin:0 0 16px;font-style:italic;font-family:"Iowan Old Style",Palatino,Georgia,serif}
 .st-p{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:16.5px;line-height:1.72;margin:0 0 12px;color:var(--ink)}
@@ -2041,6 +2064,11 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 #st-peek[hidden]{display:none}
 #st-peek b{display:block;font-size:13.5px;color:var(--ink)}
 #st-peek .st-peek-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 44px;color:var(--mut)}
+.st-scene{margin:18px auto;max-width:440px}
+.st-scene img{display:block;width:100%;height:auto;max-height:300px;object-fit:cover;border-radius:10px}
+.st-scene figcaption{margin-top:6px;font-size:13px;color:var(--mut);text-align:center}
+.st-scene small{display:block;font-size:11px;opacity:.8}
+.st-scene small a{color:inherit}
 .st-map{margin:16px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--sea)}
 .st-map svg{display:block;width:100%;height:auto}
 .st-map-cap{padding:8px 14px;font-size:12.5px;color:var(--mut);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
@@ -7098,7 +7126,7 @@ function _places(){
   }
   for(const [town,v] of Object.entries(custom)){
     const t=towns.get(town)||{co:countryOfPlace(`${town}, ${v.en||''}`),tails:new Set()};
-    towns.set(town,{...t,en:v.en||'',es:v.es||v.en||'',about:v.about,cue:v.cue});
+    towns.set(town,{...t,en:v.en||'',es:v.es||v.en||'',about:v.about,cue:v.cue,photo:v.photo});
   }
   const esc_=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const alt=list=>[...list].sort((a,b)=>b.length-a.length).map(esc_).join('|');
@@ -7150,6 +7178,23 @@ function _orientPlaces(blocks){
       return {...b,[lang]:text};
     });
   },blocks),rx,towns);
+}
+// One town photo per generated chapter, never one the reader's story already shows
+function _placePhoto(blocks,shown){
+  const {towns,rx}=_places();
+  if(!rx)return blocks;
+  for(let i=0;i<blocks.length;i++){
+    if(blocks[i].type!=='p')continue;
+    const town=[...blocks[i].en.replace(/\[\[[^\]]*\]\]/g,'').matchAll(rx)].map(m=>m[1]).find(n=>{
+      const p=towns.get(n).photo;
+      return p&&!shown.has(p.url);
+    });
+    if(!town)continue;
+    const photo=towns.get(town).photo;
+    shown.add(photo.url);
+    return [...blocks.slice(0,i+1),{type:'scene',...photo},...blocks.slice(i+1)];
+  }
+  return blocks;
 }
 function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId=null){
   const bn=N[brId];if(!bn)return null;
@@ -7369,19 +7414,27 @@ function _closeFamilyChapter(viewerId){
 
   const groups=[
     parents.length?[tr('Parents','Padres'),parents]:null,
-    spouses.length?[tr('Partner & Spouse','Pareja / Cónyuge'),spouses]:null,
+    spouses.length?[tr('Partner','Pareja'),spouses]:null,
     siblings.length?[tr('Siblings','Hermanos'),siblings]:null,
     children.length?[tr('Children','Hijos'),children]:null,
     grandkids.length?[tr('Grandchildren','Nietos'),grandkids]:null,
   ].filter(Boolean);
 
-  const sEn=[`${first(viewerId)}'s story starts at home, with the people below.`];
-  const sEs=[`La historia de ${first(viewerId)} empieza en casa, con las personas de abajo.`];
+  const sEn=[],sEs=[];
   if(vAnc.size>1){
-    const since=earliest?`, as far as ${N[earliest].b}`:'',sinceEs=earliest?`, hasta ${N[earliest].b}`:'';
-    sEn.push(`The chapters that follow travel back${coEn?` through ${coEn}`:''}${since}.`);
-    sEs.push(`Los capítulos siguientes viajan hacia atrás${coEs?` por ${coEs}`:''}${sinceEs}.`);
-  }else if(!isU13&&spouses.length){
+    sEn.push(`Every story that follows leads here, to ${first(viewerId)}.`);
+    sEs.push(`Todas las historias que siguen llegan hasta aquí, hasta ${first(viewerId)}.`);
+    const c=earliest?Math.floor(N[earliest].b/100):0;
+    const since=c?` to the ${c}00s`:'',sinceEs=c?` hasta el siglo ${['XVI','XVII','XVIII','XIX','XX','XXI'][c-15]}`:'';
+    if(since||coEn){
+      sEn.push(`They reach back${since}${coEn?`, through ${coEn}`:''}.`);
+      sEs.push(`Se remontan${sinceEs}${coEs?`, por ${coEs}`:''}.`);
+    }
+  }else{
+    sEn.push(`This is ${first(viewerId)}'s family today.`);
+    sEs.push(`Esta es la familia de ${first(viewerId)} hoy.`);
+  }
+  if(vAnc.size<=1&&!isU13&&spouses.length){
     const sp0=spouses[0],spAnc=anc[sp0]||(anc[sp0]=up(sp0));
     if(spAnc.size>1){
       sEn.push(`Through [[${sp0}|${dispName(sp0)}]], this home reaches further back: switch to All Stories above.`);
@@ -7518,9 +7571,10 @@ function buildPersonalChapters(viewerId){
 
   // Neighbouring lines share relatives: tell each moment once, in the first chapter that has it
   const told=new Set();
+  const shown=new Set([...mine,...ext].flatMap(x=>x.ch.blocks.filter(b=>b.type==='scene').map(b=>b.url)));
   for(const x of [...mine,...ext]){
     if(!x.auto)continue;
-    x.ch.blocks=_orientPlaces(x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en))));
+    x.ch.blocks=_placePhoto(_orientPlaces(x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en)))),shown);
   }
 
   return {mine,ext};
@@ -7595,6 +7649,12 @@ function renderStoryReader(scrollCh=null){
       if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder,ch.id);
       if(blk.type==='quote')return `<blockquote class="st-quote">${esc(locTxt(blk))}${blk.cite?`<cite>— ${esc(blk.cite)}</cite>`:''}</blockquote>`;
       if(blk.type==='map')return _storyMapSvg(blk);
+      // A period view of a place or event: sets the scene, never presented as the family's own
+      if(blk.type==='scene'&&blk.url){
+        const cap=locTxt(blk.caption),src=/^https:\/\//.test(blk.source||'')?blk.source:'';
+        const credit=esc(blk.credit||'');
+        return `<figure class="st-scene"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"><figcaption>${esc(cap)}<small>${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}</small></figcaption></figure>`;
+      }
       if(blk.type==='famgrid'){
         return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>`<button type="button" class="chip" data-go="${esc(pid)}">${esc(dispName(pid))}</button>`).join('')}</div></div>`).join('')+`</div>`;
       }
@@ -7623,7 +7683,7 @@ function renderStoryReader(scrollCh=null){
       return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></details>':'';
     const acts=`<div class="st-acts">${ch.branch_person&&N[ch.branch_person]?`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button><button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
-    const line=isClose?'':_storyLine(ch),badge=bpRel&&!line?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
+    const line=isClose?'':_storyLine(ch),badge=bpRel&&!line&&!isClose?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
     return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${line}${body}${fnHtml}${acts}</article>`;

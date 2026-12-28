@@ -16,6 +16,7 @@ CHAPTER_WORDS, CHAPTER_PEOPLE = 450, 10
 PARA_WORDS, PARA_PEOPLE = 95, 4
 SENT_PEOPLE, SENT_YEARS = 3, 2
 CAPTION_CHARS = 80
+SCENES = 2
 SERVICE_WORDS = 60
 
 LINK = re.compile(r'\[\[([^|\]]+)\|([^\]]+)\]\]')
@@ -60,6 +61,26 @@ def load(data_dir, name, default):
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else default
 
 
+def check_photo(data_dir, photo, where):
+    """A photo of a place or event needs its file, a credit, a source and a short caption."""
+    errors = []
+    if not (data_dir / str(photo.get('url', ''))).is_file():
+        errors.append(f'{where}: photo file is missing')
+    if not photo.get('credit') or not str(photo.get('source', '')).startswith('https://'):
+        errors.append(f'{where}: photo needs a credit and a source link')
+    for lang in ('en', 'es'):
+        text = (photo.get('caption') or {}).get(lang, '')
+        if not text or len(text) > CAPTION_CHARS:
+            errors.append(f'{where}: {lang} photo caption must be 1 to {CAPTION_CHARS} characters')
+    return errors
+
+
+def unillustrated(data_dir):
+    """Chapters with no photo of a place or event yet. A reminder, not a failure."""
+    return [ch['id'] for ch in load(data_dir, 'stories.json', {}).get('chapters', [])
+            if not any(b.get('type') == 'scene' for b in ch.get('blocks', []))]
+
+
 def check(data_dir):
     data = load(data_dir, 'stories.json', {})
     people = load(data_dir, 'people.json', [])
@@ -76,6 +97,11 @@ def check(data_dir):
             for lang, text in (b.get('caption') or {}).items():
                 if b.get('type') == 'crop' and len(text) > CAPTION_CHARS:
                     errors.append(f'{cid} block {i}: {lang} caption is {len(text)} characters (limit {CAPTION_CHARS})')
+            if b.get('type') == 'scene':
+                errors += check_photo(data_dir, b, f'{cid} block {i}')
+                scenes = sum(1 for x in ch.get('blocks', [])[:i + 1] if x.get('type') == 'scene')
+                if scenes == SCENES + 1:
+                    errors.append(f'{cid}: more than {SCENES} photos of places or events')
             if b.get('type') not in ('p', 'quote'):
                 continue
             en, es, where = b.get('en', ''), b.get('es', ''), f'{cid} block {i}'
@@ -110,6 +136,9 @@ def check(data_dir):
             errors.append(f'{cid}: {words} words (limit {CHAPTER_WORDS})')
         if len(everyone) > CHAPTER_PEOPLE:
             errors.append(f'{cid}: {len(everyone)} named people (limit {CHAPTER_PEOPLE})')
+    for town, v in (load(data_dir, 'site_rules.json', {}).get('place_context') or {}).items():
+        if isinstance(v, dict) and 'photo' in v:
+            errors += check_photo(data_dir, v['photo'] or {}, f'place_context {town} photo')
     # Hand-written service moments that generated chapters quote verbatim
     for p in people:
         for c in p.get('careers') or []:
@@ -132,7 +161,11 @@ def check(data_dir):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--data', default='.', type=Path)
-    problems = check(ap.parse_args().data.resolve())
+    data_dir = ap.parse_args().data.resolve()
+    problems = check(data_dir)
+    bare = unillustrated(data_dir)
+    if bare:
+        print('story tip: no photo of a place or event yet in', ', '.join(bare), '(see engine/find_photos.py)')
     for p in problems:
         print('story:', p)
     print(f'story check: {len(problems)} problem(s)' if problems else 'story check: ok')
