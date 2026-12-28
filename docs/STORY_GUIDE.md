@@ -29,6 +29,37 @@ does not have to.
 14. A detail belongs to the date of its record. A job on a 1972 certificate is not
     the job at an 1897 wedding. Read the scan before putting a detail in a scene.
 
+## A sense of the time
+
+A reader should always know roughly when something happened, the way a historical novel
+tells it: by what the world was doing ("as the Great Depression set in", "back when news
+reached an island by wire"), not by stacking years. Keep an exact date where the day itself
+matters (D-Day, a birth at twenty past two). The context must be true and well known; it
+sets the scene and never claims what a person saw, thought or did. One touch per paragraph
+is plenty.
+
+The generator does this with `_era(year)` and `_serviceWhen(years, org)`.
+
+## A sense of the place
+
+A town name means nothing to most readers. The first time a chapter goes somewhere, say
+where it is: the country, or the part of it ("in southern Italy", "off Venezuela's north
+coast"). Once is enough.
+
+Generated chapters add this themselves, using the country in the records. For better
+wording, put towns in `site_rules.json`:
+
+```json
+"place_context": {"Exampleton": {
+  "en": "in northern Italy", "es": "en el norte de Italia",
+  "about": {"en": "Exampleton is known for its old bridge.", "es": "Exampleton es conocido por su viejo puente."},
+  "cue": "bridge", "source": "https://example.org/exampleton"
+}}
+```
+
+`about` is one short, sourced sentence that sets the scene, not a guidebook entry. A chapter
+shows at most two, and skips one whose `cue` word it already uses.
+
 ## Limits (enforced by `python3 story_check.py`)
 
 | Per | Limit |
