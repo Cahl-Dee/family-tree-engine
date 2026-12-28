@@ -7603,11 +7603,11 @@ function _storyLine(ch){
   const prev=new Map([[me,null]]),q=[me];
   for(let h=0;h<q.length&&!prev.has(top);h++)for(const [p] of N[q[h]].pa)if(!prev.has(p)){prev.set(p,q[h]);q.push(p)}
   const path=[];for(let k=top;k;k=prev.get(k))path.push(k);
-  return `<div class="st-line" role="group" aria-label="${tr('Line of descent','Línea de descendencia')}">${tr('Down to','Hasta')} ${esc(first(me))}: `+
+  return `<div class="st-line" role="group" aria-label="${tr('Line of descent','Línea de descendencia')}">${tr('Down to','Hasta')} <span data-peek="${esc(me)}">${esc(first(me))}</span>: `+
     path.map((p,i)=>{
       const hid=path.length>6&&i>0&&i<path.length-2,sep=i?'<i aria-hidden="true">&#8250;</i>':'';
       const label=i===0?dispName(p)+(born(p)<9999?` (${born(p)})`:''):first(p);
-      const item=`<span${hid?' class="mid"':''}>${sep}${p===me?esc(label):`<button type="button" data-go="${esc(p)}">${esc(label)}</button>`}</span>`;
+      const item=`<span${hid?' class="mid"':''}>${sep}${p===me?`<span data-peek="${esc(p)}">${esc(label)}</span>`:`<button type="button" data-go="${esc(p)}">${esc(label)}</button>`}</span>`;
       return path.length>6&&i===0?item+`<span class="more"><i aria-hidden="true">&#8250;</i><button type="button" data-stline>${tr(`${path.length-3} generations`,`${path.length-3} generaciones`)}</button></span>`:item;
     }).join(' ')+`</div>`;
 }
@@ -7626,7 +7626,7 @@ function peekLifeHtml(n){
 function _storyPeek(el){
   let box=$('st-peek');
   if(!box){box=document.createElement('div');box.id='st-peek';box.hidden=true;document.body.appendChild(box)}
-  const id=el&&el.dataset.go;
+  const id=el&&(el.dataset.go||el.dataset.peek);
   if(!id||!N[id]){box.hidden=true;return}
   const r=rel(id);
   box.innerHTML=avaHtml(N[id],'st-peek-av')+`<div><b>${esc(dispName(id))}</b>${[r?esc(r):'',peekLifeHtml(N[id])].filter(Boolean).join('<br>')}</div>`;
@@ -7636,10 +7636,12 @@ function _storyPeek(el){
   box.style.top=(a.top-h-8>8?a.top-h-8:a.bottom+8)+'px';
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stline]');if(b)b.closest('.st-line').classList.add('open')});
+// Story links, the line of descent and the close-family names all preview the same way
+const PEEK_SEL='.st-plink,.st-line [data-go],.st-fam [data-go],[data-peek]';
 if(matchMedia('(hover:hover)').matches){
   for(const [on,off] of [['mouseover','mouseout'],['focusin','focusout']]){
-    document.addEventListener(on,e=>{const el=e.target.closest&&e.target.closest('.st-plink');if(el)_storyPeek(el)});
-    document.addEventListener(off,e=>{if(e.target.closest&&e.target.closest('.st-plink'))_storyPeek(null)});
+    document.addEventListener(on,e=>{const el=e.target.closest&&e.target.closest(PEEK_SEL);if(el)_storyPeek(el)});
+    document.addEventListener(off,e=>{if(e.target.closest&&e.target.closest(PEEK_SEL))_storyPeek(null)});
   }
   for(const ev of ['scroll','click'])document.addEventListener(ev,()=>{const b=$('st-peek');if(b)b.hidden=true},true);
 }
