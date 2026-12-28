@@ -401,6 +401,27 @@ def main():
                 }""")
                 if counts['tab'] != counts['badge'] or counts['rows'] != min(counts['badge'], 150):
                     problems.append(f"places People tab differs from map badge at width {width}: {counts}")
+                # Changing a map filter refreshes the open panel
+                stale = page.evaluate("""() => {
+                    const shown = () => Number(document.querySelector('#panel [data-plt="people"]').textContent.replace(/\\D/g, ''));
+                    const k = pins.map((p, i) => i).sort((a, b) => pins[b].people.size - pins[a].people.size)[0];
+                    renderPinList(k);
+                    const name = pins[k].name, was = [mapMinYr, mapMaxYr, mapEndpoints], out = [];
+                    for (const [min, max, ends] of [[null, null, true], [1900, null, false], [null, 1900, true]]) {
+                        [mapMinYr, mapMaxYr, mapEndpoints] = [min, max, ends];
+                        drawMap(false, false);
+                        const pin = pins.find(p => p.places.some(g => g.name === name));
+                        const open = document.getElementById('panel').classList.contains('on');
+                        if (pin ? !open || shown() !== pin.people.size : open) out.push({min, max, ends, pin: pin && pin.people.size, open});
+                        if (!open) break;
+                    }
+                    [mapMinYr, mapMaxYr, mapEndpoints] = was;
+                    drawMap(false, false);
+                    renderPinList(pins.findIndex(p => p.places.some(g => g.name === name)));
+                    return out;
+                }""")
+                if stale:
+                    problems.append(f"places panel did not follow map filters at width {width}: {stale}")
                 if page.locator('#panel [data-plt="events"]').count():
                     page.click('#panel [data-plt="events"]')
                     if not page.locator('#pl-body').count():
