@@ -1330,6 +1330,20 @@ def _place_context():
 
 SITE_JS['placeContext'] = _place_context()
 
+
+def _crossing_note():
+    """site_rules.json crossing_note: what an emigrant voyage was like, shown once in a reader's story."""
+    v = RULES.get('crossing_note')
+    if not isinstance(v, dict) or not v.get('en'):
+        return None
+    ph = v.get('photo')
+    safe = isinstance(ph, dict) and _safe_local_asset(ph.get('url', ''))
+    return {'en': v['en'], 'es': v.get('es') or v['en'],
+            'photo': {k: ph.get(k) or '' for k in ('url', 'caption', 'credit', 'source')} if safe else None}
+
+
+SITE_JS['crossingNote'] = _crossing_note()
+
 ANNOTATIONS = {}
 _ann_file = DATA / 'documents' / 'annotations.json'
 if _ann_file.exists():
@@ -7196,6 +7210,18 @@ function _placePhoto(blocks,shown){
   }
   return blocks;
 }
+// The first steamship crossing a reader meets gets a note on the voyage, and a picture of it
+function _crossing(blocks,shown){
+  const note=C.crossingNote;
+  if(!note||shown.has('crossing'))return blocks;
+  const i=blocks.findIndex(b=>b.type==='p'&&/great age of the emigrant steamships/i.test(b.en));
+  if(i<0)return blocks;
+  shown.add('crossing');
+  const p={...blocks[i],en:`${blocks[i].en} ${note.en}`,es:`${blocks[i].es} ${note.es}`};
+  const photo=note.photo&&!shown.has(note.photo.url)?note.photo:null;
+  if(photo)shown.add(photo.url);
+  return [...blocks.slice(0,i),p,...(photo?[{type:'scene',...photo}]:[]),...blocks.slice(i+1)];
+}
 function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId=null){
   const bn=N[brId];if(!bn)return null;
   const pn=partnerId&&N[partnerId]?N[partnerId]:null;
@@ -7582,7 +7608,7 @@ function buildPersonalChapters(viewerId){
   const shown=new Set([...mine,...ext].flatMap(x=>x.ch.blocks.filter(b=>b.type==='scene').map(b=>b.url)));
   for(const x of [...mine,...ext]){
     if(!x.auto)continue;
-    x.ch.blocks=_placePhoto(_orientPlaces(x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en)))),shown);
+    x.ch.blocks=_placePhoto(_crossing(_orientPlaces(x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en)))),shown),shown);
   }
 
   return {mine,ext};

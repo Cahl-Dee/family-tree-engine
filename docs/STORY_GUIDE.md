@@ -97,6 +97,12 @@ A town can also carry a photo into generated chapters. Add `photo` to its `place
 
 A generated chapter shows at most one, and never repeats a photo already in the reader's story.
 
+`crossing_note` in `site_rules.json` adds a short note about the voyage, and optionally a photo, to the first steamship crossing a reader meets in generated chapters. Use checked facts that fit every crossing in your tree:
+
+```json
+"crossing_note": {"en": "...", "es": "...", "photo": {"url": "documents/places/...", "caption": {"en": "...", "es": "..."}, "credit": "...", "source": "https://..."}}
+```
+
 ## Limits (enforced by `python3 story_check.py`)
 
 | Per | Limit |
