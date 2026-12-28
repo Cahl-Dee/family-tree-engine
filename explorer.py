@@ -4796,7 +4796,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   const relSub=rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):'');
   const hdrSub=[relSub?esc(relSub):'',lifeHtml(n,true)].filter(Boolean).join('<br>');
   let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
-  <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View the tree as ${esc(first(i))}`,`Ver el árbol como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
+  <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${me===i?'':`<button class="asme" data-me="${esc(i)}">${tr(`View this site as ${esc(first(i))}`,`Ver este sitio como ${esc(first(i))}`)} &rarr;</button>`}</div></div>`;
   const facts=[];
   if(n.bd||n.bt||n.bp){
     const bpPart=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
