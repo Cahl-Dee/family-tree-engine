@@ -1909,8 +1909,9 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 #lb img.lb-next{animation:lbSlideR 220ms var(--ease-out) backwards}
 #lb img.lb-prev{animation:lbSlideL 220ms var(--ease-out) backwards}
 #lb.zoomed img{cursor:grab}#lb.dragging img,#lb.live img{transition:none}#lb.dragging img{cursor:grabbing}
-#lb .lb-top{position:fixed;z-index:2;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-#lb .lb-z{display:flex;align-items:center;gap:4px}
+#lb .lb-top{position:fixed;z-index:2;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+#lb #lb-cnt{grid-column:1;justify-self:start}#lb #lb-x{grid-column:3;justify-self:end}
+#lb .lb-z{grid-column:2;display:flex;align-items:center;gap:4px}
 #lb .lb-cap{margin-top:10px;text-align:center;max-width:680px;display:grid;gap:6px;justify-items:center;z-index:2}
 #lb .lb-btn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:7px 13px;font-size:13.5px;text-decoration:none;transition:background-color 150ms ease,transform 120ms var(--ease-out)}
 #lb .lb-btn:hover{background:rgba(255,255,255,.24)}
@@ -1927,7 +1928,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 #lb-box{position:absolute;border:2.5px solid #f4c95d;background:rgba(244,201,93,.16);border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 24px rgba(244,201,93,.55);pointer-events:none;transition:all 260ms var(--ease-out);z-index:2}
 #lb.has-doc{align-items:stretch;padding:max(56px,calc(env(safe-area-inset-top) + 50px)) 16px max(14px,env(safe-area-inset-bottom))}
 #lb.has-doc #lb-stage{flex:1;min-width:0}
-#lb.has-doc #lb img{max-width:100%;max-height:calc(100vh - 96px)}
+#lb.has-doc #lb-stage{grid-template:minmax(0,1fr)/minmax(0,1fr)}#lb.has-doc #lb-wrap{max-width:100%;min-width:0}
+#lb.has-doc img{max-width:100%;max-height:calc(100vh - 96px);min-width:0}
 #lb.has-doc .lb-top{right:calc(min(500px,42vw) + 30px)}
 #lb.has-doc #lb-x{display:none}
 #lb.has-doc .lb-cap{display:none}
@@ -1975,7 +1977,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 @media(max-width:960px){
   #lb.has-doc .lb-top{right:14px}
   #lb.has-doc #lb-body{flex-direction:column}
-  #lb.has-doc #lb img{max-height:40vh}
+  #lb.has-doc img{max-height:40vh}
   #lb-side{width:100%;flex:0 0 auto;max-height:46vh;border-radius:20px 20px 0 0;transform:translateY(24px)}
   #lb.on.has-doc #lb-side{transform:translateY(0)}
 }
