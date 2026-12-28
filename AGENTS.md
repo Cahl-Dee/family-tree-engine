@@ -46,6 +46,7 @@ FAMILY_TREE_DATA=demo python3 research.py stats
 # 6. Security and privacy regression tests
 node tests/auth.test.mjs
 node tests/ask.test.mjs
+node tests/connection.test.mjs
 python3 tests/privacy_test.py
 
 # 7. Run Playwright smoke tests (requires playwright + chromium)
