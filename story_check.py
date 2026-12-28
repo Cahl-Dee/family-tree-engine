@@ -139,6 +139,9 @@ def check(data_dir):
     for town, v in (load(data_dir, 'site_rules.json', {}).get('place_context') or {}).items():
         if isinstance(v, dict) and 'photo' in v:
             errors += check_photo(data_dir, v['photo'] or {}, f'place_context {town} photo')
+    crossing = load(data_dir, 'site_rules.json', {}).get('crossing_note') or {}
+    if 'photo' in crossing:
+        errors += check_photo(data_dir, crossing['photo'] or {}, 'crossing_note photo')
     # Hand-written service moments that generated chapters quote verbatim
     for p in people:
         for c in p.get('careers') or []:
