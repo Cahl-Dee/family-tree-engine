@@ -1766,7 +1766,7 @@ function renderStoryReader(scrollCh=null){
         if(isResearchOn()){
           const lrq=RQ[leadId],isExh=Boolean(lrq&&lrq.st==='exh');
           const cTag=isExh?tr('⊘ Online archive wall','⊘ Archivo en línea agotado'):tr('○ Open research lead','○ Línea aún sin investigar');
-          const cLine=(lrq&&(lrq.next||lrq.sum))?esc(lrq.next||lrq.sum):tr(`Still looking for ${dispName(leadId)}'s parents.`, `Aún buscamos a los padres de ${dispName(leadId)}.`);
+          const cLine=(lrq&&(lrq.next||lrq.sum))?fmtResearchTxt(lrq.next||lrq.sum,165):tr(`Still looking for ${dispName(leadId)}'s parents.`, `Aún buscamos a los padres de ${dispName(leadId)}.`);
           chCue=`<div class="st-rcue ${isExh?'exh':'open'}"><div class="st-rcue-l"><span class="rbadge ${isExh?'rb-exh':'rb-open'}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
         }else if(rcuesPref==='unset'){
           chCue=`<div class="st-optin"><span>${tr('This branch has open research questions — want to see research clues as you read?','Esta rama tiene preguntas de investigación abiertas — ¿quieres ver pistas mientras lees?')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="act on" data-rc="on">${tr('Show clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep clean','Seguir limpio')}</button></div></div>`;
@@ -1933,7 +1933,7 @@ function overview(){
       <div class="res-chips"><button type="button" class="chip${ovResFilter==='all'?' on':''}" data-ovrf="all">${tr('All','Todo')} (${gaps.length})</button><button type="button" class="chip${ovResFilter==='open'?' on':''}" data-ovrf="open">${tr('Not yet researched','Sin investigar')} (${openGaps.length})</button><button type="button" class="chip${ovResFilter==='exh'?' on':''}" data-ovrf="exh">${tr('Exhausted online','Agotado en línea')} (${exhGaps.length})</button></div>
       <div class="res-grid">${shownGaps.map(([,i])=>{
         const isExh=gapKindOf(i)==='exh',rq=RQ[i];
-        const desc=(rq&&(rq.next||rq.sum))?esc(rq.next||rq.sum):(N[i].pa.length?tr('1 parent still missing in records.','Aún falta 1 padre/madre en los registros.'):tr('Neither parent searched in records yet.','Padres aún sin investigar en registros.'));
+        const desc=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,165):(N[i].pa.length?tr('1 parent still missing in records.','Aún falta 1 padre/madre en los registros.'):tr('Neither parent searched in records yet.','Padres aún sin investigar en registros.'));
         return `<div class="res-card ${isExh?'exh':'open'}"><div class="res-top"><span class="rbadge ${isExh?'rb-exh':'rb-open'}">${isExh?tr('⊘ Exhausted online','⊘ Agotado en línea'):tr('○ Not yet researched','○ Sin investigar')}</span></div><h4><button type="button" data-go="${esc(i)}">${esc(dispName(i))}</button></h4><p>${desc}</p><div class="res-foot"><span class="mut">${esc(rel(i)||life(N[i])||'')}</span><button type="button" data-contrib="${esc(i)}">${tr('Share clue','Compartir pista')} &rarr;</button></div></div>`;
       }).join('')}</div></div>`;
     }
