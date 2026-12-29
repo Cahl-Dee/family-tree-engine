@@ -2,7 +2,7 @@
  <div class="pill h-l"><button id="home">Family Tree</button><button id="mebtn" aria-expanded="false" aria-controls="mepop" title="View as &amp; settings"><span id="melbl">As: …</span> <span class="chev">&#9662;</span></button></div>
  <nav><div class="pill" id="tabs"></div></nav>
  <div class="h-r">
-  <div class="pill"><button id="open" aria-expanded="false" aria-controls="find" aria-label="Search"><svg class="ico" style="width:16px;height:16px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg><span class="s-lbl" id="srchlbl">Search</span><kbd class="kbd">/</kbd></button><button id="askbtn" aria-expanded="false" aria-controls="askpanel" title="Ask questions about the family tree"><span class="sp">&#10022;</span><span class="ask-lbl" id="asklbl">Ask</span></button><button id="ffbtn" aria-expanded="false" aria-controls="ffpop" aria-label="Fun facts" title="Fun facts"><svg class="ico" style="width:15px;height:15px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11.2c-.3-1.2-1.8-2.2-1.8-4.4a4.3 4.3 0 1 1 8.6 0c0 2.2-1.5 3.2-1.8 4.4"/><path d="M6 11.5h4M6.5 13.8h3"/></svg><span class="ff-lbl" id="ffbtn-lbl">Facts</span></button></div>
+  <div class="pill"><button id="open" aria-expanded="false" aria-controls="find" aria-label="Search"><svg class="ico" style="width:16px;height:16px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg><span class="s-lbl" id="srchlbl">Search</span><kbd class="kbd">/</kbd></button><button id="askbtn" aria-expanded="false" aria-controls="askpanel" title="Tory · Family historian"><svg class="ico ask-book-ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/><path d="M16 3v6l2-1.2L20 9V3"/></svg><span class="ask-lbl" id="asklbl">Tory</span></button></div>
  </div>
 </header>
 <div id="mepop" role="dialog" aria-label="View relationships as">
@@ -79,17 +79,33 @@
 </div>
 <aside id="panel" aria-label="Person details"></aside>
 <div id="tlscrub" role="slider" aria-label="Jump to year" tabindex="0"><div class="ts-rail"></div><div id="ts-ticks"></div><div id="ts-thumb"></div><div id="ts-tip"></div></div>
-<aside id="askpanel" role="dialog" aria-label="Ask the Family Tree">
+<div id="ask-backdrop"></div>
+<div id="ask-toast" role="status" aria-live="polite" hidden><span id="ask-toast-msg"></span><button type="button" id="ask-toast-undo" hidden></button></div>
+<aside id="askpanel" role="dialog" aria-label="Tory — Family historian">
+ <div class="ask-grab" aria-hidden="true"><span></span></div>
+ <div id="ask-crumb" hidden></div>
  <div class="ask-hd">
-  <div><h2><span style="color:var(--ac)">&#10022;</span> <span id="ask-t">Ask the Tree</span></h2><div class="ask-sub" id="ask-sub"></div></div>
-  <div style="display:flex;gap:6px;align-items:center"><button class="chip" id="ask-clr" style="margin:0" hidden>Clear</button><button class="ib" id="ask-x" aria-label="Close">&times;</button></div>
+  <div class="ask-hd-l">
+   <div class="ask-title-row"><svg class="ico ask-book-ico" style="width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/><path d="M16 3v6l2-1.2L20 9V3"/></svg><h2 id="ask-t">Tory</h2></div>
+   <div class="ask-sub" id="ask-sub"></div>
+  </div>
+  <div class="ask-hd-r">
+   <button type="button" class="txt-pill-btn" id="ask-clr" hidden>Start over</button>
+   <button type="button" class="ib ask-exp-btn" id="ask-expand" aria-pressed="false" aria-label="Widen reading panel" title="Widen reading panel"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+   <button type="button" class="ib" id="ask-x" aria-label="Close">&times;</button>
+  </div>
  </div>
- <div class="ask-log" id="ask-log"></div>
- <div class="ask-quote" id="ask-quote" hidden></div>
-<form class="ask-ft" id="ask-form">
-  <textarea id="ask-in" rows="1" placeholder="Ask anything about the family…"></textarea>
-  <button class="ask-send" id="ask-send" type="submit" aria-label="Send">&#8593;</button>
- </form>
+ <div class="ask-log" id="ask-log" role="log" aria-live="polite" aria-relevant="additions"><div id="ask-thread"></div></div>
+ <button type="button" id="ask-latest" hidden>&darr; Latest</button>
+ <div class="ask-comp-wrap">
+  <div class="ask-quote" id="ask-quote" hidden></div>
+  <div class="ask-suggest-bar" id="ask-suggest"></div>
+  <form class="ask-ft" id="ask-form">
+   <textarea id="ask-in" rows="1" placeholder="Ask Tory anything about the family…"></textarea>
+   <button class="ask-send" id="ask-send" type="submit" aria-label="Send">&#8593;</button>
+  </form>
+  <div class="ask-comp-foot" id="ask-foot"></div>
+ </div>
 </aside>
 <aside id="ffpop" role="dialog" aria-label="Fun facts"></aside>
 <aside id="find" role="dialog" aria-label="Search">

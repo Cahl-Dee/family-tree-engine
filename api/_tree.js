@@ -4,10 +4,83 @@ let SITE = {};
 try {
   SITE = require('./_config.json');
 } catch {}
+let ANNOTATIONS = {};
+try {
+  ANNOTATIONS = require('./_annotations.json') || {};
+} catch {}
+let STORIES = {};
+try {
+  STORIES = require('./_stories.json') || {};
+} catch {}
+let RESEARCH = {};
+try {
+  RESEARCH = require('./_research.json') || {};
+} catch {}
 const N = DATA.N || {};
 const S = DATA.S || {};
-const RQ = DATA.RQ || {};
+const RQ = DATA.RQ || RESEARCH.rq || {};
 const EMPTY_ARR = Object.freeze([]);
+
+function pickLang(val, lang = 'en') {
+  if (val == null) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    const l = lang === 'es' ? 'es' : 'en';
+    return val[l] || val.en || val.es || '';
+  }
+  return String(val);
+}
+
+function getUnder13Names() {
+  const names = [];
+  const ids = getIds();
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    if (N[id] && N[id].u13) {
+      const f = first(id);
+      if (f) names.push(f);
+      const cn = cleanName(id);
+      if (cn && cn !== f) names.push(cn);
+    }
+  }
+  return names;
+}
+
+let _personDocsCache = null;
+function getPersonDocs(lang = 'en') {
+  const l = lang === 'es' ? 'es' : 'en';
+  if (_personDocsCache && _personDocsCache.lang === l) return _personDocsCache.map;
+  const map = new Map();
+  for (const [docKey, doc] of Object.entries(ANNOTATIONS)) {
+    if (!doc || typeof doc !== 'object') continue;
+    const pids = new Set();
+    if (Array.isArray(doc.people)) {
+      for (const pid of doc.people) pids.add(pid);
+    }
+    if (Array.isArray(doc.callouts)) {
+      for (const c of doc.callouts) {
+        if (c && c.person) pids.add(c.person);
+      }
+    }
+    const item = {
+      doc_key: docKey,
+      title: pickLang(doc.title, l),
+      date: doc.date || '',
+      archive: doc.archive || '',
+    };
+    for (const pid of pids) {
+      if (!N[pid] || N[pid].lv || N[pid].u13) continue;
+      let arr = map.get(pid);
+      if (!arr) {
+        arr = [];
+        map.set(pid, arr);
+      }
+      arr.push(item);
+    }
+  }
+  _personDocsCache = { lang: l, map };
+  return map;
+}
 
 let _ids = null;
 function getIds() {
@@ -693,16 +766,26 @@ function getPeopleIndex() {
   const ranked = getIdsByRank();
   const count = ranked.length;
   const birthYears = new Int32Array(count);
+  const deathYears = new Int32Array(count);
 
   const buildFullHay = (i) => {
-    const n = N[ranked[i]];
+    const id = ranked[i];
+    const n = N[id];
+    if (n.u13) return fold(first(id));
     birthYears[i] = n.b ? Number(n.b) : 0;
+    deathYears[i] = !n.lv && n.d ? Number(n.d) : 0;
     const parts = [n.n || ''];
+    const nn = nameNote(n);
+    if (nn) parts.push(nn);
     if (n.on && n.on.length) {
-      for (let j = 0; j < n.on.length; j++) parts.push(n.on[j].name || '');
+      for (let j = 0; j < n.on.length; j++) {
+        parts.push(n.on[j].name || '');
+        if (n.on[j].where) parts.push(n.on[j].where);
+      }
     }
     if (n.bp) parts.push(n.bp);
     if (n.pl) parts.push(n.pl);
+    if (!n.lv && n.dp) parts.push(n.dp);
     parts.push(originOf(n));
     if (!n.lv && n.bur) parts.push(n.bur);
     if (n.no && n.no.length) {
@@ -711,13 +794,19 @@ function getPeopleIndex() {
     if (n.cr && n.cr.length) {
       for (let j = 0; j < n.cr.length; j++) {
         const c = n.cr[j];
-        parts.push(`${c.role || ''} ${c.org || ''} ${c.years || ''} ${c.summary || ''}`);
+        parts.push(`${c.role || ''} ${c.org || ''} ${c.place || ''} ${c.years || ''} ${c.summary || ''}`);
+      }
+    }
+    if (n.ed && n.ed.length) {
+      for (let j = 0; j < n.ed.length; j++) {
+        const e = n.ed[j];
+        parts.push(`${e.school || ''} ${e.program || ''} ${e.place || ''} ${e.years || ''} ${e.summary || ''}`);
       }
     }
     if (n.nw && n.nw.length) {
       for (let j = 0; j < n.nw.length; j++) {
         const w = n.nw[j];
-        parts.push(`${w.title || ''} ${w.publication || ''} ${w.date || ''} ${w.summary || ''}`);
+        parts.push(`${w.title || ''} ${w.publication || ''} ${w.outlet || ''} ${w.date || ''} ${w.summary || ''}`);
       }
     }
     if (!n.lv && n.ev && n.ev.length) {
@@ -730,19 +819,29 @@ function getPeopleIndex() {
 
   const buildPlaceHay = (i) => {
     const n = N[ranked[i]];
-    return fold(`${n.bp || ''} ${n.pl || ''} ${originOf(n)} ${n.lv ? '' : n.bur || ''}`);
+    if (n.u13) return '';
+    const crPlaces = n.cr && n.cr.length ? n.cr.map((c) => c.place || '').join(' ') : '';
+    return fold(`${n.bp || ''} ${n.pl || ''} ${n.lv ? '' : n.dp || ''} ${originOf(n)} ${n.lv ? '' : n.bur || ''} ${crPlaces}`);
   };
 
   const fullIndex = buildInvertedIndex(count, buildFullHay);
   const placeIndex = buildInvertedIndex(count, buildPlaceHay);
 
-  _peopleIndex = { ranked, birthYears, fullIndex, placeIndex };
+  _peopleIndex = { ranked, birthYears, deathYears, fullIndex, placeIndex };
   return _peopleIndex;
 }
 
 function summaryOf(id, viewer) {
   const n = N[id];
   if (!n) return null;
+  if (n.u13) {
+    const out = { id: null, name: first(id), under13: true };
+    if (viewer && N[viewer]) {
+      const r = relationLabel(id, viewer);
+      if (r) out.relation = r;
+    }
+    return out;
+  }
   const out = {
     id,
     name: cleanName(id),
@@ -798,21 +897,42 @@ function extractSnippets(n, matchTerms) {
       if (snippets.length >= 3) break;
     }
   }
+  if (n.u13) return snippets;
   if (snippets.length < 3 && n.cr && n.cr.length) {
     for (let i = 0; i < n.cr.length; i++) {
       const c = n.cr[i];
-      const line = [c.role, c.org, c.years, c.summary].filter(Boolean).join(' · ');
+      const line = [c.role, c.org, c.place, c.years, c.summary].filter(Boolean).join(' · ');
       if (anyTermMatches(fold(line))) push(`Career: ${line}`);
+      if (snippets.length >= 3) break;
+    }
+  }
+  if (snippets.length < 3 && n.ed && n.ed.length) {
+    for (let i = 0; i < n.ed.length; i++) {
+      const e = n.ed[i];
+      const line = [e.school, e.program, e.place, e.years, e.summary].filter(Boolean).join(' · ');
+      if (anyTermMatches(fold(line))) push(`Education: ${line}`);
       if (snippets.length >= 3) break;
     }
   }
   if (snippets.length < 3 && n.nw && n.nw.length) {
     for (let i = 0; i < n.nw.length; i++) {
       const w = n.nw[i];
-      const line = [w.date, w.publication, w.title, w.summary].filter(Boolean).join(' · ');
+      const line = [w.date, w.publication || w.outlet, w.title, w.summary].filter(Boolean).join(' · ');
       if (anyTermMatches(fold(line))) push(`News: ${line}`);
       if (snippets.length >= 3) break;
     }
+  }
+  if (snippets.length < 3 && n.on && n.on.length) {
+    for (let i = 0; i < n.on.length; i++) {
+      const a = n.on[i];
+      const line = [a.name, a.where ? `(${a.where})` : ''].filter(Boolean).join(' ');
+      if (anyTermMatches(fold(line))) push(`Alias: ${line}`);
+      if (snippets.length >= 3) break;
+    }
+  }
+  if (snippets.length < 3 && n.ns) {
+    const nn = nameNote(n);
+    if (nn && anyTermMatches(fold(nn))) push(`Alias: ${nn}`);
   }
   if (snippets.length < 3 && !n.lv) {
     const evs = n.ev;
@@ -824,6 +944,9 @@ function extractSnippets(n, matchTerms) {
         if (snippets.length >= 3) break;
       }
     }
+    if (snippets.length < 3 && n.dp) {
+      if (anyTermMatches(fold(n.dp))) push(`Deathplace: ${n.dp}`);
+    }
     if (snippets.length < 3 && n.bur) {
       if (anyTermMatches(fold(n.bur))) push(`Buried: ${n.bur}`);
     }
@@ -831,7 +954,23 @@ function extractSnippets(n, matchTerms) {
   return snippets;
 }
 
-function searchPeople({ query, keywords, place, born_from, born_to, living_only = false, deceased_only = false, limit = 15 }, viewer) {
+function searchPeople(
+  {
+    query,
+    keywords,
+    place,
+    born_from,
+    born_to,
+    died_from,
+    died_to,
+    has_photo = false,
+    exclude_public = false,
+    living_only = false,
+    deceased_only = false,
+    limit = 15,
+  },
+  viewer
+) {
   const lim = Math.min(30, Math.max(1, Number(limit) || 15));
   const qWords = tokenize(query || '', true);
   const kwList = Array.isArray(keywords)
@@ -840,11 +979,15 @@ function searchPeople({ query, keywords, place, born_from, born_to, living_only 
   const pWords = tokenize(place || '');
   const b0 = born_from ? Number(born_from) : null;
   const b1 = born_to ? Number(born_to) : null;
+  const d0 = died_from ? Number(died_from) : null;
+  const d1 = died_to ? Number(died_to) : null;
+  const wantPhoto = Boolean(has_photo);
+  const noPublic = Boolean(exclude_public);
   const wantLiving = Boolean(living_only);
   const wantDeceased = Boolean(deceased_only);
 
   const pIdx = getPeopleIndex();
-  const { ranked, birthYears, fullIndex, placeIndex } = pIdx;
+  const { ranked, birthYears, deathYears, fullIndex, placeIndex } = pIdx;
 
   // 1. Place filter via place inverted index
   let baseCandidates = pWords.length ? intersectWordLists(placeIndex, pWords) : null;
@@ -906,16 +1049,24 @@ function searchPeople({ query, keywords, place, born_from, born_to, living_only 
     }
   }
 
-  // Apply birth year & living/deceased filters
-  const needsFilter = Boolean(b0 || b1 || wantLiving || wantDeceased);
+  // Apply birth/death year, photo, public, & living/deceased filters
+  const needsFilter = Boolean(b0 || b1 || d0 || d1 || wantPhoto || noPublic || wantLiving || wantDeceased);
   const passesFilter = (idx) => {
     const n = N[ranked[idx]];
     if (wantLiving && !n.lv) return false;
     if (wantDeceased && n.lv) return false;
+    if (wantPhoto && !n.hasImg) return false;
+    if (noPublic && n.pub) return false;
     if (b0 || b1) {
       const by = birthYears[idx];
       if (b0 && (!by || by < b0)) return false;
       if (b1 && (!by || by > b1)) return false;
+    }
+    if (d0 || d1) {
+      if (n.lv) return false;
+      const dy = deathYears[idx];
+      if (d0 && (!dy || dy < d0)) return false;
+      if (d1 && (!dy || dy > d1)) return false;
     }
     return true;
   };
@@ -1012,10 +1163,26 @@ function researchOf(id) {
   return out;
 }
 
-function getPerson({ id }, viewer) {
+function formatLinkedRelative(cid, fallbackRel, status, viewer) {
+  const cn = N[cid];
+  if (cn && cn.u13) {
+    return {
+      id: null,
+      name: first(cid),
+      relation: (viewer && N[viewer] && relationLabel(cid, viewer)) || fallbackRel,
+      under13: true,
+    };
+  }
+  const out = { id: cid, name: cleanName(cid) };
+  if (status !== undefined) out.status = status;
+  return out;
+}
+
+function getPerson({ id }, viewer, lang = 'en') {
   const pid = resolveId(id);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
   const n = N[pid];
+  const l = lang === 'es' ? 'es' : 'en';
   const kids = getKids();
   const sibSet = new Set(n.sb || EMPTY_ARR);
   const pa = n.pa || EMPTY_ARR;
@@ -1027,17 +1194,58 @@ function getPerson({ id }, viewer) {
       }
     }
   }
-  const sources = [];
-  const src = n.s || EMPTY_ARR;
-  for (let i = 0; i < src.length; i++) {
-    const k = src[i];
-    if (S[k]) sources.push({ id: k, title: S[k].t || '', url: S[k].u || '' });
+  if (n.u13) {
+    return {
+      id: null,
+      name: first(pid),
+      living: true,
+      under13: true,
+      relation_to_viewer: viewer ? relationLabel(pid, viewer) : '',
+      parents: pa.map(([p, st]) => formatLinkedRelative(p, 'parent', st, viewer)),
+      siblings: [...sibSet].map((s) => formatLinkedRelative(s, 'sibling', undefined, viewer)),
+    };
   }
+  const sourceIds = new Set();
+  const sources = [];
+  const addSource = (k) => {
+    if (!k || !S[k] || sourceIds.has(k)) return;
+    sourceIds.add(k);
+    sources.push({ id: k, title: S[k].t || '', url: S[k].u || '' });
+  };
+  const src = n.s || EMPTY_ARR;
+  for (let i = 0; i < src.length; i++) addSource(src[i]);
+
+  const enrichEntrySource = (entry) => {
+    if (!entry || typeof entry !== 'object') return entry;
+    const out = { ...entry };
+    if (out.source && S[out.source]) {
+      addSource(out.source);
+      out.source_title = S[out.source].t || '';
+      if (S[out.source].u) out.source_url = S[out.source].u;
+    }
+    return out;
+  };
+
+  const careers = (n.cr || EMPTY_ARR).map((c) => {
+    const out = enrichEntrySource(c);
+    if (out.story !== undefined) {
+      const st = pickLang(out.story, l);
+      if (st) out.story = st;
+      else delete out.story;
+    }
+    return out;
+  });
+  const education = (n.ed || EMPTY_ARR).map((e) => enrichEntrySource(e));
+  const news = (n.nw || EMPTY_ARR).map((w) => enrichEntrySource(w));
+  const docs = !n.lv ? getPersonDocs(l).get(pid) || [] : [];
+
   return {
     id: pid,
     name: cleanName(pid),
     ...(nameNote(n) ? { name_note: nameNote(n) } : {}),
     living: Boolean(n.lv),
+    under13: false,
+    ...(n.x ? { sex: n.x } : { sex: null }),
     research: researchOf(pid),
     public_tree_only: Boolean(n.pub),
     relation_to_viewer: viewer ? relationLabel(pid, viewer) : '',
@@ -1048,12 +1256,21 @@ function getPerson({ id }, viewer) {
     country: originOf(n),
     died: n.lv ? '' : n.dd || n.dt || '',
     death_year: n.lv ? null : n.d || null,
+    deathplace: n.lv ? '' : n.dp || '',
     buried: n.lv ? '' : n.bur || '',
     other_names: n.on || [],
-    parents: pa.map(([p, st]) => ({ id: p, name: cleanName(p), status: st })),
-    spouses: (n.sp || EMPTY_ARR).map(([sp, st]) => ({ id: sp, name: cleanName(sp), status: st })),
-    siblings: [...sibSet].map((s) => ({ id: s, name: cleanName(s) })),
-    children: (kids.get(pid) || EMPTY_ARR).map(([c, st]) => ({ id: c, name: cleanName(c), status: st })),
+    parents: pa.map(([p, st]) => formatLinkedRelative(p, 'parent', st, viewer)),
+    spouses: (n.sp || EMPTY_ARR).map(([sp, st, tie]) => {
+      if (N[sp]?.u13) return formatLinkedRelative(sp, 'spouse', undefined, viewer);
+      return {
+        id: sp,
+        name: cleanName(sp),
+        status: st,
+        tie: tie === 'partner' ? 'partner' : tie === 'divorced' ? 'divorced' : 'spouse',
+      };
+    }),
+    siblings: [...sibSet].map((s) => formatLinkedRelative(s, 'sibling', undefined, viewer)),
+    children: (kids.get(pid) || EMPTY_ARR).map(([c, st]) => formatLinkedRelative(c, 'child', st, viewer)),
     life_events: n.lv
       ? []
       : (n.ev || EMPTY_ARR).map(([y, type, date, loc, orig, , , , , meta]) => ({
@@ -1062,15 +1279,20 @@ function getPerson({ id }, viewer) {
           date,
           location: loc,
           ...(orig ? { origin: orig } : {}),
-          ...(type === 'Migration' || type === 'Arrival' ? { status: (meta && meta.st) || 'confirmed' } : {}),
+          ...(meta && meta.st
+            ? { status: meta.st }
+            : type === 'Migration' || type === 'Arrival'
+            ? { status: 'confirmed' }
+            : {}),
           ...(meta && meta.ba ? { basis: meta.ba } : {}),
         })),
-    careers: n.cr || [],
-    education: n.ed || [],
-    news: n.nw || [],
+    careers,
+    education,
+    news,
     notes: n.no || [],
     has_portrait: Boolean(n.hasImg),
     media_count: n.medCnt || 0,
+    ...(docs.length ? { documents: docs } : {}),
     sources,
   };
 }
@@ -1154,7 +1376,20 @@ const SKIP_FIRST_NAMES = new Set([
   'miss', 'dr', 'frau', 'ehefrau', 'herr', 'freiherr', 'von', 'van', 'de', 'di', '[...]',
 ]);
 
-const MIL_RX = /\b(army|navy|merchant marine|air force|marine corps|coast guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|infantry|regiment|battalion)\b/i;
+const MIL_RX = /\b(army|navy|merchant marine|air force|marine corps|coast guard|national guard|military|veteran|tank|wwii|wwi|garde du corps|soldier|private first class|captain|corporal|sergeant|lieutenant|colonel|general|infantry|cavalry|artillery|regiment|battalion|draft|conscript|ejercito|ejército|armada|marina|militar|soldado|regimiento|batallon|batallón|infanteria|infantería|caballeria|caballería|capitan|capitán|coronel|teniente|sargento|cabo|veterano|wehrmacht|heer|luftwaffe|kriegsmarine|soldat|hauptmann|leutnant|feldwebel|offizier|artillerie|esercito|carabinieri|bersaglieri|alpini|fanteria|armee|armée|militaire)\b/i;
+
+function findMilitaryEntry(n) {
+  if (!n) return null;
+  if (n.cr && n.cr.length) {
+    const milCr = n.cr.find((c) => MIL_RX.test(`${c.role || ''} ${c.org || ''} ${c.summary || ''}`));
+    if (milCr) return { role: milCr.role || '', years: milCr.years || '' };
+  }
+  if (!n.lv && n.ev && n.ev.length) {
+    const milEv = n.ev.find((e) => e[1] === 'Military');
+    if (milEv) return { role: milEv[3] || 'Military service', years: milEv[2] || (milEv[0] ? String(milEv[0]) : '') };
+  }
+  return null;
+}
 
 function lastNameOf(id) {
   const n = N[id];
@@ -1184,9 +1419,12 @@ function getAncestors(
     born_to,
     has_photo = false,
     has_career = false,
+    has_education = false,
     has_news = false,
     has_migration = false,
+    military_only = false,
     missing_parents = false,
+    research_status,
     sort_by = 'generation',
     limit = 30,
   },
@@ -1201,10 +1439,13 @@ function getAncestors(
   const b1 = born_to ? Number(born_to) : null;
   const fPhoto = Boolean(has_photo);
   const fCareer = Boolean(has_career);
+  const fEdu = Boolean(has_education);
   const fNews = Boolean(has_news);
   const fMig = Boolean(has_migration);
+  const fMil = Boolean(military_only);
   const fBrick = Boolean(missing_parents);
-  const hasRichFilter = Boolean(b0 || b1 || fPhoto || fCareer || fNews || fMig || fBrick);
+  const rsFilter = research_status ? fold(research_status) : '';
+  const hasRichFilter = Boolean(b0 || b1 || fPhoto || fCareer || fEdu || fNews || fMig || fMil || fBrick || rsFilter);
   const defaultMaxG = sortMode === 'generation' && !hasRichFilter ? 8 : 45;
   const maxG = Math.min(45, Math.max(1, Number(max_generations) || defaultMaxG));
   const cFilter = country ? fold(country) : '';
@@ -1216,15 +1457,30 @@ function getAncestors(
 
   const matchesEntry = (entry) => {
     if (cFilter && entry[3].indexOf(cFilter) === -1) return false;
-    const n = N[entry[1]];
+    const aid = entry[1];
+    const n = N[aid];
     if (tFilter && fold(`${n.pl || ''} ${n.bp || ''}`).indexOf(tFilter) === -1) return false;
     if (b0 && (!n.b || n.b < b0)) return false;
     if (b1 && (!n.b || n.b > b1)) return false;
     if (fPhoto && !n.hasImg) return false;
     if (fCareer && !(n.cr && n.cr.length)) return false;
+    if (fEdu && !(n.ed && n.ed.length)) return false;
     if (fNews && !(n.nw && n.nw.length)) return false;
     if (fMig && !hasMigrationEvent(n)) return false;
+    if (fMil && !findMilitaryEntry(n)) return false;
     if (fBrick && (n.pub || (n.pa && n.pa.length > 0))) return false;
+    if (rsFilter) {
+      const rq = RQ[aid];
+      if (rsFilter === 'exhausted_online' || rsFilter === 'exhausted') {
+        if (!(rq && rq.st === 'exh' && rq.ax === 'a')) return false;
+      } else if (rsFilter === 'open' || rsFilter === 'not_yet_researched') {
+        if (n.pub || (n.pa && n.pa.length > 0) || (rq && rq.st === 'exh' && rq.ax === 'a')) return false;
+      } else if (rsFilter === 'unverified' || rsFilter === 'unchecked') {
+        if (!n.pub) return false;
+      } else if (rsFilter === 'researched') {
+        if (n.pub || !(n.pa && n.pa.length > 0)) return false;
+      }
+    }
     return true;
   };
 
@@ -1313,13 +1569,16 @@ function getAncestors(
   };
 }
 
-function getDescendants({ id, max_generations = 4 }, viewer) {
+function getDescendants({ id, max_generations = 4, offset = 0, deceased_only = false, living_only = false }, viewer) {
   const pid = resolveId(id);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
   const maxG = Math.min(10, Math.max(1, Number(max_generations) || 4));
+  const off = Math.max(0, Number(offset) || 0);
+  const wantDeceased = Boolean(deceased_only);
+  const wantLiving = Boolean(living_only);
   const kids = getKids();
   const seen = new Set([pid]);
-  const first40 = [];
+  const page = [];
   let total = 0;
   const q = [[pid, 0]];
   for (let h = 0; h < q.length; h++) {
@@ -1332,17 +1591,20 @@ function getDescendants({ id, max_generations = 4 }, viewer) {
       const c = ch[j][0];
       if (!seen.has(c) && N[c]) {
         seen.add(c);
-        total++;
-        if (first40.length < 40) first40.push([nextD, c]);
         q.push([c, nextD]);
+        const cn = N[c];
+        if (wantDeceased && cn.lv) continue;
+        if (wantLiving && !cn.lv) continue;
+        if (total >= off && page.length < 40) page.push([nextD, c]);
+        total++;
       }
     }
   }
-  const descendants = new Array(first40.length);
-  for (let i = 0; i < first40.length; i++) {
-    descendants[i] = { generation_down: first40[i][0], ...summaryOf(first40[i][1], viewer) };
+  const descendants = new Array(page.length);
+  for (let i = 0; i < page.length; i++) {
+    descendants[i] = { generation_down: page[i][0], ...summaryOf(page[i][1], viewer) };
   }
-  return { root: { id: pid, name: cleanName(pid) }, total_descendants: total, descendants };
+  return { root: { id: pid, name: cleanName(pid) }, total_descendants: total, offset: off, descendants };
 }
 
 const statsCache = new Map();
@@ -1371,6 +1633,9 @@ function getStats({ id }, viewer) {
   const careerAncs = [];
   const militaryAncs = [];
   const newsAncs = [];
+  let educationCount = 0;
+  let rqAxisA = 0;
+  let rqAxisB = 0;
   let totalNewsArticles = 0;
   const longevity = [];
   const coverage = {
@@ -1420,8 +1685,17 @@ function getStats({ id }, viewer) {
 
     if (n.cr && n.cr.length) {
       careerAncs.push(aid);
-      const milEntry = n.cr.find((c) => MIL_RX.test(`${c.role || ''} ${c.org || ''} ${c.summary || ''}`));
-      if (milEntry) militaryAncs.push({ id: aid, role: milEntry.role || '', years: milEntry.years || '' });
+    }
+    const milEntry = findMilitaryEntry(n);
+    if (milEntry) {
+      militaryAncs.push({ id: aid, role: milEntry.role, years: milEntry.years });
+    }
+    if (n.ed && n.ed.length) {
+      educationCount++;
+    }
+    if (RQ[aid]) {
+      if (RQ[aid].ax === 'a') rqAxisA++;
+      else rqAxisB++;
     }
     if (n.nw && n.nw.length) {
       newsAncs.push(aid);
@@ -1490,7 +1764,7 @@ function getStats({ id }, viewer) {
   const earliestNewsId = newsAncs.slice().sort((a, b) => (N[a].b || 9999) - (N[b].b || 9999))[0] || null;
   const documentedMigs = migrations.filter((m) => m.status === 'confirmed');
   const inferredMigs = migrations.filter((m) => m.status !== 'confirmed');
-  const topMigrations = (documentedMigs.length ? documentedMigs : migrations).slice(0, 15);
+  const topMigrations = documentedMigs.slice(0, 15);
   const topInferredMigrations = inferredMigs.slice(0, 15);
   const res = {
     person: { id: pid, name: cleanName(pid) },
@@ -1546,6 +1820,15 @@ function getStats({ id }, viewer) {
       ancestors_in_news: newsAncs.length,
       total_articles: totalNewsArticles,
       earliest_in_news: earliestNewsId ? summaryOf(earliestNewsId, pid) : null,
+    },
+    education_count: educationCount,
+    annotated_docs_count: Object.keys(ANNOTATIONS).length,
+    stories_count: Array.isArray(STORIES.chapters) ? STORIES.chapters.length : 0,
+    research_summary: {
+      exhausted_online_parents: rqAxisA,
+      exhausted_other_sweeps: rqAxisB,
+      negative_archives_count: Array.isArray(RESEARCH.negative_archives) ? RESEARCH.negative_archives.length : 0,
+      ruled_out_count: Array.isArray(RESEARCH.ruled_out) ? RESEARCH.ruled_out.length : 0,
     },
   };
   return cacheSet(statsCache, pid, res, 256);
@@ -1617,6 +1900,381 @@ function searchSources({ query, limit = 12 }, viewer) {
   };
 }
 
+function searchDocuments({ query, person_id, doc_type, year_from, year_to, lang = 'en', limit = 12 } = {}, viewer) {
+  const keys = Object.keys(ANNOTATIONS);
+  if (!keys.length) {
+    return { total_matches: 0, showing: 0, items: [], note: 'No annotated documents are available in this archive.' };
+  }
+  const l = lang === 'es' ? 'es' : 'en';
+  const lim = Math.min(25, Math.max(1, Number(limit) || 12));
+  const targetPid = person_id ? resolveId(person_id) : null;
+  if (person_id && !targetPid) return { total_matches: 0, showing: 0, items: [], note: `Person not found: ${person_id}` };
+  const qWords = tokenize(query || '', true);
+  const dtWords = tokenize(doc_type || '', true);
+  const y0 = year_from ? Number(year_from) : null;
+  const y1 = year_to ? Number(year_to) : null;
+
+  const matches = [];
+  for (let i = 0; i < keys.length; i++) {
+    const docKey = keys[i];
+    const doc = ANNOTATIONS[docKey];
+    if (!doc || typeof doc !== 'object') continue;
+    const pids = new Set(Array.isArray(doc.people) ? doc.people : []);
+    if (Array.isArray(doc.callouts)) {
+      for (const c of doc.callouts) {
+        if (c && c.person) pids.add(c.person);
+      }
+    }
+    if (targetPid && !pids.has(targetPid)) continue;
+    if (y0 || y1) {
+      const ym = String(doc.date || '').match(/\b(\d{4})\b/);
+      const dy = ym ? Number(ym[1]) : 0;
+      if (y0 && (!dy || dy < y0)) continue;
+      if (y1 && (!dy || dy > y1)) continue;
+    }
+    const title = pickLang(doc.title, l);
+    const summary = pickLang(doc.summary, l);
+    const translation = pickLang(doc.translation, l);
+    const notes = Array.isArray(doc.notes) ? doc.notes.join(' ') : pickLang(doc.notes, l);
+    const calloutText = Array.isArray(doc.callouts)
+      ? doc.callouts.map((c) => `${pickLang(c.label, l)} ${pickLang(c.detail, l)}`).join(' ')
+      : '';
+    if (dtWords.length) {
+      const dtHay = fold(`${docKey} ${title} ${doc.archive || ''} ${summary}`);
+      if (!dtWords.every((w) => wordMatches(dtHay, w))) continue;
+    }
+    if (qWords.length) {
+      const peopleNames = [...pids].filter((p) => N[p] && !N[p].u13).map((p) => cleanName(p)).join(' ');
+      const hay = fold(`${docKey} ${title} ${doc.date || ''} ${doc.archive || ''} ${summary} ${notes} ${calloutText} ${doc.transcription || ''} ${translation} ${peopleNames}`);
+      if (!qWords.every((w) => wordMatches(hay, w))) continue;
+    }
+    const people = [...pids]
+      .filter((p) => N[p] && !N[p].lv && !N[p].u13)
+      .map((p) => ({ id: p, name: cleanName(p), ...(viewer ? { relation: relationLabel(p, viewer) } : {}) }));
+    matches.push({
+      id: docKey,
+      title,
+      date: doc.date || '',
+      archive: doc.archive || '',
+      doc_lang: doc.lang || '',
+      people,
+      summary: summary.length > 280 ? summary.slice(0, 277) + '...' : summary,
+    });
+  }
+  return {
+    total_matches: matches.length,
+    showing: Math.min(matches.length, lim),
+    items: matches.slice(0, lim),
+  };
+}
+
+function getDocument({ id, lang = 'en' } = {}, viewer) {
+  const keys = Object.keys(ANNOTATIONS);
+  if (!keys.length) {
+    return { items: [], note: 'No annotated documents are available in this archive.' };
+  }
+  const raw = String(id || '').trim();
+  let docKey = ANNOTATIONS[raw] ? raw : null;
+  if (!docKey && raw) {
+    const fraw = fold(raw);
+    docKey = keys.find((k) => fold(k) === fraw || fold(k).endsWith('/' + fraw) || fold(k).includes(fraw)) || null;
+  }
+  if (!docKey || !ANNOTATIONS[docKey]) {
+    return { error: `Document not found: ${id}`, items: [], note: 'No matching annotated document found.' };
+  }
+  const l = lang === 'es' ? 'es' : 'en';
+  const doc = ANNOTATIONS[docKey];
+  const cap = (s, max = 3500) => {
+    const str = String(s || '').trim();
+    return str.length > max ? str.slice(0, max - 3) + '...' : str;
+  };
+  const pids = new Set(Array.isArray(doc.people) ? doc.people : []);
+  if (Array.isArray(doc.callouts)) {
+    for (const c of doc.callouts) {
+      if (c && c.person) pids.add(c.person);
+    }
+  }
+  const people = [...pids]
+    .filter((p) => N[p] && !N[p].lv && !N[p].u13)
+    .map((p) => ({ id: p, name: cleanName(p), ...(viewer ? { relation: relationLabel(p, viewer) } : {}) }));
+  const callouts = Array.isArray(doc.callouts)
+    ? doc.callouts.map((c) => ({
+        label: pickLang(c.label, l),
+        ...(c.detail ? { detail: pickLang(c.detail, l) } : {}),
+        ...(c.person && N[c.person] && !N[c.person].lv && !N[c.person].u13 ? { person: c.person } : {}),
+        ...(Array.isArray(c.box) ? { box: c.box } : {}),
+      }))
+    : [];
+  const transcription = cap(doc.transcription || '', 3500);
+  const translation = cap(pickLang(doc.translation, l), 3500);
+  const notes = Array.isArray(doc.notes) ? doc.notes : pickLang(doc.notes, l) || undefined;
+  return {
+    id: docKey,
+    title: pickLang(doc.title, l),
+    date: doc.date || '',
+    archive: doc.archive || '',
+    doc_lang: doc.lang || '',
+    people,
+    summary: pickLang(doc.summary, l),
+    ...(notes ? { notes } : {}),
+    ...(callouts.length ? { callouts } : {}),
+    ...(transcription ? { transcription } : {}),
+    ...(translation ? { translation } : {}),
+  };
+}
+
+function searchStories({ query, chapter_id, person_id, include_full_text = false, lang = 'en' } = {}, viewer) {
+  const chapters = Array.isArray(STORIES.chapters) ? STORIES.chapters : [];
+  if (!chapters.length) {
+    return { total_matches: 0, items: [], note: 'No family story chapters are available in this archive.' };
+  }
+  const l = lang === 'es' ? 'es' : 'en';
+  const targetPid = person_id ? resolveId(person_id) : null;
+  if (person_id && !targetPid) return { total_matches: 0, items: [], note: `Person not found: ${person_id}` };
+  const qWords = tokenize(query || '', true);
+  const chFilter = chapter_id ? fold(chapter_id) : '';
+  const wantFull = Boolean(include_full_text || chapter_id);
+
+  const items = [];
+  for (let i = 0; i < chapters.length; i++) {
+    const ch = chapters[i];
+    if (chFilter && fold(ch.id) !== chFilter) continue;
+    const title = pickLang(ch.title, l);
+    const subtitle = pickLang(ch.subtitle, l);
+    const fullText = pickLang(ch.text, l);
+    const tl = Array.isArray(ch.timeline) ? ch.timeline : [];
+    const roleIds = ch.tree_roles && typeof ch.tree_roles === 'object' ? Object.keys(ch.tree_roles) : [];
+
+    if (targetPid) {
+      const inBranch = ch.branch_person === targetPid;
+      const inRoles = roleIds.includes(targetPid);
+      const inText = fullText.includes(`[[${targetPid}|`);
+      const inTl = tl.some((t) => Array.isArray(t.people) && t.people.includes(targetPid));
+      if (!inBranch && !inRoles && !inText && !inTl) continue;
+    }
+    if (qWords.length) {
+      const tlText = tl.map((t) => `${t.year || ''} ${pickLang(t.title, l)} ${pickLang(t.body, l)}`).join(' ');
+      const hay = fold(`${ch.id} ${ch.years || ''} ${title} ${subtitle} ${fullText} ${tlText}`);
+      if (!qWords.every((w) => wordMatches(hay, w))) continue;
+    }
+
+    const rolesOut = {};
+    for (const rpid of roleIds) {
+      if (N[rpid] && !N[rpid].u13) {
+        rolesOut[rpid] = { name: cleanName(rpid), role: pickLang(ch.tree_roles[rpid], l) };
+      }
+    }
+    const sourcesOut = (ch.sources || [])
+      .filter((sid) => S[sid])
+      .map((sid) => ({ id: sid, title: S[sid].t || '', url: S[sid].u || '' }));
+
+    const item = {
+      id: ch.id,
+      num: ch.num,
+      years: ch.years || '',
+      title,
+      subtitle,
+      ...(ch.branch_person && N[ch.branch_person] && !N[ch.branch_person].u13
+        ? {
+            branch_person: {
+              id: ch.branch_person,
+              name: cleanName(ch.branch_person),
+              ...(viewer ? { relation: relationLabel(ch.branch_person, viewer) } : {}),
+            },
+          }
+        : {}),
+      ...(Object.keys(rolesOut).length ? { tree_roles: rolesOut } : {}),
+      ...(wantFull
+        ? { text: fullText.length > 8000 ? fullText.slice(0, 7997) + '...' : fullText }
+        : { excerpt: fullText.length > 420 ? fullText.slice(0, 417) + '...' : fullText }),
+      sources: sourcesOut,
+      ...(tl.length
+        ? {
+            timeline: tl.map((t) => ({
+              year: t.year,
+              title: pickLang(t.title, l),
+              body: pickLang(t.body, l),
+            })),
+          }
+        : {}),
+    };
+    items.push(item);
+  }
+  return {
+    story_title: pickLang(STORIES.title, l),
+    total_matches: items.length,
+    items,
+  };
+}
+
+function getResearchLedger({ person_id, branch, query, status, limit = 15 } = {}, viewer) {
+  const negs = Array.isArray(RESEARCH.negative_archives) ? RESEARCH.negative_archives : [];
+  const ruled = Array.isArray(RESEARCH.ruled_out) ? RESEARCH.ruled_out : [];
+  const spells = Array.isArray(RESEARCH.spelling_variants) ? RESEARCH.spelling_variants : [];
+  if (!negs.length && !ruled.length && !spells.length && !Object.keys(RQ).length) {
+    return { items: [], note: 'No research ledger data is available in this archive.' };
+  }
+  const lim = Math.min(30, Math.max(1, Number(limit) || 15));
+  const targetPid = person_id ? resolveId(person_id) : null;
+  if (person_id && !targetPid) return { items: [], note: `Person not found: ${person_id}` };
+  if (targetPid && (N[targetPid]?.lv || N[targetPid]?.u13)) {
+    return { items: [], note: 'Research ledger entries are only maintained for deceased ancestors.' };
+  }
+  const personNameWords = targetPid ? tokenize(cleanName(targetPid), true) : [];
+  const bFilter = branch ? fold(branch) : '';
+  const sFilter = status ? fold(status) : '';
+  const qWords = tokenize(query || '', true);
+
+  const matchRow = (row) => {
+    const hay = fold(Object.values(row).flat().join(' '));
+    if (bFilter) {
+      const bHay = row.branch ? fold(row.branch) : hay;
+      if (bHay.indexOf(bFilter) === -1) return false;
+    }
+    if (sFilter && fold(row.status || '').indexOf(sFilter) === -1) return false;
+    if (personNameWords.length && !personNameWords.every((w) => wordMatches(hay, w))) return false;
+    if (qWords.length && !qWords.every((w) => wordMatches(hay, w))) return false;
+    return true;
+  };
+
+  const matchedNeg = negs.filter(matchRow);
+  const matchedRuled = ruled.filter(matchRow);
+  const matchedSpell = spells.filter(matchRow);
+
+  const out = {
+    total_matches: matchedNeg.length + matchedRuled.length + matchedSpell.length,
+    negative_archives: matchedNeg.slice(0, lim),
+    ...(matchedRuled.length ? { ruled_out: matchedRuled.slice(0, lim) } : {}),
+    ...(matchedSpell.length ? { spelling_variants: matchedSpell.slice(0, lim) } : {}),
+  };
+  if (targetPid) {
+    out.person = {
+      id: targetPid,
+      name: cleanName(targetPid),
+      ...(viewer ? { relation: relationLabel(targetPid, viewer) } : {}),
+      research: researchOf(targetPid),
+    };
+  }
+  return out;
+}
+
+function collectRichCards(toolHistory, lang = 'en') {
+  const l = lang === 'es' ? 'es' : 'en';
+  const sourceMap = new Map();
+  const docCards = [];
+  const docSeen = new Set();
+  const migrations = [];
+  const migSeen = new Set();
+  const peopleItems = [];
+  const peopleSeen = new Set();
+
+  const addSource = (s) => {
+    if (!s || !s.id || sourceMap.has(s.id) || sourceMap.size >= 12) return;
+    sourceMap.set(s.id, { id: s.id, title: s.title || S[s.id]?.t || '', url: s.url || S[s.id]?.u || '' });
+  };
+
+  const addPerson = (p) => {
+    if (!p || !p.id || p.under13 || N[p.id]?.u13 || peopleSeen.has(p.id) || peopleItems.length >= 4) return;
+    peopleSeen.add(p.id);
+    peopleItems.push({
+      id: p.id,
+      name: p.name || cleanName(p.id),
+      born: p.born || '',
+      died: p.died || (N[p.id]?.lv ? 'living' : ''),
+      birthplace: p.birthplace || '',
+      ...(p.relation || p.relation_to_viewer ? { relation: p.relation || p.relation_to_viewer } : {}),
+    });
+  };
+
+  const addMig = (m) => {
+    if (!m || !m.from || !m.to || m.status !== 'confirmed') return;
+    const key = `${m.id || ''}|${m.year || ''}|${m.from}|${m.to}`;
+    if (migSeen.has(key) || migrations.length >= 6) return;
+    migSeen.add(key);
+    migrations.push({ year: m.year || null, name: m.name || '', id: m.id || null, from: m.from, to: m.to });
+  };
+
+  for (const step of toolHistory || []) {
+    const res = step && step.result;
+    if (!res || res.error) continue;
+    switch (step.name) {
+      case 'get_person':
+        if (res.id && !res.under13) {
+          addPerson(res);
+          for (const s of res.sources || []) addSource(s);
+          for (const d of res.documents || []) {
+            if (d.doc_key && !docSeen.has(d.doc_key)) {
+              docSeen.add(d.doc_key);
+              docCards.push({ type: 'doc', doc_key: d.doc_key, title: d.title || '', date: d.date || '', archive: d.archive || '' });
+            }
+          }
+          for (const ev of res.life_events || []) {
+            if ((ev.type === 'Migration' || ev.type === 'Arrival') && ev.origin && ev.location && ev.status === 'confirmed') {
+              addMig({ year: ev.year, id: res.id, name: res.name, from: ev.origin, to: ev.location, status: 'confirmed' });
+            }
+          }
+        }
+        break;
+      case 'search_sources':
+        for (const s of res.sources || []) addSource(s);
+        break;
+      case 'search_documents':
+        for (const d of res.items || []) {
+          if (d.id && !docSeen.has(d.id)) {
+            docSeen.add(d.id);
+            docCards.push({ type: 'doc', doc_key: d.id, title: d.title || '', date: d.date || '', archive: d.archive || '' });
+          }
+        }
+        break;
+      case 'get_document':
+        if (res.id && !docSeen.has(res.id)) {
+          docSeen.add(res.id);
+          docCards.push({ type: 'doc', doc_key: res.id, title: res.title || '', date: res.date || '', archive: res.archive || '' });
+        }
+        break;
+      case 'search_stories':
+        for (const ch of res.items || []) {
+          for (const s of ch.sources || []) addSource(s);
+        }
+        break;
+      case 'get_stats':
+        for (const m of res.documented_migrations || []) addMig(m);
+        break;
+      case 'get_ancestors':
+        for (const a of (res.ancestors || []).slice(0, 4)) addPerson(a);
+        break;
+      case 'search_people':
+        for (const p of (res.people || []).slice(0, 4)) addPerson(p);
+        break;
+      case 'get_relationship':
+        if (res.person_a) addPerson(res.person_a);
+        if (res.person_b) addPerson(res.person_b);
+        break;
+    }
+  }
+
+  const cards = [];
+  if (docCards.length) cards.push(docCards[0]);
+  if (migrations.length && cards.length < 2) {
+    cards.push({
+      type: 'map',
+      title: l === 'es' ? 'Migraciones documentadas' : 'Documented migrations',
+      migrations,
+    });
+  }
+  if (peopleItems.length && cards.length < 2) {
+    cards.push({
+      type: 'people',
+      items: peopleItems,
+    });
+  }
+
+  return {
+    sources: [...sourceMap.values()],
+    cards: cards.slice(0, 2),
+  };
+}
+
 module.exports = {
   N,
   S,
@@ -1624,6 +2282,7 @@ module.exports = {
   resolveId,
   cleanName,
   first,
+  getUnder13Names,
   searchPeople,
   getPerson,
   getRelationship,
@@ -1631,4 +2290,9 @@ module.exports = {
   getDescendants,
   getStats,
   searchSources,
+  searchDocuments,
+  getDocument,
+  searchStories,
+  getResearchLedger,
+  collectRichCards,
 };

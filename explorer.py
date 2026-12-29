@@ -13,7 +13,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 from geocoder import DEFAULT_GEO, Geocoder, collect_effective_birthplaces
-from privacy_rules import US_ST, check_living_pii_text, is_private_site_source as _is_private_src, living_place, load_site_and_rules, site_languages, spanish_enabled
+from privacy_rules import US_ST, check_living_pii_text, is_living_privacy, is_private_site_source as _is_private_src, living_place, load_site_and_rules, site_languages, spanish_enabled
 
 args = sys.argv[1:]
 DATA = pathlib.Path('.')
@@ -240,13 +240,9 @@ def state_only_text(s):
     s = _STATE_ALSO_RE.sub(r'\1 (', s)
     return s
 
-# Living: no sign of death, and explicit living flag or born after 1916 or (no birth year and a recent generation).
+# Living: delegate to shared privacy_rules.is_living_privacy so cutoffs stay aligned with RULES.
 def living(born,died,gen,explicit_lv=False):
-    if died: return False
-    if explicit_lv: return True
-    y=yr(born)
-    if born and 'living' in born.lower(): return True
-    return y>=1917 if y else gen<=3
+    return is_living_privacy({'born': born, 'died': died, 'gen': gen, 'living': explicit_lv}, RULES)
 _SAFE_CITY_NUM_RE = re.compile(r'\b\d+\b')
 def safe_city(bp):
     bp=(bp or '').strip()
@@ -1332,8 +1328,10 @@ else:
                 _w[_lk].update(_welcome_cfg[_lk])
     WELCOME = _subst_vars(_w, _w_vars)
 
+_ask_name = str(SITE.get('ask_name') or 'Tory').strip() or 'Tory'
 SITE_JS = {
     'es': _es_on,
+    'askName': _ask_name,
     'title': _site_title,
     'titleEs': _site_title_es,
     'admin': _admin_name,
@@ -1473,6 +1471,7 @@ def _crossing_note():
 SITE_JS['crossingNote'] = _crossing_note()
 
 ANNOTATIONS = {}
+_ANN_EXCLUDED_FOR_API = set()
 _ann_file = DATA / 'documents' / 'annotations.json'
 if _ann_file.exists():
     try:
@@ -1481,6 +1480,13 @@ if _ann_file.exists():
             for _u, _a in _raw_ann.items():
                 _su = _safe_local_asset(_u)
                 if not _su or not isinstance(_a, dict): continue
+                _raw_pids = list(_a.get('people') or []) if isinstance(_a.get('people'), list) else []
+                if isinstance(_a.get('callouts'), list):
+                    for _c in _a['callouts']:
+                        if isinstance(_c, dict) and _c.get('person'):
+                            _raw_pids.append(_c['person'])
+                if any((pid in _kid_ids) or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _raw_pids):
+                    _ANN_EXCLUDED_FOR_API.add(_su)
                 _clean = {}
                 for _k in ('title', 'date', 'archive', 'lang', 'summary', 'transcription', 'translation', 'notes'):
                     if _a.get(_k): _clean[_k] = _a[_k]
@@ -1621,13 +1627,11 @@ def _compile_research_status():
         if len(s) > max_len:
             cut = s[:max_len].rsplit(' ', 1)[0].rstrip(' ,;:')
             s = cut + '…'
-        # Never allow emails or phone-like strings; only run strict living-date/town check if a living name appears
+        # Unconditionally check all prose for living PII (emails, phones, ZIPs, streets, health, living dates/towns, private_archive)
         if '@' in s:
             return ''
-        fs = _fold(s)
-        if any(ln in fs for ln in living_names):
-            if check_living_pii_text(s, f'{pid}.research', RULES):
-                return ''
+        if check_living_pii_text(s, f'{pid}.research', RULES):
+            return ''
         return s
 
     # Build lookup of ALL names (longest first) so living relatives like "Teófila María Orta" claim their span
@@ -1953,10 +1957,10 @@ api_dir = OUT / 'api'
 if api_dir.exists():
     def _compact_api_node(v):
         out = {'n': v['n'], 'g': v['g']}
-        for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
+        for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
             if k in v:
                 out[k] = v[k]
-        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'x'):
+        for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x'):
             val = v.get(k)
             if val:
                 out[k] = val
@@ -1965,13 +1969,268 @@ if api_dir.exists():
         if mc: out['medCnt'] = mc
         return out
     api_n = {k: _compact_api_node(v) for k, v in N.items()}
-    api_s = {k: _compact_src(v) for k, v in SRC.items()}
+    api_s = {k: _compact_src(v) for k, v in SRC.items() if k in used}
     api_tree_payload = {'N': api_n, 'S': api_s}
     if RESEARCH_STATUS:
         api_tree_payload['RQ'] = RESEARCH_STATUS
     (api_dir / '_tree_data.json').write_text(json.dumps(api_tree_payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # Emit 3 lean, privacy-scrubbed lazy corpora alongside _tree_data.json (gracefully {} if absent)
+    _living_cutoff = int(RULES.get('living_cutoff_year', 1917))
+    _hist_date_re = re.compile(
+        r'\b(?:\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)|'
+        r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?)'
+        r'(?:,?\s+(\d{4}))?\b',
+        re.I,
+    )
+    _living_folded_names = set()
+    for _pid, _nv in N.items():
+        if _nv.get('lv') or _nv.get('u13') or _pid in _kid_ids:
+            _rn = _fold_name(re.sub(r'\s*\([^)]*\)', '', _nv.get('dn') or _nv.get('n') or '')).strip()
+            if len(_rn) >= 5 and ' ' in _rn:
+                _living_folded_names.add(_rn)
+
+    def _is_pii_unsafe(txt, label, allow_historical_dates=False):
+        if not txt or not isinstance(txt, str):
+            return False
+        errs = check_living_pii_text(txt, label, RULES)
+        if not errs:
+            return False
+        if not allow_historical_dates:
+            return True
+        ft = _fold_name(txt)
+        if any(ln in ft for ln in _living_folded_names):
+            return True
+        for e in errs:
+            if 'exact month/day date' in e:
+                matches = list(_hist_date_re.finditer(txt))
+                if not matches:
+                    return True
+                for m in matches:
+                    y_str = m.group(1)
+                    if not y_str or int(y_str) >= _living_cutoff:
+                        return True
+            else:
+                return True
+        return False
+
+    def _clean_loc_val(val, label, allow_historical_dates=False):
+        if isinstance(val, str):
+            return '' if _is_pii_unsafe(val, label, allow_historical_dates) else val
+        if isinstance(val, dict):
+            out = {}
+            for lk, lv in val.items():
+                if isinstance(lv, str) and lv.strip() and not _is_pii_unsafe(lv, f'{label}.{lk}', allow_historical_dates):
+                    out[lk] = lv
+            return out or None
+        if isinstance(val, list):
+            out = [x for x in val if isinstance(x, str) and x.strip() and not _is_pii_unsafe(x, label, allow_historical_dates)]
+            return out or None
+        return None
+
+    # 1. api/_annotations.json
+    api_ann = {}
+    for _u, _a in ANNOTATIONS.items():
+        if _u in _ANN_EXCLUDED_FOR_API:
+            continue
+        _ppl = [pid for pid in (_a.get('people') or []) if pid in N and not N[pid].get('lv') and not N[pid].get('u13') and pid not in _kid_ids]
+        _entry = {}
+        for _k in ('title', 'date', 'archive', 'lang', 'summary', 'notes', 'transcription', 'translation'):
+            if _a.get(_k):
+                _cv = _clean_loc_val(_a[_k], f'ann.{_u}.{_k}', allow_historical_dates=True)
+                if _cv:
+                    _entry[_k] = _cv
+        if _ppl:
+            _entry['people'] = _ppl
+        if isinstance(_a.get('callouts'), list):
+            _cs = []
+            for _c in _a['callouts']:
+                if not isinstance(_c, dict):
+                    continue
+                _cp = _c.get('person')
+                if _cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13')))):
+                    continue
+                _cc = {}
+                _lbl = _clean_loc_val(_c.get('label'), f'ann.{_u}.callout.label', allow_historical_dates=True)
+                if not _lbl:
+                    continue
+                _cc['label'] = _lbl
+                _det = _clean_loc_val(_c.get('detail'), f'ann.{_u}.callout.detail', allow_historical_dates=True)
+                if _det:
+                    _cc['detail'] = _det
+                if _cp and _cp in N:
+                    _cc['person'] = _cp
+                if isinstance(_c.get('box'), list) and len(_c['box']) == 4:
+                    _cc['box'] = _c['box']
+                _cs.append(_cc)
+            if _cs:
+                _entry['callouts'] = _cs
+        if _entry:
+            api_ann[_u] = _entry
+    (api_dir / '_annotations.json').write_text(json.dumps(api_ann, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # 2. api/_stories.json
+    api_stories = {}
+    if STORIES:
+        _tl_clean = []
+        for _ti in STORIES.get('timeline') or []:
+            _tppl = [pid for pid in (_ti.get('people') or []) if pid in N and pid not in _kid_ids and not N[pid].get('u13')]
+            _tt = _clean_loc_val(_ti.get('title'), 'stories.timeline.title', allow_historical_dates=True)
+            _tb = _clean_loc_val(_ti.get('body'), 'stories.timeline.body', allow_historical_dates=True)
+            if _tt or _tb:
+                _titem = {'year': _ti.get('year'), 'chapter': _ti.get('chapter', '')}
+                if _tt: _titem['title'] = _tt
+                if _tb: _titem['body'] = _tb
+                if _tppl: _titem['people'] = _tppl
+                _tl_clean.append(_titem)
+        _chs_clean = []
+        for _ch in STORIES.get('chapters') or []:
+            _en_parts, _es_parts = [], []
+            for _b in _ch.get('blocks') or []:
+                if _b.get('type') in ('p', 'quote'):
+                    _en_t = _b.get('en') or ''
+                    _es_t = _b.get('es') or ''
+                    if _en_t and not _is_pii_unsafe(_en_t, f"stories.{_ch['id']}.en", allow_historical_dates=True):
+                        _en_parts.append(_en_t)
+                    if _es_t and not _is_pii_unsafe(_es_t, f"stories.{_ch['id']}.es", allow_historical_dates=True):
+                        _es_parts.append(_es_t)
+            _bp = _ch.get('branch_person')
+            if _bp and (_bp in _kid_ids or (_bp in N and N[_bp].get('u13'))):
+                _bp = None
+            _ch_tl = [x for x in _tl_clean if x.get('chapter') == _ch['id']]
+            _text_obj = {}
+            if _en_parts: _text_obj['en'] = '\n\n'.join(_en_parts)
+            if _es_parts: _text_obj['es'] = '\n\n'.join(_es_parts)
+            _cobj = {
+                'id': _ch['id'],
+                'num': _ch.get('num'),
+                'years': _ch.get('years', ''),
+                'title': _clean_loc_val(_ch.get('title'), f"stories.{_ch['id']}.title", allow_historical_dates=True) or {},
+                'subtitle': _clean_loc_val(_ch.get('subtitle'), f"stories.{_ch['id']}.subtitle", allow_historical_dates=True) or {},
+                'branch_person': _bp,
+                'tree_roles': {pid: r for pid, r in (_ch.get('tree_roles') or {}).items() if pid in N and pid not in _kid_ids and not N[pid].get('u13')},
+                'text': _text_obj,
+                'sources': [sid for sid in (_ch.get('sources') or []) if sid in api_s],
+                'timeline': _ch_tl,
+            }
+            _chs_clean.append(_cobj)
+        api_stories = {
+            'title': _clean_loc_val(STORIES.get('title'), 'stories.title', allow_historical_dates=True) or {},
+            'subtitle': _clean_loc_val(STORIES.get('subtitle'), 'stories.subtitle', allow_historical_dates=True) or {},
+            'chapters': _chs_clean,
+            'timeline': _tl_clean,
+        }
+    (api_dir / '_stories.json').write_text(json.dumps(api_stories, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # 3. api/_research.json
+    api_research = {}
+    _rl_file = DATA / 'research_ledger.json'
+    if _rl_file.exists():
+        try:
+            _rl_raw = json.loads(_rl_file.read_text(encoding='utf-8'))
+        except Exception:
+            _rl_raw = {}
+        if isinstance(_rl_raw, dict):
+            def _scrub_rl_str(txt, label, max_len=1200):
+                s = re.sub(r'\s+', ' ', str(txt or '')).strip()
+                if not s or 'private_archive' in s.lower() or '@' in s:
+                    return ''
+                s = re.sub(r'\(\s*(?:an_ua\d+[^)]*|DGS\s*\d+[^)]*|i=\d+[^)]*)\s*\)', '', s)
+                s = re.sub(r'\b(?:an_ua\d+(?:–\d+)?|DGS\s*\d+|tools/\S+)\b', '', s)
+                s = re.sub(r'\(\s*\)', '', s)
+                s = re.sub(r'\s+([,.;:])', r'\1', s)
+                s = re.sub(r'([,;])\s*\1+', r'\1', s)
+                s = re.sub(r'\s{2,}', ' ', s).strip(' ;,-')
+                if not s:
+                    return ''
+                if len(s) > max_len:
+                    s = s[:max_len].rsplit(' ', 1)[0].rstrip(' ,;:') + '…'
+                if check_living_pii_text(s, label, RULES):
+                    return ''
+                ft = _fold_name(s)
+                if any(ln in ft for ln in _living_folded_names):
+                    return ''
+                return s
+
+            _neg_list = []
+            for _src_key in ('negative_archives', 'exhausted_searches'):
+                for _item in (_rl_raw.get(_src_key) or []):
+                    if not isinstance(_item, dict):
+                        continue
+                    _t = _scrub_rl_str(_item.get('target'), f'research.{_src_key}.target')
+                    _a = _scrub_rl_str(_item.get('archive'), f'research.{_src_key}.archive')
+                    _r = _scrub_rl_str(_item.get('result'), f'research.{_src_key}.result')
+                    _g = _scrub_rl_str(_item.get('gap_or_next'), f'research.{_src_key}.gap')
+                    _br = _scrub_rl_str(_item.get('branch'), f'research.{_src_key}.branch', 120)
+                    _st = _scrub_rl_str(_item.get('status') or ('exhausted_negative' if _src_key == 'exhausted_searches' else ''), f'research.{_src_key}.status', 80).lower()
+                    if not (_t or _a or _r or _g):
+                        continue
+                    _row = {'category': _src_key}
+                    if _br: _row['branch'] = _br
+                    if _st: _row['status'] = _st
+                    if _t: _row['target'] = _t
+                    if _a: _row['archive'] = _a
+                    if _r: _row['result'] = _r
+                    if _g: _row['gap_or_next'] = _g
+                    _neg_list.append(_row)
+
+            _ruled_out = []
+            for _item in (_rl_raw.get('ruled_out') or []):
+                if isinstance(_item, str):
+                    _cs = _scrub_rl_str(_item, 'research.ruled_out')
+                    if _cs: _ruled_out.append({'summary': _cs})
+                elif isinstance(_item, dict):
+                    _clean_ro = {}
+                    for _k, _v in _item.items():
+                        if isinstance(_v, str):
+                            _cv = _scrub_rl_str(_v, f'research.ruled_out.{_k}')
+                            if _cv: _clean_ro[_k] = _cv
+                        elif isinstance(_v, list):
+                            _cl = [_scrub_rl_str(x, f'research.ruled_out.{_k}') for x in _v if isinstance(x, str)]
+                            _cl = [x for x in _cl if x]
+                            if _cl: _clean_ro[_k] = _cl
+                    if _clean_ro:
+                        _ruled_out.append(_clean_ro)
+
+            _spell_vars = []
+            _raw_sv = _rl_raw.get('spelling_variants')
+            if isinstance(_raw_sv, dict):
+                for _k, _v in _raw_sv.items():
+                    _ck = _scrub_rl_str(_k, 'research.spelling.key', 120)
+                    if not _ck:
+                        continue
+                    if isinstance(_v, list):
+                        _vals = [_scrub_rl_str(x, 'research.spelling.val', 120) for x in _v if isinstance(x, str)]
+                        _vals = [x for x in _vals if x]
+                        if _vals: _spell_vars.append({'canonical': _ck, 'variants': _vals})
+                    elif isinstance(_v, str):
+                        _cv = _scrub_rl_str(_v, 'research.spelling.val')
+                        if _cv: _spell_vars.append({'canonical': _ck, 'notes': _cv})
+            elif isinstance(_raw_sv, list):
+                for _item in _raw_sv:
+                    if isinstance(_item, dict):
+                        _clean_sv = {}
+                        for _k, _v in _item.items():
+                            if isinstance(_v, str):
+                                _cv = _scrub_rl_str(_v, f'research.spelling.{_k}')
+                                if _cv: _clean_sv[_k] = _cv
+                            elif isinstance(_v, list):
+                                _cl = [_scrub_rl_str(x, f'research.spelling.{_k}', 120) for x in _v if isinstance(x, str)]
+                                _cl = [x for x in _cl if x]
+                                if _cl: _clean_sv[_k] = _cl
+                        if _clean_sv: _spell_vars.append(_clean_sv)
+
+            api_research = {
+                'rq': RESEARCH_STATUS,
+                'negative_archives': _neg_list,
+                'ruled_out': _ruled_out,
+                'spelling_variants': _spell_vars,
+            }
+    (api_dir / '_research.json').write_text(json.dumps(api_research, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
     api_cfg = {
         'languages': _langs,
+        'ask_name': _ask_name,
         'title': SITE_JS['title'],
         'title_es': SITE_JS['titleEs'],
         'family_name': SITE.get('family_name') or SITE_JS['title'],

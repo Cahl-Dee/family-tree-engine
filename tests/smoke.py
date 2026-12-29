@@ -536,19 +536,19 @@ def main():
                         problems.append(f"Clicking Next chapter button did not update activeStoryCh/hash to {nxt_ch!r} at width {width}")
                 if page.locator('#story .st-acts [data-stff]').count():
                     page.locator('#story .st-acts [data-stff]').first.click()
-                    if not _visible(page, '#ffpop.on', timeout=2000):
-                        problems.append(f"Story chapter Fun facts button did not open #ffpop at width {width}")
+                    if not _visible(page, '#askpanel.on', timeout=2000):
+                        problems.append(f"Story chapter Fun facts button did not open Tory (#askpanel) at width {width}")
                     else:
-                        if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)") and not page.locator('#ffpop .ff-card [data-stch]').count():
-                            problems.append(f"#ffpop compact cards missing Read in Story link at width {width}")
-                        if page.locator('#ffpop [data-stch]').count():
-                            page.locator('#ffpop [data-stch]').first.click()
-                            page.wait_for_function("!document.getElementById('ffpop').classList.contains('on')")
+                        if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)") and not page.locator('#askpanel .tory-ff-card [data-stch]').count():
+                            problems.append(f"Tory Fun facts cards missing Read in Story link at width {width}")
+                        if page.locator('#askpanel [data-stch]').count():
+                            page.locator('#askpanel [data-stch]').first.click()
+                            page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
                             if not _visible(page, '#v-story.on', timeout=2000):
-                                problems.append(f"Clicking Read in Story from #ffpop left Story at width {width}")
+                                problems.append(f"Clicking Read in Story from Tory left Story at width {width}")
                         else:
-                            page.click('#ff-x')
-                            page.wait_for_function("!document.getElementById('ffpop').classList.contains('on')")
+                            page.click('#ask-x')
+                            page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
 
             # 0d. Records (Gallery & Sources under Overview) and Timeline (Events & Stories) link audits
             page.goto(f'{url}#records')
@@ -654,8 +654,10 @@ def main():
                 problems.append('data privacy dialog did not open')
             page.keyboard.press('Escape')
             page.click('#askbtn')
-            if not _visible(page, '#ask-in'):
-                problems.append('Ask panel did not open')
+            if not _visible(page, '#askpanel.on'):
+                problems.append('Tory drawer did not open')
+            elif not page.locator('#ask-thread').count():
+                problems.append('Tory drawer missing #ask-thread')
             page.click('#ask-x')
             page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
 
@@ -821,12 +823,17 @@ def main():
 
             page.goto(f'{url}#tree/{ask_profile_id}')
             page.reload()
-            page.click('#panel [data-askp]')
-            if not page.locator('#ask-log [data-askq]').count():
-                problems.append(f'Ask from a profile did not offer questions at width {width}')
+            page.wait_for_selector('#panel.on')
+            if page.locator('#panel [data-askp]').count():
+                problems.append(f'Offline file:// profile should hide Ask button at width {width}')
+            page.click('#askbtn')
+            if not _visible(page, '#askpanel.on', timeout=2000):
+                problems.append(f'Offline Tory button did not open #askpanel at width {width}')
+            elif not page.locator('#ask-thread .tory-ff-card').count():
+                problems.append(f'Offline Tory did not show opening fun facts at width {width}')
             page.close()
 
-        # 5. HTTP-mocked /api/auth/me, signout, and deep-link preservation
+        # 5. HTTP-mocked /api/auth/me, signout, Tory online askEnabled, and deep-link preservation
         auth_state = {'pid': None, 'delay': 0.0}
         class _QuietHandler(http.server.SimpleHTTPRequestHandler):
             def log_message(self, format, *args):
@@ -836,7 +843,7 @@ def main():
                     if auth_state['delay']:
                         import time
                         time.sleep(auth_state['delay'])
-                    body = json.dumps({'authEnabled': True, 'email': 'relative@example.com', 'pid': auth_state['pid']}).encode('utf-8')
+                    body = json.dumps({'authEnabled': True, 'askEnabled': True, 'email': 'relative@example.com', 'pid': auth_state['pid']}).encode('utf-8')
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
                     self.send_header('Content-Length', str(len(body)))
@@ -893,13 +900,22 @@ def main():
                 problems.append("HTTP /api/auth/me did not show #me-story shortcut in #mepop")
             apage.keyboard.press('Escape')
 
-            # 5b. Deep-link #tree/<other>?focus=<other> preserved across /api/auth/me
+            # 5b. Deep-link #tree/<other>?focus=<other> preserved across /api/auth/me + online Tory profile handoff
             if other_id != auth_id:
                 apage.goto(f'{base_http}#tree/{other_id}?focus={other_id}')
                 apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=auth_id)
                 apage.wait_for_selector('#panel.on')
                 if apage.evaluate("() => ({focus, sel})").get('focus') != other_id:
                     problems.append(f"HTTP /api/auth/me clobbered deep-linked focus={other_id!r}")
+                apage.wait_for_selector('#panel [data-askp]')
+                apage.click('#panel [data-askp]')
+                apage.wait_for_selector('#askpanel.on')
+                if not apage.locator('#ask-suggest [data-askq]').count():
+                    problems.append('Online Tory from profile did not offer docked suggested questions')
+                disc_h = apage.evaluate("() => { const el = document.querySelector('.ask-comp-foot'); return el ? el.getBoundingClientRect().height : 0; }")
+                if not disc_h or disc_h > 28:
+                    problems.append(f'Tory disclaimer below input is not a single line (height={disc_h})')
+                apage.click('#ask-x')
 
                 # 5c. ?me=<other> query param override not overwritten by /api/auth/me
                 apage.goto(f'{base_http}?me={other_id}#tree')

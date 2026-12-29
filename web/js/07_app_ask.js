@@ -61,10 +61,14 @@ function applyLang(){
   if($('me-priv-lbl'))$('me-priv-lbl').textContent=tr('Data privacy','Privacidad de datos');
   if($('me-welc')){const wc=D.W&&D.W[lang==='es'?'es':'en'];$('me-welc').hidden=!D.W;if(wc&&$('me-welc-lbl'))$('me-welc-lbl').textContent=wc.menuLabel||tr('Welcome guide','Guía de bienvenida')}
   if($('welcome')&&$('welcome').classList.contains('on'))renderWelcome();
-  if($('asklbl'))$('asklbl').textContent=tr('Ask','Preguntar');
-  if($('ask-t'))$('ask-t').textContent=tr('Ask the Tree','Pregunta al árbol');
-  if($('ask-clr'))$('ask-clr').textContent=tr('Clear','Limpiar');
-  if($('ask-in'))$('ask-in').placeholder=tr('Ask anything about the family…','Pregunta lo que quieras sobre la familia…');
+  if($('asklbl'))$('asklbl').textContent=askName();
+  if($('askbtn'))$('askbtn').title=`${askName()} · ${tr('Family historian','Historiadora familiar')}`;
+  if($('ask-t'))$('ask-t').textContent=askName();
+  if($('ask-clr'))$('ask-clr').textContent=tr('Start over','Empezar de nuevo');
+  if($('ask-expand')){const lbl=askWide?tr('Standard width','Ancho estándar'):tr('Widen reading panel','Ampliar panel de lectura');$('ask-expand').title=lbl;$('ask-expand').setAttribute('aria-label',lbl)}
+  if($('ask-latest'))$('ask-latest').innerHTML='&darr; '+tr('Latest','Más reciente');
+  if($('ask-in'))$('ask-in').placeholder=tr(`Ask ${askName()} anything about the family…`,`Pregunta a ${askName()} sobre la familia…`);
+  if(typeof renderAskFooter==='function')renderAskFooter();
   for(const k in relCache)delete relCache[k];
   renderTabs();renderRegions();renderMeBtn();renderOpts();renderFfBtn();
   if($('ffpop').classList.contains('on'))renderFfPop();
@@ -326,7 +330,8 @@ document.addEventListener('click',e=>{
   if($('mapopts').classList.contains('on')&&!e.target.closest('#mapopts')&&!e.target.closest('#moptbtn'))toggleMapOpts(false);
   if($('reg-pop')&&$('reg-pop').classList.contains('on')&&!e.target.closest('#reg-pop')&&!e.target.closest('#reg-dd-btn')){$('reg-pop').classList.remove('on');if($('reg-dd-btn'))$('reg-dd-btn').setAttribute('aria-expanded','false')}
   if(e.target.id==='map-scrim'){toggleMapOpts(false);return}
-  if($('mepop').classList.contains('on')&&!e.target.closest('#mepop')&&!e.target.closest('#mebtn')&&!e.target.closest('#ff-sw'))toggleMePop(false);
+  if(e.target.id==='ask-backdrop'){toggleAsk(false);return}
+  if($('mepop').classList.contains('on')&&!e.target.closest('#mepop')&&!e.target.closest('#mebtn')&&!e.target.closest('#ff-sw')&&!e.target.closest('#ask-viewer-link'))toggleMePop(false);
   if(e.target.id==='priv')return togglePrivacy(false);
   if(e.target.id==='welcome')return toggleWelcome(false);
   if(e.target.id==='contrib-modal')return closeContribModal();
@@ -359,11 +364,30 @@ document.addEventListener('click',e=>{
   if(d.welcome)return toggleWelcome(true);
   if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
   if(d.lang){if(!HAS_ES&&d.lang!=='en')return;lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
-  if(t.id==='askbtn'){askFocus=null;askOffer=false;return toggleAsk()}
+  if(t.id==='askbtn'){askFocus=null;askOffer=false;askAttach=null;askReturn=null;return toggleAsk()}
+  if(t.id==='ask-viewer-link'){toggleMePop(undefined,t);return}
+  if(t.id==='ask-expand'){askWide=!askWide;syncToryLayout();const lbl=askWide?tr('Standard width','Ancho estándar'):tr('Widen reading panel','Ampliar panel de lectura');t.title=lbl;t.setAttribute('aria-label',lbl);return}
+  if(t.id==='ask-latest'){scrollAskBottom(true);return}
+  if(d.askBack){returnFromTory();return}
+  if(d.lbreturn){lbReturn=false;closeLb();toggleAsk(true);return}
+  if(d.askLburl){const bx=d.lbbox?d.lbbox.split(',').map(Number):null;lbReturn=true;return openLbUrl(d.askLburl,bx)}
   if(d.askp)return askAbout(d.askp);
+  if(d.askDoc)return askDocument(d.askDoc);
+  if(d.askPlace)return askPlace(d.askPlace);
+  if(d.askPub)return askWithPrompt(d.askPub,tr('What records would verify this?','¿Qué registros verificarían esto?'));
+  if(d.askGap)return askWithPrompt(d.askGap,tr("What archives aren't online yet?",'¿Qué archivos aún no están en línea?'));
+  if(d.askFact){if(!askEnabled)return;askFocus=null;askAttach=null;askQuote=null;toggleAsk(true);sendAsk(tr(`Tell me more about this: ${d.askFact}`,`Cuéntame más sobre esto: ${d.askFact}`));return}
+  if(d.askFactMore){pushNextToryFact();return}
+  if(d.askCopy!==undefined){copyToryMsg(+d.askCopy,t);return}
+  if(d.askSrcTog!==undefined){
+    const msgEl=t.closest('.msg-hist'),pan=msgEl&&msgEl.querySelector('.src-tray-panel');
+    if(pan){const op=pan.hidden;pan.hidden=!op;t.setAttribute('aria-expanded',String(op));const ch=t.querySelector('.ask-chev');if(ch)ch.textContent=op?'▾':'▸'}
+    return;
+  }
+  if(d.askSignin){location.href='/login.html';return}
   if(t.id==='ask-x')return toggleAsk(false);
-  if(t.id==='ask-clr'){if(askAbort){askAbort.abort();askAbort=null}askBusy=false;askMsgs=[];askFocus=null;askOffer=false;askQuote=null;renderAsk();$('ask-in').focus();return}
-  if(t.id==='ask-unquote'){askQuote=null;renderAsk();$('ask-in').focus();return}
+  if(t.id==='ask-clr'){clearToryConversation();return}
+  if(t.id==='ask-unquote'){askQuote=null;askAttach=null;renderAsk();if(askEnabled&&matchMedia('(pointer:fine)').matches)$('ask-in').focus();return}
   if(d.askretry){const u=askMsgs[askMsgs.length-2];if(u&&!askBusy){askMsgs.splice(-2);sendAsk(u.text,u.quote||null)}return}
   if(d.askq){sendAsk(d.askq);return}
   if(t.id==='ffbtn')return toggleFfPop();
@@ -381,18 +405,18 @@ document.addEventListener('click',e=>{
     if(view==='overview')renderOvFacts();
     return;
   }
-  if(d.fsearch){toggleFfPop(false);const [tid,term]=d.fsearch.includes('|')?d.fsearch.split('|'):[null,d.fsearch];searchLine=tid&&N[tid]?tid:null;search(true,term);return}
-  if(d.flist){toggleFfPop(false);const [kind,tid]=d.flist.split('|');factListPanel(kind,tid);return}
+  if(d.fsearch){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);const [tid,term]=d.fsearch.includes('|')?d.fsearch.split('|'):[null,d.fsearch];searchLine=tid&&N[tid]?tid:null;search(true,term);return}
+  if(d.flist){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);const [kind,tid]=d.flist.split('|');factListPanel(kind,tid);return}
   if(d.crCat!==undefined){crDrawerState.cat=d.crCat;renderCareersDrawer(crDrawerState.tid,false);return}
   if(d.crEra!==undefined){crDrawerState.era=(!d.crEra||crDrawerState.era===d.crEra)?null:d.crEra;renderCareersDrawer(crDrawerState.tid,false);return}
   if(d.crMode){crDrawerState.mode=d.crMode;renderCareersDrawer(crDrawerState.tid,false);return}
   if(t.id==='s-clr'){searchLine=null;hits();$('q').focus();return}
   if(t.id==='gal-clr'){galLine=null;records();syncUrl();return}
   if(t.id==='tl-clr'){tlLine=null;tlMaxYr=null;tlConfOnly=false;timeline();syncUrl();return}
-  if(d.galLine){toggleFfPop(false);ovMode='records';rmode='gal';gkind='all';galLine=d.galLine;built.o=0;return go('overview')}
-  if(d.recJump){toggleFfPop(false);const [tid,rf]=d.recJump.split('|');ovMode='records';if(rf==='cited'){rmode='src';gkind='all';galLine=null}else{rmode='gal';gkind=rf==='photo'?'photo':rf==='doc'?'doc':rf==='grave'?'headstone':'all';galLine=tid&&N[tid]?tid:null}built.o=0;return go('overview')}
-  if(d.tlFilter){toggleFfPop(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlView='events';tlLine=tid&&N[tid]?tid:null;tkind=tk==='arrived'?'migrated':(tk||'all');tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode='all';built.t=0;return go('timeline')}
-  if(d.mapPlace){toggleFfPop(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;go('places',null,{place:pl,fly:1});return}
+  if(d.galLine){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);ovMode='records';rmode='gal';gkind='all';galLine=d.galLine;built.o=0;return go('overview')}
+  if(d.recJump){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);const [tid,rf]=d.recJump.split('|');ovMode='records';if(rf==='cited'){rmode='src';gkind='all';galLine=null}else{rmode='gal';gkind=rf==='photo'?'photo':rf==='doc'?'doc':rf==='grave'?'headstone':'all';galLine=tid&&N[tid]?tid:null}built.o=0;return go('overview')}
+  if(d.tlFilter){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);const [tid,tk,my,cf]=d.tlFilter.split('|');tlView='events';tlLine=tid&&N[tid]?tid:null;tkind=tk==='arrived'?'migrated':(tk||'all');tlMaxYr=my?+my:null;tlConfOnly=cf==='conf';tmode='all';built.t=0;return go('timeline')}
+  if(d.mapPlace){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);const [tid,pl]=d.mapPlace.split('|');onlyId=tid;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;go('places',null,{place:pl,fly:1});return}
   if(t.id==='leg-cb-btn')return toggleLegMenu();
   if(t.id==='optbtn')return toggleOpts();
   if(t.id==='moptbtn')return toggleMapOpts();
@@ -554,10 +578,10 @@ document.addEventListener('click',e=>{
   if(d.fc){setFocus(d.fc);go('tree');return}
   if(d.gn){gens=+d.gn;drawChart(false);renderOpts();fit(true);mark();syncUrl();return}
   if(d.z){const [w,f]=d.z.split(':');return w==='fan'?zoomFan(+f,innerWidth/2,innerHeight/2,true):zoomMap(+f,innerWidth/2,innerHeight/2,true)}
-  if(d.go){toggleOpts(false);toggleLegMenu(false);if(innerWidth<1160)toggleFfPop(false);if(innerWidth<1160)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
-  if(d.stfull){toggleFfPop(false);return openStoryOnTree(d.stfull)}
-  if(d.center){toggleFfPop(false);const cid=d.center,kidsOnly=!N[cid].pa.length&&kids[cid]&&kids[cid].length;if(kidsOnly){layout='tree';try{localStorage.setItem('ft_layout',layout)}catch{}}setFocus(cid);if(kidsOnly){initTreeExp(Math.min(3,gens));descExp.add(cid)}return go('tree')}
-  if(d.map){toggleFfPop(false);onlyId=d.map;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
+  if(d.go){toggleOpts(false);toggleLegMenu(false);if(innerWidth<1360)toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
+  if(d.stfull){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);return openStoryOnTree(d.stfull)}
+  if(d.center){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);const cid=d.center,kidsOnly=!N[cid].pa.length&&kids[cid]&&kids[cid].length;if(kidsOnly){layout='tree';try{localStorage.setItem('ft_layout',layout)}catch{}}setFocus(cid);if(kidsOnly){initTreeExp(Math.min(3,gens));descExp.add(cid)}return go('tree')}
+  if(d.map){toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);onlyId=d.map;mapBranch='one';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;built.m=1;go('places');setTimeout(()=>{drawMap(false,true);fitMapPins(true)},30);return}
   if(d.zpin!==undefined){const p=placePin,la=p.places.map(g=>g.ll[0]),lo=p.places.map(g=>g.ll[1]),m=$('map'),cnt=p.places.length,nm=p.name;activePlace=null;$('panel').classList.remove('on');
     const target={lat:(Math.min(...la)+Math.max(...la))/2,lon:(Math.min(...lo)+Math.max(...lo))/2,k:Math.min(6000,Math.max(M.k*1.8,.55*Math.min(m.clientWidth/((Math.max(...lo)-Math.min(...lo))*KX||1),m.clientHeight/(Math.max(...la)-Math.min(...la)||1))))};
     return animateMapTo(target,400,()=>showMapToast(tr(`Showing ${cnt} places near ${nm} — tap any pin to inspect`,`Mostrando ${cnt} lugares cerca de ${nm} — toca cualquier punto para ver`)))}
@@ -689,50 +713,291 @@ $('mt-scrub').oninput=e=>{
 };
 renderRegions();
 if($('regions'))$('regions').onclick=e=>{if(e.target.dataset&&e.target.dataset.reg)region(e.target.dataset.reg,true)};
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{renderOpts();renderFfBtn();syncAllSliders(true);if(view==='tree')fit(false);if(view==='places'){M=clampMap(M);drawMap(true,false)}},150)});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{renderOpts();renderFfBtn();syncAllSliders(true);if(typeof syncToryLayout==='function')syncToryLayout();if(view==='tree')fit(false);if(view==='places'){M=clampMap(M);drawMap(true,false)}},150)});
 function maybeShowWelcome(){
   if(!D.W)return;
   const k='ft_welcome_'+(D.W.v||'1');
   let seen=false;try{seen=!!localStorage.getItem(k)}catch{}
   if(!seen)toggleWelcome(true);
 }
+function refreshAskEnabledUi(){
+  if(view==='overview')renderOvFacts();
+  if(view==='story'){built.s=0;renderStoryReader(activeStoryCh);built.s=1}
+  if($('panel').classList.contains('on')){
+    if(sel)panel(sel,activePt,activePlf,activePmf);
+    else if(activePlace&&placePin)renderPinList(placeK,placePin);
+    else if(activeGap)renderGapPanel(activeGap);
+  }
+  if($('lb').classList.contains('on')&&lbList[lbIdx])renderLbSide(lbList[lbIdx]);
+  if($('askpanel').classList.contains('on'))renderAsk();
+}
 if(location.protocol.startsWith('http')){
   fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(d=>{
-    if(d&&d.email){
-      $('me-auth').hidden=false;$('me-email').textContent=d.email;
-      if(d.pid&&N[d.pid])applyAuthMe(d.pid);
+    if(d){
+      const nextAsk=Boolean(d.askEnabled);
+      if(nextAsk!==askEnabled){askEnabled=nextAsk;refreshAskEnabledUi()}
+      if(d.email){
+        $('me-auth').hidden=false;$('me-email').textContent=d.email;
+        if(d.pid&&N[d.pid])applyAuthMe(d.pid);
+      }
     }
     maybeShowWelcome();
   }).catch(()=>{maybeShowWelcome()});
 }else{maybeShowWelcome()}
-/* ---------- ask the tree (AI family historian) ---------- */
-let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null,askQuote=null;
-// Attach a passage to the next question and leave the typing to the user
+/* ---------- Tory (Family Historian + Unified Fun Facts) ---------- */
+let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null,askQuote=null,askAttach=null;
+let askWide=false,askFactTarget=null,askFactCursor=2,askUserScrolledUp=false,askReturn=null,lbReturn=false,lastClearedMsgs=null;
+let askSlowTimer=null,askLiveNode=null,askToastTimer=null;
+
+function showAskToast(msg,undoFn){
+  const el=$('ask-toast'),m=$('ask-toast-msg'),ub=$('ask-toast-undo');
+  if(!el||!m||!ub)return;
+  m.textContent=msg;
+  if(undoFn){
+    ub.hidden=false;ub.textContent=tr('Undo','Deshacer');
+    ub.onclick=()=>{el.hidden=true;undoFn()};
+  }else{ub.hidden=true;ub.onclick=null}
+  el.hidden=false;
+  clearTimeout(askToastTimer);
+  askToastTimer=setTimeout(()=>{el.hidden=true},undoFn?4200:2200);
+}
+function syncToryLayout(){
+  const askOn=$('askpanel')&&$('askpanel').classList.contains('on');
+  const panelOn=$('panel')&&$('panel').classList.contains('on');
+  const lbOn=$('lb')&&$('lb').classList.contains('on');
+  const canTwoPane=innerWidth>=1360;
+  const both=Boolean(askOn&&panelOn&&canTwoPane&&!lbOn);
+  document.body.classList.toggle('ask-both',both);
+  document.body.classList.toggle('ask-wide',Boolean(askWide&&!both));
+  if($('ask-backdrop'))$('ask-backdrop').classList.toggle('on',Boolean(askOn&&innerWidth<=860));
+  if($('ask-expand'))$('ask-expand').setAttribute('aria-pressed',String(Boolean(askWide&&!both)));
+  const cr=$('ask-crumb');
+  if(cr){
+    if(askOn&&askReturn&&!both){
+      cr.hidden=false;
+      cr.innerHTML=`<button type="button" data-ask-back="1">&larr; ${tr('Back to','Volver a')} ${esc(askReturn.label)}</button>`;
+    }else{cr.hidden=true;cr.innerHTML=''}
+  }
+}
+function returnFromTory(){
+  const ret=askReturn;askReturn=null;
+  toggleAsk(false);
+  if(!ret)return;
+  if(ret.kind==='doc'&&ret.url){openLbUrl(ret.url)}
+  else if(ret.kind==='person'&&ret.id&&N[ret.id]){go(view||'tree',ret.id)}
+  else if(ret.kind==='place'&&ret.name){go('places',null,{place:ret.name})}
+}
+function onToryViewerChange(newMe){
+  askFactTarget=null;askFactCursor=2;
+  if(askMsgs.length>0){
+    askMsgs.push({role:'divider',viewerName:first(newMe),anim:true});
+  }
+  if($('askpanel')&&$('askpanel').classList.contains('on'))renderAsk();
+}
+function openToryFacts(forId){
+  askFactTarget=(forId&&N[forId])?forId:null;
+  askFactCursor=2;
+  askFocus=null;askOffer=false;askQuote=null;askAttach=null;
+  if(askMsgs.length){
+    pushNextToryFact();
+    toggleAsk(true);
+  }else{
+    toggleAsk(true);
+  }
+}
+function getToryFacts(targetId){
+  const tid=targetId||askFactTarget||me;
+  return buildFacts(tid).map(f=>{
+    // Strictly skip any u13 portrait
+    let safeImg=f.img||'';
+    if(safeImg){
+      const match=f.attr&&f.attr.match(/data-go="([^"]+)"/);
+      if(match&&N[match[1]]&&N[match[1]].u13)safeImg='';
+    }
+    return {...f,img:safeImg};
+  });
+}
+function renderToryFactCard(f){
+  const vis=f.img?`<img class="tory-ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="tory-ff-ico" aria-hidden="true">${f.ico}</div>`;
+  const actBtn=f.act?`<button type="button" class="tory-ff-chip pri" ${f.attr}>${esc(f.act)} &rarr;</button>`:'';
+  const stBtn=f.stch?`<button type="button" class="tory-ff-chip" data-stch="${esc(f.stch)}">${tr('Read in Story','Leer historia')} &rarr;</button>`:'';
+  const askBtn=askEnabled?`<button type="button" class="tory-ff-chip" data-ask-fact="${esc(f.h)}">${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</button>`:'';
+  return `<div class="tory-ff-card">${vis}<div class="tory-ff-body"><span class="tory-ff-kicker">${f.ico} ${esc(f.tag)}</span><div class="tory-ff-title">${esc(f.h)}</div><div class="tory-ff-hook">${esc(f.p)}</div><div class="tory-ff-acts">${actBtn}${stBtn}${askBtn}</div></div></div>`;
+}
+function pushNextToryFact(){
+  const facts=getToryFacts();
+  if(!facts.length)return;
+  const idx=askFactCursor%facts.length;
+  askFactCursor=(idx+1)%facts.length;
+  const f=facts[idx];
+  askMsgs.push({role:'user',text:tr('Show me another fun fact','Cuéntame otro dato curioso'),anim:true});
+  askMsgs.push({role:'model',kind:'fact',fact:f,text:`${f.h}\n\n${f.p}`,steps:[],sources:[],cards:[],followups:[],anim:true});
+  renderAsk();
+  scrollAskBottom(true);
+}
+function clearToryConversation(){
+  if(askAbort){askAbort.abort();askAbort=null}
+  clearTimeout(askSlowTimer);askSlowTimer=null;
+  askBusy=false;askLiveNode=null;
+  if(askMsgs.length){
+    const prev=askMsgs.slice();
+    lastClearedMsgs=prev;
+    showAskToast(tr('Conversation cleared','Conversación reiniciada'),()=>{
+      askMsgs=prev;lastClearedMsgs=null;renderAsk();scrollAskBottom(true);
+    });
+  }
+  askMsgs=[];askFocus=null;askOffer=false;askQuote=null;askAttach=null;askReturn=null;askFactCursor=2;
+  renderAsk();
+  if(askEnabled&&matchMedia('(pointer:fine)').matches)$('ask-in').focus();
+}
 function askQuoting(quote){
-  askQuote=quote;askFocus=null;askOffer=false;
+  if(!askEnabled)return;
+  askQuote=quote;
+  askAttach={kind:quote.whole?'chapter':'quote',title:quote.label||tr('Selected passage','Fragmento seleccionado'),sub:quote.whole?tr('Family Story chapter','Capítulo de Historia familiar'):'',excerpt:quote.whole?'':quote.text};
+  askFocus=null;askOffer=false;
   toggleAsk(true);
-  $('ask-log').scrollTop=$('ask-log').scrollHeight;
-  $('ask-in').focus({preventScroll:true});
+  scrollAskBottom(false);
+  if(matchMedia('(pointer:fine)').matches)$('ask-in').focus({preventScroll:true});
 }
 function askChapter(id,suggest){
+  if(!askEnabled)return;
   const art=$('ch-'+id);if(!art)return;
   const text=[...art.querySelectorAll('.st-sub,.st-p,.st-quote')].map(el=>el.textContent.replace(/\[\d+\]/g,'').trim()).filter(Boolean).join('\n').slice(0,6000);
   const h=art.querySelector('h2');
-  askQuoting({text,label:h?h.textContent.trim():'',whole:true,suggest:suggest||''});
+  const title=h?h.textContent.trim():'';
+  askQuote={text,label:title,whole:true,suggest:suggest||''};
+  askAttach={kind:'chapter',title,sub:tr('Family Story chapter','Capítulo de Historia familiar'),suggest:suggest||''};
+  askFocus=null;askOffer=false;askReturn=null;
+  toggleAsk(true);
+  scrollAskBottom(false);
+  if(matchMedia('(pointer:fine)').matches)$('ask-in').focus({preventScroll:true});
 }
 function askAbout(i){
+  if(!askEnabled||!N[i]||N[i].u13)return;
   askFocus=i;askOffer=true;askQuote=null;
+  askAttach={kind:'person',id:i,title:dispName(i),sub:[rel(i),life(N[i])].filter(Boolean).join(' · '),img:N[i].img||''};
+  if(innerWidth<1360&&$('panel').classList.contains('on'))askReturn={kind:'person',id:i,label:dispName(i)};
+  else askReturn=null;
   toggleAsk(true);
-  $('ask-log').scrollTop=$('ask-log').scrollHeight;
+  scrollAskBottom(false);
+}
+function askWithPrompt(i,prompt){
+  if(!askEnabled||!N[i]||N[i].u13)return;
+  askFocus=i;askOffer=false;askQuote=null;
+  askAttach={kind:'person',id:i,title:dispName(i),sub:[rel(i),life(N[i])].filter(Boolean).join(' · '),img:N[i].img||''};
+  if(innerWidth<1360&&$('panel').classList.contains('on'))askReturn={kind:'person',id:i,label:dispName(i)};
+  toggleAsk(true);
+  sendAsk(prompt);
+}
+function askDocument(url){
+  if(!askEnabled||!url)return;
+  const ann=ANNOT[url],g=GAL.find(x=>x.u===url);
+  const title=(ann&&ann.title?locTxt(ann.title):medTitle((g&&g.t)||url.split('/').pop()));
+  const meta=ann?[ann.date,ann.archive].filter(Boolean).join(' · '):'';
+  const snippet=ann&&(ann.summary?locTxt(ann.summary):(ann.translation?locTxt(ann.translation):ann.transcription))||'';
+  const qText=[title,meta,snippet].filter(Boolean).join('\n').slice(0,4000);
+  askQuote={text:qText,label:title,whole:true};
+  askAttach={kind:'doc',url,title,sub:meta||tr('Archived record','Registro archivado'),img:url};
+  askFocus=(ann&&ann.people&&ann.people[0]&&N[ann.people[0]]&&!N[ann.people[0]].u13)?ann.people[0]:null;
+  askOffer=false;
+  askReturn={kind:'doc',url,label:tr('document','documento')};
+  closeLb();
+  toggleAsk(true);
+  scrollAskBottom(false);
+  if(matchMedia('(pointer:fine)').matches)$('ask-in').focus({preventScroll:true});
+}
+function askPlace(placeName){
+  if(!askEnabled||!placeName)return;
+  const filterBits=[];
+  if(mapBranch&&mapBranch!=='all'){
+    const bId=mapBranch==='one'?onlyId:mapBranch;
+    if(bId&&N[bId])filterBits.push(tr(`${first(bId)}'s line`,`línea de ${first(bId)}`));
+  }
+  if(mapMinYr||mapMaxYr)filterBits.push(`${mapMinYr||''}–${mapMaxYr||tr('today','hoy')}`);
+  const sub=filterBits.length?filterBits.join(' · '):tr('Places map','Mapa de lugares');
+  askQuote={text:tr(`Place: ${placeName}${filterBits.length?` (${filterBits.join(', ')})`:''}`,`Lugar: ${placeName}${filterBits.length?` (${filterBits.join(', ')})`:''}`),label:placeName,whole:true};
+  askAttach={kind:'place',name:placeName,title:placeName,sub};
+  askFocus=null;askOffer=false;
+  if(innerWidth<1360&&$('panel').classList.contains('on'))askReturn={kind:'place',name:placeName,label:placeName};
+  else askReturn=null;
+  toggleAsk(true);
+  scrollAskBottom(false);
+  if(matchMedia('(pointer:fine)').matches)$('ask-in').focus({preventScroll:true});
 }
 function personQs(i){
-  const nm=dispName(i),f=first(i);
-  return [
-    tr(`Tell me about ${nm}`,`Cuéntame sobre ${nm}`),
-    i!==me?tr(`How is ${nm} related to ${first(me)}?`,`¿Qué parentesco tiene ${nm} con ${first(me)}?`):'',
-    tr(`What don't we know yet about ${f}'s side?`,`¿Qué no sabemos todavía sobre la rama de ${f}?`),
-    tr(`I have information to share about ${nm}`,`Tengo información sobre ${nm}`)
-  ].filter(Boolean);
+  const nm=dispName(i),f=first(i),n=N[i];
+  const qs=[tr(`Tell me about ${nm}`,`Cuéntame sobre ${nm}`)];
+  if(i!==me)qs.push(tr(`How is ${nm} related to ${first(me)}?`,`¿Qué parentesco tiene ${nm} con ${first(me)}?`));
+  else qs.push(tr(`Where do ${f}'s ancestors come from?`,`¿De dónde vienen los antepasados de ${f}?`));
+  if(isResearchOn()&&n&&!n.lv&&(RQ[i]||n.pa.length<2)){
+    qs.push(tr(`What records are still missing for ${f}'s line?`,`¿Qué registros faltan todavía en la línea de ${f}?`));
+  }else{
+    qs.push(tr(`What records and towns tell ${f}'s story?`,`¿Qué registros y lugares cuentan la historia de ${f}?`));
+  }
+  return qs.slice(0,3);
+}
+function buildDynamicStarters(){
+  const nm=first(me);
+  const pills=[];
+  if(!askEnabled){
+    if(getToryFacts().length)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
+    return pills;
+  }
+  if(askAttach){
+    if(askAttach.kind==='person'&&askAttach.id&&N[askAttach.id]){
+      personQs(askAttach.id).forEach(q=>pills.push({kind:'q',label:q}));
+      return pills;
+    }
+    if(askAttach.kind==='doc'){
+      [
+        tr('Summarize this record in plain language','Resume este registro en lenguaje sencillo'),
+        tr('Who is named here and how do they connect?','¿Quiénes aparecen aquí y cómo se conectan?'),
+        tr('What clues does this record give?','¿Qué pistas aporta este registro?')
+      ].forEach(q=>pills.push({kind:'q',label:q}));
+      return pills;
+    }
+    if(askAttach.kind==='place'){
+      const pl=askAttach.title;
+      [
+        tr(`Who in our family lived in ${pl}?`,`¿Quiénes en nuestra familia vivieron en ${pl}?`),
+        tr(`When did our family leave ${pl}?`,`¿Cuándo salió nuestra familia de ${pl}?`),
+        tr(`What records do we have from ${pl}?`,`¿Qué registros tenemos de ${pl}?`)
+      ].forEach(q=>pills.push({kind:'q',label:q}));
+      return pills;
+    }
+    if(askAttach.kind==='chapter'){
+      const chQs=[
+        askAttach.suggest||tr('What original records back up this chapter?','¿Qué registros originales respaldan este capítulo?'),
+        tr('Who are the key people in this chapter?','¿Quiénes son las personas clave de este capítulo?'),
+        tr('What happened to this branch next?','¿Qué pasó después con esta rama?')
+      ];
+      chQs.forEach(q=>pills.push({kind:'q',label:q}));
+      return pills;
+    }
+    [
+      tr('Explain this passage in context','Explica este fragmento en contexto'),
+      tr('Which records back this up?','¿Qué registros respaldan esto?'),
+      tr(`How do they connect to ${nm}?`,`¿Cómo se conectan con ${nm}?`)
+    ].forEach(q=>pills.push({kind:'q',label:q}));
+    return pills;
+  }
+  // After a live Tory reply, prefer its followups
+  const lastModel=[...askMsgs].reverse().find(m=>m.role==='model'&&m.kind!=='fact'&&!m.err&&!m.streaming);
+  if(lastModel&&lastModel.followups&&lastModel.followups.length){
+    lastModel.followups.slice(0,3).forEach(q=>pills.push({kind:'q',label:q}));
+    if(getToryFacts().length&&pills.length<3)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
+    return pills;
+  }
+  // Fresh open: 1 deterministic fun fact trigger + 2 dynamic tree-aware starters (NO hardcoded U.S. immigration!)
+  if(getToryFacts().length)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
+  if(isResearchOn()){
+    pills.push({kind:'q',label:tr(`Which ancestor lines for ${nm} still have open leads?`,`¿Qué líneas de ${nm} aún tienen pistas abiertas?`)});
+    pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
+  }else{
+    pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
+    pills.push({kind:'q',label:tr(`Who is ${nm}'s oldest confirmed ancestor?`,`¿Quién es el antepasado confirmado más antiguo de ${nm}?`)});
+  }
+  return pills.slice(0,3);
 }
 function renderWelcome(){
   if(!D.W)return;
@@ -765,14 +1030,28 @@ function toggleAsk(on){
   const next=on===undefined?!el.classList.contains('on'):!!on;
   if(next){
     toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleFfPop(false);search(false);toggleMePop(false);
-    if(innerWidth<1160&&$('panel').classList.contains('on'))go(view);
-    renderAsk();if(matchMedia('(pointer:fine)').matches)setTimeout(()=>$('ask-in').focus(),40);
+    if(innerWidth<1360&&$('panel').classList.contains('on'))go(view);
+    renderAsk();
+    if(askEnabled&&matchMedia('(pointer:fine)').matches)setTimeout(()=>{$('ask-in')&&$('ask-in').focus()},40);
   }
   el.classList.toggle('on',next);
   syncDrawer();
   btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
   fitAsk();
 }
+function scrollAskBottom(smooth){
+  const log=$('ask-log');if(!log)return;
+  askUserScrolledUp=false;
+  if($('ask-latest'))$('ask-latest').hidden=true;
+  if(smooth&&!REDUCED())log.scrollTo({top:log.scrollHeight,behavior:'smooth'});
+  else log.scrollTop=log.scrollHeight;
+}
+$('ask-log').addEventListener('scroll',()=>{
+  const log=$('ask-log');if(!log)return;
+  const gap=log.scrollHeight-log.scrollTop-log.clientHeight;
+  askUserScrolledUp=gap>48;
+  if($('ask-latest'))$('ask-latest').hidden=!askUserScrolledUp||(!askBusy&&!askMsgs.length);
+},{passive:true});
 // Phone keyboards cover the page without resizing it, so fit the chat to the area still visible
 function fitAsk(){
   const el=$('askpanel'),v=window.visualViewport;if(!el||!v)return;
@@ -789,7 +1068,7 @@ function fmtInline(raw){
   const stash=html=>{const k=`\u0000T${tokens.length}\u0000`;tokens.push(html);return k};
   // Protect inline code, person chips, and links before applying bold/italic
   s=s.replace(/`([^`]+)`/g,(_,c)=>stash(`<code>${c}</code>`));
-  s=s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(_,id,nm)=>stash(N[id]?ppChip(id,{cls:'pchip',label:nm}):`<strong>${nm}</strong>`));
+  s=s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(_,id,nm)=>stash(N[id]&&!N[id].u13?ppChip(id,{cls:'pchip',label:nm}):`<strong>${nm}</strong>`));
   s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,lbl,u)=>stash(`<a class="nlink" href="${u}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a>`));
   s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
   s=s.replace(/__([^_]+)__/g,'<strong>$1</strong>');
@@ -820,125 +1099,280 @@ function fmtAsk(raw){
   flushPara();closeList();
   return out.join('')||'';
 }
-function renderTrace(m){
-  let h='';
-  const steps=m.steps||[];
+function calmStepLabel(raw){
+  const s=String(raw||'').trim();
+  if(!s)return tr('Checking family records','Consultando registros familiares');
+  if(/^[a-z0-9_]+$/.test(s)){
+    const map={
+      search_people:tr('Searching people in the tree','Buscando personas en el árbol'),
+      get_person:tr('Reading person record','Leyendo registro personal'),
+      get_relationship:tr('Tracing family connection','Trazando parentesco'),
+      get_ancestors:tr('Walking ancestor lines','Recorriendo líneas ancestrales'),
+      get_descendants:tr('Checking descendants','Revisando descendientes'),
+      get_place:tr('Checking family places','Consultando lugares familiares'),
+      get_sources:tr('Reviewing historical sources','Revisando fuentes históricas'),
+      get_stories:tr('Reading family stories','Leyendo historias familiares')
+    };
+    return map[s]||tr('Checking family records','Consultando registros familiares');
+  }
+  return s;
+}
+function renderRichCards(cards){
+  if(!cards||!cards.length)return '';
+  const html=cards.map(c=>{
+    if(!c||!c.type)return '';
+    if(c.type==='map'){
+      const m0=Array.isArray(c.migrations)&&c.migrations[0]?c.migrations[0]:c;
+      const from=m0.from||m0.origin||'',to=m0.to||m0.destination||'';
+      const lbl=c.label||(from&&to?`${from} → ${to}`:(c.title||tr('Migration route','Ruta migratoria')));
+      const yr=m0.year?String(m0.year):(Array.isArray(c.migrations)&&c.migrations.length>1?tr(`${c.migrations.length} journeys`,`${c.migrations.length} viajes`):'');
+      const pid=m0.personId||m0.id||c.personId;
+      const ctaAttr=pid&&N[pid]?`data-map="${esc(pid)}"`:'data-tab="places"';
+      return `<div class="rich-map-card"><svg class="rich-map-svg" viewBox="0 0 420 116" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="0" y="0" width="420" height="116" fill="var(--sea)"/><path class="rm-land" d="M0,18 C36,16 68,26 84,48 C72,62 66,80 58,96 L0,104 Z"/><path class="rm-land" d="M284,18 C322,6 376,10 420,24 L420,88 C392,82 374,76 362,90 C350,86 338,74 322,72 C306,78 288,78 278,66 C276,50 292,36 284,18 Z"/><path class="rm-arc" d="M356 72 Q210 12 72 64"/><circle cx="356" cy="72" r="5" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/><circle cx="72" cy="64" r="5" fill="var(--card)" stroke="var(--ac)" stroke-width="2.2"/>${from?`<text x="350" y="94" text-anchor="end" font-size="11" font-weight="600" fill="var(--ink)">${esc(from.split(',')[0])}</text>`:''}${to?`<text x="76" y="86" text-anchor="start" font-size="11" font-weight="600" fill="var(--ink)">${esc(to.split(',')[0])}</text>`:''}</svg><div class="rich-map-ft"><span class="rich-map-meta"><strong>${esc(lbl)}</strong>${yr?`<span>${esc(yr)}</span>`:''}</span><button type="button" class="rich-card-cta" ${ctaAttr}>${tr('View on Places map','Ver en el mapa')} &rarr;</button></div></div>`;
+    }
+    if(c.type==='doc'){
+      const u=safeHref(c.doc_key||c.url||c.img||'');if(!u)return '';
+      const ann=ANNOT[u];
+      const title=c.title||(ann&&ann.title?locTxt(ann.title):medTitle(u.split('/').pop()));
+      const arch=[c.date,c.archive||(ann&&ann.archive)].filter(Boolean).join(' · ');
+      const snip=c.snippet||c.excerpt||(ann&&ann.summary?locTxt(ann.summary):'');
+      const firstCoBox=ann&&ann.callouts&&ann.callouts[0]&&Array.isArray(ann.callouts[0].box)&&ann.callouts[0].box.length===4?ann.callouts[0].box:null;
+      const box=Array.isArray(c.box)&&c.box.length===4?c.box:(Array.isArray(c.hlBox)&&c.hlBox.length===4?c.hlBox:firstCoBox);
+      const hl=box?`<span class="rich-doc-hl" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${box[2]*100}%;height:${box[3]*100}%"></span>`:'';
+      const thumbSrc=th(c.img||u);
+      return `<button type="button" class="rich-doc-card" data-ask-lburl="${esc(u)}"${box?` data-lbbox="${box.join(',')}"`:''}><span class="rich-doc-thumb-wrap"><img src="${esc(thumbSrc)}" alt="" loading="lazy" decoding="async">${hl}</span><span class="rich-doc-info"><span><span class="rich-doc-title">${esc(title)}</span>${arch?`<span class="rich-doc-arch">${esc(arch)}</span>`:''}</span>${snip?`<span class="rich-doc-snip">&ldquo;${esc(snip)}&rdquo;</span>`:''}<span class="rich-card-cta">${tr('Inspect full record','Ver registro completo')} &rarr;</span></span></button>`;
+    }
+    if(c.type==='people'){
+      const rawList=Array.isArray(c.items)?c.items.map(x=>typeof x==='string'?x:x&&x.id):(c.ids||c.people||[]);
+      const pids=rawList.filter(id=>id&&N[id]&&!N[id].u13);
+      if(!pids.length)return '';
+      const tiles=pids.slice(0,6).map(id=>{
+        const n=N[id];
+        const av=n.img?`<img src="${esc(th(n.img))}" alt="" loading="lazy" decoding="async">`:`<span class="rpt-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
+        const subTxt=[life(n),n.pl?n.pl.split(',')[0]:''].filter(Boolean).join(' · ');
+        return `<button type="button" class="rich-person-tile" data-go="${esc(id)}">${av}<span class="rpt-meta"><span class="rpt-name">${esc(dispName(id))}</span>${subTxt?`<span class="rpt-sub">${esc(subTxt)}</span>`:''}</span></button>`;
+      }).join('');
+      return `<div class="rich-people-strip${pids.length>=3?' cols-3':''}">${tiles}</div>`;
+    }
+    return '';
+  }).filter(Boolean);
+  if(!html.length)return '';
+  return `<div class="rich-cards-grid${html.length>=2?' pair':''}">${html.join('')}</div>`;
+}
+function renderTorySourceChip(s){
+  if(!s)return '';
+  const title=s.title||s.t||s.label||'';
+  const meta=s.meta||s.archive||s.date||'';
+  const url=safeHref(s.url||s.u||'');
+  const isLoc=url&&/^(documents\/|ancestry\/media\/)/.test(url)&&/\.(jpe?g|png|webp)$/i.test(url);
+  if(isLoc){
+    const box=Array.isArray(s.box)&&s.box.length===4?` data-lbbox="${s.box.join(',')}"`:'';
+    return `<button type="button" class="src-chip" data-ask-lburl="${esc(url)}"${box}><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span><span class="src-badge">${tr('View scan','Ver acta')}</span></button>`;
+  }
+  if(url){
+    return `<a class="src-chip" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span><span class="src-badge">&#8599;</span></a>`;
+  }
+  return `<div class="src-chip"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span></div>`;
+}
+function buildCopyText(m){
+  if(!m)return '';
+  let txt=String(m.text||'');
+  txt=txt.replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g,'$1');
+  txt=txt.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'$1 ($2)');
+  txt=txt.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/`([^`]+)`/g,'$1');
+  txt=txt.replace(/^#{1,4}\s+/gm,'').trim();
+  const srcs=(m.sources||[]).map(s=>s&&(s.title||s.t||s.label)).filter(Boolean);
+  if(srcs.length){
+    txt+='\n\n'+tr('Sources:','Fuentes:')+'\n'+srcs.map(s=>'- '+s).join('\n');
+  }
+  return txt;
+}
+async function copyToryMsg(idx,btn){
+  const m=askMsgs[idx];if(!m)return;
+  const ok=await copyPlainText(buildCopyText(m));
+  if(ok&&btn){
+    const prev=btn.innerHTML;
+    btn.classList.add('done');
+    btn.innerHTML=`&#10003; <span>${tr('Copied','Copiado')}</span>`;
+    setTimeout(()=>{if(btn.isConnected){btn.classList.remove('done');btn.innerHTML=prev}},1600);
+  }
+}
+function renderHistInner(m,idx){
+  if(m.kind==='fact'&&m.fact){
+    const metaBar=`<div class="hist-meta-bar"><span class="sm mut">${tr('From tree records','De los registros del árbol')}</span><button type="button" class="copy-btn" data-ask-copy="${idx}">${COPY_ICO}<span>${tr('Copy','Copiar')}</span></button></div>`;
+    return renderToryFactCard(m.fact)+metaBar;
+  }
+  if(m.err401){
+    return `<div class="ask-state-card"><div class="ask-state-ico" aria-hidden="true">&#128274;</div><h3>${tr('Your session expired','Tu sesión venció')}</h3><p>${tr('Please sign in again to continue asking questions about the family tree.','Inicia sesión de nuevo para seguir consultando el árbol familiar.')}</p><button type="button" class="act on" data-ask-signin="1">${tr('Sign in again','Iniciar sesión')}</button></div>`;
+  }
+  const steps=m.steps||[],sources=m.sources||[],cards=m.cards||[];
   const activeStep=steps.find(s=>!s.done);
-  if(steps.length){
-    const open=m.streaming&&!m.text?' open':'';
-    const hd=activeStep
-      ?`<span class="ask-spin"></span><span>${esc(activeStep.label)}…</span>`
-      :`<span class="ask-ok">&#10003;</span><span>${tr(`Checked ${steps.length} family record${steps.length===1?'':'s'}`,`Se consultaron ${steps.length} registro${steps.length===1?'':'s'}`)}</span>`;
-    h+=`<details class="ask-trace"${open}><summary>${hd}<span class="ask-chev">&#9662;</span></summary><div class="ask-step-list">`+
-      steps.map(s=>`<div class="ask-step"><span class="st-l">${s.done?'<span class="ask-ok">&#10003;</span>':'<span class="ask-spin"></span>'}<span>${esc(s.label)}</span></span>${s.summary?`<span class="st-r">${esc(s.summary)}</span>`:''}</div>`).join('')+
-      `</div></details>`;
+  let progHtml='';
+  if(m.streaming&&!m.text){
+    const cue=activeStep?calmStepLabel(activeStep.label):(steps.length?tr('Putting the answer together…','Redactando la respuesta…'):tr('Checking the family tree…','Consultando el árbol familiar…'));
+    const slow=m.slow?`<div class="hist-slow">${tr('Still checking records — this can take a few seconds…','Aún revisando registros — esto puede tomar unos segundos…')}</div>`:'';
+    progHtml=`<div class="hist-progress"><span class="breathe-dot" aria-hidden="true"></span><div><div>${esc(cue)}</div>${slow}</div></div>`;
   }
-  if(m.thinking){
-    const open=m.streaming&&!m.text?' open':'';
-    const hd=m.streaming&&!m.text
-      ?`<span class="ask-spin"></span><span>${tr('Thinking…','Pensando…')}</span>`
-      :`<span>&#10022; ${tr('Thought process','Razonamiento')}</span>`;
-    h+=`<details class="ask-trace"${open}><summary>${hd}<span class="ask-chev">&#9662;</span></summary><div class="ask-think-txt">${esc(m.thinking)}</div></details>`;
+  const proseHtml=m.text?`<div class="hist-prose${m.streaming?' streaming':''}">${fmtAsk(m.text)}</div>`:'';
+  const cardsHtml=renderRichCards(cards);
+  const stoppedHtml=m.stopped?`<div class="hist-stopped"><span>${tr('Stopped early.','Detenido antes de terminar.')}</span>${!askBusy&&m===askMsgs[askMsgs.length-1]?`<button type="button" class="chip" style="margin:0" data-askretry="1">&#8635; ${tr('Try again','Intentar de nuevo')}</button>`:''}</div>`:'';
+  const retryHtml=(m.err&&!m.err401&&!m.stopped&&!askBusy&&m===askMsgs[askMsgs.length-1])?`<div><button type="button" class="chip ask-retry" data-askretry="1">&#8635; ${tr('Try again','Intentar de nuevo')}</button></div>`:'';
+  let footerHtml='';
+  if(!m.streaming&&m.text&&!m.err401){
+    const srcCount=sources.length||steps.length;
+    const srcToggle=srcCount
+      ?`<button type="button" class="src-tray-toggle" data-ask-src-tog="${idx}" aria-expanded="false"><span class="ask-chev" aria-hidden="true">&#9656;</span><span>${tr(`Sources checked (${srcCount})`,`Fuentes consultadas (${srcCount})`)}</span></button>`
+      :`<span></span>`;
+    const copyBtn=`<button type="button" class="copy-btn" data-ask-copy="${idx}">${COPY_ICO}<span>${tr('Copy','Copiar')}</span></button>`;
+    const traySteps=steps.length?`<div class="hist-steps">${steps.map(s=>`<div>&#10003; ${esc(calmStepLabel(s.label))}${s.summary?` — <span class="mut">${esc(s.summary)}</span>`:''}</div>`).join('')}</div>`:'';
+    const traySrcs=sources.length?`<div class="src-tray-list">${sources.map(renderTorySourceChip).join('')}</div>`:'';
+    const tray=srcCount?`<div class="src-tray-panel" hidden>${traySrcs}${traySteps}</div>`:'';
+    footerHtml=`<div class="hist-meta-bar">${srcToggle}${copyBtn}</div>${tray}`;
   }
-  return h;
+  return progHtml+proseHtml+cardsHtml+stoppedHtml+retryHtml+footerHtml;
 }
-let askRaf=0;
-function schedAskRender(){if(!askRaf)askRaf=requestAnimationFrame(()=>{askRaf=0;renderAsk()})}
-function askQuoteHtml(q){
-  return q.whole?`<b>${tr('About the chapter','Sobre el capítulo')}</b><span>${esc(q.label)}</span>`
-    :`${q.label?`<b>${esc(q.label)}</b>`:''}<span>&ldquo;${esc(q.text)}&rdquo;</span>`;
+function renderAskFooter(){
+  const ft=$('ask-foot');if(!ft)return;
+  ft.innerHTML=lang==='es'
+    ?`${esc(askName())} puede equivocarse &middot; <button type="button" class="ask-foot-how" data-privacy="1">Cómo funciona y privacidad</button>`
+    :`${esc(askName())} can make mistakes &middot; <button type="button" class="ask-foot-how" data-privacy="1">How this works &amp; Privacy</button>`;
 }
-// While an answer is on its way the send button becomes a stop button
+function renderSuggestBar(){
+  const bar=$('ask-suggest');if(!bar)return;
+  if(askBusy){bar.innerHTML='';bar.hidden=true;return}
+  const pills=buildDynamicStarters();
+  bar.hidden=!pills.length;
+  bar.innerHTML=pills.map(p=>p.kind==='fact'
+    ?`<button type="button" class="sug-pill is-fact" data-ask-fact-more="1">${esc(p.label)}</button>`
+    :`<button type="button" class="sug-pill" data-askq="${esc(p.label)}">${esc(p.label)}</button>`
+  ).join('');
+}
+function renderAttachCard(){
+  const qb=$('ask-quote');if(!qb)return;
+  if(!askAttach&&!askQuote){qb.hidden=true;qb.innerHTML='';return}
+  const att=askAttach||{kind:'quote',title:askQuote.label||tr('Selected passage','Fragmento'),excerpt:askQuote.text};
+  const thumb=att.img?`<img class="att-thumb" src="${esc(th(att.img))}" alt="">`:`<span class="att-glyph" aria-hidden="true">${TORY_ICO}</span>`;
+  const kindLbl=att.kind==='person'?tr('Person','Persona'):att.kind==='doc'?tr('Document','Documento'):att.kind==='place'?tr('Place','Lugar'):att.kind==='chapter'?tr('Story chapter','Capítulo'):tr('Quoted text','Texto citado');
+  const exHtml=att.excerpt?`<div class="att-excerpt">&ldquo;${esc(att.excerpt.slice(0,180))}${att.excerpt.length>180?'…':''}&rdquo;</div>`:'';
+  qb.hidden=false;
+  qb.innerHTML=`<div class="att-card">${thumb}<div class="att-meta"><span class="att-k">${esc(kindLbl)}</span><span class="att-t">${esc(att.title)}</span>${att.sub?`<span class="att-s">${esc(att.sub)}</span>`:''}${exHtml}</div><button type="button" class="ib att-x" id="ask-unquote" aria-label="${tr('Remove attachment','Quitar contexto')}">&times;</button></div>`;
+}
 function syncAskSend(){
-  const b=$('ask-send');
-  b.innerHTML=askBusy?'&#9632;':'&#8593;';
-  b.setAttribute('aria-label',askBusy?tr('Stop','Detener'):tr('Send','Enviar'));
-  b.title=askBusy?tr('Stop','Detener'):'';
+  const b=$('ask-send');if(!b)return;
+  if(askBusy){
+    b.className='ask-stop';
+    b.innerHTML=`<span class="stop-sq" aria-hidden="true"></span><span>${tr('Stop','Detener')}</span>`;
+    b.setAttribute('aria-label',tr('Stop','Detener'));
+    b.title=tr('Stop','Detener');
+  }else{
+    b.className='ask-send';
+    b.innerHTML='&#8593;';
+    b.setAttribute('aria-label',tr('Send','Enviar'));
+    b.title=tr('Send','Enviar');
+  }
 }
 function stopAsk(){if(askAbort)askAbort.abort()}
+let askLiveRaf=0;
+function schedLivePatch(){
+  if(!askLiveRaf)askLiveRaf=requestAnimationFrame(()=>{askLiveRaf=0;patchLiveMsg()});
+}
+function patchLiveMsg(){
+  if(!askLiveNode||!askMsgs.length)return;
+  const idx=askMsgs.length-1,m=askMsgs[idx];
+  if(!m||m.role!=='model')return;
+  askLiveNode.className=`msg-hist${m.err&&!m.err401?' err':''}`;
+  askLiveNode.innerHTML=renderHistInner(m,idx);
+  if(!askUserScrolledUp)scrollAskBottom(false);
+  else if($('ask-latest'))$('ask-latest').hidden=false;
+}
 function renderAsk(){
   syncAskSend();
+  syncToryLayout();
+  renderAskFooter();
   const nm=first(me);
-  $('ask-sub').textContent=tr(`Framed for ${nm} · Grounded in tree records`,`Desde ${nm} · Basado en los registros`);
+  $('ask-sub').innerHTML=`${esc(tr('Family historian','Historiadora familiar'))} &middot; ${esc(tr('Framed for','Desde'))} <button type="button" id="ask-viewer-link">${esc(nm)}</button>`;
   $('ask-clr').hidden=!askMsgs.length;
-  const log=$('ask-log');
-  $('ask-in').placeholder=askFocus?tr(`Ask about ${first(askFocus)}…`,`Pregunta sobre ${first(askFocus)}…`):tr('Ask anything about the family…','Pregunta sobre la familia…');
-  const qb=$('ask-quote');
-  qb.hidden=!askQuote;
-  qb.innerHTML=askQuote?`<div class="ask-quote-t">${askQuoteHtml(askQuote)}</div><button type="button" class="ib" id="ask-unquote" aria-label="${tr('Remove quoted text','Quitar el texto citado')}">&times;</button>`:'';
-  if(askQuote)$('ask-in').placeholder=askQuote.whole?tr('Ask a question about this chapter…','Pregunta algo sobre este capítulo…'):tr('Ask a question about this text…','Pregunta algo sobre este texto…');
-  const suggest=askQuote&&askQuote.suggest&&!askBusy?`<div class="ask-starters"><button data-askq="${esc(askQuote.suggest)}">${esc(askQuote.suggest)}</button></div>`:'';
-  const offer=askOffer&&askFocus&&!askBusy?`<div class="ask-starters">${personQs(askFocus).map(q=>`<button data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`:'';
-  if(!askMsgs.length&&!askBusy){
-    if(askQuote){log.innerHTML=`<div class="sm mut">${askQuote.suggest?tr('Type your question below, or pick this one.','Escribe tu pregunta abajo o elige esta.'):tr('Type your question below.','Escribe tu pregunta abajo.')}</div>`+suggest;return}
-    if(offer){log.innerHTML=`<div class="sm mut">${tr('About','Sobre')} ${esc(dispName(askFocus))}</div>`+offer;return}
-    const qs=lang==='es'?[
-      `¿De qué países y pueblos vienen los antepasados de ${nm}?`,
-      `¿Quién es el antepasado confirmado más antiguo de ${nm}?`,
-      `¿Quiénes en la familia de ${nm} emigraron a Estados Unidos?`,
-      `¿Quién es el antepasado más antiguo con fotografía?`,
-      `¿Cómo se protege la privacidad de los datos de la familia?`
-    ]:[
-      `Where in the world do ${nm}'s ancestors come from?`,
-      `Who is ${nm}'s oldest confirmed ancestor?`,
-      `Which ancestors in ${nm}'s line immigrated to the U.S.?`,
-      `Who is the oldest ancestor we have a photo of?`,
-      `How is our family's data kept private?`
-    ];
-    log.innerHTML=`<div class="sm mut">${tr(`Ask anything about ${esc(nm)}'s ancestors, towns, records, or how relatives connect.`,`Pregunta cualquier cosa sobre los antepasados de ${esc(nm)}, sus pueblos, registros o cómo se conectan los familiares.`)}</div>
-    <div class="ask-starters">${qs.map(q=>`<button data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
+  $('ask-form').hidden=!askEnabled;
+  if($('ask-in')){
+    $('ask-in').placeholder=askAttach
+      ?tr(`Ask ${askName()} about ${askAttach.title}…`,`Pregunta a ${askName()} sobre ${askAttach.title}…`)
+      :tr(`Ask ${askName()} anything about the family…`,`Pregunta a ${askName()} sobre la familia…`);
+  }
+  renderAttachCard();
+  renderSuggestBar();
+
+  const thread=$('ask-thread');if(!thread)return;
+  let html='';
+  if(!askMsgs.length){
+    const facts=getToryFacts();
+    const openFacts=facts.slice(0,2);
+    const greet=askAttach
+      ?tr(`I have <strong>${esc(askAttach.title)}</strong> ready. Pick a question below or ask anything you'd like to know.`,`Tengo <strong>${esc(askAttach.title)}</strong> a mano. Elige una pregunta abajo o pregúntame lo que quieras.`)
+      :tr(`Hi! I'm ${esc(askName())}, your family historian. Here ${openFacts.length===1?'is a highlight':'are a couple of highlights'} from ${esc(first(askFactTarget||me))}'s tree:`,
+          `¡Hola! Soy ${esc(askName())}, tu historiadora familiar. Aquí tienes ${openFacts.length===1?'un dato':'un par de datos'} del árbol de ${esc(first(askFactTarget||me))}:`);
+    const cardsHtml=openFacts.length&&!askAttach?`<div class="tory-ff-grid${openFacts.length>1?' multi':''}">${openFacts.map(renderToryFactCard).join('')}</div>`:'';
+    const offlineNote=!askEnabled?`<div class="offline-mini-banner"><div><strong>${tr('Fun facts work offline','Los datos curiosos funcionan sin conexión')}</strong>${tr(`Live Q&A with ${esc(askName())} is available on the hosted site when an API key is configured.`,`Las preguntas en vivo con ${esc(askName())} están disponibles en el sitio publicado.`)}</div></div>`:'';
+    html=`<div class="tory-open-msg"><p class="tory-greet">${greet}</p>${cardsHtml}${offlineNote}</div>`;
+    askLiveNode=null;
+    thread.innerHTML=html;
+    scrollAskBottom(false);
     return;
   }
-  log.innerHTML=askMsgs.map(m=>{
-    if(m.role==='user')return `<div class="ask-msg u">${m.quote?`<div class="ask-q">${askQuoteHtml(m.quote)}</div>`:''}${esc(m.text)}</div>`;
-    const trace=renderTrace(m);
-    const active=(m.steps||[]).some(s=>!s.done);
-    const liveHint=m.streaming&&!m.text?`<div class="ask-live"><span class="ask-spin"></span><span>${active?tr('Looking up records…','Consultando registros…'):(m.steps&&m.steps.length?tr('Thinking & writing answer…','Pensando y redactando…'):tr('Thinking…','Pensando…'))}</span></div>`:'';
-    const body=m.text?fmtAsk(m.text):liveHint;
-    const stopped=m.stopped?`<div class="ask-stopped">${tr('Stopped.','Detenido.')}</div>`:'';
-    const retry=(m.err||m.stopped)&&!askBusy&&m===askMsgs[askMsgs.length-1]?`<button type="button" class="chip ask-retry" data-askretry="1">&#8635; ${tr('Try again','Intentar de nuevo')}</button>`:'';
-    return `<div class="ask-msg m${m.err?' err':''}${m.streaming&&m.text?' streaming':''}">${trace}${body}${stopped}${retry}</div>`;
-  }).join('')+offer+suggest;
-  log.scrollTop=log.scrollHeight;
+
+  // Render full thread once (streaming updates patch ONLY askLiveNode!)
+  thread.innerHTML=askMsgs.map((m,idx)=>{
+    const animCls=m.anim?' msg-enter':'';
+    m.anim=false;
+    if(m.role==='divider')return `<div class="msg-divider${animCls}"><span>${tr(`Now framed for ${esc(m.viewerName)}`,`Ahora desde ${esc(m.viewerName)}`)}</span></div>`;
+    if(m.role==='user')return `<div class="msg-user${animCls}">${m.quote&&!m.quote.whole?`<div class="ask-q"><b>${esc(m.quote.label||'')}</b><span>&ldquo;${esc(m.quote.text)}&rdquo;</span></div>`:''}${esc(m.text)}</div>`;
+    return `<div class="msg-hist${m.err&&!m.err401?' err':''}${animCls}" data-msg-idx="${idx}">${renderHistInner(m,idx)}</div>`;
+  }).join('');
+  askLiveNode=askBusy?thread.querySelector(`[data-msg-idx="${askMsgs.length-1}"]`):null;
+  if(!askUserScrolledUp)scrollAskBottom(false);
 }
 async function sendAsk(text,quote){
   const q=String(text||'').trim();
-  if(!q||askBusy)return;
-  if(quote===undefined){quote=askQuote;askQuote=null}
-  // The server takes 2000 characters a message; a passage already discussed is shortened to keep the request small
+  if(!q||askBusy||!askEnabled)return;
+  if(quote===undefined){quote=askQuote;askQuote=null;askAttach=null}
   const turn=(m,max)=>({role:'user',text:m.text.slice(0,2000),...(m.quote?{quote:{label:m.quote.label,text:m.quote.text.slice(0,max)}}:{})});
-  // Build clean history skipping failed user/assistant pairs so retries don't send broken turns
+  // Build clean history skipping failed, stopped, or offline-fact turns
   const history=[];
   for(let i=0;i<askMsgs.length;i++){
     const m=askMsgs[i];
     if(m.role==='user'){
       const nx=askMsgs[i+1];
-      if(nx&&nx.role==='model'&&!nx.err&&nx.text){history.push(turn(m,1500),{role:'model',text:nx.text.slice(0,i+2===askMsgs.length?8000:2000)});i++}
-      // A follow-up to a question that just failed still needs to know what it was about
-      else if(i+2===askMsgs.length)history.push(turn(m,1500),{role:'model',text:'(No answer was produced for that question.)'});
+      if(nx&&nx.role==='model'&&!nx.err&&!nx.stopped&&nx.kind!=='fact'&&nx.text){
+        history.push(turn(m,1500),{role:'model',text:nx.text.slice(0,i+2===askMsgs.length?8000:2000)});
+        i++;
+      }
     }
   }
-  const asked={role:'user',text:q,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null};
+  const asked={role:'user',text:q,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null,anim:true};
   history.push(turn(asked,6000));
   askMsgs.push(asked);
-  const live={role:'model',text:'',steps:[],thinking:'',streaming:true};
+  const live={role:'model',text:'',steps:[],sources:[],cards:[],followups:[],thinking:'',streaming:true,slow:false,anim:true};
   askMsgs.push(live);
-  askBusy=true;askOffer=false;
+  askBusy=true;askOffer=false;askUserScrolledUp=false;
   const ctrl=new AbortController();
   askAbort=ctrl;
   $('ask-in').value='';$('ask-in').style.height='';
   renderAsk();
+  clearTimeout(askSlowTimer);
+  askSlowTimer=setTimeout(()=>{if(askBusy&&live.streaming&&!live.text){live.slow=true;schedLivePatch()}},6000);
   let finished=false;
   try{
     const resp=await fetch('/api/ask',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({me,lang,focus:askFocus,messages:history.slice(-12)}),
+      body:JSON.stringify({me,lang,focus:askFocus,researchOn:isResearchOn(),messages:history.slice(-12)}),
       signal:ctrl.signal
     });
     const ct=resp.headers.get('content-type')||'';
     if(resp.status===401||(resp.redirected&&resp.url.includes('/login'))){
-      throw new Error(tr('Your session expired. Please sign in again.','Tu sesión venció. Inicia sesión de nuevo.'));
+      live.err=true;live.err401=true;finished=true;return;
+    }
+    if(resp.status===429){
+      throw new Error(tr('Too many questions in a short time — please wait a moment and try again.','Demasiadas preguntas en poco tiempo — espera un momento e intenta de nuevo.'));
     }
     if(!resp.ok){
       const d=await resp.json().catch(()=>({}));
@@ -951,15 +1385,18 @@ async function sendAsk(text,quote){
         const t=line.trim();
         if(!t.startsWith('data:'))return;
         let ev;try{ev=JSON.parse(t.slice(5).trim())}catch{return}
-        if(ev.type==='tool_start'){live.steps.push({id:ev.id,label:ev.label,done:false,summary:''});schedAskRender()}
+        if(ev.type==='tool_start'){live.steps.push({id:ev.id,label:ev.label||ev.name||'',done:false,summary:''});schedLivePatch()}
         else if(ev.type==='tool_done'){
           const st=live.steps.find(s=>s.id===ev.id&&!s.done)||live.steps.at(-1);
           if(st){st.done=true;st.summary=ev.summary||''}
-          schedAskRender();
+          schedLivePatch();
         }
-        else if(ev.type==='thinking'){live.thinking+=(ev.text||'');schedAskRender()}
-        else if(ev.type==='delta'){live.text+=(ev.text||'');schedAskRender()}
-        else if(ev.type==='error'){live.err=true;live.text=(live.text?live.text+'\n\n':'')+(ev.error||'Error');schedAskRender()}
+        else if(ev.type==='thinking'){live.thinking+=(ev.text||'')}
+        else if(ev.type==='delta'){live.text+=(ev.text||'');schedLivePatch()}
+        else if(ev.type==='sources'&&Array.isArray(ev.items||ev.sources)){live.sources=ev.items||ev.sources;schedLivePatch()}
+        else if(ev.type==='cards'&&Array.isArray(ev.items||ev.cards)){live.cards=ev.items||ev.cards;schedLivePatch()}
+        else if(ev.type==='followups'&&Array.isArray(ev.items||ev.questions)){live.followups=ev.items||ev.questions}
+        else if(ev.type==='error'){live.err=true;live.text=(live.text?live.text+'\n\n':'')+(ev.error||'Error');schedLivePatch()}
         if(ev.type==='done'||ev.type==='error')finished=true;
       };
       while(true){
@@ -986,42 +1423,51 @@ async function sendAsk(text,quote){
   }catch(err){
     if(err&&err.name==='AbortError'){live.stopped=true;return}
     live.err=true;
-    live.text=location.protocol==='file:'?tr('The AI assistant works on the live hosted site (needs /api/ask).','El asistente funciona en el sitio publicado (requiere /api/ask).'):(err.message||tr('Could not reach the assistant.','No se pudo conectar con el asistente.'));
+    live.text=location.protocol==='file:'?tr(`Live Q&A with ${askName()} works on the hosted site.`,`Las preguntas en vivo con ${askName()} funcionan en el sitio publicado.`):(err.message||tr('Could not reach the assistant.','No se pudo conectar con el asistente.'));
   }finally{
+    clearTimeout(askSlowTimer);askSlowTimer=null;
     for(const s of live.steps)s.done=true;
     live.streaming=false;
-    if(askAbort===ctrl){askAbort=null;askBusy=false;renderAsk()}
+    if(askAbort===ctrl){
+      askAbort=null;askBusy=false;
+      patchLiveMsg();
+      askLiveNode=null;
+      syncAskSend();
+      renderSuggestBar();
+      if($('ask-latest'))$('ask-latest').hidden=!askUserScrolledUp;
+    }
   }
 }
 $('ask-form').onsubmit=e=>{e.preventDefault();if(askBusy)return stopAsk();sendAsk($('ask-in').value)};
 $('ask-in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAsk($('ask-in').value)}};
 $('ask-in').oninput=e=>{e.target.style.height='auto';e.target.style.height=Math.min(110,e.target.scrollHeight)+'px'};
 
-/* ---------- highlight text, then Ask about it ---------- */
+/* ---------- highlight text, then Ask Tory about it ---------- */
 const selBtn=document.createElement('button');
 selBtn.id='selask';selBtn.type='button';selBtn.hidden=true;
 document.body.appendChild(selBtn);
 let selPick=null,selTimer=0;
 function readSelection(){
+  if(!askEnabled)return null;
   const sel=window.getSelection();
   if(!sel||sel.isCollapsed||!sel.rangeCount)return null;
   const text=sel.toString().replace(/\[\d+\]/g,'').replace(/\n{3,}/g,'\n\n').trim();
   if(text.length<3)return null;
   const range=sel.getRangeAt(0),node=range.commonAncestorContainer,el=node.nodeType===1?node:node.parentElement;
-  const box=el&&el.closest('#v-overview,#v-story,#v-timeline,#panel,#ask-log .ask-msg.m');
+  const box=el&&el.closest('#v-overview,#v-story,#v-timeline,#panel,#lb-side .lb-txt,#ask-log .msg-hist');
   if(!box||el.closest('input,textarea'))return null;
   const rects=range.getClientRects(),rect=rects.length?rects[rects.length-1]:range.getBoundingClientRect();
-  const head=(el.closest('.st-ch')||(box.id==='panel'?box:null))?.querySelector('h2');
-  const label=box.classList.contains('ask-msg')?tr('Earlier answer','Respuesta anterior'):(head?head.textContent.trim():'');
-  return {text:text.slice(0,2000),label,rect};
+  const isLbTxt=box.classList.contains('lb-txt');
+  const head=isLbTxt?document.querySelector('#lb-side .lb-shd h3'):((el.closest('.st-ch')||(box.id==='panel'?box:null))?.querySelector('h2'));
+  const label=box.classList.contains('msg-hist')?tr('Earlier answer','Respuesta anterior'):(head?head.textContent.trim():'');
+  return {text:text.slice(0,2000),label,rect,fromLb:isLbTxt};
 }
 function placeSelBtn(){
   const pick=readSelection();
   selPick=pick;
   if(!pick||pick.rect.bottom<0||pick.rect.top>innerHeight){selBtn.hidden=true;return}
-  selBtn.innerHTML=`<span class="sp">&#10022;</span>${tr('Ask about this','Preguntar sobre esto')}`;
+  selBtn.innerHTML=`${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about this`,`Preguntar a ${esc(askName())} sobre esto`)}</span>`;
   selBtn.hidden=false;
-  // Below the selection on touch screens, where the system menu sits above it
   const touch=matchMedia('(pointer:coarse)').matches,w=selBtn.offsetWidth,h=selBtn.offsetHeight;
   let y=touch?pick.rect.bottom+14:pick.rect.top-h-8;
   if(y<8)y=pick.rect.bottom+8;
@@ -1037,6 +1483,7 @@ selBtn.onclick=e=>{
   e.stopPropagation();
   const pick=selPick;if(!pick)return;
   selBtn.hidden=true;window.getSelection().removeAllRanges();
+  if(pick.fromLb&&lbList[lbIdx]){askReturn={kind:'doc',url:lbList[lbIdx].u,label:tr('document','documento')};closeLb()}
   askQuoting({text:pick.text,label:pick.label});
 };
 
