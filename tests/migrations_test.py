@@ -139,6 +139,22 @@ class TestPlaceNormalizationAndProximity(unittest.TestCase):
         self.assertEqual(parsed["country"], "United States")
         self.assertEqual(parsed["region"], "New York")
 
+    def test_us_town_sharing_state_name_uses_rightmost_state(self):
+        # Towns named after US states must resolve to the rightmost state, not the town's namesake state
+        p1 = M.parse_place("Kansas, Edgar County, Illinois, United States", self.gc)
+        self.assertEqual(p1["region"], "Illinois")
+        self.assertEqual(p1["locality"], "kansas")
+
+        p2 = M.parse_place("Washington, Daviess County, Indiana, United States", self.gc)
+        self.assertEqual(p2["region"], "Indiana")
+        self.assertEqual(p2["locality"], "washington")
+
+        # Scope between Olney, IL and Kansas, IL is 'city', not 'state'
+        self.assertEqual(
+            M.classify_migration_scope("Olney, Illinois, United States", "Kansas, Illinois, United States", self.gc),
+            "city",
+        )
+
 
 class TestGapDetectionAndInference(unittest.TestCase):
     def setUp(self):
