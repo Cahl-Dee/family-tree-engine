@@ -52,6 +52,7 @@ def main() -> None:
         ("name_format_test.py", [sys.executable, "tests/name_format_test.py"]),
         ("career_classify_test.py", [sys.executable, "tests/career_classify_test.py"]),
         ("migrations_test.py", [sys.executable, "tests/migrations_test.py"]),
+        ("languages_test.py", [sys.executable, "tests/languages_test.py"]),
         ("research_tools_test.py", [sys.executable, "tests/research_tools_test.py"]),
     ]
 

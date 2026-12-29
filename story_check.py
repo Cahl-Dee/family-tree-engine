@@ -98,7 +98,7 @@ def load(data_dir, name, default):
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else default
 
 
-def check_photo(data_dir, photo, where):
+def check_photo(data_dir, photo, where, req_langs=('en',)):
     """A chapter photo needs its file, a credit, a short caption and, unless it is a family photo, a source."""
     errors = []
     if not (data_dir / str(photo.get('url', ''))).is_file():
@@ -106,7 +106,7 @@ def check_photo(data_dir, photo, where):
     own = str(photo.get('url', '')).startswith('documents/family_photos/')
     if not photo.get('credit') or not (own or str(photo.get('source', '')).startswith('https://')):
         errors.append(f'{where}: photo needs a credit and, unless it is your own family photo, a source link')
-    for lang in ('en', 'es'):
+    for lang in req_langs:
         text = (photo.get('caption') or {}).get(lang, '')
         if not text or len(text) > CAPTION_CHARS:
             errors.append(f'{where}: {lang} photo caption must be 1 to {CAPTION_CHARS} characters')
@@ -130,12 +130,15 @@ def check(data_dir):
         is_living_privacy,
         is_private_site_source,
         load_site_and_rules,
+        spanish_enabled,
     )
 
     data = load(data_dir, 'stories.json', {})
     people = load(data_dir, 'people.json', [])
     sources = load(data_dir, 'sources.json', {})
-    _, rules = load_site_and_rules(data_dir)
+    site, rules = load_site_and_rules(data_dir)
+    es_on = spanish_enabled(site)
+    req_langs = ('en', 'es') if es_on else ('en',)
     by_id = {p['id']: p for p in people if p.get('id')}
     living = {p['id'] for p in people if is_living_privacy(p, rules)}
     children = {p['id'] for p in people if is_child_person(p)}
@@ -192,8 +195,9 @@ def check(data_dir):
                 errors.append(f'{cid}: tree_roles key {rpid!r} is not in people.json')
             elif rpid in children:
                 errors.append(f'{cid}: tree_roles key {rpid!r} is under 13')
-            if not isinstance(rval, dict) or not str(rval.get('en') or '').strip() or not str(rval.get('es') or '').strip():
-                errors.append(f'{cid}: tree_roles[{rpid!r}] needs both non-empty en and es')
+            if not isinstance(rval, dict) or any(not str(rval.get(lc) or '').strip() for lc in req_langs):
+                need = 'both non-empty en and es' if es_on else 'non-empty en'
+                errors.append(f'{cid}: tree_roles[{rpid!r}] needs {need}')
 
         linked_in_ch = set()
         for i, b in enumerate(ch.get('blocks', [])):
@@ -206,11 +210,14 @@ def check(data_dir):
                 if not isinstance(box, list) or len(box) != 4:
                     errors.append(f'{where}: crop box must be a 4-number list')
                 cap = b.get('caption') or {}
-                for lang in ('en', 'es'):
+                for lang in req_langs:
                     text = (cap.get(lang) or '').strip()
                     if not text or len(text) > CAPTION_CHARS:
                         errors.append(f'{where}: {lang} crop caption must be 1 to {CAPTION_CHARS} characters')
-                    check_pii(text, f'{where} caption.{lang}')
+                for lang in ('en', 'es'):
+                    text = (cap.get(lang) or '').strip()
+                    if text:
+                        check_pii(text, f'{where} caption.{lang}')
             elif btype == 'scans':
                 items = b.get('items')
                 if not isinstance(items, list) or not items:
@@ -223,27 +230,31 @@ def check(data_dir):
                             errors.append(f'{where} item {j}: scan title t is required')
             elif btype == 'map':
                 ttl = b.get('title') or {}
-                for lang in ('en', 'es'):
+                for lang in req_langs:
                     if not str(ttl.get(lang) or '').strip():
                         errors.append(f'{where}: map title.{lang} is required')
                 pts = b.get('points')
                 if not isinstance(pts, list) or len(pts) < 2:
                     errors.append(f'{where}: map needs at least 2 points')
             elif btype == 'scene':
-                errors += check_photo(data_dir, b, where)
+                errors += check_photo(data_dir, b, where, req_langs=req_langs)
                 scenes = sum(1 for x in ch.get('blocks', [])[:i + 1] if x.get('type') == 'scene')
                 if scenes == SCENES + 1:
                     errors.append(f'{cid}: more than {SCENES} photos of places or events')
             if btype not in ('p', 'quote'):
                 continue
             en, es = b.get('en', ''), b.get('es', '')
-            if not en or not es:
+            if es_on and (not en or not es):
                 errors.append(f'{where}: needs both English and Spanish')
                 continue
-            for rx, label in ((LINK, 'links'), (NOTE, 'footnotes')):
-                key = lambda t: sorted({m.group(1) for m in rx.finditer(t)})
-                if key(en) != key(es):
-                    errors.append(f'{where}: English and Spanish {label} differ')
+            if not en:
+                errors.append(f'{where}: needs English text')
+                continue
+            if es:
+                for rx, label in ((LINK, 'links'), (NOTE, 'footnotes')):
+                    key = lambda t: sorted({m.group(1) for m in rx.finditer(t)})
+                    if key(en) != key(es):
+                        errors.append(f'{where}: English and Spanish {label} differ')
             for m in LINK.finditer(en):
                 pid = m.group(1)
                 linked_in_ch.add(pid)
@@ -306,7 +317,7 @@ def check(data_dir):
             errors.append(f'{where}: missing year')
         ttl = ti.get('title') or {}
         body = ti.get('body') or {}
-        for lang in ('en', 'es'):
+        for lang in req_langs:
             if not str(ttl.get(lang) or '').strip():
                 errors.append(f'{where}: missing title.{lang}')
             if not str(body.get(lang) or '').strip():
@@ -338,12 +349,12 @@ def check(data_dir):
                 for lang in ('en', 'es'):
                     check_pii(str(ab.get(lang) or ''), f'place_context {town}.about.{lang}')
             if 'photo' in v:
-                errors += check_photo(data_dir, v['photo'] or {}, f'place_context {town} photo')
+                errors += check_photo(data_dir, v['photo'] or {}, f'place_context {town} photo', req_langs=req_langs)
     crossing = rules_data.get('crossing_note') or {}
     for lang in ('en', 'es'):
         check_pii(str(crossing.get(lang) or ''), f'crossing_note.{lang}')
     if 'photo' in crossing:
-        errors += check_photo(data_dir, crossing['photo'] or {}, 'crossing_note photo')
+        errors += check_photo(data_dir, crossing['photo'] or {}, 'crossing_note photo', req_langs=req_langs)
 
     # Hand-written service moments that generated chapters quote verbatim
     for p in people:
@@ -353,11 +364,13 @@ def check(data_dir):
                 continue
             where = f"{p['id']} career story"
             en, es = story.get('en', ''), story.get('es', '')
-            if not en or not es:
+            if es_on and (not en or not es):
                 errors.append(f'{where}: needs both English and Spanish')
+            elif not en:
+                errors.append(f'{where}: needs English text')
             if p['id'] in living or p['id'] in children:
                 errors.append(f'{where}: stories are for people who have died')
-            if sorted(m.group(1) for m in LINK.finditer(en)) != sorted(m.group(1) for m in LINK.finditer(es)):
+            if es and sorted(m.group(1) for m in LINK.finditer(en)) != sorted(m.group(1) for m in LINK.finditer(es)):
                 errors.append(f'{where}: English and Spanish links differ')
             for m in LINK.finditer(en):
                 pid = m.group(1)

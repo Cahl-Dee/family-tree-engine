@@ -155,19 +155,16 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
    ```json
    {
      "title": "Your Family Tree",
-     "title_es": "Árbol Familiar",
      "family_name": "Your Family Tree",
      "admin_name": "Alex",
-     "admin_name_es": "Alex",
      "root_ids": ["root_person_id"],
      "auth_from_email": "Your Family Tree <onboarding@resend.dev>",
      "overview_subtitle_en": "Explore {first}'s family history and records.",
-     "overview_subtitle_es": "Explora la historia familiar y los registros de {first}.",
      "default_region": "World"
    }
    ```
    Optional `site.json` fields:
-   - `admin_name_es`: Spanish admin label (defaults to `admin_name`, or `"el administrador del sitio"` if `admin_name` is unset).
+   - `languages`: Array of enabled UI languages (defaults to `["en"]`). Spanish translation is **opt-in**: set `"languages": ["en", "es"]` to enable the Spanish UI, language toggles (in the `As:` menu, welcome modal, and sign-in page), browser language detection, and bilingual `story_check.py` checks. Left English-only by default so sites that don't need Spanish don't spend AI tokens translating stories or annotations. When `"es"` is enabled, you can also set `title_es`, `admin_name_es` (defaults to `admin_name` or `"el administrador del sitio"`), and `overview_subtitle_es`.
    - `welcome`: First-visit intro modal shown once per device (enabled by default). Set `"welcome": false` to disable, or pass an object `{ "version": "1", "en": { "title", "intro", "items", "privacyNote", "cta", "menuLabel" }, "es": { ... } }` to customize any field (supports `{title}`, `{title_es}`, `{admin_name}`, `{admin_name_es}`).
    - `annotate_documents`: Opt-in boolean (defaults to `false`) controlling whether AI research agents should automatically transcribe, translate, and annotate archived primary document scans into `documents/annotations.json`. Left `false` by default so users only spend vision tokens on document annotations if they explicitly opt in.
 4. **Sync runtime files, build views (and optional thumbnails), and validate:**
@@ -200,7 +197,7 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 - `parents`, `spouses`: arrays of `{"id": "...", "status": "confirmed" | "probable" | "unproven", "divorced": false, "partner": false}`
 - `siblings`: array of person IDs (optional)
 - `other_names`: array of `{"name": "...", "where": "..."}`
-- `careers`: array of `{"role": "...", "org": "...", "years": "...", "place": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`. A military entry may add `"story": {"en": "…", "es": "…"}`, which generated Family Stories quote as written ([writing standard](docs/STORY_GUIDE.md))
+- `careers`: array of `{"role": "...", "org": "...", "years": "...", "place": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`. A military entry may add `"story": {"en": "…"}` (add `"es"` only if `"es"` is enabled in `site.json` `languages`), which generated Family Stories quote as written ([writing standard](docs/STORY_GUIDE.md))
 - `news`: array of `{"title": "...", "publication": "...", "date": "...", "url": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`
 - `notes`, `public_notes`: arrays of strings (inline Markdown links `[label](url)` supported)
 - `sources`: array of source IDs from `sources.json` (every person must have at least one source)
@@ -223,17 +220,17 @@ Object mapping `source_id` → object:
 
 Family Stories work without this file. Add it to replace generated chapters with ones you have written; see [`demo/stories.json`](demo/stories.json) for an example and [the writing standard](docs/STORY_GUIDE.md) before drafting.
 
-A chapter with `"tree": true` opens with a small family tree of the people it names, oldest first. `"tree_roles"` gives each person a few words about their part in the story, keyed by person ID: `{"some_id": {"en": "Sailed in 1868", "es": "Emigró en 1868"}}`. Keep them under about 32 characters.
+A chapter with `"tree": true` opens with a small family tree of the people it names, oldest first. `"tree_roles"` gives each person a few words about their part in the story, keyed by person ID: `{"some_id": {"en": "Sailed in 1868"}}` (include `"es"` when `"es"` is enabled in `site.json` `languages`). Keep them under about 32 characters.
 
-- `title`, `subtitle`: `{"en": "…", "es": "…"}`
+- `title`, `subtitle`: `{"en": "…"}` (plus `"es"` when `"es"` is enabled in `site.json` `languages`)
 - `chapters`: array of chapters
   - `id` (string, required), `num`, `years`, `title`, `subtitle`
   - `branch_person`: the ancestor the chapter follows; it is shown as their own story to that person's descendants
   - `sources`: source IDs from `sources.json`
-  - `ask_prompt` (optional): `{"en", "es"}` question offered to the AI Historian
+  - `ask_prompt` (optional): `{"en": "…"}` (plus `"es"` if enabled) question offered to the AI Historian
   - `blocks`, in reading order:
-    - `p`: `en` and `es` text, with `[[person_id|Name]]` links and `[^source_id]` footnotes
-    - `quote`: `en`, `es`, `cite` — words someone actually set down
+    - `p`: `en` (and `es` when enabled) text, with `[[person_id|Name]]` links and `[^source_id]` footnotes
+    - `quote`: `en` (and `es` when enabled), `cite` — words someone actually set down
     - `crop`: an excerpt of a record, as `url`, `box` (`[x, y, width, height]`, each 0–1) and a short `caption`
     - `scans`: `items` of `{"u": path, "t": caption, "k": "photo" | "doc"}`; photos are shown in the story, documents fold away
     - `map`: `title` and at least two `points` of `{"label", "lat", "lon"}`

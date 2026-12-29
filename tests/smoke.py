@@ -16,7 +16,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
-from privacy_rules import build_city_leak_re, is_child_person, load_site_and_rules
+from privacy_rules import build_city_leak_re, is_child_person, load_site_and_rules, spanish_enabled
 
 _MON = r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
 _DOB_RE = re.compile(rf'\b(?:\d{{1,2}}\s+{_MON}\b|{_MON}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b|(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{{2}})\b', re.I)
@@ -205,6 +205,7 @@ def main():
     public = pathlib.Path(args.public)
     child_list = pathlib.Path(args.child_photos)
     site, rules = load_site_and_rules(data_dir)
+    es_on = spanish_enabled(site)
     city_leak_re = build_city_leak_re(rules)
     people = json.loads((data_dir / "people.json").read_text(encoding="utf-8"))
 
@@ -229,18 +230,25 @@ def main():
             page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
             url = (public / 'index.html').resolve().as_uri()
             page.goto(f'{url}#tree')
-            # 0. Welcome modal: opens on first visit, fits without scrolling (EN & ES), persists dismissal
+            # 0. Welcome modal: opens on first visit, fits without scrolling, persists dismissal
             if page.evaluate("() => Boolean(typeof D !== 'undefined' && D.W)"):
                 page.wait_for_selector('#welcome.on')
-                for lc in ('en', 'es'):
-                    page.click(f'#welcome-box .w-lang button[data-lang="{lc}"]')
+                if es_on:
+                    for lc in ('en', 'es'):
+                        page.click(f'#welcome-box .w-lang button[data-lang="{lc}"]')
+                        overflow = page.evaluate("() => { const b = document.getElementById('welcome-box'); return b.scrollHeight - b.clientHeight; }")
+                        if overflow > 1:
+                            problems.append(f'welcome modal scrolled ({overflow}px overflow) in {lc} at {width}x{vp_h}')
+                    es_text = page.locator('#welcome-box').inner_text()
+                    if 'the site administrator' in es_text or 'the site maintainer' in es_text:
+                        problems.append(f'welcome modal leaked English admin_name in Spanish at width {width}')
+                    page.click('#welcome-box .w-lang button[data-lang="en"]')
+                else:
+                    if page.locator('#welcome-box .w-lang').count() > 0:
+                        problems.append(f'welcome modal showed language toggle when Spanish is disabled at width {width}')
                     overflow = page.evaluate("() => { const b = document.getElementById('welcome-box'); return b.scrollHeight - b.clientHeight; }")
                     if overflow > 1:
-                        problems.append(f'welcome modal scrolled ({overflow}px overflow) in {lc} at {width}x{vp_h}')
-                es_text = page.locator('#welcome-box').inner_text()
-                if 'the site administrator' in es_text or 'the site maintainer' in es_text:
-                    problems.append(f'welcome modal leaked English admin_name in Spanish at width {width}')
-                page.click('#welcome-box .w-lang button[data-lang="en"]')
+                        problems.append(f'welcome modal scrolled ({overflow}px overflow) in en at {width}x{vp_h}')
                 page.click('#welcome-cta')
                 page.wait_for_function("!document.getElementById('welcome').classList.contains('on')")
                 page.reload()
@@ -766,20 +774,28 @@ def main():
                             _close_lb(page)
 
                 _close_panel(page)
-                _set_lang(page, 'es')
-                _open_profile(page, dec_info['id'])
-                headings_es = page.evaluate("() => [...document.querySelectorAll('#panel h3')].map(h => h.textContent)")
-                tags_es = page.evaluate(
-                    "() => [...document.querySelectorAll('#panel .career-card .tag, #panel .news-card .tag')].map(t => t.textContent.trim())"
-                )
-                if dec_info['cr'] and not any('Carrera y trabajo' in h for h in headings_es):
-                    problems.append(f"deceased {dec_info['id']} missing Spanish Carrera y trabajo heading at width {width}")
-                if dec_info['nw'] and not any('En las noticias' in h for h in headings_es):
-                    problems.append(f"deceased {dec_info['id']} missing Spanish En las noticias heading at width {width}")
-                if not any(t in ('confirmado', 'probable', 'sin confirmar') for t in tags_es):
-                    problems.append(f"deceased {dec_info['id']} missing Spanish confidence tag at width {width}: {tags_es}")
-                _close_panel(page)
-                _set_lang(page, 'en')
+                if es_on:
+                    _set_lang(page, 'es')
+                    _open_profile(page, dec_info['id'])
+                    headings_es = page.evaluate("() => [...document.querySelectorAll('#panel h3')].map(h => h.textContent)")
+                    tags_es = page.evaluate(
+                        "() => [...document.querySelectorAll('#panel .career-card .tag, #panel .news-card .tag')].map(t => t.textContent.trim())"
+                    )
+                    if dec_info['cr'] and not any('Carrera y trabajo' in h for h in headings_es):
+                        problems.append(f"deceased {dec_info['id']} missing Spanish Carrera y trabajo heading at width {width}")
+                    if dec_info['nw'] and not any('En las noticias' in h for h in headings_es):
+                        problems.append(f"deceased {dec_info['id']} missing Spanish En las noticias heading at width {width}")
+                    if not any(t in ('confirmado', 'probable', 'sin confirmar') for t in tags_es):
+                        problems.append(f"deceased {dec_info['id']} missing Spanish confidence tag at width {width}: {tags_es}")
+                    _close_panel(page)
+                    _set_lang(page, 'en')
+                else:
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
+                    if page.locator('#og-lang').is_visible():
+                        problems.append(f'As: menu showed language toggle when Spanish is disabled at width {width}')
+                    page.keyboard.press('Escape')
+                    page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
 
             # 4. Ancestor tree button from drawer must redraw chart immediately (without refresh)
             page.goto(f'{url}#tree')
