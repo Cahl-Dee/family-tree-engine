@@ -552,6 +552,8 @@ def main():
                 if not _visible(page, '#lb.on', timeout=2000):
                     problems.append(f"Records gallery item did not open lightbox at width {width}")
                 else:
+                    if not page.evaluate("() => document.getElementById('lb').classList.contains('has-doc') && !document.getElementById('lb-side').hidden"):
+                        problems.append(f"Records gallery item did not show lightbox details side panel at width {width}")
                     _audit_links(page, public, '#lb', f'records gallery lightbox w={width}', problems)
                 _close_lb(page)
             if page.locator('#records [data-rm="src"]').count():

@@ -1530,6 +1530,7 @@ function isDocItem(it){
   if(it.k==='doc'||it.k==='headstone')return true;
   const g=GAL.find(x=>x.u===it.u);
   if(g&&(g.k==='doc'||g.k==='headstone'))return true;
+  if(sourcesForDoc(it.u).length||peopleInDoc(it.u,it.i).length)return true;
   return false;
 }
 function peopleInDoc(u,fallbackId){
