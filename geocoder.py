@@ -217,9 +217,12 @@ class Geocoder:
         c_bucket = self.gz["admin1"].get(norm_key(country_name))
         if not c_bucket:
             return None
-        # Check segments before the country, left-to-right so sub-regions (e.g. Isla de Margarita) beat broader states
+        # For US places, scan right-to-left so town names sharing a state name (e.g. "Kansas, Illinois"
+        # or "Washington, Daviess County, Indiana") match the actual state rather than the town.
+        # For non-US places, scan left-to-right so sub-regions (e.g. Isla de Margarita) beat broader states.
         search_parts = parts[:country_idx] if country_idx >= 0 else parts
-        for raw_part in search_parts:
+        iter_parts = reversed(search_parts) if country_name == "United States" else search_parts
+        for raw_part in iter_parts:
             candidates = [raw_part]
             stripped = _REGION_PREFIX_RE.sub("", raw_part).strip()
             if stripped and stripped != raw_part:
