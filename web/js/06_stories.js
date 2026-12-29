@@ -1175,9 +1175,11 @@ function storyTreeDown(chId,model,wide,room){
     // Spouses stay next to their partner; brothers and sisters follow, oldest first
     const sorted=nd=>[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
     const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
-        // The bottom row is centred as a whole under the parents, not just its first card
-    const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
-    const wrap=row===0&&!fold&&flat(node).length>(wide?3:2)&&across>room;
+        const flatList=!fold?flat(node):[];
+    const hasSibs=flatList.some(x=>x.kind==='sib');
+    // Only center the bottom row as a whole when siblings share the parents; for an only child + spouse, keep the child directly under its parents
+    const across=!fold&&row===0&&hasSibs?flatList.reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
+    const wrap=row===0&&!fold&&flatList.length>(wide?3:2)&&across>room;
     item.x=cx-(wrap?3*W+2*XG:across)/2;
     // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
     const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
@@ -1186,33 +1188,44 @@ function storyTreeDown(chId,model,wide,room){
     edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
     // Brothers and sisters stay contiguous under their parents; spouses sit on the opposite outer side
     const own=[item],ends={l:item.x,r:item.x+item.w};
+    const sibItems=[];
     const hang=(nd,anchorItem,side)=>{
       const kidsB=sorted(nd),hasBoth=kidsB.some(x=>x.kind==='sib')&&kidsB.some(x=>x.kind!=='sib');
       for(const {node:o,kind} of kidsB){
         const it=card(o,false),s=hasBoth&&kind!=='sib'?-side:side;
         if(s<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
         cards.push(it);own.push(it);
-        if(kind==='sib')sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:anchorItem,b:it});
+        if(kind==='sib'){sibItems.push(it);sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')})}else mates.push({a:anchorItem,b:it});
         hang(o,it,s);
       }
     };
     if(wrap){
       const left=item.x;
       const placed=new Map([[node.id,item]]);
-      flat(node).forEach(({node:o,kind,of},i)=>{
+      flatList.forEach(({node:o,kind,of},i)=>{
         const it=card(o,false),r=clear?Math.floor(i/2):Math.floor((i+1)/3),col=clear?1+i%2:(i+1)%3;
         it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.pill=false;
         cards.push(it);own.push(it);placed.set(o.id,it);
-        if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:placed.get(of),b:it});
+        if(kind==='sib'){sibItems.push(it);sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')})}else mates.push({a:placed.get(of),b:it});
         merged.set(it.row,[left,left+3*W+2*XG]);
       });
       ends.r=left+3*W+2*XG;
       if(clear)item.clear=true;
     }else if(!fold){
       hang(node,item,first_?-1:1);
-      if(row===0){
+      if(row===0&&hasSibs){
         const dx=cx-(ends.l+ends.r)/2;
         if(Math.abs(dx)>.5){own.forEach(o=>o.x+=dx);ends.l+=dx;ends.r+=dx}
+      }
+    }
+    // Center a single parent subtree over its children when siblings sit beside the anchor child
+    if(items.length===1&&sibItems.length){
+      const cxs=[item.x+item.w/2,...sibItems.filter(s=>s.row===row).map(s=>s.x+s.w/2)];
+      const mid=(Math.min(...cxs)+Math.max(...cxs))/2;
+      const pdx=mid-(items[0].item.x+items[0].item.w/2);
+      if(Math.abs(pdx)>.5){
+        items[0].shift(pdx);
+        for(const [r,[l,h]] of merged)if(r>row)merged.set(r,[l+pdx,h+pdx]);
       }
     }
     merged.set(row,[ends.l,ends.r]);
