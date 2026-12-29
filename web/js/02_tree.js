@@ -192,13 +192,41 @@ function syncTreeCanvas(){
   }
   return {W,H,padX,padY,cw,ch,dpr};
 }
+let _fanMeasureCtx=null,_fanMeasureKey='';
+const _fanMeasureCache=new Map();
+function fanTextW(str,fs,weight=500){
+  if(!str)return 0;
+  const sans=getTheme().sans,key=`${weight}|${fs}|${sans}`;
+  if(!_fanMeasureCtx)_fanMeasureCtx=document.createElement('canvas').getContext('2d');
+  if(_fanMeasureKey!==key){_fanMeasureKey=key;_fanMeasureCtx.font=`${weight} ${fs}px ${sans}`;if(_fanMeasureCache.size>6000)_fanMeasureCache.clear()}
+  const ck=key+'|'+str;
+  let v=_fanMeasureCache.get(ck);
+  if(v===undefined){v=_fanMeasureCtx.measureText(str).width;_fanMeasureCache.set(ck,v)}
+  return v;
+}
+function fanTextRatio(str,weight=500){return fanTextW(str,12,weight)/12}
 function fanLabelLayout(name,years,r0,r1,a0,a1,id){
-  const mid=(a0+a1)/2,r=(r0+r1)/2,high=r*(a1-a0)*Math.PI/180,w=r1-r0;
+  const mid=(a0+a1)/2,r=(r0+r1)/2,da=(a1-a0)*Math.PI/180,high=r*da,w=r1-r0;
   const minH=gens>16?4.2:2.8;
   if(high<minH)return null;
   const clean=(id&&N[id]?cardName(id,20):name.replace(/\s*\(.*?\)/g,'').trim()),words=clean.split(/\s+/).filter(Boolean);
   if(!words.length)return null;
-  const sizeOf=ls=>{let mx=0;for(let i=0;i<ls.length;i++)if(ls[i].length>mx)mx=ls[i].length;return Math.min(14,(w-10)/(mx*.48),high/(ls.length*1.15+.25))};
+  const availW=Math.max(8,w-12);
+  const tanHalf=da<Math.PI*0.85?Math.tan(da/2):Infinity;
+  const maxLinesW=(ls,size,wt=500)=>{let mx=0;for(let i=0;i<ls.length;i++){const lw=fanTextW(ls[i],size,wt);if(lw>mx)mx=lw}return mx};
+  const sizeOf=ls=>{
+    let maxR=0;
+    for(let i=0;i<ls.length;i++){const rw=fanTextRatio(ls[i],500);if(rw>maxR)maxR=rw}
+    if(!maxR)return 0;
+    const lineSpan=ls.length*1.15+.25;
+    let fs=Math.min(14,availW/(maxR*1.02),high/lineSpan);
+    if(tanHalf<Infinity){
+      const xIn=Math.max(r0+4,r-maxR*fs*0.5);
+      const innerH=2*xIn*tanHalf;
+      if(innerH<high)fs=Math.min(fs,innerH/lineSpan);
+    }
+    return fs;
+  };
   const cands=[[clean]];
   if(words.length>=2){
     const m=Math.ceil(words.length/2);
@@ -214,11 +242,25 @@ function fanLabelLayout(name,years,r0,r1,a0,a1,id){
   }
   let lines=cands[0],fs=sizeOf(lines);
   for(let i=1;i<cands.length;i++){const s=sizeOf(cands[i]);if(s>fs*(i>=2?1.3:1.03)){lines=cands[i];fs=s}}
-  if(fs<(gens>16?3.2:2.4))return null;
-  fs=Math.max(2.5,Math.round(fs*2)/2); // quantize to 0.5px steps to avoid CoreText/Skia glyph atlas thrash
-  const yrLine=years&&high>fs*(lines.length+1.3)?years:'';
+  const minFs=gens>16?3.2:2.4,minFloor=gens>16?3:2;
+  if(fs<minFs)return null;
+  fs=Math.floor(fs*2)/2; // floor to 0.5px steps so quantized text never exceeds container bounds
+  while(fs>=minFloor&&maxLinesW(lines,fs,500)>availW)fs-=0.5;
+  if(fs<minFloor)return null;
+  const maxNameW=maxLinesW(lines,fs,500);
+  let yrLine='',yrFs=Math.max(2,Math.floor(fs*0.74*2)/2);
+  if(years){
+    const yrR=fanTextRatio(years,400);
+    const maxYrFs=yrR?availW/(yrR*1.02):Infinity;
+    yrFs=Math.floor(Math.min(fs*0.74,maxYrFs)*2)/2;
+    while(yrFs>=2&&fanTextW(years,yrFs,400)>availW)yrFs-=0.5;
+    const yrW=yrFs>=2?fanTextW(years,yrFs,400):0;
+    const xIn=tanHalf<Infinity?Math.max(r0+4,r-Math.max(maxNameW,yrW)*0.5):r;
+    const effH=tanHalf<Infinity?Math.min(high,2*xIn*tanHalf):high;
+    if(yrFs>=2&&effH>fs*(lines.length+1.3))yrLine=years;
+  }
   const midRad=mid*Math.PI/180,flip=Math.cos(midRad)<0,rotRad=(flip?mid+180:mid)*Math.PI/180;
-  return {lines,yrLine,fs,yrFs:Math.max(2,Math.round(fs*0.74*2)/2),cx:r*Math.cos(midRad),cy:r*Math.sin(midRad),cos:Math.cos(rotRad),sin:Math.sin(rotRad)};
+  return {lines,yrLine,fs,yrFs,maxW:availW,cx:r*Math.cos(midRad),cy:r*Math.sin(midRad),cos:Math.cos(rotRad),sin:Math.sin(rotRad)};
 }
 function buildFanSectors(){
   fanSectors=Array.from({length:fanRad.length},()=>[]);
@@ -1128,7 +1170,7 @@ function renderFanCanvas(activeGesture=false){
         const a=lb.cos*sk,b=lb.sin*sk;
         ctx.setTransform(a,b,-b,a,(ox+lb.cx*k)*dpr,(oy+lb.cy*k)*dpr);
         const ls=lb.lines,nTot=ls.length+(lb.yrLine?1:0),lh=fs*1.08;
-        for(let li=0;li<ls.length;li++)ctx.fillText(ls[li],0,(li-(nTot-1)/2)*lh);
+        for(let li=0;li<ls.length;li++)ctx.fillText(ls[li],0,(li-(nTot-1)/2)*lh,lb.maxW);
       }
     }
     if(yrBuckets.size){
@@ -1145,7 +1187,7 @@ function renderFanCanvas(activeGesture=false){
           const a=lb.cos*sk,b=lb.sin*sk;
           ctx.setTransform(a,b,-b,a,(ox+lb.cx*k)*dpr,(oy+lb.cy*k)*dpr);
           const ls=lb.lines,nTot=ls.length+1,lh=lb.fs*1.08;
-          ctx.fillText(lb.yrLine,0,(ls.length-(nTot-1)/2)*lh);
+          ctx.fillText(lb.yrLine,0,(ls.length-(nTot-1)/2)*lh,lb.maxW);
         }
       }
     }
@@ -1177,9 +1219,10 @@ function renderFanCanvas(activeGesture=false){
       const isFf=N[fanHub.id]&&N[fanHub.id].ord==='f';
       const topTxt=isFf&&fanHub.ln?fanHub.ln:fanHub.fn;
       const botTxt=isFf&&fanHub.ln?fanHub.fn:fanHub.ln;
+      const hubMaxW=hr*1.72;
       ctx.font=`500 16px ${thm.serif}`;
-      ctx.fillText(topTxt,0,botTxt?-7:0);
-      if(botTxt){const lnSz=botTxt.length>12?10.5:12;ctx.font=`400 ${lnSz}px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(botTxt,0,12)}
+      ctx.fillText(topTxt,0,botTxt?-7:0,hubMaxW);
+      if(botTxt){const lnSz=botTxt.length>12?10.5:12;ctx.font=`400 ${lnSz}px ${thm.sans}`;ctx.fillStyle=thm.mut;ctx.fillText(botTxt,0,12,hubMaxW)}
     }
   }
   snapT={x:T.x,y:T.y,k:T.k};snapPad={x:padX,y:padY,W,H};snapLayout='radial';
