@@ -558,7 +558,10 @@ renderMeBtn();
 renderOpts();
 $('meq').oninput=meHits;
 $('meqx').onclick=()=>{$('meq').value='';meHits();$('meq').focus()};
-$('meq').onkeydown=e=>{if(e.key==='Enter'){const b=$('mehits').querySelector('[data-me]');if(b)b.click()}};
+$('meq').onkeydown=e=>{const bs=[...$('mehits').querySelectorAll('[data-me]')];if(!bs.length)return;
+  if(e.key==='ArrowDown'){e.preventDefault();meHitIdx=(meHitIdx+1)%bs.length;bs.forEach((b,k)=>b.classList.toggle('hi',k===meHitIdx));bs[meHitIdx].scrollIntoView({block:'nearest'})}
+  else if(e.key==='ArrowUp'){e.preventDefault();meHitIdx=(meHitIdx-1+bs.length)%bs.length;bs.forEach((b,k)=>b.classList.toggle('hi',k===meHitIdx));bs[meHitIdx].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();(bs[meHitIdx]||bs[0]).click()}};
 let genTimer=0;
 const applyGens=()=>{clearTimeout(genTimer);if(layout==='tree')initTreeExp(Math.min(gens,8));drawChart(false);renderOpts();fit(false);mark();syncUrl()};
 $('genslider').oninput=e=>{gens=+e.target.value;renderOpts();clearTimeout(genTimer);genTimer=setTimeout(applyGens,110)};

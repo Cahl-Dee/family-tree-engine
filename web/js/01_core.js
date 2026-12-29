@@ -481,7 +481,7 @@ function connectSummary(r,p){
 function tieLabel(x,name){
   return x[2]==='partner'?tr(`partner of ${name}`,`pareja de ${name}`):x[2]==='divorced'?tr(`former spouse of ${name}`,`ex cónyuge de ${name}`):tr(`married to ${name}`,`casado/a con ${name}`);
 }
-function rel(i){const base=me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)return relCache[ck];
+function rel(i,baseOverride){const base=baseOverride||me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)return relCache[ck];
   if(!anc[base])anc[base]=up(base);
   const fSp=N[base].sp.map(x=>x[0]);let t='';
   const fmtRel=(r,b)=>lang==='es'?`${b} de ${first(r)}`:`${first(r)}'s ${b}`;
@@ -498,7 +498,7 @@ function toggleMePop(on){
   const next=on===undefined?!el.classList.contains('on'):!!on;
   if(next)toggleFfPop(false);
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
-  if(next){$('meq').value='';meHits();$('meq').focus();requestAnimationFrame(()=>{if(HAS_ES)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
+  if(next){$('meq').value='';meHits();void el.offsetWidth;$('meq').focus();requestAnimationFrame(()=>{if(el.classList.contains('on')&&document.activeElement!==$('meq'))$('meq').focus();if(HAS_ES)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
 }
 function renderMeBtn(){
   const n=N[me],img=n.img?`<img src="${esc(th(n.img))}" alt="" decoding="async">`:`<span class="ava-xs ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
@@ -513,8 +513,10 @@ function renderMeBtn(){
     if(showMs)msl.textContent=tr(`${first(sm)}'s Family Story`,`Historia familiar de ${first(sm)}`);
   }
 }
+let meHitIdx=0;
 function meHits(){
   const raw=$('meq').value,words=fold(raw.trim()).split(/\s+/).filter(Boolean);
+  meHitIdx=0;
   $('meqx').hidden=!raw;
   if(!words.length){$('mehits').innerHTML='';return}
   const hay=getHay(),l=[];
@@ -523,7 +525,7 @@ function meHits(){
     let ok=true;for(let w=0;w<words.length;w++){if(!h.includes(words[w])){ok=false;break}}
     if(ok)l.push(i);
   }
-  $('mehits').innerHTML=l.length?l.map(i=>ppRow(i,{attr:`data-me="${esc(i)}"`,right:lifeHtml(N[i])})).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
+  $('mehits').innerHTML=l.length?l.map((i,ix)=>ppRow(i,{attr:`data-me="${esc(i)}"`,cls:ix===0?'hi':'',right:lifeHtml(N[i])})).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
 }
 function setMe(id,persist=true){
   if(id==='__ROOT__')id=defaultMe();
