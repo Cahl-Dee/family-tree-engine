@@ -7996,6 +7996,11 @@ function storyTreeDown(chId,model,wide){
   }
   for(const {a,b,trunk,unsure} of sibs){
     const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.y-YG/2;
+    // A proven child is joined to the parents by a solid line, even where the one beside them is not
+    if(!unsure&&!trunk)for(const {from,to,unsure:u} of edges)if(u&&from===a){
+      const px=to.x+to.w/2;
+      lines.push({x0:px,y0:to.y+to.h,x1:px,y1:ym},{x0:px,y0:ym,x1,y1:ym});
+    }
     if(trunk){
       // A wrapped row hangs from a line run down between the second and third columns
       const tx=a.x+trunk,yb=b.y-YG/2;
