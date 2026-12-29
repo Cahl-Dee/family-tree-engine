@@ -95,6 +95,50 @@ class TestPlaceNormalizationAndProximity(unittest.TestCase):
         )
         self.assertEqual(M._strip_cemetery_prefix("Section 20, Grave 3408"), "")
 
+    def test_coincident_coords_across_admin1_border_match(self):
+        # Cross-border metro or historical admin1 rename with coincident/close locality coords
+        rules = {
+            "geocoder": [
+                ["Metrotown", 10.4880, -66.8790],
+                ["Eastside", 10.4960, -66.8530],  # ~3 km away across admin1 border
+            ]
+        }
+        gc = Geocoder(None, rules)
+        ok, dist = M.places_match(
+            "Metrotown, Distrito Capital, Venezuela",
+            "Eastside, Miranda, Venezuela",
+            gc,
+            threshold_km=35.0,
+        )
+        self.assertTrue(ok)
+        self.assertIsNotNone(dist)
+        self.assertLess(dist, 10.0)
+
+    def test_province_vs_region_canonicalization(self):
+        # Two Sicilian provinces should classify as 'city' scope, not 'state'
+        scope = M.classify_migration_scope(
+            "Gela, Caltanissetta, Italy",
+            "Naro, Agrigento, Italy",
+            self.gc,
+        )
+        self.assertEqual(scope, "city")
+
+        # Isla de Margarita canonicalizes to Nueva Esparta
+        ok, _ = M.places_match(
+            "Isla de Margarita, Venezuela",
+            "Santa Ana, Nueva Esparta, Venezuela",
+            self.gc,
+        )
+        self.assertTrue(ok)
+
+    def test_parenthetical_hospital_does_not_misresolve_country(self):
+        parsed = M.parse_place(
+            "Queens, New York City, New York, USA (The Jamaica Hospital; res. Richmond Hill, NY)",
+            self.gc,
+        )
+        self.assertEqual(parsed["country"], "United States")
+        self.assertEqual(parsed["region"], "New York")
+
 
 class TestGapDetectionAndInference(unittest.TestCase):
     def setUp(self):
@@ -262,6 +306,58 @@ class TestGapDetectionAndInference(unittest.TestCase):
                         "category": "military",
                         "years": "1943–1945",
                         "place": "European Theater (WWII)",
+                        "confidence": "confirmed",
+                        "source": "src_career",
+                    }
+                ],
+                "sources": ["src_vital"],
+            }
+        ]
+        gaps = M.detect_migration_gaps(people, self.gc, self.rules)
+        self.assertEqual(gaps, [])
+
+    def test_undated_migration_does_not_false_flag_pre_move_child(self):
+        people = [
+            {
+                "id": "p_it",
+                "name": "Gino Rossi",
+                "gen": 3,
+                "born": "1870",
+                "birthplace": "Naples, Italy",
+                "died": "1945",
+                "migrations": [
+                    {"date": "", "from": "Naples, Italy", "to": "Brooklyn, New York, United States", "status": "confirmed"}
+                ],
+                "sources": ["src_vital"],
+            },
+            {
+                "id": "c_it",
+                "name": "Lucia Rossi",
+                "gen": 2,
+                "born": "1895",
+                "birthplace": "Naples, Italy",
+                "died": "1970",
+                "parents": [{"id": "p_it", "status": "confirmed"}],
+                "sources": ["src_vital"],
+            },
+        ]
+        gaps = M.detect_migration_gaps(people, self.gc, self.rules)
+        self.assertEqual(gaps, [])
+
+    def test_military_career_without_category_not_flagged(self):
+        people = [
+            {
+                "id": "vet2",
+                "name": "Leo Vance",
+                "gen": 2,
+                "born": "1922",
+                "birthplace": "Brooklyn, New York, United States",
+                "died": "1998",
+                "careers": [
+                    {
+                        "role": "U.S. Army Air Forces Sergeant",
+                        "years": "1943–1945",
+                        "place": "Paris, France",
                         "confidence": "confirmed",
                         "source": "src_career",
                     }

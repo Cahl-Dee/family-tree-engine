@@ -71,6 +71,44 @@ _NON_RESIDENTIAL_PLACE_RE = re.compile(
     re.I,
 )
 _COMPOUND_PLACE_RE = re.compile(r"\s+(?:&|and)\s+|;", re.I)
+_MIL_CAREER_RE = re.compile(
+    r"\b(?:u\.s\.\s*(?:army|navy|marine\s+corps|air\s+force|coast\s+guard|military)|"
+    r"united\s+states\s*(?:army|navy|marine\s+corps|air\s+force)|"
+    r"merchant\s+marine|army\s+air\s+forces|army\s+transport|prussian\s+army|"
+    r"infantryman|soldier|soldato|tank\s+crewman|private\s+first\s+class|"
+    r"staff\s+sergeant|military\s+draftee|wwii|wwi|veteran)\b",
+    re.I,
+)
+# Canonicalize sub-regions/provinces that coexist with parent Admin-1 regions in gazetteer.json
+_ADMIN1_CANON: dict[tuple[str, str], str] = {
+    ("italy", "agrigento"): "Sicily",
+    ("italy", "caltanissetta"): "Sicily",
+    ("italy", "catania"): "Sicily",
+    ("italy", "enna"): "Sicily",
+    ("italy", "messina"): "Sicily",
+    ("italy", "palermo"): "Sicily",
+    ("italy", "ragusa"): "Sicily",
+    ("italy", "siracusa"): "Sicily",
+    ("italy", "syracuse"): "Sicily",
+    ("italy", "trapani"): "Sicily",
+    ("italy", "avellino"): "Campania",
+    ("italy", "benevento"): "Campania",
+    ("italy", "caserta"): "Campania",
+    ("italy", "naples"): "Campania",
+    ("italy", "napoli"): "Campania",
+    ("italy", "salerno"): "Campania",
+    ("italy", "campobasso"): "Molise",
+    ("italy", "isernia"): "Molise",
+    ("italy", "frosinone"): "Lazio",
+    ("italy", "latina"): "Lazio",
+    ("italy", "rieti"): "Lazio",
+    ("italy", "roma"): "Lazio",
+    ("italy", "rome"): "Lazio",
+    ("italy", "viterbo"): "Lazio",
+    ("venezuela", "isla de margarita"): "Nueva Esparta",
+    ("venezuela", "margarita"): "Nueva Esparta",
+    ("venezuela", "distrito federal"): "Distrito Capital",
+}
 
 
 def haversine_km(ll1: list[float] | tuple[float, float], ll2: list[float] | tuple[float, float]) -> float:
@@ -139,16 +177,19 @@ def parse_place(
             "source": None,
         }
 
-    # Strip leading qualifiers like "probably " or "near " for parsing
-    cleaned = _QUALIFIER_PREFIX_RE.sub("", raw).strip()
+    # Strip parenthetical hospital/residence notes (e.g. "(The Jamaica Hospital)") and leading qualifiers
+    cleaned = _PAREN_RE.sub("", raw).strip()
+    cleaned = _QUALIFIER_PREFIX_RE.sub("", cleaned).strip()
     parts = split_place(cleaned)
     c_name, _, c_idx = geocoder._identify_country(parts)
     reg_hit = geocoder._match_gazetteer_region(parts, c_name, c_idx)
-    region = reg_hit[1] if reg_hit else ""
+    orig_region = reg_hit[1] if reg_hit else ""
     country = c_name or ""
+    region = _ADMIN1_CANON.get((norm_key(country), norm_key(orig_region)), orig_region) if (country and orig_region) else orig_region
 
     # Identify which parts are region / country so we can isolate locality and middle (county/province) tokens
     region_norm = norm_key(region)
+    orig_region_norm = norm_key(orig_region)
     country_norm = norm_key(country)
     non_country_parts = parts[:c_idx] if c_idx >= 0 else list(parts)
 
@@ -161,6 +202,8 @@ def parse_place(
             continue
         if region_norm and (
             seg_clean == region_norm
+            or seg_clean == orig_region_norm
+            or (country_norm and _ADMIN1_CANON.get((country_norm, seg_clean)) == region)
             or (country == "United States" and seg_raw in US_ST and norm_key(US_ST[seg_raw]) == region_norm)
         ):
             continue
@@ -223,6 +266,12 @@ def places_match(
     same_region = bool(a["region"] and b["region"] and norm_key(a["region"]) == norm_key(b["region"]))
     diff_region = bool(a["region"] and b["region"] and not same_region)
 
+    # 0. Locality-level coordinate proximity FIRST (handles coincident historical borders like
+    # Prussia vs Saxony-Anhalt, province vs region, hospital births, and cross-border metros like Caracas/Chacao)
+    if dist is not None and a["level"] == "locality" and b["level"] == "locality":
+        if dist < threshold_km:
+            return True, dist
+
     # 1. Exact locality + compatible region/country (handles "Olney, Illinois" vs "Olney, Richland, Illinois, USA")
     if a["locality"] and b["locality"] and a["locality"] == b["locality"]:
         if not diff_country and not diff_region:
@@ -239,9 +288,6 @@ def places_match(
             return True, dist
         if not b["locality"] and b["region"] and same_region:
             return True, dist
-        # One has only region (no locality, no country) and matches other's region
-        if (not a["locality"] and a["region"] and same_region) or (not b["locality"] and b["region"] and same_region):
-            return True, dist
 
     # 3. County/province vs town within same region/country
     # e.g. "Richland County, Illinois" (locality="richland") vs "Olney, Richland, Illinois" (middle_tokens=("richland",))
@@ -251,18 +297,11 @@ def places_match(
         if b["locality"] and b["locality"] in a["middle_tokens"]:
             return True, dist
 
-    # 4. Locality-level coordinate proximity (hospital births, adjacent suburbs, NYC boroughs)
-    # Only trust coordinate distance when BOTH resolved at locality level, OR when one is locality
-    # and the other is a broad region/country that didn't already match above (unlikely, so require both locality).
     if dist is not None and a["level"] == "locality" and b["level"] == "locality":
-        if dist < threshold_km:
-            return True, dist
         return False, dist
 
     # If one or both fell back to state/country centroid, don't report misleading 0 km between two distinct towns
-    report_dist = dist if (a["level"] == "locality" and b["level"] == "locality") else (
-        dist if (diff_country or diff_region) else None
-    )
+    report_dist = dist if (diff_country or diff_region) else None
     return False, report_dist
 
 
@@ -365,21 +404,25 @@ def _migration_covers_place(
     is_living: bool,
     rules: dict | None,
     before_year: int | None = None,
+    include_from: bool = False,
 ) -> bool:
-    """Return True if any existing migration already arrives at target_place (compatibly timed)."""
+    """Return True if any existing migration already covers target_place (compatibly timed)."""
     target_parsed = parse_place(target_place, geocoder)
     for m in migrations:
         if not isinstance(m, dict):
             continue
         to_p = _effective_place(m.get("to"), is_living, rules)
-        if not to_p:
-            continue
         m_lo, _ = _parse_year_range(m.get("date"))
-        if before_year is not None and m_lo is not None and m_lo > before_year + 2:
-            continue
-        matched, _ = places_match(to_p, target_place, geocoder, threshold_km=threshold_km, parsed2=target_parsed)
-        if matched:
-            return True
+        if to_p and (before_year is None or m_lo is None or m_lo <= before_year + 2):
+            matched, _ = places_match(to_p, target_place, geocoder, threshold_km=threshold_km, parsed2=target_parsed)
+            if matched:
+                return True
+        if include_from:
+            fr_p = _effective_place(m.get("from"), is_living, rules)
+            if fr_p and (before_year is None or m_lo is None or before_year <= m_lo + 2):
+                matched, _ = places_match(fr_p, target_place, geocoder, threshold_km=threshold_km, parsed2=target_parsed)
+                if matched:
+                    return True
     return False
 
 
@@ -391,7 +434,7 @@ def _parent_place_at_year(
     is_living: bool,
     rules: dict | None,
 ) -> str:
-    """Return parent's latest known place at or before `year` based on birthplace + existing migrations."""
+    """Return parent's latest known place at or before `year` based on birthplace + dated migrations."""
     cur = _effective_place(parent.get("birthplace"), is_living, rules)
     migs = []
     for m in parent.get("migrations") or ():
@@ -404,9 +447,20 @@ def _parent_place_at_year(
         migs.append((lo or hi or 0, to_p))
     migs.sort(key=lambda x: x[0])
     for myr, to_p in migs:
-        if year is None or myr == 0 or myr <= year + 2:
+        if myr == 0:
+            if year is None and not cur:
+                cur = to_p
+            continue
+        if year is None or myr <= year + 2:
             cur = to_p
     return cur
+
+
+def _is_military_career(c: dict) -> bool:
+    if c.get("category") == "military":
+        return True
+    text = f"{c.get('role') or ''} {c.get('org') or ''}"
+    return bool(_MIL_CAREER_RE.search(text))
 
 
 def detect_migration_gaps(
@@ -460,10 +514,13 @@ def detect_migration_gaps(
             if not parent_loc:
                 continue
             ch_parsed = parse_place(ch_bp, geocoder)
+            # Check parent birthplace first so undated migrations don't false-flag pre-move children
+            if bp and places_match(bp, ch_bp, geocoder, threshold_km=threshold_km, parsed1=bp_parsed, parsed2=ch_parsed)[0]:
+                continue
             matched, dist = places_match(parent_loc, ch_bp, geocoder, threshold_km=threshold_km, parsed2=ch_parsed)
             if matched:
                 continue
-            if _migration_covers_place(migs, ch_bp, geocoder, threshold_km=threshold_km, is_living=lv, rules=rules, before_year=ch_yr):
+            if _migration_covers_place(migs, ch_bp, geocoder, threshold_km=threshold_km, is_living=lv, rules=rules, before_year=ch_yr, include_from=True):
                 continue
             # Avoid duplicate generational gap rows for multiple children born in the same destination
             already = False
@@ -509,7 +566,7 @@ def detect_migration_gaps(
                     intra_targets.append((ey, f"ev:{ft or 'Event'}", pl))
             for c in p.get("careers") or ():
                 if isinstance(c, dict):
-                    if c.get("category") == "military":
+                    if _is_military_career(c):
                         continue
                     pl = _effective_place(c.get("place"), False, rules)
                     if pl and _is_residential_intra_place(pl, geocoder):
@@ -528,7 +585,7 @@ def detect_migration_gaps(
         else:
             for c in p.get("careers") or ():
                 if isinstance(c, dict):
-                    if c.get("category") == "military":
+                    if _is_military_career(c):
                         continue
                     pl = _effective_place(c.get("place"), True, rules)
                     if pl and _is_residential_intra_place(pl, geocoder, is_living=True):
@@ -647,7 +704,7 @@ def infer_migrations(
                 anchors.append((ey or 9995, prio, f"ev:{ft or 'Event'}", pl, ey, ft.lower() or "record", None))
 
             for c in p.get("careers") or ():
-                if not isinstance(c, dict) or c.get("category") == "military":
+                if not isinstance(c, dict) or _is_military_career(c):
                     continue
                 pl = _effective_place(c.get("place"), False, rules)
                 if not pl or not _is_residential_intra_place(pl, geocoder):
@@ -658,7 +715,7 @@ def infer_migrations(
                 anchors.append((cy or 9995, 4, "career", pl, cy, f"career ({role})", src))
         else:
             for c in p.get("careers") or ():
-                if not isinstance(c, dict) or c.get("category") == "military":
+                if not isinstance(c, dict) or _is_military_career(c):
                     continue
                 pl = _effective_place(c.get("place"), True, rules)
                 if not pl or not _is_residential_intra_place(pl, geocoder, is_living=True):
