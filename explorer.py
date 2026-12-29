@@ -1695,7 +1695,7 @@ nav{justify-self:center}
 .tag{display:inline-block;font-size:11.5px;border:1px solid var(--edge);border-radius:999px;padding:0 8px;white-space:nowrap}
 .tag.probable{border-style:dashed}.tag.inferred{border-style:dashed;color:var(--mut);font-size:10.5px;padding:0 6px}.tag.unproven{border:1.5px dotted #b4572f;color:#b4572f}.tag.public{border-style:dotted;color:var(--mut)}
 .life-top .tag{margin-left:6px;vertical-align:middle}
-#panel{position:fixed;z-index:9;top:calc(max(12px,env(safe-area-inset-top)) + 54px);right:10px;bottom:10px;width:min(500px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 40px #0000002b;overflow:auto;padding:0 22px 28px;display:block;overscroll-behavior:contain;overflow-wrap:anywhere;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
+#panel{position:fixed;z-index:9;top:calc(max(12px,env(safe-area-inset-top)) + 54px);right:10px;bottom:10px;width:min(500px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 40px #0000002b;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;padding:0 22px 28px;display:block;overscroll-behavior:contain;overflow-wrap:anywhere;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
 body.ask-open #panel{right:522px;width:min(460px,calc(100vw - 542px))}
 #panel.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);transition:transform 320ms var(--ease-out),opacity 220ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s}
 .panel-inner{animation:panelBodyIn 220ms var(--ease-out) both}
@@ -1714,7 +1714,7 @@ body.ask-open #panel{right:522px;width:min(460px,calc(100vw - 542px))}
 .asme{display:block;padding:6px 0 0;font-size:13px;color:var(--ac);text-align:left;text-decoration:underline;text-underline-offset:3px;transition:opacity var(--dur-fast) ease}.asme:hover{opacity:.78}
 .act{border:1px solid var(--line);border-radius:999px;padding:8px 16px;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease,border-color var(--dur-fast) ease,transform 120ms var(--ease-out)}.act:hover{border-color:var(--ac)}.act:active{transform:scale(.96)}.act.on{background:var(--ac);color:var(--aci);border-color:var(--ac)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mut{color:var(--mut)}.sm{font-size:13px}
-.row.acts{flex-wrap:wrap;gap:6px}.row.acts .act{flex:none;white-space:nowrap;padding:6px 11px;font-size:13px}
+.row.acts{flex-wrap:wrap;gap:5px}.row.acts .act{flex:none;white-space:nowrap;padding:5px 10px;font-size:12.5px}
 .per:active{transform:scale(.988)}
 .step{margin-left:14px;border-left:2px solid var(--edge);padding:3px 0 3px 12px}.step.probable{border-left-style:dashed}.step.unproven{border-left:3px dotted #b4572f}.step.public{border-left:2px dotted var(--mut)}
 .find-bar{padding:12px 16px 6px}
