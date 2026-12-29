@@ -483,10 +483,9 @@ function clampMap(t){
 function renderRegions(){
   const avail=Object.keys(REG).filter(r=>{if(r==='World')return true;const [a,b,c,d]=REG[r];return ids.some(i=>{const l=N[i].ll;return l&&l[1]>a&&l[1]<b&&l[0]>c&&l[0]<d})});
   if(avail.length&&!avail.includes(curReg))curReg=avail.includes('World')?'World':avail[0];
-  $('regions').innerHTML=avail.map(r=>`<button data-reg="${r}" class="${curReg===r?'on':''}">${esc(tr(...(REG_LBL[r]||[r,r])))}</button>`).join('');
+  if($('regions')){$('regions').innerHTML=avail.map(r=>`<button data-reg="${r}" class="${curReg===r?'on':''}">${esc(tr(...(REG_LBL[r]||[r,r])))}</button>`).join('');requestAnimationFrame(()=>syncSlider($('regions'),true))}
   if($('reg-dd-lbl'))$('reg-dd-lbl').textContent=tr(...(REG_LBL[curReg]||[curReg,curReg]));
   if($('reg-pop'))$('reg-pop').innerHTML=avail.map(r=>`<button type="button" role="menuitem" data-reg="${r}" class="${curReg===r?'on':''}"><span>${esc(tr(...(REG_LBL[r]||[r,r])))}</span>${curReg===r?'<span>&#10003;</span>':''}</button>`).join('');
-  requestAnimationFrame(()=>syncSlider($('regions'),true));
 }
 function toggleMapOpts(on){
   const el=$('mapopts'),btn=$('moptbtn');
@@ -513,21 +512,21 @@ function mapSet(){
   if(!anc[id])anc[id]=up(id);
   return anc[id];
 }
+const MAP_TODAY_YR=new Date().getFullYear();
 function mapYearBounds(){
   const set=mapSet();
-  let minB=Infinity,maxB=-Infinity;
+  let minB=Infinity;
   ids.forEach(i=>{
     const n=N[i];
     if(!n||n.u13||!n.ll||!n.b)return;
     if(set&&!set.has(i))return;
     if(n.b<minB)minB=n.b;
-    if(n.b>maxB)maxB=n.b;
   });
-  if(!isFinite(minB))return {lo:1500,hi:2000,start:1550,step:10};
-  const spanRaw=Math.max(1,maxB-minB);
+  if(!isFinite(minB))return {lo:1500,hi:MAP_TODAY_YR,start:1550,step:10};
+  const hi=MAP_TODAY_YR;
+  const spanRaw=Math.max(1,hi-minB);
   const step=spanRaw<=25?1:spanRaw<=80?5:10;
   const lo=Math.floor(minB/step)*step;
-  const hi=Math.max(lo+step,Math.ceil(maxB/step)*step);
   const start=Math.min(hi,Math.ceil(minB/step)*step);
   return {lo,hi,start,step};
 }
@@ -582,14 +581,14 @@ function renderMapOpts(shownCount){
   $('m-rst-wrap').hidden=!active;
   $('moptbtn').classList.toggle('active',active);
   syncMapDock();
-  // Never mutate #moptlbl with playback years!
-  const parts=[];
-  if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)parts.push(nm)}
-  if(yrFiltered)parts.push(`${effMin}–${effMax}`);
-  if(mapEndpoints)parts.push(tr('Birth & final','Origen y destino'));
-  const lbl=parts.length?parts.join(' · '):tr('Filters','Filtros');
-  $('moptlbl').textContent=lbl;
-  $('moptbtn').setAttribute('aria-label',parts.length?`${tr('Filters','Filtros')}: ${lbl}`:tr('Filters','Filtros'));
+  $('moptlbl').textContent=tr('Filters','Filtros');
+  const chips=[];
+  if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)chips.push(`<button type="button" class="fchip" data-mclr="branch">${esc(nm)} <span class="fx" aria-hidden="true">&times;</span></button>`)}
+  if(yrFiltered)chips.push(`<button type="button" class="fchip" data-mclr="yr">${effMin}&ndash;${effMax} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(mapEndpoints)chips.push(`<button type="button" class="fchip" data-mclr="ep">${tr('Birth & final','Origen y destino')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(showHeat)chips.push(`<button type="button" class="fchip" data-mclr="heat">${tr('Heatmap','Calor')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if($('map-chips'))$('map-chips').innerHTML=chips.join('');
+  $('moptbtn').setAttribute('aria-label',tr('Filters','Filtros'));
 }
 
 let mapAnimRaf=0,clusterAnimRaf=0,animTargetK=null;
@@ -617,10 +616,9 @@ function animateMapTo(target,dur=420,onDone){
 function region(name,animate=true){
   if(!REG[name])name=REG.World?'World':Object.keys(REG)[0];
   curReg=name;
-  document.querySelectorAll('#regions button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));
+  if($('regions')){document.querySelectorAll('#regions button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));requestAnimationFrame(()=>syncSlider($('regions'),!animate))}
   if($('reg-dd-lbl'))$('reg-dd-lbl').textContent=tr(...(REG_LBL[name]||[name,name]));
   if($('reg-pop'))$('reg-pop').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));
-  requestAnimationFrame(()=>syncSlider($('regions'),!animate));
   if(name==='World'&&typeof fitMapPins==='function'){fitMapPins(animate);return}
   const m=$('map'),W=mapVisibleW(),H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
   const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min(W/((b-a)*KX),(H-200)/(d-c))});
@@ -723,8 +721,24 @@ function getMapGroups(ignoreYear=false){
     const i=ids[idx],n=N[i];
     if(!n||n.u13)continue;
     if(set&&!set.has(i))continue;
-    if(yrFiltered){const y=n.b;if(!y||(effMin!==null&&y<effMin)||(effMax!==null&&y>effMax))continue}
-    if(yrCut!==null&&(!n.b||n.b>yrCut))continue;
+    if(yrFiltered){
+      const y0=effMin??-Infinity,y1=effMax??MAP_TODAY_YR;
+      let match=false;
+      if(n.b){
+        const endY=n.lv?MAP_TODAY_YR:(n.d||Math.min(MAP_TODAY_YR,n.b+75));
+        if(n.b<=y1&&endY>=y0)match=true;
+      }else if(n.lv&&y1>=MAP_TODAY_YR-100){
+        match=true;
+      }
+      if(!match&&n.ev){
+        for(let ei=0;ei<n.ev.length;ei++){const ey=n.ev[ei][0];if(ey&&ey>=y0&&ey<=y1){match=true;break}}
+      }
+      if(!match)continue;
+    }
+    if(yrCut!==null){
+      if(n.b){if(n.b>yrCut)continue}
+      else if(!n.lv||yrCut<MAP_TODAY_YR-15)continue;
+    }
     shown.push(i);
     if(n.ll)addPersonToGrp(ensureGrp(n.ll,n.pl,n.bp),i,true);
     if(mapEndpoints){
@@ -1104,6 +1118,18 @@ function renderMapCanvas(){
       }
     }
   }
+  if(_recActive){
+    const {hi}=mapYearBounds();
+    const yrStr=String(tlActive&&mapMaxYr!==null?mapMaxYr:hi);
+    ctx.save();
+    ctx.font=`600 22px ${thm.serif||'Georgia,serif'}`;
+    const tw=ctx.measureText(yrStr).width+28;
+    ctx.fillStyle=thm.dark?'rgba(20,24,22,0.78)':'rgba(255,255,255,0.85)';
+    ctx.beginPath();ctx.roundRect(18,18,tw,36,18);ctx.fill();
+    ctx.fillStyle=thm.ink;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(yrStr,18+tw/2,36);
+    ctx.restore();
+  }
   if(needFrame&&!mapAnimRaf&&!clusterAnimRaf){
     clusterAnimRaf=requestAnimationFrame(()=>{clusterAnimRaf=0;drawMap(false,false)});
   }
@@ -1340,18 +1366,16 @@ function drawMap(moving=false,animPins=false){
   if(!moving||drawMap._uiKey!==uiKey){
     drawMap._uiKey=uiKey;
     renderMapOpts(mapped);
-    if(tlActive){
-      const {hi,start,step}=mapYearBounds();
-      const cur=mapMaxYr===null?hi:Math.max(start,Math.min(hi,mapMaxYr));
-      $('mt-scrub').min=String(start);$('mt-scrub').max=String(hi);$('mt-scrub').step=String(step);
-      $('mt-yr').textContent=String(cur);$('mt-scrub').value=String(cur);
-      $('mt-cnt').textContent=`${mapped.toLocaleString()} ${tr('people','personas')}`;
-      _renderTlTicks(start,hi);
-    }
+    const {hi,start,step}=mapYearBounds();
+    const cur=tlActive&&mapMaxYr!==null?Math.max(start,Math.min(hi,mapMaxYr)):hi;
+    if($('mt-scrub')){$('mt-scrub').min=String(start);$('mt-scrub').max=String(hi);$('mt-scrub').step=String(step);$('mt-scrub').value=String(cur)}
+    if($('mt-yr'))$('mt-yr').textContent=String(cur);
+    if($('mt-x'))$('mt-x').hidden=!tlActive;
+    _renderTlTicks(start,hi);
     syncPlacePanel();
     const pTxt=`${mapped.toLocaleString()} ${tr('people','personas')} · ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}`;
     const brSuffix=mapBranch==='one'&&onlyId?` · ${first(onlyId)}`:'';
-    $('mapnote').textContent=tlActive?`${tr('Through','Hasta')} ${mapMaxYr} · ${pTxt}`:(pTxt+brSuffix);
+    $('mapnote').textContent=tlActive?`${tr('Through','Hasta')} ${cur} · ${pTxt}`:(pTxt+brSuffix);
   }
 }
 const mappedIds=ids.filter(i=>N[i].ll);
@@ -1377,9 +1401,54 @@ $('map-cv').addEventListener('pointermove',e=>{
 });
 $('map-cv').addEventListener('pointerleave',()=>{$('map-cv').classList.remove('hover');hideMapHover()});
 
+let _recActive=false,_recObj=null,_recChunks=[];
+function stopMapRecord(){
+  if(!_recActive)return;
+  _recActive=false;
+  if($('mt-rec')){$('mt-rec').classList.remove('rec');$('mt-rec').title=tr('Record & download video','Grabar y descargar video')}
+  if(_recObj&&_recObj.state!=='inactive'){try{_recObj.stop()}catch{}}
+  _recObj=null;
+}
+function toggleMapRecord(){
+  if(_recActive){stopMapRecord();stopTimeLapse(false);return}
+  const cv=$('map-cv');
+  if(!cv||typeof cv.captureStream!=='function'||typeof MediaRecorder==='undefined'){
+    showMapToast(tr('Video recording is not supported in this browser','La grabación no es compatible con este navegador'));
+    return;
+  }
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  try{
+    const stream=cv.captureStream(30);
+    _recChunks=[];
+    _recObj=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000}):new MediaRecorder(stream);
+    _recObj.ondataavailable=e=>{if(e.data&&e.data.size)_recChunks.push(e.data)};
+    _recObj.onstop=()=>{
+      const blob=new Blob(_recChunks,{type:mime||'video/webm'});
+      if(blob.size){
+        const a=document.createElement('a');
+        const {start,hi}=mapYearBounds();
+        a.href=URL.createObjectURL(blob);
+        a.download=`family-map-${start}-${hi}.webm`;
+        document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+        showMapToast(tr('Map video downloaded','Video del mapa descargado'));
+      }
+      _recChunks=[];
+    };
+    _recActive=true;
+    if($('mt-rec')){$('mt-rec').classList.add('rec');$('mt-rec').title=tr('Stop recording & download','Detener y descargar')}
+    _recObj.start(250);
+    showMapToast(tr('Recording map playback…','Grabando reproducción del mapa…'));
+    playTimeLapse();
+  }catch{
+    _recActive=false;
+    showMapToast(tr('Could not start video recording','No se pudo iniciar la grabación'));
+  }
+}
 function stopTimeLapse(restore=false){
   if(tlTimer){clearInterval(tlTimer);tlTimer=0}
   tlPlaying=false;
+  if(_recActive)stopMapRecord();
   if($('mt-play')){$('mt-play').innerHTML='&#9654;';$('mt-play').setAttribute('aria-label',tr('Play','Reproducir'))}
   if(restore){
     tlActive=false;

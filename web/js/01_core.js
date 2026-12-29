@@ -960,7 +960,11 @@ function renderOpts(){
     bars+=`<i class="${g<=cur?'on':''}" style="height:${h}%" title="${tr(`Gen ${g}: ${c} people`,`Gen. ${g}: ${c} personas`)}"></i>`;
   }
   $('gspark').innerHTML=bars;
-  $('optlbl').textContent=innerWidth<580?tr('Display','Vista'):`${tr('Display','Vista')} · ${cur>=st.maxG?tr('All','Todo'):cur+tr(' gen',' gen.')}`;
+  $('optlbl').textContent=tr('Display','Vista');
+  const tchips=[];
+  if(multi&&cur<st.maxG)tchips.push(`<button type="button" class="fchip" data-tclr="gens">${cur} ${tr('gen','gen.')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(layout==='tree'&&(descExp.size>0||famExp.size>0))tchips.push(`<button type="button" class="fchip" data-tclr="fam">${tr('Extended','Extendida')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if($('tree-chips'))$('tree-chips').innerHTML=tchips.join('');
   if($('opt-gaps')){
     if(isResearchOn()){
       $('opt-gaps').innerHTML=`<div class="pill pop-pill"><button data-gf="open" class="${gapFilter==='open'?'on':''}">${tr('Open leads only','Solo sin investigar')}</button><button data-gf="all" class="${gapFilter==='all'?'on':''}">${tr('Open + Exhausted','Abiertas + Agotadas')}</button></div>`;
