@@ -13,6 +13,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
+from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
     MONTH_RE,
@@ -161,7 +162,7 @@ def main():
         if p.get("living") and born and MONTH_RE.search(born):
             bad.append(f"{pid}: living exact month/day DOB ({born!r})")
         if p.get("under13"):
-            for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news"):
+            for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news", "migrations"):
                 if p.get(forb):
                     bad.append(f"{pid}: under13 has forbidden field {forb}")
         ch = _is_child(p)
@@ -173,6 +174,7 @@ def main():
             bad.append(f"{pid}: child/under13 cannot have careers, education, or news")
         lv = is_living_privacy(p, rules)
         is_living_by_id[pid] = lv
+        bad.extend(validate_person_migrations(p, S, rules))
         if careers:
             for idx, c in enumerate(careers):
                 if not isinstance(c, dict) or not str(c.get("role") or "").strip():
@@ -317,7 +319,13 @@ def main():
                 o_append("- Also recorded as: " + "; ".join(f'{x["name"]} ({x["where"]})' for x in other_names))
             migrations = p.get("migrations")
             if migrations and not is_living_by_id[pid]:
-                o_append("- Migrations: " + "; ".join(f'{x.get("date","")}: {x.get("from","")} → {x.get("to","")}' for x in migrations))
+                def _fmt_mig_md(x):
+                    st = x.get("status")
+                    tag = f" [{st}]" if st and st != "confirmed" else ""
+                    ba = f" ({x['basis']})" if x.get("basis") else ""
+                    dt = f'{x["date"]}: ' if x.get("date") else ""
+                    return f'{dt}{x.get("from","")} → {x.get("to","")}{tag}{ba}'
+                o_append("- Migrations: " + "; ".join(_fmt_mig_md(x) for x in migrations))
             if not is_child_by_id[pid]:
                 careers = p.get("careers")
                 if careers:
@@ -429,7 +437,13 @@ def main():
                 h_append('<div class=s>Also recorded as: ' + "; ".join(f'{e(x["name"])} ({e(x["where"])})' for x in other_names) + "</div>")
             migrations = p.get("migrations")
             if migrations and not is_living_by_id[pid]:
-                h_append('<div class=s>Migrations: ' + "; ".join(f'{e(x.get("date",""))}: {e(x.get("from",""))} &rarr; {e(x.get("to",""))}' for x in migrations) + "</div>")
+                def _fmt_mig_html(x):
+                    st = x.get("status")
+                    tag = f' [{e(st)}]' if st and st != "confirmed" else ""
+                    dt = f'{e(x["date"])}: ' if x.get("date") else ""
+                    ba = f' ({e(x["basis"])})' if x.get("basis") else ""
+                    return f'{dt}{e(x.get("from",""))} &rarr; {e(x.get("to",""))}{tag}{ba}'
+                h_append('<div class=s>Migrations: ' + "; ".join(_fmt_mig_html(x) for x in migrations) + "</div>")
             careers = p.get("careers")
             if careers:
                 for c in careers:

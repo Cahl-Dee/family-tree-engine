@@ -1048,12 +1048,14 @@ function getPerson({ id }, viewer) {
     children: (kids.get(pid) || EMPTY_ARR).map(([c, st]) => ({ id: c, name: cleanName(c), status: st })),
     life_events: n.lv
       ? []
-      : (n.ev || EMPTY_ARR).map(([y, type, date, loc, orig]) => ({
+      : (n.ev || EMPTY_ARR).map(([y, type, date, loc, orig, , , , , meta]) => ({
           year: y,
           type,
           date,
           location: loc,
           ...(orig ? { origin: orig } : {}),
+          ...(type === 'Migration' || type === 'Arrival' ? { status: (meta && meta.st) || 'confirmed' } : {}),
+          ...(meta && meta.ba ? { basis: meta.ba } : {}),
         })),
     careers: n.cr || [],
     education: n.ed || [],
@@ -1448,7 +1450,7 @@ function getStats({ id }, viewer) {
     }
     if (!n.lv && n.ev && n.ev.length) {
       for (let j = 0; j < n.ev.length; j++) {
-        const [y, ft, dt, loc, orig] = n.ev[j];
+        const [y, ft, dt, loc, orig, , , , , meta] = n.ev[j];
         if (y && (ft === 'Migration' || ft === 'Arrival')) {
           migrations.push({
             year: y,
@@ -1459,6 +1461,8 @@ function getStats({ id }, viewer) {
             from: orig || '',
             to: loc || '',
             location: loc || '',
+            status: (meta && meta.st) || 'confirmed',
+            ...(meta && meta.ba ? { basis: meta.ba } : {}),
           });
         }
       }
@@ -1476,7 +1480,10 @@ function getStats({ id }, viewer) {
     .filter((aid) => !N[aid].lv && !N[aid].pub && N[aid].b)
     .sort((a, b) => N[a].b - N[b].b)[0] || null;
   const earliestNewsId = newsAncs.slice().sort((a, b) => (N[a].b || 9999) - (N[b].b || 9999))[0] || null;
-  const topMigrations = migrations.slice(0, 15);
+  const documentedMigs = migrations.filter((m) => m.status === 'confirmed');
+  const inferredMigs = migrations.filter((m) => m.status !== 'confirmed');
+  const topMigrations = (documentedMigs.length ? documentedMigs : migrations).slice(0, 15);
+  const topInferredMigrations = inferredMigs.slice(0, 15);
   const res = {
     person: { id: pid, name: cleanName(pid) },
     total_people_in_site: getIds().length,
@@ -1504,9 +1511,11 @@ function getStats({ id }, viewer) {
     total_media_items_in_line: totalMedia,
     longest_lived_ancestor: topLongevity[0] || null,
     top_longest_lived: topLongevity,
-    total_documented_migrations: migrations.length,
+    total_documented_migrations: documentedMigs.length,
     documented_migrations: topMigrations,
     documented_arrivals: topMigrations,
+    total_inferred_migrations: inferredMigs.length,
+    inferred_migrations: topInferredMigrations,
     careers_summary: {
       ancestors_with_careers: careerAncs.length,
       military_veterans_count: militaryAncs.length,
