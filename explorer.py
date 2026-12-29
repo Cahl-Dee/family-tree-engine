@@ -1259,6 +1259,7 @@ SITE_JS = {
     'titleEs': _site_title_es,
     'admin': _admin_name,
     'adminEs': _admin_name_es,
+    'adminEmail': SITE.get('admin_email') or '',
     'rootIds': SITE.get('root_ids') or [],
     'overviewSubEn': SITE.get('overview_subtitle_en') or "Explore {first}'s family history and records.",
     'overviewSubEs': SITE.get('overview_subtitle_es') or "Explora la historia familiar y los registros de {first}.",
@@ -1500,9 +1501,165 @@ if _st_file.exists():
     except Exception as _e:
         print(f'warning: skipping stories.json: {_e}', file=sys.stderr)
 
+def _compile_research_status():
+    """Compile privacy-sanitized per-person research status (RQ) from research_ledger.json."""
+    rl_file = DATA / 'research_ledger.json'
+    if not rl_file.exists():
+        return {}
+    try:
+        rl = json.loads(rl_file.read_text(encoding='utf-8'))
+    except Exception as _e:
+        print(f'warning: skipping research_ledger.json: {_e}', file=sys.stderr)
+        return {}
+    if not isinstance(rl, dict):
+        return {}
+
+    import unicodedata
+    def _fold(s):
+        s = unicodedata.normalize('NFKD', str(s or ''))
+        s = ''.join(ch for ch in s if not unicodedata.combining(ch))
+        return re.sub(r'\s+', ' ', s).strip().lower()
+
+    # Collect living people's full names so we never leak living PII in any research summary
+    living_names = set()
+    for _pid, _nv in N.items():
+        if _nv.get('lv') or _pid in _kid_ids:
+            _rn = _fold(re.sub(r'\s*\([^)]*\)', '', _nv.get('dn') or _nv.get('n') or ''))
+            if len(_rn) >= 7 and ' ' in _rn:
+                living_names.add(_rn)
+
+    def _clean_prose(txt, pid, max_len=200):
+        s = re.sub(r'\s+', ' ', str(txt or '')).strip()
+        if not s or 'private_archive' in s.lower():
+            return ''
+        # Strip internal archive volume IDs & file paths for readable family-facing text
+        s = re.sub(r'\(\s*(?:an_ua\d+[^)]*|DGS\s*\d+[^)]*|i=\d+[^)]*)\s*\)', '', s)
+        s = re.sub(r'\b(?:an_ua\d+(?:–\d+)?|DGS\s*\d+|tools/\S+)\b', '', s)
+        s = re.sub(r'\(\s*\)', '', s)
+        s = re.sub(r'\s+([,.;:])', r'\1', s)
+        s = re.sub(r'([,;])\s*\1+', r'\1', s)
+        s = re.sub(r'\s{2,}', ' ', s).strip(' ;,-')
+        if len(s) > max_len:
+            cut = s[:max_len].rsplit(' ', 1)[0].rstrip(' ,;:')
+            s = cut + '…'
+        # Never allow emails or phone-like strings; only run strict living-date/town check if a living name appears
+        if '@' in s:
+            return ''
+        fs = _fold(s)
+        if any(ln in fs for ln in living_names):
+            if check_living_pii_text(s, f'{pid}.research', RULES):
+                return ''
+        return s
+
+    # Build lookup of ALL names (longest first) so living relatives like "Teófila María Orta" claim their span
+    # and shorter deceased names like "María Orta" never false-match inside them.
+    eligible = set()
+    full_names = []
+    short_counts = {}
+    short_candidates = []
+    for pid, nv in N.items():
+        is_elig = pid not in _kid_ids and not nv.get('lv') and not nv.get('pub')
+        if is_elig:
+            eligible.add(pid)
+        target_pid = pid if is_elig else None
+        raw_src = nv.get('dn') or nv.get('n') or ''
+        raw_n = re.sub(r'\s*\([^)]*\)', '', raw_src).strip()
+        raw_maiden = re.sub(r'[()]', '', raw_src).strip()
+        fn = _fold(raw_n)
+        toks = fn.split()
+        if len(fn) >= 7 and len(toks) >= 2:
+            full_names.append((fn, target_pid))
+        fm = _fold(raw_maiden)
+        if fm and fm != fn and len(fm) >= 7 and ' ' in fm:
+            full_names.append((fm, target_pid))
+            mtoks = fm.split()
+            if len(mtoks) >= 3:
+                full_names.append((' '.join(mtoks[:-1]), target_pid))
+        if is_elig and len(toks) >= 3:
+            for alt in (f'{toks[0]} {toks[-1]}', f'{toks[1]} {toks[-1]}'):
+                if len(alt) >= 9:
+                    short_counts[alt] = short_counts.get(alt, 0) + 1
+                    short_candidates.append((alt, pid))
+    full_names.sort(key=lambda x: -len(x[0]))
+    unique_shorts = [(a, pid) for a, pid in short_candidates if short_counts.get(a) == 1]
+    unique_shorts.sort(key=lambda x: -len(x[0]))
+    match_patterns = [(nm, pid, re.compile(r'(?<![a-z0-9])' + re.escape(nm) + r'(?![a-z0-9])')) for nm, pid in full_names + unique_shorts]
+
+    entries = []
+    for e in (rl.get('exhausted_searches') or []):
+        if isinstance(e, dict):
+            entries.append((
+                str(e.get('target') or ''),
+                str(e.get('archive') or ''),
+                str(e.get('result') or ''),
+                str(e.get('gap_or_next') or ''),
+            ))
+    for e in (rl.get('negative_archives') or []):
+        if isinstance(e, dict):
+            st_low = str(e.get('status') or '').lower()
+            if st_low.startswith('exhausted') or st_low.startswith('catalog_gap'):
+                entries.append((
+                    str(e.get('target') or ''),
+                    str(e.get('archive') or ''),
+                    '',
+                    str(e.get('gap_or_next') or ''),
+                ))
+
+    per_pid = {}
+    for target, archive, result, gap_next in entries:
+        ft = _fold(target)
+        if not ft:
+            continue
+        is_burial_only = bool(re.search(r'\b(burials?/deathplaces?|missing deathplace|find a grave)\b', ft))
+        matched = set()
+        for tok in re.findall(r'[A-Za-z0-9_-]{4,}', target):
+            if tok in eligible:
+                matched.add(tok)
+        claimed_spans = []
+        for nm, pid, pat in match_patterns:
+            m = pat.search(ft)
+            if not m:
+                continue
+            s0, s1 = m.span()
+            if any(s0 >= c0 and s1 <= c1 for c0, c1 in claimed_spans):
+                continue
+            claimed_spans.append((s0, s1))
+            if pid:
+                matched.add(pid)
+        for pid in matched:
+            sum_txt = _clean_prose(archive + (f' — {result}' if result else ''), pid)
+            nxt_txt = _clean_prose(gap_next, pid)
+            if not sum_txt and not nxt_txt:
+                continue
+            per_pid.setdefault(pid, []).append({
+                'sum': sum_txt,
+                'next': nxt_txt,
+                'burial_only': is_burial_only,
+            })
+
+    rq = {}
+    for pid, items in per_pid.items():
+        # Separate parent/lineage sweeps from burial/deathplace-only sweeps
+        lineage_items = [x for x in items if not x['burial_only']]
+        use = lineage_items if lineage_items else items
+        has_missing_pa = len(N[pid].get('pa') or []) < 2
+        # Only mark Axis A (missing-parent frontier exhausted) if there's an actual lineage/parent sweep
+        ax = 'a' if (has_missing_pa and bool(lineage_items)) else 'b'
+        latest = use[-1]
+        cnt = len(use)
+        best_sum = latest['sum'] or next((x['sum'] for x in reversed(use) if x['sum']), '')
+        best_next = latest['next'] or next((x['next'] for x in reversed(use) if x['next']), '')
+        if cnt > 1 and best_sum:
+            best_sum = _clean_prose(f'{cnt} archive sweeps exhausted — latest: {best_sum}', pid, 210)
+        rq[pid] = {'st': 'exh', 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
+    return rq
+
+RESEARCH_STATUS = _compile_research_status()
+
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
 if STORIES: _payload['ST'] = STORIES
+if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS
 data = _js_json(_payload)
 
 def _load_web_template():
@@ -1554,7 +1711,10 @@ if api_dir.exists():
         return out
     api_n = {k: _compact_api_node(v) for k, v in N.items()}
     api_s = {k: _compact_src(v) for k, v in SRC.items()}
-    (api_dir / '_tree_data.json').write_text(json.dumps({'N': api_n, 'S': api_s}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    api_tree_payload = {'N': api_n, 'S': api_s}
+    if RESEARCH_STATUS:
+        api_tree_payload['RQ'] = RESEARCH_STATUS
+    (api_dir / '_tree_data.json').write_text(json.dumps(api_tree_payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     api_cfg = {
         'title': SITE_JS['title'],
         'title_es': SITE_JS['titleEs'],

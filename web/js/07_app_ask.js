@@ -8,6 +8,14 @@ function applyLang(){
   $('home').textContent=tr('Family Tree','Árbol Familiar');
   if($('l-lang'))$('l-lang').textContent=tr('Language','Idioma');
   document.querySelectorAll('#opt-lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+  if($('l-rcues'))$('l-rcues').textContent=tr('Research clues','Pistas de investigación');
+  if($('opt-rcues')){
+    const rb=$('opt-rcues').querySelectorAll('button');
+    if(rb[0]){rb[0].textContent=tr('Off (clean)','No (vista limpia)');rb[0].classList.toggle('on',!isResearchOn())}
+    if(rb[1]){rb[1].textContent=tr('On (show leads)','Sí (mostrar pistas)');rb[1].classList.toggle('on',isResearchOn())}
+  }
+  if($('rcues-help'))$('rcues-help').textContent=tr('Show open leads, exhausted archives, and where family help is needed across the site.','Muestra líneas sin investigar, archivos agotados y dónde la familia puede ayudar.');
+  requestAnimationFrame(()=>{syncSlider($('opt-lang'));syncSlider($('opt-rcues'))});
   $('srchlbl').textContent=tr('Search','Buscar');
   $('open').setAttribute('aria-label',tr('Search','Buscar'));
   if($('find-t'))$('find-t').textContent=tr('Search','Buscar');
@@ -19,7 +27,7 @@ function applyLang(){
   $('signout').textContent=tr('Sign out','Cerrar sesión');
   $('l-gens').textContent=tr('Generations','Generaciones');
   $('gen-min').textContent=tr('1 gen','1 gen.');
-  $('l-gaps').textContent=tr('Research gaps','Líneas por investigar');
+  $('l-gaps').textContent=tr('Missing parents','Padres faltantes');
   $('l-ext').textContent=tr('Extended family','Familia extendida');
   $('ly-fan').textContent=tr('Fan','Abanico');
   $('ly-tree').textContent=tr('Classic','Clásico');
@@ -80,7 +88,8 @@ function buildHash(v,p,drawer){
     if(colorBy!=='branch')qs.set('cb',colorBy);
     if(legFilter)qs.set('lf',legFilter);
     if(gens!==DEF_GENS)qs.set('g',String(gens));
-    if(!showGaps)qs.set('gaps','0');
+    if(isResearchOn())qs.set('rcues','1');
+    else if(rcuesPref==='off')qs.set('rcues','0');
   }else if(v==='places'){
     if(curReg)qs.set('reg',curReg);
     if(mapReady&&!(drawer&&drawer.fly)){qs.set('lat',M.lat.toFixed(2));qs.set('lon',M.lon.toFixed(2));qs.set('k',M.k.toFixed(1))}
@@ -151,7 +160,7 @@ function render(){
   }
 
   if(v==='tree'){
-    const prevFocus=focus,prevLy=layout,prevCb=colorBy,prevLf=legFilter,prevG=gens,prevGaps=showGaps;
+    const prevFocus=focus,prevLy=layout,prevCb=colorBy,prevLf=legFilter,prevG=gens,prevRc=rcuesPref;
     const qF=qs.get('focus');
     if(qF&&N[qF])focus=qF;
     else if(!viewChanged&&!qs.has('focus'))focus=homeFocus();
@@ -160,8 +169,9 @@ function render(){
     const qLf=qs.get('lf')||(colorBy==='career'?qs.get('cf'):null);
     legFilter=qLf||null;
     if(qs.has('g')){const g=+qs.get('g');if(g>=1&&g<=20)gens=g}
-    if(qs.has('gaps'))showGaps=qs.get('gaps')!=='0';
-    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||legFilter!==prevLf||gens!==prevG||showGaps!==prevGaps){
+    if(qs.has('rcues'))rcuesPref=qs.get('rcues')==='1'?'on':'off';
+    else if(qs.has('gaps'))rcuesPref=qs.get('gaps')==='0'?'off':'on';
+    if(viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy||colorBy!==prevCb||legFilter!==prevLf||gens!==prevG||rcuesPref!==prevRc){
       const needFit=viewChanged||treeDirty||focus!==prevFocus||layout!==prevLy;
       if(focus!==prevFocus)treeExp=null;
       treeDirty=false;
@@ -282,7 +292,24 @@ document.addEventListener('click',e=>{
   if($('mepop').classList.contains('on')&&!e.target.closest('#mepop')&&!e.target.closest('#mebtn')&&!e.target.closest('#ff-sw'))toggleMePop(false);
   if(e.target.id==='priv')return togglePrivacy(false);
   if(e.target.id==='welcome')return toggleWelcome(false);
+  if(e.target.id==='contrib-modal')return closeContribModal();
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.id==='cm-close')return closeContribModal();
+  if(d.ct){contribType=d.ct;document.querySelectorAll('#cm-chips button').forEach(b=>b.classList.toggle('on',b.dataset.ct===contribType));return}
+  if(t.id==='cm-copy')return copyContribNote();
+  if(d.contrib)return openContribModal(d.contrib,d.contribCh||'');
+  if(d.rc){
+    rcuesPref=d.rc==='on'?'on':'off';
+    try{localStorage.setItem('ft_rcues',rcuesPref)}catch{}
+    if(!isResearchOn()&&(legFilter==='__gap_open'||legFilter==='__gap_exh'))legFilter=null;
+    syncRcuesUi();
+    if(view==='tree'){drawChart(false);renderOpts();mark()}
+    if(view==='overview'){overview();built.o=1}else built.o=0;
+    if(sel&&$('panel').classList.contains('on'))panel(sel,activePt,activePlf,activePmf);
+    syncUrl();return;
+  }
+  if(d.ovrf){ovResFilter=d.ovrf;overview();return}
+  if(d.gf){gapFilter=d.gf;drawChart(false);renderOpts();mark();return}
   if(d.privacy){if($('welcome')&&$('welcome').classList.contains('on'))toggleWelcome(false);return togglePrivacy(true)}
   if(t.id==='priv-x')return togglePrivacy(false);
   if(d.welcome)return toggleWelcome(true);
@@ -336,7 +363,6 @@ document.addEventListener('click',e=>{
   if(t.id==='mfit')return region(curReg,true);
   if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;onlyId=null;drawMap(false,true);syncUrl();return}
   if(d.mf!==undefined){mapEndpoints=d.mf==='1';clampMapYears();drawMap(false,true);syncUrl();return}
-  if(d.gp!==undefined){showGaps=d.gp==='1';try{localStorage.setItem('ft_gaps',showGaps?'1':'0')}catch{}drawChart(false);renderOpts();mark();syncUrl();return}
   if(d.mb){mapBranch=d.mb;$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);syncUrl();return}
   if(d.msel){onlyId=d.msel;mapBranch='one';$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);fitMapPins(true);syncUrl();return}
   if(t.id==='lb-x'||t.id==='lb-sx')return closeLb();if(t.id==='lb-prev')return stepLb(-1);if(t.id==='lb-next')return stepLb(1);
@@ -507,7 +533,7 @@ $('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(hits,40)};$('q').onkeydown=e=
 addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if($('lb').classList.contains('on')){if(e.key==='Escape')return closeLb();if(e.key==='ArrowLeft')return stepLb(-1);if(e.key==='ArrowRight')return stepLb(1);if(e.key==='='||e.key==='+')return zoomLb(1.4);if(e.key==='-')return zoomLb(1/1.4);if(e.key==='0')return resetLb();return}
   if((e.key==='k'&&(e.metaKey||e.ctrlKey))||(e.key==='/'&&!typing)){e.preventDefault();search(true);return}
-  if(e.key==='Escape'){if($('welcome')&&$('welcome').classList.contains('on'))return toggleWelcome(false);if($('priv').classList.contains('on'))return togglePrivacy(false);if($('askpanel').classList.contains('on'))toggleAsk(false);else if($('ffpop').classList.contains('on')){if(ffPickOpen){ffPickOpen=false;const pk=$('ff-pick'),pb=$('ff-pick-btn');if(pk)pk.hidden=true;if(pb)pb.setAttribute('aria-expanded','false')}else toggleFfPop(false)}else if($('mepop').classList.contains('on'))toggleMePop(false);else if($('leg-menu')&&$('leg-menu').classList.contains('on'))toggleLegMenu(false);else if($('opts').classList.contains('on'))toggleOpts(false);else if($('mapopts').classList.contains('on'))toggleMapOpts(false);else if($('find').classList.contains('on'))search(false);else if($('panel').classList.contains('on'))go(view);else if(storyTocOpen){storyTocOpen=false;const toc=$('st-btoc'),tb=$('st-toc-btn');if(toc)toc.hidden=true;if(tb)tb.setAttribute('aria-expanded','false')}return}
+  if(e.key==='Escape'){if($('contrib-modal')&&$('contrib-modal').classList.contains('on'))return closeContribModal();if($('welcome')&&$('welcome').classList.contains('on'))return toggleWelcome(false);if($('priv').classList.contains('on'))return togglePrivacy(false);if($('askpanel').classList.contains('on'))toggleAsk(false);else if($('ffpop').classList.contains('on')){if(ffPickOpen){ffPickOpen=false;const pk=$('ff-pick'),pb=$('ff-pick-btn');if(pk)pk.hidden=true;if(pb)pb.setAttribute('aria-expanded','false')}else toggleFfPop(false)}else if($('mepop').classList.contains('on'))toggleMePop(false);else if($('leg-menu')&&$('leg-menu').classList.contains('on'))toggleLegMenu(false);else if($('opts').classList.contains('on'))toggleOpts(false);else if($('mapopts').classList.contains('on'))toggleMapOpts(false);else if($('find').classList.contains('on'))search(false);else if($('panel').classList.contains('on'))go(view);else if(storyTocOpen){storyTocOpen=false;const toc=$('st-btoc'),tb=$('st-toc-btn');if(toc)toc.hidden=true;if(tb)tb.setAttribute('aria-expanded','false')}return}
   if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
   if(view==='overview'&&ovMode==='story'&&storyView==='book'&&!$('panel').classList.contains('on')&&!$('ffpop').classList.contains('on')&&!$('askpanel').classList.contains('on')&&!$('find').classList.contains('on')){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
@@ -919,6 +945,57 @@ selBtn.onclick=e=>{
   askQuoting({text:pick.text,label:pick.label});
 };
 
+let contribType='photo',contribCtx=null;
+function syncRcuesUi(){
+  if($('opt-rcues')){
+    const rb=$('opt-rcues').querySelectorAll('button');
+    if(rb[0])rb[0].classList.toggle('on',!isResearchOn());
+    if(rb[1])rb[1].classList.toggle('on',isResearchOn());
+    requestAnimationFrame(()=>syncSlider($('opt-rcues')));
+  }
+  const mb=$('mebtn');
+  if(mb){
+    let dot=mb.querySelector('.rc-dot');
+    if(isResearchOn()){if(!dot){dot=document.createElement('span');dot.className='rc-dot';dot.title=tr('Research clues on','Pistas de investigación activas');mb.insertBefore(dot,mb.querySelector('.chev'))}}
+    else if(dot)dot.remove();
+  }
+}
+function openContribModal(targetId,chTitle){
+  const m=$('contrib-modal');if(!m)return;
+  const adm=C.admin||'Carl',isStory=targetId==='__STORY__';
+  const nd=!isStory&&N[targetId]?N[targetId]:null;
+  if(nd&&nd.u13)return;
+  const rq=nd?RQ[targetId]:null;
+  const title=chTitle||(nd?dispName(targetId):tr('Family Story','Historia Familiar'));
+  const hint=rq&&(rq.next||rq.sum)?(rq.next||rq.sum):(nd?tr('Parents, dates, old photos, or family stories.','Padres, fechas, fotos antiguas o historias familiares.'):tr('Stories, old photos, corrections, or feedback.','Historias, fotos antiguas, correcciones o comentarios.'));
+  contribCtx={title,hint};
+  $('cm-title').textContent=tr('Share a clue or photo','Compartir pista o foto');
+  $('cm-sub').textContent=tr(`Send a note to ${adm} — nothing changes automatically without verification.`,`Envía una nota a ${adm} — nada se publica sin verificación.`);
+  $('cm-ctx').innerHTML=`<strong>${esc(title)}</strong><br><span class="mut">${esc(hint)}</span>`;
+  const chips=[['photo',tr('📷 Old photo','📷 Foto antigua')],['story',tr('💬 Story / memory','💬 Historia / recuerdo')],['fix',tr('✏️ Name / date fix','✏️ Corrección')],['doc',tr('📄 Document / scan','📄 Documento / acta')]];
+  $('cm-chips').innerHTML=chips.map(([k,lbl])=>`<button type="button" data-ct="${k}" class="${contribType===k?'on':''}">${lbl}</button>`).join('');
+  $('cm-txt').placeholder=tr('What do you remember or have? (e.g., a name, hometown, old photo, or family paper)','¿Qué recuerdas o tienes? (nombre, pueblo, foto antigua o papel familiar)');
+  $('cm-txt').value='';
+  $('cm-priv').textContent=tr('Privacy note: Please don’t paste exact birth dates, street addresses, or photos of living children under 13 here.','Privacidad: no pegues fechas exactas de nacimiento, direcciones ni fotos de menores de 13 años.');
+  $('cm-copy').textContent=tr(`Copy note for ${adm}`,`Copiar nota para ${adm}`);
+  const mail=$('cm-mail');
+  if(C.adminEmail){mail.hidden=false;mail.textContent=tr(`Email ${adm} ↗`,`Enviar correo a ${adm} ↗`);mail.href=`mailto:${encodeURIComponent(C.adminEmail)}?subject=${encodeURIComponent(tr('Family Tree clue: ','Pista familiar: ')+title)}`}
+  else mail.hidden=true;
+  $('cm-fb').hidden=true;$('cm-fb').className='sm mut';
+  m.classList.add('on');
+  setTimeout(()=>$('cm-txt').focus(),60);
+}
+function closeContribModal(){const m=$('contrib-modal');if(m)m.classList.remove('on')}
+async function copyContribNote(){
+  const val=$('cm-txt').value.trim(),fb=$('cm-fb');
+  if(!val){fb.textContent=tr('Please write a short note first before copying.','Escribe una breve nota antes de copiarla.');fb.className='cm-err';fb.hidden=false;$('cm-txt').focus();return}
+  const msg=`[${contribType}] ${contribCtx?contribCtx.title:'Family Tree'}\n${val}`;
+  try{await navigator.clipboard.writeText(msg)}catch{}
+  fb.textContent=tr('Copied! Paste into WhatsApp, iMessage, or email.','¡Copiado! Pégalo en WhatsApp, iMessage o correo.');
+  fb.className='sm mut';fb.hidden=false;
+}
+
 $('signout').onclick=()=>{try{localStorage.removeItem('ft_me')}catch{}fetch('/api/auth/logout',{method:'POST'}).finally(()=>location.replace('/login.html'))};
 applyLang();
+syncRcuesUi();
 render();

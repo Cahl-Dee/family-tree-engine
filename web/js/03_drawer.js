@@ -143,7 +143,7 @@ const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
 const isLocPath=u=>/^(documents\/|ancestry\/media\/)/.test(u||'');
 function kind(k){const s=S[k],u=s.u||'',ls=s.l||[];if(!u&&!ls.length)return 'Private family sources';if(k.startsWith('fg_')||/findagrave/.test(u))return 'Gravestone memorials';if(REC_RX.test(u)||ls.some(isLocPath))return 'Government and church records';if(k.startsWith('fs_')||/ancestors\.familysearch|ancestry\.com\/family-tree/.test(u))return 'Public family tree (leads, not proof)';return 'Obituaries, bios and profiles'}
 const ORDER=['Government and church records','Gravestone memorials','Obituaries, bios and profiles','Private family sources','Public family tree (leads, not proof)'];
-const kindLbl=g=>lang!=='es'?g:({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Árbol público (pistas, no prueba)'}[g]||g);
+const kindLbl=g=>lang!=='es'?({'Public family tree (leads, not proof)':'Other online family trees (unverified)'}[g]||g):({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Otros árboles en línea (sin verificar)'}[g]||g);
 const srcMedia=s=>{
   const imgs=(s.l||[]).filter(isImgPath);
   if(!imgs.length&&isLocPath(s.u)&&isImgPath(s.u))imgs.push(s.u);
@@ -193,13 +193,23 @@ $('panel').addEventListener('scroll',syncPanelBar,{passive:true});
 let curMed=[];
 function renderGapPanel(id){
   const n=N[id],el=$('panel');if(!n)return;sel=null;
-  const miss=2-n.pa.length;
-  el.innerHTML=`<div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${tr('Still searching','Aún buscando')}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
-  <h2>${tr('Still searching','Aún buscando')}</h2>
+  const miss=2-n.pa.length,rq=RQ[id]||null,isExh=Boolean(rq&&rq.st==='exh');
+  const title=isExh?tr('Online archives exhausted','Archivos en línea agotados'):tr('Not yet researched','Aún sin investigar');
+  const pill=isExh?`<span class="rc-pill exh">⊘ ${tr('Exhausted online','Agotado en línea')}</span>`:`<span class="rc-pill open">○ ${tr('Not yet researched','Aún sin investigar')}</span>`;
+  const admEn=esc(C.admin||'the site administrator');
+  const admEs=esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '));
+  const checkedHtml=rq&&rq.sum?`<div class="rcue-card ${isExh?'exh':'open'}" style="margin-top:14px"><div class="rcue-badge">${tr('What we already checked','Qué ya revisamos')}</div><div class="rcue-body">${esc(rq.sum)}</div></div>`:'';
+  const helpText=rq&&rq.next?esc(rq.next):(isExh
+    ?(lang==='es'?`Los registros en línea disponibles ya fueron revisados sin hallar ${miss===2?'a sus padres':'al otro padre/madre'}. Papeles familiares, fotos antiguas o libros parroquiales locales ayudarían más.`:`Available online archives have already been searched without finding ${miss===2?'either parent':'the other parent'}. Family papers, old photos, or local parish records would help most.`)
+    :(lang==='es'?`Todavía no hemos investigado a fondo ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong>. Si tienes historias familiares, fotos antiguas, partidas o nombres, compártelos con ${admEs}.`:`We haven't searched ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> yet. If you have family stories, old photos, certificates, or names, share a note with ${admEn}.`));
+  el.innerHTML=`<div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${title}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  <h2>${title}</h2>
   <div class="mut">${miss===2?tr(`Parents of ${esc(dispName(id))} not yet found`,`Padres de ${esc(dispName(id))} aún sin encontrar`):tr(`1 parent of ${esc(dispName(id))} not yet found`,`1 padre/madre de ${esc(dispName(id))} aún sin encontrar`)}</div>
+  <div>${pill}</div>
   <div class="facts"><div><small>${tr('Branch','Rama')}</small><span>${esc(dispName(id))}${rel(id)?' ('+esc(rel(id))+')':''}</span></div>${n.bp||n.bt?`<div><small>${tr('Known era / place','Época / lugar conocido')}</small><span>${esc([life(n),n.bp].filter(Boolean).join(' · '))}</span></div>`:''}</div>
-  <p style="margin-top:14px">${lang==='es'?`Todavía no hemos encontrado ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong> en los registros. Si tienes historias familiares, fotos antiguas, partidas o nombres que ayuden a continuar esta línea, ¡avísale ${esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '))}!`:`We haven't found ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> in the records yet. If you have family stories, old photos, certificates, or names that could help break through this wall, let ${esc(C.admin||'the site administrator')} know!`}</p>
-  <div class="row"><button class="act" data-go="${esc(id)}">${tr(`View ${esc(first(id))}'s profile`,`Ver perfil de ${esc(first(id))}`)}</button></div>`;
+  ${checkedHtml}
+  <div class="rcue-card axisb" style="margin-top:12px"><div class="rcue-badge">${tr('What would help most','Qué ayudaría más')}</div><div class="rcue-body">${helpText}</div></div>
+  <div class="row"><button type="button" class="act on" data-contrib="${esc(id)}">${tr('Share a clue or photo','Compartir pista o foto')}</button><button class="act" data-go="${esc(id)}">${tr(`View ${esc(first(id))}'s profile`,`Ver perfil de ${esc(first(id))}`)}</button></div>`;
   el.classList.add('on');el.scrollTop=0;
 }
 function gapPanel(id){if(!N[id])return;go('tree',null,{gap:id})}
@@ -438,12 +448,12 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const parts=[];
     if(cnt.confirmed===p.length)parts.push(p.length===1?tr('Confirmed','Confirmado'):tr('All confirmed','Todo confirmado'));
     else if(cnt.probable===p.length)parts.push(p.length===1?tr('Probable','Probable'):tr('All probable','Todo probable'));
-    else if(cnt.public===p.length)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${tr('Unverified (public tree)','Sin verificar (árbol público)')}</span>`);
+    else if(cnt.public===p.length)parts.push(`<span title="${tr('Copied from another online family tree — not yet verified with primary records','Tomado de otro árbol familiar en línea — aún sin verificar con registros primarios')}">${tr('Unverified (online tree)','Sin verificar (árbol en línea)')}</span>`);
     else if(cnt.unproven===p.length)parts.push(tr('Unproven','Sin confirmar'));
     else{
       if(cnt.confirmed)parts.push(`${cnt.confirmed} ${tr('confirmed',cnt.confirmed===1?'confirmado':'confirmados')}`);
       if(cnt.probable)parts.push(`${cnt.probable} ${tr('probable',cnt.probable===1?'probable':'probables')}`);
-      if(cnt.public)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${cnt.public} ${tr('unverified','sin verificar')}</span>`);
+      if(cnt.public)parts.push(`<span title="${tr('Copied from another online family tree — not yet verified with primary records','Tomado de otro árbol familiar en línea — aún sin verificar con registros primarios')}">${cnt.public} ${tr('unverified online tree','árbol en línea sin verificar')}</span>`);
       if(cnt.unproven)parts.push(`${cnt.unproven} ${tr('unproven','sin confirmar')}`);
     }
     const allUp=p.every(x=>x[2]==='up'),allDn=p.every(x=>x[2]==='down'),isSp=p.length===1&&(p[0][2]==='spouse'||p[0][2]==='partner'||p[0][2]==='ex');
@@ -496,14 +506,32 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(n.lv){
     oH+=`<div class="ppriv-box">${tr('Living or presumed living: exact birth dates, street addresses, and contact details are omitted.','Persona viva o presuntamente viva: se omiten fechas exactas de nacimiento, direcciones y datos de contacto.')}<button type="button" data-privacy="1">${tr('Learn more about data privacy.','Más sobre privacidad de datos.')}</button></div>`;
   }
-  if(n.no.length){
-    let leadEnd=1,leadChars=n.no[0].length;
-    while(leadEnd<n.no.length&&leadChars<260&&leadEnd<3){leadChars+=n.no[leadEnd].length;leadEnd++}
-    oH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+n.no.slice(0,leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('');
-    if(n.no.length>leadEnd){
-      const rem=n.no.length-leadEnd;
-      oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+n.no.slice(leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('')+'</div>';
+  if(n.pub&&!n.u13){
+    const pre1550=(n.b&&n.b<1550)||n.no.some(t=>/Before 1550/i.test(t));
+    const pubBody=tr('Imported from another online family tree as a starting lead. Dates and parent links haven’t been verified against original parish or civil records yet.','Tomado de otro árbol familiar en línea como punto de partida. Las fechas y vínculos aún no se han verificado con actas parroquiales o civiles originales.')+(pre1550?tr(' Pre-1550 public-tree chains are especially prone to errors.',' Las líneas anteriores a 1550 en árboles en línea suelen contener errores.'):'');
+    oH+=`<div class="rcue-card pub"><div class="rcue-top"><span class="rcue-badge">${tr('Unverified online tree','Árbol en línea sin verificar')}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Have a record or correction?','¿Tienes un acta o corrección?')}</button></div><div class="rcue-body">${pubBody}</div></div>`;
+  }
+  const rq=RQ[i]||null,hasOpenResearch=!n.u13&&!n.lv&&!n.pub&&(Boolean(rq)||n.pa.length<2);
+  if(hasOpenResearch&&isResearchOn()){
+    const isExh=Boolean(rq&&rq.st==='exh');
+    const isAxisB=Boolean(rq&&rq.ax==='b');
+    const clsR=isAxisB?'axisb':(isExh?'exh':'open');
+    const bdg=isAxisB?tr('💬 Research note','💬 Nota de investigación'):(isExh?tr('⊘ Online archives exhausted (parents)','⊘ Archivos en línea agotados (padres)'):(n.pa.length===1?tr('○ 1 parent not yet researched','○ Falta investigar 1 padre/madre'):tr('○ Parents not yet researched','○ Padres aún sin investigar')));
+    const txt=(rq&&(rq.next||rq.sum))?esc(rq.next||rq.sum):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
+    oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}</div></div>`;
+  }
+  const dispNotes=n.pub?n.no.filter(t=>!/^From the public FamilySearch tree\./i.test(String(t||'').trim())):n.no;
+  if(dispNotes.length){
+    let leadEnd=1,leadChars=dispNotes[0].length;
+    while(leadEnd<dispNotes.length&&leadChars<260&&leadEnd<3){leadChars+=dispNotes[leadEnd].length;leadEnd++}
+    oH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+dispNotes.slice(0,leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('');
+    if(dispNotes.length>leadEnd){
+      const rem=dispNotes.length-leadEnd;
+      oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+dispNotes.slice(leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('')+'</div>';
     }
+  }
+  if(hasOpenResearch&&rcuesPref==='unset'){
+    oH+=`<div class="optin-card"><p>${tr('We track which archives are exhausted vs. still open on branches like this. Want to see research clues across the site?','Llevamos registro de qué archivos ya están agotados y cuáles siguen abiertos. ¿Quieres ver las pistas de investigación en todo el sitio?')}</p><div class="row" style="margin-top:2px"><button type="button" class="act on" data-rc="on">${tr('Turn on research clues','Activar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep it clean','Mantener limpio')}</button></div><div class="hint">${tr('Change anytime in the top-left As: menu.','Cámbialo cuando quieras en el menú Como: arriba a la izquierda.')}</div></div>`;
   }
   const hasMediaTab=curMed.length>=4;
   if(curMed.length){

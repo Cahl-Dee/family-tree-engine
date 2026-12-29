@@ -6,6 +6,7 @@ try {
 } catch {}
 const N = DATA.N || {};
 const S = DATA.S || {};
+const RQ = DATA.RQ || {};
 const EMPTY_ARR = Object.freeze([]);
 
 let _ids = null;
@@ -985,9 +986,10 @@ function searchPeople({ query, keywords, place, born_from, born_to, living_only 
   };
 }
 
-// How well this person's branch has been researched, so the assistant can invite help where it is thin
+// How well this person's branch has been researched, so the assistant can distinguish exhausted archives from unsearched leads
 function researchOf(id) {
   const n = N[id];
+  const rq = RQ[id] || null;
   const ancestorCount = Math.max(0, up(id).size - 1);
   let records = 0;
   const src = n.s;
@@ -997,11 +999,17 @@ function researchOf(id) {
     }
   }
   let status = 'researched';
-  if (n.pub) status = 'unchecked: comes from a public family tree, not yet confirmed with records';
-  else if (!(n.pa && n.pa.length)) status = 'not traced: no parents recorded yet';
+  if (n.pub) status = 'unchecked: comes from another online family tree, not yet confirmed with primary records';
+  else if (rq && rq.st === 'exh' && rq.ax === 'a') status = 'exhausted_online: online archives already searched without finding parents';
+  else if (!(n.pa && n.pa.length)) status = 'not_yet_researched: no parents recorded yet';
   else if (ancestorCount < 6) status = 'barely started: only a few ancestors recorded';
   else if (!n.lv && !records) status = 'thin: no records saved for this person yet';
-  return { status, ancestors_recorded: ancestorCount, records_for_this_person: records };
+  const out = { status, ancestors_recorded: ancestorCount, records_for_this_person: records };
+  if (rq) {
+    if (rq.sum) out.ledger_summary = rq.sum;
+    if (rq.next) out.what_would_help = rq.next;
+  }
+  return out;
 }
 
 function getPerson({ id }, viewer) {
