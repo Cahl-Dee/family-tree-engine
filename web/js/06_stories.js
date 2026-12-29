@@ -1262,7 +1262,7 @@ function storyTreeDown(chId,model,wide,room){
   const coupleMid=new Map();
   people.forEach((l,i)=>{
     const r=people[i+1];
-    if(!r||r.row!==l.row||r.x-(l.x+l.w)>XG+1||!wed(l,r))return;
+    if(!r||r.row!==l.row||r.x-(l.x+l.w)>Math.max(XG+1,64)||!wed(l,r))return;
     const low=l.h<r.h?l:r,y=low.y+low.h/2;
     lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
     const mx=(l.x+l.w+r.x)/2;
@@ -1334,7 +1334,10 @@ function storyTreeDown(chId,model,wide,room){
       for(const d of [-2,2])lines.push({x0:x0+d,y0:a.y+a.h,x1:x0+d,y1:ym},{x0:x0+d,y0:ym,x1:x1+d,y1:ym},{x0:x1+d,y0:ym,x1:x1+d,y1:b.y});
     }else{
       const ym=b.top-YG/2;
-      lines.push({unsure,x0,y0:a.y+a.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+      const cm=coupleMid.get(a);
+      const joint=cm&&(N[b.id]?.pa||[]).some(([p])=>p===cm.partner.id);
+      const sx=joint?cm.x:x0,sy=joint?cm.y:a.y+a.h;
+      lines.push({unsure,x0:sx,y0:sy,x1:sx,y1:ym},{unsure,x0:sx,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
     }
   }
   for(const c of cards)if(c.closeKey&&stOpen.has(c.closeKey))folds.push({key:c.closeKey,x:c.x+c.w/2-34,y:c.y+c.h-10,w:68,h:20,open:true,label:tr('− fold','− plegar'),title:tr('Fold these generations','Plegar estas generaciones')});
