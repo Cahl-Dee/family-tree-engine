@@ -16,24 +16,24 @@ function syncSlider(pill,instant){
   const on=pill.querySelector('button.on');
   let bg=pill.querySelector('.pill-bg');
   if(!on){if(bg)bg.style.opacity='0';return}
+  const nx=on.offsetLeft,nw=on.offsetWidth;
+  if(!nw)return;
   pill.classList.add('has-slider');
+  const fresh=!bg||!pill._slInit;
   if(!bg){bg=document.createElement('span');bg.className='pill-bg';bg.setAttribute('aria-hidden','true');pill.prepend(bg)}
   const key=_pillKey(pill),prev=key?_pillPos.get(key):null;
-  const nx=on.offsetLeft,nw=on.offsetWidth;
-  if(!instant&&!REDUCED()&&!pill._slInit&&prev&&(prev.x!==nx||prev.w!==nw)){
+  if(!instant&&!REDUCED()&&fresh&&prev&&prev.w>0&&(prev.x!==nx||prev.w!==nw)){
     pill.classList.add('no-anim');
     bg.style.width=prev.w+'px';
     bg.style.transform=`translateX(${prev.x}px)`;
     bg.style.opacity='1';
+    void bg.offsetWidth;
     pill._slInit=true;
-    requestAnimationFrame(()=>{
-      if(!bg.isConnected)return;
-      pill.classList.remove('no-anim');
-      bg.style.width=nw+'px';
-      bg.style.transform=`translateX(${nx}px)`;
-    });
+    pill.classList.remove('no-anim');
+    bg.style.width=nw+'px';
+    bg.style.transform=`translateX(${nx}px)`;
   }else{
-    const snap=instant||REDUCED()||!pill._slInit;
+    const snap=instant||REDUCED()||fresh;
     if(snap)pill.classList.add('no-anim');
     bg.style.width=nw+'px';
     bg.style.transform=`translateX(${nx}px)`;
