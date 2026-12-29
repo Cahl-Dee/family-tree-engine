@@ -42,6 +42,10 @@ function applyLang(){
   if($('l-mlay'))$('l-mlay').textContent=tr('Map display','Mostrar en el mapa');
   if($('mopt-title'))$('mopt-title').textContent=tr('Filters','Filtros');
   if($('mt-lbl'))$('mt-lbl').textContent=tr('Through','Hasta');
+  if($('mt-play'))$('mt-play').setAttribute('aria-label',tlPlaying?tr('Pause','Pausar'):tr('Play through time','Reproducir a través del tiempo'));
+  if($('mt-spd')){$('mt-spd').title=tr('Playback speed','Velocidad de reproducción');$('mt-spd').setAttribute('aria-label',tr('Playback speed','Velocidad de reproducción'))}
+  if($('mt-rec')){$('mt-rec').title=_recActive?tr('Stop recording & download','Detener y descargar'):tr('Record & download video','Grabar y descargar video');$('mt-rec').setAttribute('aria-label',tr('Record and download video','Grabar y descargar video'))}
+  if($('mt-x')){$('mt-x').title=tr('Reset to today','Restablecer a hoy');$('mt-x').setAttribute('aria-label',tr('Reset playback','Restablecer reproducción'))}
   if($('mjourlbl'))$('mjourlbl').textContent=tr('Journeys','Rutas');
   if($('mplaylbl'))$('mplaylbl').textContent=tr('Play','Reproducir');
   if($('map-cv'))$('map-cv').setAttribute('aria-label',tr('Map of family places','Mapa de lugares familiares'));
@@ -172,7 +176,8 @@ function render(){
 
   const viewChanged=v!==view;
   if(viewChanged){
-    if(view==='places'){hideMapHover();if(tlPlaying)stopTimeLapse(false)}
+    if(view==='places'){hideMapHover();if(tlPlaying)stopTimeLapse(false);toggleMapOpts(false);if($('reg-pop'))$('reg-pop').classList.remove('on');if($('reg-dd-btn'))$('reg-dd-btn').setAttribute('aria-expanded','false')}
+    if(view==='tree')toggleOpts(false);
     view=v;
     document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
     if($('tlscrub'))$('tlscrub').classList.toggle('on',v==='timeline');
@@ -412,7 +417,7 @@ document.addEventListener('click',e=>{
     drawMap(false,true);syncUrl();return;
   }
   if(d.tclr){
-    if(d.tclr==='gens'){gens=Math.max(10,genStats(focus).maxG||10);drawChart(true);renderOpts();fit(true);syncUrl()}
+    if(d.tclr==='gens'){gens=DEF_GENS;drawChart(true);renderOpts();fit(true);syncUrl()}
     else if(d.tclr==='fam'){descExp.clear();famExp.clear();drawChart(true);renderOpts();fit(true)}
     return;
   }

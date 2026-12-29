@@ -562,6 +562,7 @@ function renderMapOpts(shownCount){
     requestAnimationFrame(()=>syncSlider(brEl));
   }
   $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=1;$('yrmin').value=effMin;
+  $('yrmin').style.zIndex=effMin>(lo+hi)/2?'3':'1';
   $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=1;$('yrmax').value=effMax;
   const span=Math.max(1,hi-lo);
   const p0=(effMin-lo)/span*100,p1=(effMax-lo)/span*100;

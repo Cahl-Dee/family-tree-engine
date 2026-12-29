@@ -962,7 +962,7 @@ function renderOpts(){
   $('gspark').innerHTML=bars;
   $('optlbl').textContent=tr('Display','Vista');
   const tchips=[];
-  if(multi&&cur<st.maxG)tchips.push(`<button type="button" class="fchip" data-tclr="gens">${cur} ${tr('gen','gen.')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(multi&&cur!==Math.min(DEF_GENS,st.maxG))tchips.push(`<button type="button" class="fchip" data-tclr="gens">${cur} ${tr('gen','gen.')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(layout==='tree'&&(descExp.size>0||famExp.size>0))tchips.push(`<button type="button" class="fchip" data-tclr="fam">${tr('Extended','Extendida')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if($('tree-chips'))$('tree-chips').innerHTML=tchips.join('');
   if($('opt-gaps')){
