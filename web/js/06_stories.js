@@ -1169,7 +1169,9 @@ function storyTreeDown(chId,model,wide,room){
       for(const [r,[l,h]] of sub.span){const m=merged.get(r);merged.set(r,m?[Math.min(m[0],l+dx),Math.max(m[1],h+dx)]:[l+dx,h+dx])}
       sub.cx+=dx;items.push(sub);
     }
-    const cx=items.length?(items[0].cx+items[items.length-1].cx)/2:W/2;
+    const cx=items.length===2&&items[0].item.row===items[1].item.row
+      ?(items[0].item.x+items[0].item.w+items[1].item.x)/2
+      :(items.length?(items[0].cx+items[items.length-1].cx)/2:W/2);
     const card=(nd,isFold)=>makeCard(nd,isFold,row,key,run);
     const item=card(node,fold);
     // Spouses stay next to their partner; brothers and sisters follow, oldest first
