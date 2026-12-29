@@ -138,8 +138,9 @@ def check_living_pii_text(text: str, label: str) -> list[str]:
 
 def validate_careers_news_person(p: dict[str, Any], sources: dict[str, dict], root: pathlib.Path = ROOT) -> list[str]:
     careers = p.get("careers")
+    education = p.get("education")
     news = p.get("news")
-    if not careers and not news:
+    if not careers and not education and not news:
         return []
     errs: list[str] = []
     pid = p.get("id", "?")
@@ -147,7 +148,7 @@ def validate_careers_news_person(p: dict[str, Any], sources: dict[str, dict], ro
     lv = is_living_privacy(p)
 
     if child:
-        errs.append(f"Privacy violation: child/under13 person {pid} cannot have careers or news")
+        errs.append(f"Privacy violation: child/under13 person {pid} cannot have careers, education, or news")
 
     for idx, c in enumerate(careers or ()):
         if not isinstance(c, dict) or not str(c.get("role") or "").strip():
@@ -173,6 +174,32 @@ def validate_careers_news_person(p: dict[str, Any], sources: dict[str, dict], ro
             for fld in ("role", "org", "place", "summary"):
                 val = str(c.get(fld) or "")
                 for msg in check_living_pii_text(val, f"{pid}.careers[{idx}].{fld}"):
+                    errs.append(f"Privacy violation: living {msg} ({val!r})")
+
+    for idx, ed in enumerate(education or ()):
+        if not isinstance(ed, dict) or not str(ed.get("school") or "").strip():
+            errs.append(f"{pid}.education[{idx}]: missing non-empty 'school'")
+            continue
+        if ed.get("confidence") not in CONFIDENCE_VALUES:
+            errs.append(f"{pid}.education[{idx}]: invalid confidence {ed.get('confidence')!r}")
+        src = ed.get("source")
+        if not src or not isinstance(src, str):
+            errs.append(f"{pid}.education[{idx}]: missing required 'source'")
+        elif src not in sources:
+            errs.append(f"{pid}.education[{idx}]: unknown source {src!r}")
+        else:
+            sdata = sources[src]
+            if is_private_site_source(src, sdata.get("title", "")):
+                errs.append(f"{pid}.education[{idx}]: private source {src!r} is forbidden")
+            if "private_archive" in (sdata.get("url") or "").lower() or "private_archive" in (sdata.get("local_file") or "").lower():
+                errs.append(f"{pid}.education[{idx}]: source {src!r} references private_archive")
+        if lv:
+            pl = (ed.get("place") or "").strip()
+            if pl and not validate_living_career_place(pl):
+                errs.append(f"Privacy violation: living {pid}.education[{idx}].place={pl!r} must be State/Region, Country or bare Country")
+            for fld in ("school", "program", "place", "summary"):
+                val = str(ed.get(fld) or "")
+                for msg in check_living_pii_text(val, f"{pid}.education[{idx}].{fld}"):
                     errs.append(f"Privacy violation: living {msg} ({val!r})")
 
     for idx, nw in enumerate(p.get("news") or []):
@@ -1075,6 +1102,16 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                                 seen.add(key)
                             if c.get("source") and c["source"] not in cur.setdefault("sources", []):
                                 cur["sources"].append(c["source"])
+                    elif k == "education":
+                        existing = cur.setdefault("education", [])
+                        seen = {(ri.fold(e.get("school")), ri.fold(e.get("program")), ri.fold(e.get("years"))) for e in existing}
+                        for e in v:
+                            key = (ri.fold(e.get("school")), ri.fold(e.get("program")), ri.fold(e.get("years")))
+                            if key not in seen:
+                                existing.append(e)
+                                seen.add(key)
+                            if e.get("source") and e["source"] not in cur.setdefault("sources", []):
+                                cur["sources"].append(e["source"])
                     elif k == "news":
                         existing = cur.setdefault("news", [])
                         seen_u = {(nw.get("url") or "").strip().rstrip("/") for nw in existing if nw.get("url")}
@@ -1215,7 +1252,7 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
         if p.get("living") and MONTH_RE.search(p.get("born", "")):
             errors.append(f"Privacy violation: living {pid} has exact month/day DOB ({p.get('born')!r})")
         if p.get("under13"):
-            for forb in ("born", "birthplace", "died", "buried", "careers", "news"):
+            for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news"):
                 if p.get(forb):
                     errors.append(f"Privacy violation: under13 {pid} has forbidden field {forb}")
         errors.extend(validate_careers_news_person(p, sources, ROOT))

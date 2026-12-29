@@ -1056,6 +1056,7 @@ function getPerson({ id }, viewer) {
           ...(orig ? { origin: orig } : {}),
         })),
     careers: n.cr || [],
+    education: n.ed || [],
     news: n.nw || [],
     notes: n.no || [],
     has_portrait: Boolean(n.hasImg),

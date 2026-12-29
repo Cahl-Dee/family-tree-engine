@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory() as t:
             if not p.get("under13"):  # the build already refuses these fields on a child
                 p["born"] = "7 July 1977"
                 p["birthplace"] = "Leaktown, Spain"
+                if p.get("education"):
+                    p["education"][0]["school"] += bad
         else:
             p["birthplace"] = bad + ", Italy"
             p["other_names"] = [{"name": bad, "where": bad}]
