@@ -1119,30 +1119,32 @@ function chipName(id){
   return nick&&nick[0]===f[0]&&nick.length<=f.length-2?nick:f;
 }
 let _pillCtx=null;
-// A name pill is only as wide as its face and name, like the site's chips
-function pillWidth(name){
+// A name pill is only as wide as its face (when present) and name, like the site's chips
+function pillWidth(name,hasImg=true){
   _pillCtx=_pillCtx||document.createElement('canvas').getContext('2d');
   _pillCtx.font=`600 12px ${getTheme().sans}`;
-  return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+4+24+8+13));
+  return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+(hasImg?49:24)));
 }
 function storyTreeDown(chId,model,wide,room){
-  const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
+  const W=wide?240:(room>=520?176:136),H=wide?62:106,PW=120,PH=30,XG=wide?16:(room>=520?10:6),YG=22;
   const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
   const small=n=>(!model.named.has(n.id)||n.id===model.quiet)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
-      const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
+      const pill=isFold||small(nd);
+      const n2=isFold?null:N[nd.id],role=isFold?null:roles[nd.id],hasImg=Boolean(n2&&n2.img);
+      const cardH=wide?H+(role?ROLE_H:0):(hasImg?(role?106:84):(role?72:54));
+      const w=pill?PW:W,h=pill?PH:cardH;
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
-      const n2=N[nd.id],role=roles[nd.id];
       it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
       it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
-      if(pill)it.w=pillWidth(it.name);
+      if(pill)it.w=pillWidth(it.name,hasImg);
       if(wide&&!pill){
         const col=Math.min(3,nd.slot);
-        Object.assign(it,{gap:false,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,26)});
+        Object.assign(it,{gap:false,noPh:true,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,hasImg?26:32)});
       }
       return it;
     };
@@ -1226,7 +1228,7 @@ function storyTreeDown(chId,model,wide,room){
       const fits=v=>free(row,v,it.w)&&Math.max(hi,v+it.w)-Math.min(lo,v)<=Math.max(room,hi-lo)+1;
       const next=model.tail[i+1];
       // Room has to be left for a brother or sister who comes next, or the line to them reads as a child
-      const also=step.op==='spouse'&&next&&next.op==='sib'?SG+pillWidth(chipName(next.id)):0;
+      const also=step.op==='spouse'&&next&&next.op==='sib'?SG+pillWidth(chipName(next.id),Boolean(N[next.id]&&N[next.id].img)):0;
       let x=near.find(v=>fits(v)&&(!also||fits(v<prev.x?v-also:v+also)));
       // A wrapped row of brothers and sisters may have a gap for one more
       if(x===undefined&&down){
@@ -1312,27 +1314,38 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   };
   ctx.textAlign='center';ctx.textBaseline='alphabetic';
   if(c.pill){
-    const ax=c.x+16,ay=c.y+c.h/2,r=12,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
-    if(img){
-      ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
-      const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
-      ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
-    }else drawAvPh(ctx,ax,ay,r,thm);
+    const ay=c.y+c.h/2,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
     ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;
-    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-48)t=t.slice(0,-2)+'…';
-    ctx.textAlign='left';ctx.fillText(t,ax+r+8,ay+4);return;
+    if(c.imgUrl){
+      const ax=c.x+15,r=11;
+      if(img){
+        ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
+        const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+        ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+      }else drawAvPh(ctx,ax,ay,r,thm);
+      let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-44)t=t.slice(0,-2)+'…';
+      ctx.textAlign='left';ctx.fillText(t,ax+r+7,ay+4);return;
+    }
+    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-18)t=t.slice(0,-2)+'…';
+    ctx.textAlign='center';ctx.fillText(t,cx,ay+4);return;
   }
-  const ay=c.y+28,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
-  if(img){
-    ctx.save();ctx.beginPath();ctx.arc(cx,ay,20,0,Math.PI*2);ctx.clip();
-    const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(40/iw,40/ih);
-    ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
-  }else drawAvPh(ctx,cx,ay,20,thm);
-  let y=c.y+63;
+  let y;
+  if(c.imgUrl){
+    const ay=c.y+23,r=17,img=getPortrait(c.imgUrl,repaint);
+    if(img){
+      ctx.save();ctx.beginPath();ctx.arc(cx,ay,r,0,Math.PI*2);ctx.clip();
+      const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+      ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+    }else drawAvPh(ctx,cx,ay,r,thm);
+    y=c.y+54;
+  }else{
+    y=c.y+21;
+  }
   ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
-  for(const l of lines(c.name,2)){ctx.fillText(l,cx,y);y+=14}
+  const nLines=lines(c.name,2);
+  for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
   ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
-  if(c.years){ctx.fillText(c.years,cx,y);y+=15}
+  if(c.years){ctx.fillText(c.years,cx,y);y+=14}
   ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
   if(c.role)for(const l of lines(c.role,2)){ctx.fillText(l,cx,y);y+=13}
 }

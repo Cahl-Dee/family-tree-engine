@@ -663,7 +663,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-badge{font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ac) 12%,var(--card));color:var(--ac)}
 .st-div{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600;padding:8px 0 4px;border-top:2px solid var(--line);margin-top:4px}
 .st-fam{margin:16px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:2px 16px}
-.st-fgrp{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:baseline;padding:11px 0}
+.st-fgrp{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;padding:11px 0}
 .st-fgrp+.st-fgrp{border-top:1px solid var(--line)}
 .st-fgrp h4{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
 .st-fgrp .chips{display:flex;flex-wrap:wrap;gap:6px}
