@@ -604,6 +604,42 @@ def main():
             page.wait_for_timeout(280)
             _check_view_not_blank(page, 'tree chart', width, vp_h, problems)
             page.click('#mebtn')
+            page.wait_for_selector('#mepop.on')
+            # As dropdown keyboard navigation: type -> ArrowDown/ArrowUp -> Enter selects highlighted match
+            if width >= 1200:
+                prev_me = page.evaluate("() => me")
+                active_id = page.evaluate("() => document.activeElement && document.activeElement.id")
+                if active_id != 'meq':
+                    problems.append(f"As dropdown did not focus #meq on open: activeElement={active_id!r}")
+                page.keyboard.type('a')
+                if not _visible(page, '#mehits [data-me]', timeout=3000):
+                    dbg = page.evaluate("() => ({ae: document.activeElement?.id, val: document.getElementById('meq')?.value, html: document.getElementById('mehits')?.innerHTML.slice(0,120), on: document.getElementById('mepop')?.classList.contains('on')})")
+                    problems.append(f"As dropdown typing did not render matches: {dbg}")
+                    me_hit_ids = []
+                else:
+                    me_hit_ids = page.evaluate("() => [...document.querySelectorAll('#mehits [data-me]')].map(b => b.dataset.me)")
+                if len(me_hit_ids) >= 2:
+                    hi0 = page.evaluate("() => document.querySelector('#mehits [data-me].hi')?.dataset.me || null")
+                    if hi0 != me_hit_ids[0]:
+                        problems.append(f"As dropdown did not highlight first match: got {hi0!r}, want {me_hit_ids[0]!r}")
+                    page.keyboard.press('ArrowDown')
+                    hi1 = page.evaluate("() => document.querySelector('#mehits [data-me].hi')?.dataset.me || null")
+                    if hi1 != me_hit_ids[1]:
+                        problems.append(f"As dropdown ArrowDown did not highlight second match: got {hi1!r}, want {me_hit_ids[1]!r}")
+                    page.keyboard.press('ArrowUp')
+                    hi_back = page.evaluate("() => document.querySelector('#mehits [data-me].hi')?.dataset.me || null")
+                    if hi_back != me_hit_ids[0]:
+                        problems.append(f"As dropdown ArrowUp did not return to first match: got {hi_back!r}, want {me_hit_ids[0]!r}")
+                    page.keyboard.press('ArrowDown')
+                    page.keyboard.press('Enter')
+                    page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
+                    after_me = page.evaluate("() => me")
+                    if after_me != me_hit_ids[1]:
+                        problems.append(f"As dropdown Enter did not select highlighted match: got {after_me!r}, want {me_hit_ids[1]!r}")
+                    # restore previous perspective and reopen #mepop for the privacy check below
+                    page.evaluate("id => setMe(id, false)", prev_me)
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
             page.click('#me-priv')
             if not _visible(page, '#priv'):
                 problems.append('data privacy dialog did not open')
