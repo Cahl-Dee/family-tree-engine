@@ -1271,7 +1271,7 @@ function storyTreeDown(chId,model,wide,room){
   const coupleMid=new Map();
   people.forEach((l,i)=>{
     const r=people[i+1];
-    const rel=r&&r.row===l.row&&r.x-(l.x+l.w)<=Math.max(XG+1,64)?spRel(l,r):null;
+    const rel=r&&r.row===l.row?spRel(l,r):null;
     if(!rel)return;
     const low=l.h<r.h?l:r,y=low.y+low.h/2,mx=(l.x+l.w+r.x)/2;
     const isAlt=rel[2]==='divorced'||rel[2]==='partner';
