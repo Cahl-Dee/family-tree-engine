@@ -1126,14 +1126,14 @@ function pillWidth(name,hasImg=true){
   return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+(hasImg?49:24)));
 }
 function storyTreeDown(chId,model,wide,room){
-  const W=wide?224:(room>=520?176:136),H=106,PW=120,PH=30,XG=wide?16:(room>=520?10:6),YG=22;
+  const W=wide?232:(room>=520?176:136),H=wide?84:114,PW=120,PH=30,XG=wide?12:(room>=520?10:6),YG=22;
   const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
   const small=n=>(!model.named.has(n.id)||n.id===model.quiet)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
       const pill=isFold||small(nd);
       const n2=isFold?null:N[nd.id],role=isFold?null:roles[nd.id],hasImg=Boolean(n2&&n2.img);
-      const cardH=hasImg?(role?114:84):(role?80:54);
+      const cardH=wide?(hasImg?(role?86:58):(role?76:52)):(hasImg?(role?114:84):(role?80:54));
       const w=pill?PW:W,h=pill?PH:cardH;
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
@@ -1177,7 +1177,7 @@ function storyTreeDown(chId,model,wide,room){
     const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
         // The bottom row is centred as a whole under the parents, not just its first card
     const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
-    const wrap=!wide&&row===0&&!fold&&flat(node).length>2&&across>room;
+    const wrap=row===0&&!fold&&flat(node).length>2&&across>room;
     item.x=cx-(wrap?3*W+2*XG:across)/2;
     // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
     const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
@@ -1200,7 +1200,7 @@ function storyTreeDown(chId,model,wide,room){
       const placed=new Map([[node.id,item]]);
       flat(node).forEach(({node:o,kind,of},i)=>{
         const it=card(o,false),r=clear?Math.floor(i/2):Math.floor((i+1)/3),col=clear?1+i%2:(i+1)%3;
-        it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.h=H;it.pill=false;
+        it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.pill=false;
         cards.push(it);own.push(it);placed.set(o.id,it);
         if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:placed.get(of),b:it});
         merged.set(it.row,[left,left+3*W+2*XG]);
@@ -1257,16 +1257,45 @@ function storyTreeDown(chId,model,wide,room){
     if(o.pill)o.y=o.top+(rows.get(o.row)-o.h)/2;else{o.y=o.top;o.h=rows.get(o.row)}
   }
   const lines=[],tags=[];
-  for(const {from,to,unsure} of edges){
-    const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.top-YG/2;
-    lines.push({unsure,x0,y0:to.y+to.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+  const wed=(a,b)=>(N[a.id]?.sp||[]).some(x=>x[0]===b.id&&x[2]!=='divorced'&&x[2]!=='partner');
+  const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
+  const coupleMid=new Map();
+  people.forEach((l,i)=>{
+    const r=people[i+1];
+    if(!r||r.row!==l.row||r.x-(l.x+l.w)>XG+1||!wed(l,r))return;
+    const low=l.h<r.h?l:r,y=low.y+low.h/2;
+    lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
+    const mx=(l.x+l.w+r.x)/2;
+    coupleMid.set(l,{x:mx,y:y+2,partner:r});
+    coupleMid.set(r,{x:mx,y:y+2,partner:l});
+  });
+  const byFrom=new Map();
+  for(const e of edges){if(!byFrom.has(e.from))byFrom.set(e.from,[]);byFrom.get(e.from).push(e)}
+  for(const [from,list] of byFrom){
+    const x1=from.x+from.w/2,ym=from.top-YG/2;
+    const done=new Set();
+    for(const e of list){
+      if(done.has(e))continue;
+      const cm=coupleMid.get(e.to);
+      const mate=cm&&list.find(o=>o!==e&&!done.has(o)&&o.to===cm.partner);
+      if(mate){
+        done.add(e);done.add(mate);
+        const unsure=e.unsure||mate.unsure;
+        lines.push({unsure,x0:cm.x,y0:cm.y,x1:cm.x,y1:ym},{unsure,x0:cm.x,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+      }else{
+        done.add(e);
+        const x0=e.to.x+e.to.w/2;
+        lines.push({unsure:e.unsure,x0,y0:e.to.y+e.to.h,x1:x0,y1:ym},{unsure:e.unsure,x0,y0:ym,x1,y1:ym},{unsure:e.unsure,x0:x1,y0:ym,x1,y1:from.y});
+      }
+    }
   }
   for(const {a,b,trunk,unsure} of sibs){
     const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
     // A proven child is joined to the parents by a solid line, even where the one beside them is not
     if(!unsure&&!trunk)for(const {from,to,unsure:u} of edges)if(u&&from===a){
-      const px=to.x+to.w/2;
-      lines.push({x0:px,y0:to.y+to.h,x1:px,y1:ym},{x0:px,y0:ym,x1,y1:ym});
+      const cm=coupleMid.get(to);
+      const px=cm?cm.x:to.x+to.w/2,py=cm?cm.y:to.y+to.h;
+      lines.push({x0:px,y0:py,x1:px,y1:ym},{x0:px,y0:ym,x1,y1:ym});
     }
     if(trunk){
       // A wrapped row hangs from a line run down between the second and third columns
@@ -1276,14 +1305,6 @@ function storyTreeDown(chId,model,wide,room){
     }
     lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
   }
-  const wed=(a,b)=>(N[a.id]?.sp||[]).some(x=>x[0]===b.id&&x[2]!=='divorced'&&x[2]!=='partner');
-  const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
-  people.forEach((l,i)=>{
-    const r=people[i+1];
-    if(!r||r.row!==l.row||r.x-(l.x+l.w)>XG+1||!wed(l,r))return;
-    const low=l.h<r.h?l:r,y=low.y+low.h/2;
-    lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
-  });
   for(const {a,b,op,under,unsure,tag} of onward){
     const x0=a.x+a.w/2,x1=b.x+b.w/2;
     if(op==='spouse'&&!under)continue;
@@ -1332,29 +1353,58 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
     let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-18)t=t.slice(0,-2)+'…';
     ctx.textAlign='center';ctx.fillText(t,cx,ay+4);return;
   }
-  ctx.font=`600 12.5px ${thm.sans}`;
-  const nLines=lines(c.name,2);
+  const sideAv=Boolean(c.imgUrl&&c.w>=210);
+  const fitW=(t,mw)=>{while(t.length>1&&ctx.measureText(t).width>mw)t=t.slice(0,-2)+'…';return t};
+  const linesW=(t,max,mw)=>{
+    const out=[''];
+    for(const w of String(t).split(/\s+/)){
+      const i=out.length-1,next=out[i]?out[i]+' '+w:w;
+      if(!out[i]||ctx.measureText(next).width<=mw)out[i]=next;else if(out.length<max)out.push(w);else out[i]=next;
+    }
+    return out.map(s=>fitW(s,mw));
+  };
   ctx.font=`500 11px ${thm.sans}`;
   const rLines=c.role?lines(c.role,2):[];
   const roleBoxH=rLines.length?(rLines.length*13+10):0;
   const topH=c.h-roleBoxH;
-  const avH=c.imgUrl?38:0;
-  const idH=avH+nLines.length*14+(c.years?14:0);
-  let y=c.y+Math.max(6,(topH-idH)/2);
-  if(c.imgUrl){
-    const r=16,ay=y+r,img=getPortrait(c.imgUrl,repaint);
+  if(sideAv){
+    const r=17,ax=c.x+27,ay=c.y+topH/2,tx=c.x+52,mw=c.w-62;
+    const img=getPortrait(c.imgUrl,repaint);
     if(img){
-      ctx.save();ctx.beginPath();ctx.arc(cx,ay,r,0,Math.PI*2);ctx.clip();
+      ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
-      ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
-    }else drawAvPh(ctx,cx,ay,r,thm);
-    y+=avH;
+      ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+    }else drawAvPh(ctx,ax,ay,r,thm);
+    ctx.font=`600 12.5px ${thm.sans}`;
+    const nLines=linesW(c.name,2,mw);
+    const idH=nLines.length*14+(c.years?14:0);
+    let y=c.y+Math.max(6,(topH-idH)/2)+11;
+    ctx.textAlign='left';ctx.fillStyle=thm.ink;
+    for(const l of nLines){ctx.fillText(l,tx,y);y+=14}
+    ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
+    if(c.years){ctx.fillText(fitW(c.years,mw),tx,y)}
+    ctx.textAlign='center';
+  }else{
+    ctx.font=`600 12.5px ${thm.sans}`;
+    const nLines=lines(c.name,2);
+    const avH=c.imgUrl?38:0;
+    const idH=avH+nLines.length*14+(c.years?14:0);
+    let y=c.y+Math.max(6,(topH-idH)/2);
+    if(c.imgUrl){
+      const r=16,ay=y+r,img=getPortrait(c.imgUrl,repaint);
+      if(img){
+        ctx.save();ctx.beginPath();ctx.arc(cx,ay,r,0,Math.PI*2);ctx.clip();
+        const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+        ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+      }else drawAvPh(ctx,cx,ay,r,thm);
+      y+=avH;
+    }
+    y+=11;
+    ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
+    for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
+    ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
+    if(c.years){ctx.fillText(fit(c.years),cx,y)}
   }
-  y+=11;
-  ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
-  for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
-  ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
-  if(c.years){ctx.fillText(fit(c.years),cx,y)}
   if(rLines.length){
     const divY=c.y+topH;
     ctx.beginPath();ctx.moveTo(c.x+12,divY);ctx.lineTo(c.x+c.w-12,divY);ctx.strokeStyle=thm.line;ctx.lineWidth=1;ctx.stroke();
