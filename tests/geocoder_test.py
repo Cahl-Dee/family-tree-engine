@@ -37,6 +37,16 @@ def test_gazetteer_admin1_and_disambiguation():
     assert pl == "Venezuela" and level == "country"
 
 
+def test_new_york_city_is_not_the_state_centroid():
+    g = Geocoder()
+    for place, label in [("Brooklyn, New York", "Brooklyn"), ("Manhattan, New York, United States", "Manhattan"),
+                         ("New York, New York", "New York City"), ("New York City, NY", "New York City")]:
+        ll, pl, level, _ = g.resolve(place)
+        assert pl == label and level == "locality" and ll[0] < 41, (place, ll, pl)
+    ll, pl, level, _ = g.resolve("New York, United States")
+    assert pl == "New York" and level == "region", (ll, pl)
+
+
 def test_cache_and_nominatim_peeling():
     with tempfile.TemporaryDirectory() as tmp:
         td = pathlib.Path(tmp)
@@ -102,6 +112,7 @@ def test_audit_birthplaces_catches_gaps():
 
 if __name__ == "__main__":
     test_gazetteer_admin1_and_disambiguation()
+    test_new_york_city_is_not_the_state_centroid()
     test_cache_and_nominatim_peeling()
     test_audit_birthplaces_catches_gaps()
     print("geocoder_test.py: ALL PASSED")

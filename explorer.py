@@ -6062,28 +6062,22 @@ function syncPlacePanel(){
   placeK=k;renderPinList(k);
   el.scrollTop=top;
 }
-function _placeTokens(p){
-  const toks=new Set();
-  const add=s=>{const t=fold(String(s||'').split(',')[0]).trim();if(t.length>=3)toks.add(t)};
-  add(p.name);
-  (p.places||[]).forEach(g=>add(g.name));
-  return [...toks];
-}
 function _placeEvents(p){
-  const toks=_placeTokens(p),pSet=new Set(p.ids),evs=[];
-  const matchLoc=loc=>{if(!loc)return false;const f=fold(loc);return toks.some(t=>f.includes(t))};
+  const names=new Set([p.name,...(p.places||[]).map(g=>g.name)]),pSet=new Set(p.ids),evs=[];
+  // Match on the pin the map placed it at, not on words: "United States" is in most US addresses
+  const here=label=>Boolean(label)&&names.has(label);
   ids.forEach(i=>{
     const n=N[i];if(!n)return;
     if(pSet.has(i)&&(n.b||n.bp))evs.push({y:n.b||9999,dt:n.bd||n.bt||'',kind:tr('Born','Nacimiento'),i,detail:n.bp||p.name});
-    if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{
+    if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,epl,,fpl])=>{
       if(n.lv&&ft!=='Migration')return;
-      if(matchLoc(loc)||matchLoc(orig)){
+      if(here(epl)||here(fpl)){
         const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?tr('Migrated','Migración'):ft==='Naturalization'?tr('Naturalized','Naturalización'):ft==='Residence'?tr('Residence','Residencia'):ft==='Military'?tr('Military','Militar'):ft;
         evs.push({y:y||9999,dt:dt||(y?String(y):''),kind:lbl,i,detail:[orig,loc].filter(Boolean).join(' → ')});
       }
     });
-    if(!n.lv&&n.dp&&matchLoc(n.dp))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
-    if(!n.lv&&n.bur&&matchLoc(n.bur))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Buried','Sepultura'),i,detail:n.bur});
+    if(!n.lv&&n.dp&&here(n.dpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
+    if(!n.lv&&n.bur&&here(n.bpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Buried','Sepultura'),i,detail:n.bur});
   });
   evs.sort((a,b)=>a.y-b.y);
   return evs;
@@ -6114,7 +6108,9 @@ function renderPinList(k,p=pins[k]){
   const wasOpen=el.classList.contains('on');
   const allYrs=[...born.map(i=>N[i].b),...evs.map(e=>e.y<9999?e.y:0)].filter(Boolean);
   const span=allYrs.length?(Math.min(...allYrs)===Math.max(...allYrs)?String(Math.min(...allYrs)):`${Math.min(...allYrs)}–${Math.max(...allYrs)}`):'';
-  const co=born[0]?originOf(N[born[0]]):(evs[0]?originOf(N[evs[0].i]):'');
+  // The flag is the place's country, never the birth country of whoever passed through
+  let co=countryOfPlace(p.name);
+  if(co==='unk')co=born[0]?originOf(N[born[0]]):countryOfPlace(evs[0]?evs[0].detail.split(' → ').pop():'');
   const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
   const title=p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name;
   const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(th(N[i].img))}" alt="${esc(dispName(i))}" loading="lazy" decoding="async"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
