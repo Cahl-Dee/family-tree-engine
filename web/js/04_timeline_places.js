@@ -273,6 +273,7 @@ const REG_SYNONYMS={
 };
 function _normRegion(r){
   if(!r)return '';
+  if(r.length>26||/\b(where|which|clans|frontier|near|region|influence|hospital)\b/i.test(r))return '';
   const f=fold(r);
   return REG_SYNONYMS[f]||r;
 }
@@ -336,38 +337,48 @@ function _contLabel(rk){
   const l=REG_LBL[rk];
   return l?tr(l[0],l[1]):String(rk||'').replace(/([a-z])([A-Z])/g,'$1 $2');
 }
-function _multiCountryTitle(p,conts){
-  const counts=new Map();
-  for(const g of p.places){
-    const c=g.geo.country;if(!c)continue;
-    counts.set(c,(counts.get(c)||0)+(g.ids?g.ids.length:1));
+const _DIR_LBL={
+  N:['Northern','Norte de'],S:['Southern','Sur de'],E:['Eastern','Este de'],W:['Western','Oeste de'],C:['Central','Centro de']
+};
+function _dirGeoName(dir,name){
+  const loc=_locGeoName(name);
+  const d=_DIR_LBL[dir]||_DIR_LBL.C;
+  return lang==='es'?`${d[1]} ${loc}`:`${d[0]} ${loc}`;
+}
+function _topBy(places,keyFn){
+  const m=new Map();
+  let total=0;
+  for(const g of places){
+    const k=keyFn(g);if(!k)continue;
+    const w=Math.max(1,g.people?g.people.size:(g.ids?g.ids.length:1));
+    m.set(k,(m.get(k)||0)+w);total+=w;
   }
-  const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
-  if(top.length===1)return _locGeoName(top[0]);
-  if(top.length===2)return `${_locGeoName(top[0])} & ${_locGeoName(top[1])}`;
+  return {list:[...m.entries()].sort((a,b)=>b[1]-a[1]),total};
+}
+function _multiCountryTitle(p,conts){
+  const {list,total}=_topBy(p.places,g=>g.geo.country);
+  if(list.length===1)return _locGeoName(list[0][0]);
+  // If one country accounts for >=92% of the cluster (e.g. border towns tucked in) and isn't a separate country pin, name it by that country
+  if(list.length>=2&&total>0&&list[0][1]/total>=0.92){
+    const dom=list[0][0];
+    const hasSolo=pins.some(q=>q!==p&&q.places.every(x=>x.geo.country===dom));
+    if(!hasSolo)return _locGeoName(dom);
+  }
+  if(list.length===2)return `${_locGeoName(list[0][0])} & ${_locGeoName(list[1][0])}`;
   if(conts.size===1){
     const ct=[...conts][0];
     const sibCont=pins.some(q=>q!==p&&q.places.some(x=>x.geo.cont===ct));
     if(!sibCont)return _contLabel(ct);
+    const box=REG[ct];
+    if(box){
+      const midLon=(box[0]+box[1])/2,midLat=(box[2]+box[3])/2;
+      const dLat=p.lat-midLat,dLon=p.lon-midLon;
+      const dir=Math.abs(dLat)<3.5&&Math.abs(dLon)<3.5?'C':(Math.abs(dLat)>Math.abs(dLon)*0.7?(dLat>0?'N':'S'):(dLon>0?'E':'W'));
+      return _dirGeoName(dir,_contLabel(ct));
+    }
   }
-  if(top.length>=2)return `${_locGeoName(top[0])} & ${_locGeoName(top[1])}`;
+  if(list.length>=2)return `${_locGeoName(list[0][0])}, ${_locGeoName(list[1][0])} & ${tr('more','más')}`;
   return _locGeoName(p.name);
-}
-let _stableAnchors=null;
-function getStableAnchors(){
-  if(_stableAnchors)return _stableAnchors;
-  const acc=new Map();
-  const add=(k,ll)=>{let a=acc.get(k);if(!a){a=[0,0,0];acc.set(k,a)}a[0]+=ll[0];a[1]+=ll[1];a[2]++};
-  for(let idx=0;idx<ids.length;idx++){
-    const n=N[ids[idx]];
-    if(!n||n.u13||!n.ll)continue;
-    const gi=_placeGeoInfo(n.pl||'',n.bp||'',n.ll);
-    if(gi.country)add('C:'+gi.country,n.ll);
-    if(gi.country&&gi.region)add('R:'+gi.country+'|'+gi.region,n.ll);
-  }
-  const out=new Map();
-  for(const [k,[la,lo,c]] of acc.entries())out.set(k,[la/c,lo/c]);
-  return _stableAnchors=out;
 }
 function clusterTitle(p){
   if(!p||!p.places||!p.places.length)return '';
@@ -397,21 +408,40 @@ function clusterTitle(p){
     if(cities.length===1)return `${cities[0]} & ${_locGeoName(rName)}`;
     if(cities.length===2)return `${cities[0]} & ${cities[1]}`;
   }
-  if(subs.size===1&&geos.every(x=>x.sub)){
-    const sName=[...subs][0];
-    const sibSub=pins.some(q=>q!==p&&q.places.some(x=>x.geo.sub===sName));
-    if(!sibSub)return _locGeoName(sName);
-    const rList=[...regs];
-    if(rList.length===2)return `${_locGeoName(rList[0])} & ${_locGeoName(rList[1])}`;
-  }
   if(ctrs.size===1){
     const cName=[...ctrs][0];
-    const sibCtr=pins.some(q=>q!==p&&q.places.some(x=>x.geo.country===cName));
-    if(!sibCtr)return _locGeoName(cName);
+    const sibSolo=pins.filter(q=>q!==p&&q.places.some(x=>x.geo.country===cName));
+    if(!sibSolo.length)return _locGeoName(cName);
+    // If this cluster holds >=90% of all visible people in cName and no other pin is exclusively cName, use cName directly
+    const otherCtrPeople=sibSolo.reduce((s,q)=>s+q.places.reduce((ps,g)=>ps+(g.geo.country===cName?(g.people?g.people.size:1):0),0),0);
+    const hasExclusiveSib=sibSolo.some(q=>q.places.every(x=>x.geo.country===cName));
+    if(!hasExclusiveSib&&p.people.size/(p.people.size+otherCtrPeople)>=0.9)return _locGeoName(cName);
+    // Dominant US macro-region (e.g. Northeast US even if 1-2 Virginia/MD border pins overlap)
+    const subTop=_topBy(p.places,g=>g.geo.sub);
+    if(subTop.list.length&&(subTop.list.length===1||subTop.list[0][1]/Math.max(1,subTop.total)>=0.9)){
+      const sName=subTop.list[0][0];
+      const sibSub=pins.some(q=>q!==p&&q.places.some(x=>x.geo.sub===sName));
+      if(!sibSub)return _locGeoName(sName);
+    }
     const cities=p.places.filter(g=>g.geo.kind==='city').map(g=>_locGeoName(g.name));
     if(cities.length===1&&geos.some(x=>x.kind==='country'))return `${cities[0]} & ${_locGeoName(cName)}`;
-    const rList=[...regs];
-    if(rList.length===2)return `${_locGeoName(rList[0])} & ${_locGeoName(rList[1])}`;
+    const regTop=_topBy(p.places,g=>g.geo.region).list.map(x=>x[0]);
+    if(regTop.length===2)return `${_locGeoName(regTop[0])} & ${_locGeoName(regTop[1])}`;
+    if(regTop.length>=3){
+      // Directional country label (e.g. Southern Italy, Central Germany) when distinct among country siblings
+      const sibPts=sibSolo.filter(q=>q.places.every(x=>x.geo.country===cName));
+      const allPts=[p,...sibPts];
+      const avgLat=allPts.reduce((s,q)=>s+q.lat,0)/allPts.length;
+      const avgLon=allPts.reduce((s,q)=>s+q.lon,0)/allPts.length;
+      const dirOf=q=>{
+        const dLa=q.lat-avgLat,dLo=q.lon-avgLon;
+        if(Math.abs(dLa)<0.9&&Math.abs(dLo)<1.2)return 'C';
+        return Math.abs(dLa)>=Math.abs(dLo)*0.7?(dLa>0?'N':'S'):(dLo>0?'E':'W');
+      };
+      const myDir=dirOf(p);
+      if(!sibPts.some(q=>q.places.length>1&&dirOf(q)===myDir))return _dirGeoName(myDir,cName);
+      return `${_locGeoName(regTop[0])} & ${_locGeoName(regTop[1])}`;
+    }
     if(cities.length===2)return `${cities[0]} & ${cities[1]}`;
     return `${_locGeoName(p.places[0].name)} (${tr('area','zona')})`;
   }
