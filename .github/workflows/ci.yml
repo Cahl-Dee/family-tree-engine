@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  fast-checks:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -29,43 +29,40 @@ jobs:
       - name: Run parallel fast checks (integrity, stories, JS syntax, unit tests)
         run: python3 tools/fast_check.py
 
-      - name: Build demo site and sync runtime files
+      - name: Build demo site and verify Vercel build + server modules
         run: |
           mkdir -p /tmp/demo-build
           python3 sync.py --data demo --out /tmp/demo-build
           cp -r demo/documents /tmp/demo-build/documents
           cp vercel.json /tmp/demo-build/vercel.json
-
-      - name: Run Vercel build command on demo output
-        working-directory: /tmp/demo-build
-        run: sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")"
-
-      - name: Check server modules load cleanly
-        working-directory: /tmp/demo-build
-        run: |
-          for f in middleware.js api/*.js api/auth/*.js; do
+          (cd /tmp/demo-build && sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")")
+          (cd /tmp/demo-build && for f in middleware.js api/*.js api/auth/*.js; do
             node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
-          done
+          done)
 
-      - name: Cache Playwright & pip
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/pip
-          key: playwright-1.56.0-${{ runner.os }}-chromium
+  browser-tests:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: ["1280", "390"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Install Playwright & Chromium
+      - name: Build demo site for Playwright
         run: |
-          pip install --quiet playwright==1.56.0
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
-            playwright install --with-deps chromium
-          else
-            playwright install-deps chromium
-          fi
+          mkdir -p /tmp/demo-build
+          python3 sync.py --data demo --out /tmp/demo-build
+          cp -r demo/documents /tmp/demo-build/documents
+          cp vercel.json /tmp/demo-build/vercel.json
+          (cd /tmp/demo-build && sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")")
 
-      - name: Run Playwright privacy & smoke tests
-        run: |
-          python3 tests/privacy_test.py
-          python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
+      - name: Run privacy browser tests (desktop job)
+        if: matrix.viewport == '1280'
+        run: python3 tests/privacy_test.py
+
+      - name: Run Playwright smoke tests (${{ matrix.viewport }}px)
+        run: python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt --viewport ${{ matrix.viewport }}

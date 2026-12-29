@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Vercel build step: assemble public/ and safely delete any child photos listed in child_photos.txt."""
+"""Vercel build step: generate explorer.html/api data when engine/ is present, assemble public/, and strip child photos."""
 import pathlib
 import re
 import shutil
+import subprocess
+import sys
 
 ROOT = pathlib.Path(".").resolve()
+ENGINE_EXP = ROOT / "engine" / "explorer.py"
+if ENGINE_EXP.is_file() and (ROOT / "people.json").is_file():
+    subprocess.check_call([sys.executable, str(ENGINE_EXP), "--data", str(ROOT), "--out", str(ROOT)])
+
 PUB = ROOT / "public"
 if PUB.exists():
     shutil.rmtree(PUB)
