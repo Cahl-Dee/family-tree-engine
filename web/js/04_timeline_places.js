@@ -626,8 +626,22 @@ function region(name,animate=true){
   curReg=name;
   renderRegions();
   if(name==='World'&&typeof fitMapPins==='function'){fitMapPins(animate);return}
-  const m=$('map'),W=mapVisibleW(),H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
-  const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min(W/((b-a)*KX),(H-200)/(d-c))});
+  const m=$('map'),W=mapVisibleW(),H=m.clientHeight||innerHeight;
+  let [a,b,c,d]=REG[name];
+  // Auto-expand country/continent presets so all visible points in that country/region stay inside the frame
+  const matchCo=name==='US'?'us':(name==='Venezuela'?'ve':null);
+  const {rawGroups}=getMapGroups();
+  const inReg=rawGroups.filter(g=>matchCo?g.geo.co===matchCo:(name==='Europe'?g.geo.cont==='Europe':(g.ll[1]>=a&&g.ll[1]<=b&&g.ll[0]>=c&&g.ll[0]<=d)));
+  if(inReg.length){
+    let minLo=Infinity,maxLo=-Infinity,minLa=Infinity,maxLa=-Infinity;
+    for(const g of inReg){
+      if(g.ll[1]<minLo)minLo=g.ll[1];if(g.ll[1]>maxLo)maxLo=g.ll[1];
+      if(g.ll[0]<minLa)minLa=g.ll[0];if(g.ll[0]>maxLa)maxLa=g.ll[0];
+    }
+    const padLo=Math.max(2,(maxLo-minLo)*0.12),padLa=Math.max(1.5,(maxLa-minLa)*0.14);
+    a=minLo-padLo;b=maxLo+padLo;c=minLa-padLa;d=maxLa+padLa;
+  }
+  const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min((W-60)/((b-a)*KX),(H-200)/(d-c))});
   if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}
 }
 const sx=o=>mapCenterX()+(o-M.lon)*KX*M.k, sy=l=>($('map').clientHeight||innerHeight)/2-(l-M.lat)*M.k;
