@@ -1184,15 +1184,16 @@ function storyTreeDown(chId,model,wide,room){
     if(!fold&&key)item.closeKey=key;
     (fold?folds:cards).push(item);
     edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
-    // Brothers and sisters go on the outer side of a couple, spouses on the other
+    // Brothers and sisters stay contiguous under their parents; spouses sit on the opposite outer side
     const own=[item],ends={l:item.x,r:item.x+item.w};
     const hang=(nd,anchorItem,side)=>{
-      for(const {node:o,kind} of sorted(nd)){
-        const it=card(o,false);
-        if(side<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
+      const kidsB=sorted(nd),hasBoth=kidsB.some(x=>x.kind==='sib')&&kidsB.some(x=>x.kind!=='sib');
+      for(const {node:o,kind} of kidsB){
+        const it=card(o,false),s=hasBoth&&kind!=='sib'?-side:side;
+        if(s<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
         cards.push(it);own.push(it);
         if(kind==='sib')sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:anchorItem,b:it});
-        hang(o,it,side);
+        hang(o,it,s);
       }
     };
     if(wrap){
@@ -1207,7 +1208,13 @@ function storyTreeDown(chId,model,wide,room){
       });
       ends.r=left+3*W+2*XG;
       if(clear)item.clear=true;
-    }else if(!fold)hang(node,item,first_?-1:1);
+    }else if(!fold){
+      hang(node,item,first_?-1:1);
+      if(row===0){
+        const dx=cx-(ends.l+ends.r)/2;
+        if(Math.abs(dx)>.5){own.forEach(o=>o.x+=dx);ends.l+=dx;ends.r+=dx}
+      }
+    }
     merged.set(row,[ends.l,ends.r]);
     const all=[...own,...items.flatMap(c=>c.all)];
     return {item,cx,span:merged,all,shift:dx=>all.forEach(o=>o.x+=dx)};
@@ -1225,7 +1232,9 @@ function storyTreeDown(chId,model,wide,room){
       const down=step.op==='child';
       let row=down?(prev.clear?Math.min(...root.all.map(o=>o.row))-1:prev.row-1):prev.row;
       const gap=step.op==='sib'?SG:XG;
-      const near=down?[prev.x+(prev.w-it.w)/2]:[prev.x+prev.w+gap,prev.x-gap-it.w];
+      const mate=down?root.all.find(o=>o!==prev&&o.row===prev.row&&(N[step.id]?.pa||[]).some(([p])=>p===o.id)&&(N[prev.id]?.sp||[]).some(s=>s[0]===o.id)&&Math.abs(o.x<prev.x?prev.x-(o.x+o.w):o.x-(prev.x+prev.w))<=Math.max(XG+1,64)):null;
+      const dropX=mate?(mate.x<prev.x?(mate.x+mate.w+prev.x)/2:(prev.x+prev.w+mate.x)/2):prev.x+prev.w/2;
+      const near=down?[dropX-it.w/2]:[prev.x+prev.w+gap,prev.x-gap-it.w];
       const rowItems=root.all.filter(o=>o.row===row);
       if(rowItems.length&&down)near.push(Math.max(...rowItems.map(o=>o.x+o.w))+XG,Math.min(...rowItems.map(o=>o.x))-XG-it.w);
       const fits=v=>free(row,v,it.w)&&Math.max(hi,v+it.w)-Math.min(lo,v)<=Math.max(room,hi-lo)+1;
