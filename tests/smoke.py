@@ -626,7 +626,7 @@ def main():
             # 2. living profile with careers/news (when present in N)
             living_info = page.evaluate(
                 "() => { const id = Object.keys(N).find(k => N[k].lv && ((N[k].cr && N[k].cr.length) || (N[k].nw && N[k].nw.length)));"
-                " return id ? {id, cr: (N[id].cr || []).length, nw: (N[id].nw || []).length} : null; }"
+                " return id ? {id, cr: (N[id].cr || []).length, ed: (N[id].ed || []).length, nw: (N[id].nw || []).length} : null; }"
             )
             if living_info:
                 _open_profile(page, living_info['id'])
@@ -638,7 +638,7 @@ def main():
                         problems.append(f"living {living_info['id']} inline data privacy link did not open dialog at width {width}")
                     page.keyboard.press('Escape')
                     page.wait_for_function("!document.getElementById('priv').classList.contains('on')")
-                if living_info['cr'] and page.locator('#panel .career-card').count() != living_info['cr']:
+                if living_info['cr'] and page.locator('#panel .career-card').count() != living_info['cr'] + living_info['ed']:
                     problems.append(f"living {living_info['id']} career card count mismatch at width {width}")
                 if living_info['nw'] and page.locator('#panel .news-card').count() != living_info['nw']:
                     problems.append(f"living {living_info['id']} news card count mismatch at width {width}")
@@ -663,7 +663,7 @@ def main():
             dec_info = page.evaluate(
                 "() => { const id = Object.keys(N).find(k => !N[k].lv && N[k].cr && N[k].cr.length && N[k].nw && N[k].nw.length)"
                 " || Object.keys(N).find(k => !N[k].lv && ((N[k].cr && N[k].cr.length) || (N[k].nw && N[k].nw.length)));"
-                " return id ? {id, cr: (N[id].cr || []).length, nw: (N[id].nw || []).length} : null; }"
+                " return id ? {id, cr: (N[id].cr || []).length, ed: (N[id].ed || []).length, nw: (N[id].nw || []).length} : null; }"
             )
             if dec_info:
                 _open_profile(page, dec_info['id'])
@@ -679,7 +679,7 @@ def main():
                 if dec_info['cr']:
                     if not any('Career & Work' in h for h in headings_en):
                         problems.append(f"deceased {dec_info['id']} missing Career & Work heading at width {width}")
-                    if page.locator('#panel .career-card').count() != dec_info['cr']:
+                    if page.locator('#panel .career-card').count() != dec_info['cr'] + dec_info['ed']:
                         problems.append(f"deceased {dec_info['id']} career card count mismatch at width {width}")
                     if not page.locator('#panel .career-card .tag').count():
                         problems.append(f"deceased {dec_info['id']} missing .tag on career card at width {width}")
