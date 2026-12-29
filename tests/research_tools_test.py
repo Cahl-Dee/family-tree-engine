@@ -51,7 +51,29 @@ assert b_out[1]["rows"][0]["n"] == len(demo_people)
 assert len(b_out[2]["path"]) == 2
 assert b_out[3]["person"]["id"] == demo_people[0]["id"]
 
-# 4. story_check.py indexed matcher matches naive regex matcher 100%
+# 4. handoff subcommand (text, --json, and --out)
+ho_text = run_res("handoff", "--limit", "5")
+assert "# Research Handoff Snapshot" in ho_text
+assert "Totals:" in ho_text
+assert "Direct-Ancestor Brick Walls" in ho_text
+
+ho_json = json.loads(run_res("handoff", "--limit", "5", "--json"))
+assert ho_json["totals"]["total_people"] == len(demo_people)
+for k in ("direct_ancestors", "living", "sources", "local_scans", "probable_parent_links", "brick_walls"):
+    assert isinstance(ho_json["totals"][k], int)
+assert isinstance(ho_json["probable_parent_links"], list) and len(ho_json["probable_parent_links"]) <= 5
+assert isinstance(ho_json["brick_walls"], list) and len(ho_json["brick_walls"]) <= 5
+assert isinstance(ho_json["ledger"]["ruled_out"], int)
+assert isinstance(ho_json["ledger"]["negative_archives"], int)
+assert isinstance(ho_json["recent_search_log"], list)
+
+import tempfile
+with tempfile.TemporaryDirectory() as td:
+    out_file = pathlib.Path(td) / "handoff.md"
+    run_res("handoff", "--limit", "4", "--out", str(out_file))
+    assert "# Research Handoff Snapshot" in out_file.read_text(encoding="utf-8")
+
+# 5. story_check.py indexed matcher matches naive regex matcher 100%
 sys.path.insert(0, str(ENGINE))
 import story_check as sc
 
