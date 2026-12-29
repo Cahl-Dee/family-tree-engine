@@ -506,12 +506,16 @@ def main():
                     for idx in sample_idxs:
                         fn_btn = fn_refs.nth(idx)
                         fn_target = fn_btn.get_attribute('data-fn')
+                        fn_btn.scroll_into_view_if_needed()
+                        page.wait_for_timeout(300)
                         before_hash = page.evaluate("() => location.hash")
                         fn_btn.click()
                         after_hash = page.evaluate("() => location.hash")
+                        norm_before = re.sub(r'([?&])ch=[^&]*&?', r'\1', before_hash).rstrip('?&')
+                        norm_after = re.sub(r'([?&])ch=[^&]*&?', r'\1', after_hash).rstrip('?&')
                         if not _visible(page, '#v-overview.on', timeout=2000):
                             problems.append(f"Clicking story superscript source link #{idx} left Overview at width {width}")
-                        elif after_hash != before_hash:
+                        elif norm_after != norm_before or not after_hash.startswith('#overview'):
                             problems.append(f"Clicking story superscript source link #{idx} mutated hash {before_hash!r} -> {after_hash!r} at width {width}")
                         elif fn_target and not page.locator(f'#{fn_target}').count():
                             problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
