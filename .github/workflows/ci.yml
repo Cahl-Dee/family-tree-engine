@@ -70,3 +70,9 @@ jobs:
 
       - name: Run Playwright smoke tests (${{ matrix.viewport }}px)
         run: python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt --viewport ${{ matrix.viewport }}
+
+  test:
+    runs-on: ubuntu-24.04
+    needs: [fast-checks, browser-tests]
+    steps:
+      - run: echo "All parallel CI checks passed"
