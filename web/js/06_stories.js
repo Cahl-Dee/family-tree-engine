@@ -1271,26 +1271,43 @@ function storyTreeDown(chId,model,wide,room){
   });
   const byFrom=new Map();
   for(const e of edges){if(!byFrom.has(e.from))byFrom.set(e.from,[]);byFrom.get(e.from).push(e)}
+  // Collect sibling x-positions per anchor child so a multi-child bar never forms a straight-through + with a parent stem
+  const sibsOf=new Map();
+  for(const s of sibs){if(!s.trunk){if(!sibsOf.has(s.a))sibsOf.set(s.a,[]);sibsOf.get(s.a).push(s.b.x+s.b.w/2)}}
+  const childStemX=new Map();
   for(const [from,list] of byFrom){
-    const x1=from.x+from.w/2,ym=from.top-YG/2;
+    const ym=from.top-YG/2,sibXs=sibsOf.get(from)||[];
+    const parentXs=[];
     const done=new Set();
+    const pairs=[];
     for(const e of list){
       if(done.has(e))continue;
       const cm=coupleMid.get(e.to);
       const mate=cm&&list.find(o=>o!==e&&!done.has(o)&&o.to===cm.partner);
       if(mate){
         done.add(e);done.add(mate);
-        const unsure=e.unsure||mate.unsure;
-        lines.push({unsure,x0:cm.x,y0:cm.y,x1:cm.x,y1:ym},{unsure,x0:cm.x,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+        parentXs.push(cm.x);
+        pairs.push({x0:cm.x,y0:cm.y,unsure:e.unsure||mate.unsure});
       }else{
         done.add(e);
         const x0=e.to.x+e.to.w/2;
-        lines.push({unsure:e.unsure,x0,y0:e.to.y+e.to.h,x1:x0,y1:ym},{unsure:e.unsure,x0,y0:ym,x1,y1:ym},{unsure:e.unsure,x0:x1,y0:ym,x1,y1:from.y});
+        parentXs.push(x0);
+        pairs.push({x0,y0:e.to.y+e.to.h,unsure:e.unsure});
       }
+    }
+    let x1=from.x+from.w/2;
+    if(sibXs.length&&parentXs.some(px=>Math.abs(x1-px)<14)){
+      const avgSib=sibXs.reduce((a,b)=>a+b,0)/sibXs.length;
+      const dir=avgSib<x1?1:-1;
+      x1=Math.max(from.x+20,Math.min(from.x+from.w-20,x1+dir*20));
+    }
+    childStemX.set(from,x1);
+    for(const {x0,y0,unsure} of pairs){
+      lines.push({unsure,x0,y0,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
     }
   }
   for(const {a,b,trunk,unsure} of sibs){
-    const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
+    const x0=childStemX.has(a)?childStemX.get(a):a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
     // A proven child is joined to the parents by a solid line, even where the one beside them is not
     if(!unsure&&!trunk)for(const {from,to,unsure:u} of edges)if(u&&from===a){
       const cm=coupleMid.get(to);
