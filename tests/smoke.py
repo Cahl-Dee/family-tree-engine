@@ -552,6 +552,11 @@ def main():
                     page.click('#overview [data-stf="mine"]')
                 if page.locator('#overview .st-ch').count() > 1 and not page.locator('#overview .st-stepnav .st-step[data-stjump]').count():
                     problems.append(f"Family Story reader missing bottom Next/Prev chapter nav at width {width}")
+                if page.locator('#overview .st-stepnav .st-step.next[data-stjump]').count():
+                    nxt_ch = page.locator('#overview .st-stepnav .st-step.next[data-stjump]').first.get_attribute('data-stjump')
+                    page.locator('#overview .st-stepnav .st-step.next[data-stjump]').first.click()
+                    if page.evaluate("() => activeStoryCh") != nxt_ch or f'ch={nxt_ch}' not in page.evaluate("() => location.hash"):
+                        problems.append(f"Clicking Next chapter button did not update activeStoryCh/hash to {nxt_ch!r} at width {width}")
                 if page.locator('#overview .st-acts [data-stff]').count():
                     page.locator('#overview .st-acts [data-stff]').first.click()
                     if not _visible(page, '#ffpop.on', timeout=2000):
@@ -805,9 +810,41 @@ def main():
             page.close()
 
         # 5. HTTP-mocked /api/auth/me, signout, and deep-link preservation
+        auth_state = {'pid': None, 'delay': 0.0}
         class _QuietHandler(http.server.SimpleHTTPRequestHandler):
             def log_message(self, format, *args):
                 pass
+            def do_GET(self):
+                if self.path.startswith('/api/auth/me'):
+                    if auth_state['delay']:
+                        import time
+                        time.sleep(auth_state['delay'])
+                    body = json.dumps({'authEnabled': True, 'email': 'relative@example.com', 'pid': auth_state['pid']}).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if self.path.startswith('/login.html'):
+                    body = b'<!doctype html><html><body>login</body></html>'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                super().do_GET()
+            def do_POST(self):
+                if self.path.startswith('/api/auth/logout'):
+                    body = b'{"ok":true}'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_error(404)
         handler = functools.partial(_QuietHandler, directory=str(public))
         httpd = socketserver.ThreadingTCPServer(('127.0.0.1', 0), handler)
         port = httpd.server_address[1]
@@ -820,18 +857,7 @@ def main():
             auth_candidates = [p['id'] for p in people if not is_child_person(p) and p.get('parents')]
             auth_id = ask_profile_id
             other_id = next((pid for pid in auth_candidates if pid != auth_id), auth_id)
-
-            apage.route('**/api/auth/me', lambda r: r.fulfill(
-                status=200,
-                content_type='application/json',
-                body=json.dumps({'authEnabled': True, 'email': 'relative@example.com', 'pid': auth_id}),
-            ))
-            apage.route('**/api/auth/logout', lambda r: r.fulfill(
-                status=200, content_type='application/json', body='{"ok":true}'
-            ))
-            apage.route('**/login.html', lambda r: r.fulfill(
-                status=200, content_type='text/html', body='<!doctype html><html><body>login</body></html>'
-            ))
+            auth_state['pid'] = auth_id
 
             # 5a. Fresh login applies d.pid without writing ft_me and reveals #me-auth + #me-story
             apage.goto(f'{base_http}#tree')
@@ -864,18 +890,33 @@ def main():
                 if apage.evaluate("() => me") != other_id:
                     problems.append(f"HTTP /api/auth/me overwrote ?me={other_id!r} override")
 
-            # 5d. Deep-link #overview?st=1&ch=<ch> preserved across /api/auth/me
-            second_ch = apage.evaluate("() => (STORY && STORY.chapters && STORY.chapters[1] && STORY.chapters[1].id) || (STORY && STORY.chapters && STORY.chapters[0] && STORY.chapters[0].id) || null")
-            if second_ch:
-                apage.goto(f'{base_http}#overview?st=1&ch={second_ch}')
-                apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=auth_id)
+            # 5d. Deep-link #overview?st=1&ch=<last_ch> preserved across delayed /api/auth/me without scroll drift
+            last_ch = apage.evaluate("() => (STORY && STORY.chapters && STORY.chapters.length && STORY.chapters[STORY.chapters.length - 1].id) || null")
+            if last_ch:
+                auth_state['pid'] = other_id
+                auth_state['delay'] = 0.3
+                apage.goto(f'{base_http}?dl=1#overview?st=1&ch={last_ch}')
+                apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=other_id)
                 apage.wait_for_selector('#v-overview.on')
-                if f'ch={second_ch}' not in apage.evaluate("() => location.hash"):
-                    problems.append(f"HTTP /api/auth/me dropped ch={second_ch!r} from #overview?st=1&ch=...")
+                apage.wait_for_timeout(900)
+                if f'ch={last_ch}' not in apage.evaluate("() => location.hash"):
+                    problems.append(f"HTTP delayed /api/auth/me dropped ch={last_ch!r} from #overview?st=1&ch=...")
+                ch_pos = apage.evaluate("""cid => {
+                    const el = document.getElementById('ch-' + cid), v = document.getElementById('v-overview');
+                    if (!el || !v) return null;
+                    const r = el.getBoundingClientRect(), vr = v.getBoundingClientRect();
+                    const atBottom = Math.abs(v.scrollHeight - v.clientHeight - v.scrollTop) <= 4;
+                    return {top: r.top - vr.top, atBottom};
+                }""", last_ch)
+                if not ch_pos or (not ch_pos['atBottom'] and (ch_pos['top'] < 0 or ch_pos['top'] > 160)):
+                    problems.append(f"HTTP delayed /api/auth/me drifted deep-link #ch-{last_ch}: {ch_pos}")
+                auth_state['pid'] = auth_id
+                auth_state['delay'] = 0.0
 
             # 5e. Sign out clears ft_me before redirecting to /login.html
             apage.evaluate("id => localStorage.setItem('ft_me', id)", other_id)
             apage.goto(f'{base_http}#tree')
+            apage.reload()
             apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=auth_id)
             apage.click('#mebtn')
             apage.wait_for_selector('#mepop.on')
