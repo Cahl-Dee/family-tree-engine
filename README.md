@@ -214,6 +214,8 @@ Object mapping `source_id` → object:
 
 Family Stories work without this file. Add it to replace generated chapters with ones you have written; see [`demo/stories.json`](demo/stories.json) for an example and [the writing standard](docs/STORY_GUIDE.md) before drafting.
 
+A chapter with `"tree": true` opens with a small family tree of the people it names, oldest first. `"tree_roles"` gives each person a few words about their part in the story, keyed by person ID: `{"some_id": {"en": "Sailed in 1868", "es": "Emigró en 1868"}}`. Keep them under about 32 characters.
+
 - `title`, `subtitle`: `{"en": "…", "es": "…"}`
 - `chapters`: array of chapters
   - `id` (string, required), `num`, `years`, `title`, `subtitle`
