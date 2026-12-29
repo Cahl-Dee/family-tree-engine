@@ -26,11 +26,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run integrity check on demo dataset
-        run: python3 check_integrity.py --data demo
-
-      - name: Check the demo family stories are still readable
-        run: python3 story_check.py --data demo
+      - name: Run parallel fast checks (integrity, stories, JS syntax, unit tests)
+        run: python3 tools/fast_check.py
 
       - name: Build demo site and sync runtime files
         run: |
@@ -50,19 +47,25 @@ jobs:
             node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
           done
 
-      - name: Security and privacy regression tests
-        run: |
-          pip install playwright==1.56.0
-          playwright install --with-deps chromium
-          node tests/auth.test.mjs
-          node tests/ask.test.mjs
-          node tests/connection.test.mjs
-          python3 tests/geocoder_test.py
-          python3 tests/name_format_test.py
-          python3 tests/privacy_test.py
-          python3 tests/career_classify_test.py
-          python3 tests/migrations_test.py
+      - name: Cache Playwright & pip
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/pip
+          key: playwright-1.56.0-${{ runner.os }}-chromium
 
-      - name: Run Playwright smoke tests
+      - name: Install Playwright & Chromium
         run: |
+          pip install --quiet playwright==1.56.0
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            playwright install --with-deps chromium
+          else
+            playwright install-deps chromium
+          fi
+
+      - name: Run Playwright privacy & smoke tests
+        run: |
+          python3 tests/privacy_test.py
           python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt

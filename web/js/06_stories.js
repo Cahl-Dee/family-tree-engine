@@ -1,0 +1,1756 @@
+function _storyMapSvg(blk){
+  const pts=blk.points||[];if(pts.length<2)return '';
+  const lons=pts.map(p=>p.lon),lats=pts.map(p=>p.lat);
+  const midLo=(Math.min(...lons)+Math.max(...lons))/2,midLa=(Math.min(...lats)+Math.max(...lats))/2;
+  const kx=Math.max(0.35,Math.cos(midLa*Math.PI/180));
+  const spanLo=Math.max(8,(Math.max(...lons)-Math.min(...lons))*1.35);
+  const spanLa=Math.max(6,(Math.max(...lats)-Math.min(...lats))*1.55);
+  const W=640,H=260,padX=44,padY=34;
+  const sc=Math.min((W-padX*2)/(spanLo*kx),(H-padY*2)/spanLa);
+  const px=lo=>W/2+(lo-midLo)*kx*sc;
+  const py=la=>H/2-(la-midLa)*sc;
+  const halfLo=(W/2)/(kx*sc)+6,halfLa=(H/2)/sc+6;
+  const lo0=midLo-halfLo,lo1=midLo+halfLo,la0=midLa-halfLa,la1=midLa+halfLa;
+  const _decRing=item=>{
+    if(Array.isArray(item))return item;
+    const out=[];let idx=0,len=item.length,x=0,y=0;
+    while(idx<len){
+      let b,sh=0,res=0;do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+      x+=(res&1)?~(res>>1):(res>>1);
+      sh=0;res=0;do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+      y+=(res&1)?~(res>>1):(res>>1);
+      out.push([x*0.01,y*0.01]);
+    }
+    return out;
+  };
+  const landPaths=(D.R||[]).map(r=>{
+    const coords=_decRing(r);
+    if(!coords||!coords.length)return '';
+    let hit=false;
+    for(let k=0;k<coords.length;k++){const [o,l]=coords[k];if(o>=lo0&&o<=lo1&&l>=la0&&l<=la1){hit=true;break}}
+    if(!hit)return '';
+    return 'M'+coords.map(([o,l])=>`${px(o).toFixed(1)},${py(l).toFixed(1)}`).join('L')+'Z';
+  }).filter(Boolean).join('');
+  let arcs='',leaders='',dots='',labels='';
+  const arcPts=[];
+  for(let k=0;k<pts.length-1;k++){
+    const x1=px(pts[k].lon),y1=py(pts[k].lat),x2=px(pts[k+1].lon),y2=py(pts[k+1].lat);
+    const mx=(x1+x2)/2,my=Math.min(y1,y2)-Math.min(48,Math.hypot(x2-x1,y2-y1)*0.2);
+    arcs+=`<path d="M${x1.toFixed(1)},${y1.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-dasharray="5 4" opacity=".85"/>`;
+    for(const t of [.18,.34,.5,.66,.82]){
+      const u=1-t;
+      arcPts.push([u*u*x1+2*u*t*mx+t*t*x2,u*u*y1+2*u*t*my+t*t*y2]);
+    }
+  }
+  const _lblW=s=>{
+    let w=8;
+    for(const ch of String(s||'')){
+      if(/[ilI1.,:;'|!\s]/.test(ch))w+=3.8;
+      else if(/[MWmw@]/.test(ch))w+=9.8;
+      else if(/[A-Z]/.test(ch))w+=8.0;
+      else w+=6.8;
+    }
+    return w;
+  };
+  const _segCross=(a,b,c,d)=>{
+    const ccw=(p,q,r)=>(r[1]-p[1])*(q[0]-p[0])>(q[1]-p[1])*(r[0]-p[0]);
+    return ccw(a,c,d)!==ccw(b,c,d)&&ccw(a,b,c)!==ccw(a,b,d);
+  };
+  const _segBox=(a,b,box)=>{
+    const tl=[box.x0,box.y0],tr=[box.x1,box.y0],bl=[box.x0,box.y1],br=[box.x1,box.y1];
+    const inB=p=>p[0]>=box.x0&&p[0]<=box.x1&&p[1]>=box.y0&&p[1]<=box.y1;
+    return inB(a)||inB(b)||_segCross(a,b,tl,tr)||_segCross(a,b,tr,br)||_segCross(a,b,br,bl)||_segCross(a,b,bl,tl);
+  };
+  const LH=15,M=6;
+  const nodes=pts.map((pt,idx)=>({pt,idx,x:px(pt.lon),y:py(pt.lat),w:_lblW(pt.label)}));
+  const order=[...nodes].sort((a,b)=>(a.y-b.y)||(a.x-b.x)||(a.idx-b.idx));
+  const placed=[];
+  const makeBox=(cx,cy,w)=>{
+    const x0=Math.max(M,Math.min(W-M-w,cx-w/2));
+    const y0=Math.max(M,Math.min(H-M-LH,cy-LH/2));
+    return {x0,y0,x1:x0+w,y1:y0+LH};
+  };
+  for(const nd of order){
+    const {x,y,w}=nd;
+    const peers=nodes.filter(o=>Math.hypot(o.x-x,o.y-y)<45);
+    let prefDx=0,prefDy=0;
+    if(peers.length>1){
+      const cx=peers.reduce((s,o)=>s+o.x,0)/peers.length;
+      const cy=peers.reduce((s,o)=>s+o.y,0)/peers.length;
+      const dl=Math.hypot(x-cx,y-cy);
+      if(dl>0.5){prefDx=(x-cx)/dl;prefDy=(y-cy)/dl}
+    }
+    const cands=[
+      {b:makeBox(x,y-18,w),top:1},
+      {b:makeBox(x,y+18,w),top:0},
+      {b:makeBox(x-w/2-11,y,w),top:0},
+      {b:makeBox(x+w/2+11,y,w),top:0},
+      {b:makeBox(x-w/2-7,y-17,w),top:0},
+      {b:makeBox(x+w/2+7,y-17,w),top:0},
+      {b:makeBox(x-w/2-7,y+17,w),top:0},
+      {b:makeBox(x+w/2+7,y+17,w),top:0}
+    ];
+    for(let step=1;step<=4;step++){
+      const d=18+step*18;
+      for(let a=0;a<12;a++){
+        const ang=-Math.PI/2+(a*Math.PI*2)/12;
+        const ux=Math.cos(ang),uy=Math.sin(ang);
+        cands.push({b:makeBox(x+ux*(d+Math.abs(ux)*(w/2-4)),y+uy*d,w),top:0});
+      }
+    }
+    let best=null,bestSc=1e18;
+    for(const c of cands){
+      const b=c.b;
+      const lx=Math.max(b.x0,Math.min(b.x1,x)),ly=Math.max(b.y0,Math.min(b.y1,y));
+      const dist=Math.hypot(lx-x,ly-y);
+      const bcx=(b.x0+b.x1)/2,bcy=(b.y0+b.y1)/2;
+      let sc=dist*1.6+Math.hypot(bcx-x,bcy-y)*0.25-(c.top&&peers.length===1?4:0);
+      if(prefDx||prefDy){
+        const dl=Math.hypot(bcx-x,bcy-y)||1;
+        sc-=8*(((bcx-x)/dl)*prefDx+((bcy-y)/dl)*prefDy);
+      }
+      for(const p of placed){
+        const ox=Math.min(b.x1+2,p.b.x1)-Math.max(b.x0-2,p.b.x0);
+        const oy=Math.min(b.y1+2,p.b.y1)-Math.max(b.y0-2,p.b.y0);
+        if(ox>0&&oy>0)sc+=10000+ox*oy;
+        if(dist>13&&p.dist>13&&_segCross([x,y],[lx,ly],[p.x,p.y],[p.lx,p.ly]))sc+=600;
+        if(dist>13&&_segBox([x,y],[lx,ly],p.b))sc+=2000;
+        if(p.dist>13&&_segBox([p.x,p.y],[p.lx,p.ly],b))sc+=2000;
+      }
+      for(const o of nodes){
+        if(o.x>=b.x0-7&&o.x<=b.x1+7&&o.y>=b.y0-7&&o.y<=b.y1+7)sc+=3000;
+      }
+      for(const ap of arcPts){
+        if(ap[0]>=b.x0-2&&ap[0]<=b.x1+2&&ap[1]>=b.y0-2&&ap[1]<=b.y1+2)sc+=22;
+      }
+      if(sc<bestSc){bestSc=sc;best={b,x,y,lx,ly,dist,pt:nd.pt}}
+    }
+    placed.push(best);
+  }
+  for(const nd of nodes){
+    dots+=`<circle cx="${nd.x.toFixed(1)}" cy="${nd.y.toFixed(1)}" r="4.8" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/>`;
+  }
+  for(const p of placed){
+    if(p.dist>13){
+      const ux=(p.lx-p.x)/p.dist,uy=(p.ly-p.y)/p.dist;
+      const x1=p.x+ux*6.5,y1=p.y+uy*6.5,x2=p.lx-ux*2.5,y2=p.ly-uy*2.5;
+      leaders+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--ink)" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>`;
+    }
+    const tx=(p.b.x0+p.b.x1)/2,ty=p.b.y0+11.5;
+    labels+=`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--ink)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${esc(p.pt.label)}</text>`;
+  }
+  return `<figure class="st-map"><svg viewBox="0 0 ${W} ${H}" aria-label="${esc(locTxt(blk.title))}"><path d="${landPaths}" fill="var(--land)" stroke="var(--line)" stroke-width=".9"/>${arcs}${leaders}${dots}${labels}</svg><figcaption class="st-map-cap"><span>${esc(locTxt(blk.title))}</span></figcaption></figure>`;
+}
+function _chapterPids(ch){
+  const s=new Set();
+  if(ch.branch_person&&N[ch.branch_person])s.add(ch.branch_person);
+  (ch.blocks||[]).forEach(b=>{
+    if(b.type==='p'){
+      for(const txt of [b.en||'',b.es||'']){
+        const re=/\[\[([^|\]]+)\|/g;let m;while((m=re.exec(txt))!==null)if(N[m[1]])s.add(m[1]);
+      }
+    }
+  });
+  return [...s];
+}
+function _surnameOf(id){
+  const n=N[id];if(!n)return '';
+  const rawName=String(n.n||'');
+  // Prefer explicit birth/maiden surname: "(born X)", "(née X)", or single-word "(Maiden) Married"
+  const explicit=rawName.match(/\((?:born|née|nee|maiden)\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'\-]+(?:\s+[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'\-]+)?)\)/i);
+  if(explicit)return explicit[1].trim();
+  const singleMaiden=rawName.match(/\(([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'\-]+)\)\s+[A-ZÁÉÍÓÚÑ]/);
+  if(singleMaiden&&!/^(?:Jr|Sr|II|III|IV|formerly)$/i.test(singleMaiden[1]))return singleMaiden[1].trim();
+  const stripSfx=s=>String(s||'').replace(/\s+(?:Jr\.?|Sr\.?|II|III|IV)$/i,'').trim();
+  if(n.ln){const cl=stripSfx(n.ln);if(cl)return cl}
+  const cleaned=stripSfx(dispName(id).replace(/\([^)]*\)/g,'').trim());
+  const parts=cleaned.split(/\s+/);
+  return parts[parts.length-1]||cleaned;
+}
+function _dedupPlaces(list){
+  const out=[];
+  for(const raw of list){
+    const s=String(raw||'').trim();if(!s)continue;
+    const f=fold(s).replace(/\s+/g,'');
+    const dupIdx=out.findIndex(x=>{
+      const xf=fold(x).replace(/\s+/g,'');
+      return xf===f||(f.length>=6&&xf.startsWith(f))||(xf.length>=6&&f.startsWith(xf));
+    });
+    if(dupIdx===-1)out.push(s);
+    else if(s.length>out[dupIdx].length&&!s.includes(' '))out[dupIdx]=s;
+  }
+  return out;
+}
+function _joinList(items,isEs){
+  if(!items||!items.length)return '';
+  if(items.length===1)return items[0];
+  const last=items[items.length-1];
+  const plainLast=last.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g,'$1').trim();
+  const conj=isEs?(/^(?:i|hi)(?!e)/i.test(plainLast)?'e':'y'):'and';
+  if(items.length===2)return `${items[0]} ${conj} ${last}`;
+  return `${items.slice(0,-1).join(', ')}${isEs?` ${conj} `:', and '}${last}`;
+}
+function _joinSents(...parts){
+  const out=[];
+  for(const raw of parts){
+    const s=String(raw||'').trim();
+    if(!s)continue;
+    out.push(/[.!?…"”]$/.test(s)?s:s+'.');
+  }
+  return out.join(' ');
+}
+function _shortLoc(loc){
+  if(!loc)return '';
+  const parts=String(loc).split(',').map(x=>x.trim()).filter(Boolean);
+  if(parts.length>=2){
+    const last=parts[parts.length-1];
+    if(/^(United States|USA|Italy|Italia|Switzerland|Germany|Venezuela)$/i.test(last)){
+      if(parts.length>=3){
+        if(fold(parts[0])===fold(parts[parts.length-2]))return parts[0];
+        return `${parts[0]}, ${parts[parts.length-2]}`;
+      }
+      return parts[0];
+    }
+    if(fold(parts[0])===fold(parts[1]))return parts[0];
+    return `${parts[0]}, ${parts[1]}`;
+  }
+  return parts[0]||'';
+}
+const _TRADE_MAP={
+  bracciale:['agricultural day laborer','jornalero agrícola'],
+  contadino:['farmer','agricultor'],
+  contadina:['farmer','agricultora'],
+  calzolaio:['shoemaker','zapatero'],
+  filatrice:['spinner','hilandera'],
+  muratore:['stonemason','albañil'],
+  tinaro:['cooper','tonelero'],
+  bovaro:['herdsman','boyero'],
+  pastore:['shepherd','pastor'],
+  falegname:['carpenter','carpintero'],
+  sarto:['tailor','sastre'],
+  sarta:['seamstress','costurera'],
+  pescatore:['fisherman','pescador'],
+  fornaio:['baker','panadero'],
+  fabbro:['blacksmith','herrero'],
+  commerciante:['merchant','comerciante'],
+  casalinga:['homemaker','ama de casa'],
+  'al hogar':['homemaker','ama de casa'],
+};
+function _humanRole(role,isEs){
+  const r=String(role||'').trim();if(!r)return '';
+  const low=r.toLowerCase();
+  if(_TRADE_MAP[low])return isEs?_TRADE_MAP[low][1]:_TRADE_MAP[low][0];
+  // Normalize verbose archival roles like "Bracciale (Agricultural Day-Laborer)" or "Peasant Farmer (Contadina)"
+  const stripped=low.replace(/\s*\([^)]*\)/g,'').trim();
+  if(_TRADE_MAP[stripped])return isEs?_TRADE_MAP[stripped][1]:_TRADE_MAP[stripped][0];
+  if(/\b(bracciale|day[- ]laborer)\b/.test(low))return isEs?'jornalero agrícola':'agricultural day laborer';
+  if(/\b(contadin[oa]|peasant farmer)\b/.test(low))return isEs?'agricultor':'farmer';
+  if(/\b(calzolaio|shoemaker)\b/.test(low))return isEs?'zapatero':'shoemaker';
+  if(/\b(filatrice|spinner)\b/.test(low))return isEs?'hilandera':'spinner';
+  if(/\b(tinaro|cooper)\b/.test(low))return isEs?'tonelero':'cooper';
+  if(/\b(bovaro|ox-driver|herdsman)\b/.test(low))return isEs?'boyero':'herdsman';
+  return r;
+}
+function _branchMigrationPts(brId,brAnc){
+  const list=[...brAnc.keys()].filter(k=>N[k]&&!N[k].lv&&!N[k].pub);
+  list.sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
+  const pts=[];
+  const addPt=(label,ll)=>{
+    if(!label||!ll||BROAD_PL.has(label))return;
+    if(pts.some(p=>haversineKm([p.lat,p.lon],ll)<55))return;
+    pts.push({label:label.split(',')[0].trim(),lat:ll[0],lon:ll[1]});
+  };
+  for(const k of list){
+    const n=N[k];
+    if(n.ll&&n.pl)addPt(n.pl,n.ll);
+    if(pts.length>=4)break;
+  }
+  // If birthplaces alone don't show movement, include documented final/death places
+  if(pts.length<2){
+    for(const k of [...list].reverse()){
+      const n=N[k];
+      if(n.dll&&n.dpl)addPt(n.dpl,n.dll);
+      if(pts.length>=4)break;
+    }
+  }
+  return pts.length>=2?pts:null;
+}
+function _stripStoryMd(s){
+  return String(s||'')
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1')
+    .replace(/\*\*([^*]+)\*\*/g,'$1')
+    .replace(/^(?:Family account|Family tradition|Oral history)\s*(?:\([^)]*\))?\s*:\s*/i,'In family memory, ')
+    .replace(/^(?:Research note|Note)\s*(?:\([^)]*\))?\s*:\s*/i,'')
+    .replace(/\s*\((?:FamilySearch|Ancestry|Find a Grave|DGS|FS|Act #|Acta #|\d{4}\s+(?:marriage |birth |death )?(?:Act|Acta)\s*#|Folio |NYC Marriage |VA BIRLS|naturalization scan|scans? archived|marriage scan|Parrocchia |Ottaiano |Padula |Dec \d{4}|Jan \d{4}|Feb \d{4}|Mar \d{4}|Apr \d{4}|May \d{4}|Jun \d{4}|Jul \d{4}|Aug \d{4}|Sep \d{4}|Oct \d{4}|Nov \d{4})[^)]*\)/gi,'')
+    .replace(/\s*\([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3}\)\s*\.?$/,'')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+// Only words someone actually set down (here, a stone inscription) may be shown as a quotation
+function _pickBranchQuote(info){
+  // Quoted headstone inscription
+  for(const k of info.nonPub){
+    const n=N[k];if(!n||n.lv||!n.no)continue;
+    for(const raw of n.no){
+      const hm=raw.match(/(?:headstone|marker|stone|epitaph)[^"]*?"([^"]{14,120})"/i);
+      if(hm&&!/\d{4}|\//.test(hm[1])){
+        const q=hm[1].trim();
+        return {
+          type:'quote',
+          en:`“${q}”`,
+          es:`«${q}»`,
+          cite:`${dispName(k)}${life(n)?` (${life(n)})`:''}`
+        };
+      }
+    }
+  }
+  return null;
+}
+function _pickSpotlightScan(scans){
+  const goodCoRx=/birth|marriage|groom|bride|parent|name|occupation|signature|death|baptism|ration|draft|manifest|autobiography|record|entry/i;
+  const badCoRx=/header|page number|margin|index/i;
+  let best=null,bestSc=-1;
+  for(const m of scans){
+    if(m.k!=='doc')continue;
+    const ann=ANNOT[m.u];
+    if(!ann||!Array.isArray(ann.callouts))continue;
+    const boxes=ann.callouts.filter(c=>Array.isArray(c.box)&&c.box.length===4);
+    if(!boxes.length)continue;
+    for(const co of boxes){
+      const lbl=co.label?(co.label.en||co.label.es||String(co.label)):'';
+      let sc=2;
+      if(goodCoRx.test(lbl))sc+=4;
+      if(badCoRx.test(lbl))sc-=3;
+      if(ann.summary&&(ann.summary.en||ann.summary.es))sc+=2;
+      if(sc>bestSc){bestSc=sc;best={m,ann,co}}
+    }
+  }
+  return best;
+}
+function _cityOnly(loc){
+  return String(loc||'').split(',')[0].trim();
+}
+// Stories place events in their time rather than quoting a year. [en, es], lower case.
+function _era(y,intl){
+  y=+y;
+  if(!y)return null;
+  if(y>=1990)return ['in recent decades','en las últimas décadas'];
+  if(y>=1960)return [`in the ${Math.floor(y/10)*10}s`,`en los años ${Math.floor(y/10)*10}`];
+  if(y>=1946)return ['in the years after the Second World War','en los años que siguieron a la Segunda Guerra Mundial'];
+  if(y>=1939)return ['while the Second World War was raging','en plena Segunda Guerra Mundial'];
+  if(y>=1930)return ['in the hard years of the Great Depression','en los años duros de la Gran Depresión'];
+  if(y>=1919)return ['between the two world wars','entre las dos guerras mundiales'];
+  if(y>=1914)return ['while the First World War was raging','en plena Primera Guerra Mundial'];
+  if(y>=1880)return intl
+    ?['in the great age of the emigrant steamships','en la gran época de los vapores de emigrantes']
+    :['in the years before the First World War','en los años anteriores a la Primera Guerra Mundial'];
+  if(y>=1840)return ['in the days when steam was overtaking sail','en tiempos en que el vapor desplazaba a la vela'];
+  if(y>=1800)return ['in the early 1800s','a comienzos del siglo XIX'];
+  return [`in the ${Math.floor(y/100)*100}s`,`en el siglo ${y>=1700?'XVIII':y>=1600?'XVII':'XVI'}`];
+}
+const _cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// A war named is worth more than the years someone was in uniform
+function _serviceWhen(years,org){
+  const m=/^(\d{4})(?:\s*[–-]\s*(\d{4}))?$/.exec(years||'');
+  if(!m)return null;
+  const a=+m[1],b=+(m[2]||m[1]);
+  if(b-a>10)return null;
+  const us=/\b(u\.?s\.?|united states|union|confederate)\b/i.test(org||'');
+  const wars=[[1861,1865,'the American Civil War','la guerra civil estadounidense',us],
+    [1914,1918,'the First World War','la Primera Guerra Mundial',true],
+    [1940,1945,'the Second World War','la Segunda Guerra Mundial',true],
+    [1950,1953,'the Korean War','la guerra de Corea',us],
+    [1965,1973,'the Vietnam War','la guerra de Vietnam',us]];
+  const w=wars.find(([x,z,,,ok])=>ok&&a<=z&&b>=x);
+  return w?[` during ${w[2]}`,` durante ${w[3]}`]:null;
+}
+function _narrateJourneys(journeys,youngMigs){
+  if(!journeys.length)return null;
+  // Deduplicate per person+year, preferring Arrival over Migration
+  const byPY=new Map();
+  for(const j of journeys){
+    const key=`${j[1]}|${j[0]}`;
+    const prev=byPY.get(key);
+    if(!prev||(j[5]==='Arrival'&&prev[5]!=='Arrival'))byPY.set(key,j);
+  }
+  const clean=[...byPY.values()].sort((a,b)=>a[0]-b[0]);
+
+  // If all journeys belong to 1 person (or 1 couple), narrate as ONE fluid multi-stop route instead of repeating their name!
+  const uniqPeople=[...new Set(clean.map(j=>j[1]))];
+  const isCouple=uniqPeople.length===2&&N[uniqPeople[0]]&&(N[uniqPeople[0]].sp||[]).some(([s])=>s===uniqPeople[1]);
+  if(uniqPeople.length===1||(isCouple&&clean.length>=3)){
+    const stops=[];
+    const addStop=(city,yr)=>{
+      if(!city)return;
+      if(stops.length&&fold(stops[stops.length-1].city)===fold(city))return;
+      stops.push({city,yr});
+    };
+    const coSet=new Set();
+    for(const [y,,,loc,orig] of clean){
+      const oc=countryOfPlace(orig),dc=countryOfPlace(loc);
+      if(oc!=='unk')coSet.add(oc);
+      if(dc!=='unk')coSet.add(dc);
+      if(!stops.length&&orig)addStop(_cityOnly(orig),null);
+      addStop(_cityOnly(loc),y);
+    }
+    if(stops.length>=2){
+      const whoEn=_joinList(uniqPeople.map(k=>`[[${k}|${dispName(k)}]]`),false);
+      const whoEs=_joinList(uniqPeople.map(k=>`[[${k}|${dispName(k)}]]`),true);
+      const domestic=coSet.size<=1;
+      const coCode=[...coSet][0];
+      const coNameEn=domestic&&coCode&&COUNTRIES[coCode]?` across ${COUNTRIES[coCode][1]}`:'';
+      const coNameEs=domestic&&coCode&&COUNTRIES[coCode]?` por ${COUNTRIES[coCode][2]}`:'';
+      const firstCity=stops[0].city;
+      const restEn=_joinList(stops.slice(1,5).map(s=>s.city),false);
+      const restEs=_joinList(stops.slice(1,5).map(s=>s.city),true);
+      const era=_era((stops.slice(1).find(s=>s.yr)||{}).yr,!domestic);
+      const leadEn=stops.length===2
+        ?`${era?_cap(era[0]):'In time'}, ${whoEn} ${domestic?'moved':'crossed'} from ${firstCity} to ${stops[1].city}.`
+        :`${era?`Starting ${era[0]}`:'Over the years'}, ${whoEn} ${domestic?'moved':'traveled'}${coNameEn} from ${firstCity} to ${restEn}.`;
+      const leadEs=stops.length===2
+        ?`${era?_cap(era[1]):'Con el tiempo'}, ${whoEs} ${uniqPeople.length>1?'se trasladaron':'se trasladó'} de ${firstCity} a ${stops[1].city}.`
+        :`${era?_cap(era[1]):'Con los años'}, ${whoEs} ${uniqPeople.length>1?'recorrieron':'recorrió'}${coNameEs} desde ${firstCity} hacia ${restEs}.`;
+      const ym=youngMigs[0];
+      let ymEn='',ymEs='';
+      if(ym&&ym[0]<=18){
+        ymEn=`[[${ym[3]}|${first(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old at the time.`;
+        ymEs=`[[${ym[3]}|${first(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años en ese momento.`;
+      }
+      return {en:_joinSents(leadEn,ymEn),es:_joinSents(leadEs,ymEs)};
+    }
+  }
+
+  // Group by year + destination city so families traveling together read as one wave
+  const waves=[];
+  for(const j of clean){
+    const [y,k,,loc,orig]=j;
+    const dShort=_shortLoc(loc);
+    const oShort=_shortLoc(orig);
+    const oc=countryOfPlace(orig),dc=countryOfPlace(loc);
+    const intl=oc!=='unk'&&dc!=='unk'&&oc!==dc;
+    const wKey=`${y}|${fold(dShort)}`;
+    let w=waves.find(x=>x.key===wKey);
+    if(!w){w={key:wKey,y,dest:dShort,orig:oShort,intl,people:[]};waves.push(w)}
+    if(!w.people.includes(k))w.people.push(k);
+    if(!w.orig&&oShort)w.orig=oShort;
+    if(intl)w.intl=true;
+  }
+  const pick=waves.slice(0,1);
+  const w=pick[0],two=w.people.slice(0,2),more=w.people.length-two.length;
+  const names=es=>_joinList([...two.map(k=>`[[${k}|${dispName(k)}]]`),...(more>0?[es?'otros familiares':'others in the family']:[])],es);
+  const many=w.people.length>1;
+  const era=_era(w.y,w.intl)||[`in ${w.y}`,`en ${w.y}`];
+  const leadEn=`${_cap(era[0])}, ${names(false)} ${w.intl?(many?'made the crossing':'crossed'):'moved'}${w.orig?` from ${w.orig}`:''}${w.dest?` to ${w.dest}`:''}.`;
+  const leadEs=`${_cap(era[1])}, ${names(true)} ${w.intl?(many?'cruzaron':'cruzó'):(many?'se mudaron':'se mudó')}${w.orig?` desde ${w.orig}`:''}${w.dest?` hacia ${w.dest}`:''}.`;
+  const ym=youngMigs[0];
+  let ymEn='',ymEs='';
+  if(ym&&ym[0]<=18){
+    ymEn=`[[${ym[3]}|${first(ym[3])}]] was only ${ym[1]?'':'about '}${ym[0]} years old when making that journey.`;
+    ymEs=`[[${ym[3]}|${first(ym[3])}]] tenía apenas ${ym[1]?'':'unos '}${ym[0]} años al emprender ese viaje.`;
+  }
+  return {en:_joinSents(leadEn,ymEn),es:_joinSents(leadEs,ymEs)};
+}
+// Military service, told as a few moments rather than a roll call. A hand-written
+// careers[].story ({en,es}) wins over the plain sentence built from org and years.
+const _SERVICE_RX=/\b(army|navy|marine|marines|air force|coast guard|infantry|regiment|artillery|cavalry|soldier|sailor|militar\w*|ej[eé]rcito|esercito|armada)\b/i;
+const _FELL_RX=/\bkilled (?:in (?:action|combat|battle)|on the)\b|\bdied (?:in|of wounds from) (?:action|combat|battle)\b/i;
+function _serviceOrg(org,isEs){
+  const o=String(org||'').replace(/\s*\([^)]*\)/g,'').split(/[,;\/—]| – /)[0].trim();
+  if(!o)return '';
+  if(!isEs)return ` in the ${o.replace(/^the\s+/i,'')}`;
+  if(/^(?:u\.?s\.?|united states) army$/i.test(o))return ' en el Ejército de EE. UU.';
+  if(/^(?:u\.?s\.?|united states) navy$/i.test(o))return ' en la Marina de EE. UU.';
+  if(/marine corps/i.test(o))return ' en el Cuerpo de Marines de EE. UU.';
+  return ` en las fuerzas armadas (${o})`;
+}
+function _narrateService(info){
+  // Those who served are often a brother or a husband of someone in the line, not an ancestor
+  const circle=new Set(info.nonPub);
+  for(const k of info.nonPub){
+    for(const s of sibs(k))if(N[s]&&!N[s].pub)circle.add(s);
+    for(const [s] of N[k].sp||[])if(N[s]&&!N[s].pub)circle.add(s);
+  }
+  const found=[];
+  for(const k of circle){
+    const n=N[k];if(!n||n.lv||n.u13)continue;
+    const mil=(n.cr||[]).filter(c=>{
+      const t=`${c.role||''} ${c.org||''}`;
+      return _SERVICE_RX.test(t)&&!/navy yard|police/i.test(t);
+    });
+    if(!mil.length)continue;
+    const c=mil.find(x=>x.story&&x.story.en)||mil.find(x=>x.org)||mil[0];
+    const told=Boolean(c.story&&c.story.en),fell=mil.some(x=>_FELL_RX.test(x.summary||''));
+    found.push({k,c,told,fell,sc:(told?4:0)+(fell?3:0)+(c.org?1:0)});
+  }
+  if(!found.length)return null;
+  found.sort((a,b)=>b.sc-a.sc||(N[a.k].b||9999)-(N[b.k].b||9999));
+  const pick=found.slice(0,2);
+  const say=(f,isEs)=>{
+    if(f.told)return isEs?(f.c.story.es||f.c.story.en):f.c.story.en;
+    const kin=rel(f.k);
+    const who=`[[${f.k}|${dispName(f.k)}]]${kin?` (${kin})`:''}`,org=_serviceOrg(f.c.org,isEs);
+    const war=_serviceWhen(f.c.years,f.c.org);
+    const yrs=war?war[isEs?1:0]:(/^\d{4}(?:\s*[–-]\s*\d{4})?$/.test(f.c.years||'')?` (${f.c.years})`:'');
+    if(f.fell)return isEs?`${who} murió en combate${yrs}.`:`${who} was killed in action${yrs}.`;
+    return (isEs?`${who} sirvió${org||' como militar'}${yrs}.`:`${who} served${org||' in uniform'}${yrs}.`).replace(/\.\.$/,'.');
+  };
+  const more=found.length>pick.length;
+  return {
+    en:_joinSents(...pick.map(f=>say(f,false)),more?'Others in this family wore a uniform too.':''),
+    es:_joinSents(...pick.map(f=>say(f,true)),more?'Otros de esta familia también vistieron uniforme.':'')
+  };
+}
+// A town means little on its own: say where it is the first time a chapter goes to that country.
+// Wording comes from site_rules.json "place_context"; otherwise the country in the records.
+let _placeIdx=null;
+function _places(){
+  if(_placeIdx)return _placeIdx;
+  const towns=new Map(),custom=C.placeContext||{};
+  for(const k in N)for(const raw of [N[k].bp,N[k].pl,N[k].bur]){
+    const parts=String(raw||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const co=countryOfPlace(raw),town=parts[0];
+    // Records also hold "of, Bern" and "about 1790"; a town is a capitalised name
+    if(!town||town.length<3||!/^\p{Lu}/u.test(town)||/^(of|near|about|prob)\b/i.test(town)||!COUNTRIES[co]||co==='unk')continue;
+    let t=towns.get(town);
+    if(!t){
+      // US towns are already followed by their state; countries and regions need no gloss
+      const named=parts.length>1&&co!=='us'&&!BROAD_PL.has(town);
+      t={co,tails:new Set(),en:named?`in ${COUNTRIES[co][1]}`:'',es:named?`en ${COUNTRIES[co][2]}`:''};
+      towns.set(town,t);
+    }
+    parts.slice(1).forEach(x=>t.tails.add(x));
+  }
+  for(const [town,v] of Object.entries(custom)){
+    const t=towns.get(town)||{co:countryOfPlace(`${town}, ${v.en||''}`),tails:new Set()};
+    towns.set(town,{...t,en:v.en||'',es:v.es||v.en||'',about:v.about,cue:v.cue,photo:v.photo});
+  }
+  const esc_=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const alt=list=>[...list].sort((a,b)=>b.length-a.length).map(esc_).join('|');
+  const glossed=[...towns].filter(([,t])=>t.en);
+  const tails=new Set(glossed.flatMap(([,t])=>[...t.tails]));
+  const tail=tails.size?`(?:, (?:${alt(tails)})(?![\\p{L}]))*`:'';
+  return _placeIdx={towns,rx:glossed.length?new RegExp(`(?<![\\p{L}])(${alt(glossed.map(([n])=>n))})(?![\\p{L}])(${tail})`,'gu'):null};
+}
+// Put a line straight after the sentence that first names the town
+function _after(text,town,line){
+  const end=/(?<!\b(?:St|Sr|Jr|Mr|Mrs|Dr|U|S|Mt))[.!?](?=\s|$)/g;
+  end.lastIndex=Math.max(0,text.indexOf(town))+town.length;
+  const m=end.exec(text);
+  const at=m?m.index+1:text.length;
+  return `${text.slice(0,at)} ${line}${text.slice(at)}`;
+}
+// One short line about a town, at most two a chapter, never repeating what the text already says
+function _paintPlaces(blocks,rx,towns){
+  const said=blocks.map(b=>`${b.en||''} ${(b.caption&&b.caption.en)||''}`).join(' ').toLowerCase();
+  const used=new Set();
+  return blocks.map(b=>{
+    if(b.type!=='p'||used.size>=2)return b;
+    const hit=[...b.en.replace(/\[\[[^\]]*\]\]/g,'').matchAll(rx)].map(m=>m[1]).find(n=>{
+      const t=towns.get(n);
+      return t.about&&!used.has(n)&&!(t.cue&&said.includes(t.cue.toLowerCase()));
+    });
+    if(!hit)return b;
+    used.add(hit);
+    const a=towns.get(hit).about;
+    return {...b,en:_after(b.en,hit,a.en),es:_after(b.es,hit,a.es||a.en)};
+  });
+}
+function _orientPlaces(blocks){
+  const {towns,rx}=_places();
+  if(!rx)return blocks;
+  return _paintPlaces(['en','es'].reduce((out,lang)=>{
+    const done=new Set();
+    return out.map(b=>{
+      if(b.type!=='p')return b;
+      // Never rewrite inside a [[person|label]] link
+      const text=b[lang].split(/(\[\[[^\]]*\]\])/).map((seg,i)=>i%2?seg:seg.replace(rx,(m,town,tail,at,whole)=>{
+        const t=towns.get(town);
+        const country=COUNTRIES[t.co]&&COUNTRIES[t.co][lang==='es'?2:1];
+        if(done.has(t.co)||(country&&whole.slice(0,at).includes(country))){done.add(t.co);return m}
+        done.add(t.co);
+        const after=whole.slice(at+m.length);
+        return `${town}, ${t[lang]}${/^ [\p{L}(]/u.test(after)?',':''}`;
+      })).join('');
+      return {...b,[lang]:text};
+    });
+  },blocks),rx,towns);
+}
+// One town photo per generated chapter, never one the reader's story already shows
+function _placePhoto(blocks,shown){
+  const {towns,rx}=_places();
+  if(!rx)return blocks;
+  for(let i=0;i<blocks.length;i++){
+    if(blocks[i].type!=='p')continue;
+    const town=[...blocks[i].en.replace(/\[\[[^\]]*\]\]/g,'').matchAll(rx)].map(m=>m[1]).find(n=>{
+      const p=towns.get(n).photo;
+      return p&&!shown.has(p.url);
+    });
+    if(!town)continue;
+    const photo=towns.get(town).photo;
+    shown.add(photo.url);
+    return [...blocks.slice(0,i+1),{type:'scene',...photo},...blocks.slice(i+1)];
+  }
+  return blocks;
+}
+// The first steamship crossing a reader meets gets a note on the voyage, and a picture of it
+function _crossing(blocks,shown){
+  const note=C.crossingNote;
+  if(!note||shown.has('crossing'))return blocks;
+  const i=blocks.findIndex(b=>b.type==='p'&&/great age of the emigrant steamships/i.test(b.en));
+  if(i<0)return blocks;
+  shown.add('crossing');
+  const p={...blocks[i],en:`${blocks[i].en} ${note.en}`,es:`${blocks[i].es} ${note.es}`};
+  const photo=note.photo&&!shown.has(note.photo.url)?note.photo:null;
+  if(photo)shown.add(photo.url);
+  return [...blocks.slice(0,i),p,...(photo?[{type:'scene',...photo}]:[]),...blocks.slice(i+1)];
+}
+function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId=null){
+  const bn=N[brId];if(!bn)return null;
+  const pn=partnerId&&N[partnerId]?N[partnerId]:null;
+  const info=_analyzeLine(brId,brAnc);
+  const {allIds,nonPub,confWalk,oldestConf,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn}=info;
+  const yrs=nonPub.map(k=>N[k].b).filter(y=>y&&y>=1550);
+  const minY=yrs.length?Math.min(...yrs):null,maxY=yrs.length?Math.max(...yrs):null;
+  const years=minY?(maxY&&maxY!==minY?`${minY}–${maxY}`:String(minY)):'';
+  const earlyId=oldestConf||nonPub.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
+  const plCnt={};
+  nonPub.forEach(k=>{if(N[k].pl&&!BROAD_PL.has(N[k].pl))plCnt[N[k].pl]=(plCnt[N[k].pl]||0)+1});
+  const topPl=_dedupPlaces(Object.entries(plCnt).sort((a,b)=>b[1]-a[1]).map(x=>x[0])).slice(0,3);
+  const sn=_surnameOf(brId);
+  const pSn=pn?_surnameOf(partnerId):'';
+  const lineLabel=pn&&pSn&&fold(pSn)!==fold(sn)?`${sn} & ${pSn}`:sn;
+  const mPts=_branchMigrationPts(brId,brAnc);
+
+  // Collect distinct human-readable trades across the branch for subtitle & trade arc
+  const tradeListEn=[],tradeListEs=[];
+  const chronCar=[...info.carAnc].filter(k=>N[k]&&!N[k].lv&&!N[k].pub).sort((a,b)=>(N[a].b||9999)-(N[b].b||9999));
+  for(const k of chronCar){
+    const r0=(careerProfile(N[k]).roles[0]||{}).role||'';
+    if(!r0||r0.length>38)continue;
+    const enR=_humanRole(r0,false),esR=_humanRole(r0,true);
+    if(enR&&!tradeListEn.some(x=>fold(x)===fold(enR))){tradeListEn.push(enR);tradeListEs.push(esR)}
+  }
+
+  // Evocative, varied chapter title & subtitle
+  let titleEn,titleEs;
+  if(pn&&allIds.length<=4){
+    titleEn=`${dispName(brId)} & ${dispName(partnerId)}`;
+    titleEs=`${dispName(brId)} y ${dispName(partnerId)}`;
+  }else if(mPts&&mPts.length>=2&&mPts[0].label!==mPts[mPts.length-1].label){
+    const fromL=mPts[0].label,toL=mPts[mPts.length-1].label;
+    if(bestDyn.len>=5){
+      titleEn=`${bestDyn.len} Generations in ${fromL}, Then ${toL}: The ${lineLabel} Line`;
+      titleEs=`${bestDyn.len} generaciones en ${fromL} rumbo a ${toL}: La línea ${lineLabel}`;
+    }else{
+      titleEn=`From ${fromL} to ${toL}: The ${lineLabel} Line`;
+      titleEs=`De ${fromL} a ${toL}: La línea ${lineLabel}`;
+    }
+  }else if(bestDyn.len>=4){
+    const tp=bestDyn.town.split(',')[0];
+    titleEn=`${bestDyn.len} Generations in ${tp}: The ${lineLabel} Line`;
+    titleEs=`${bestDyn.len} generaciones en ${tp}: La línea ${lineLabel}`;
+  }else if(topPl.length){
+    const tp=topPl[0].split(',')[0];
+    titleEn=`Roots in ${tp}: The ${lineLabel} Line`;
+    titleEs=`Raíces en ${tp}: La línea ${lineLabel}`;
+  }else{
+    titleEn=`The ${lineLabel} Line`;
+    titleEs=`La línea ${lineLabel}`;
+  }
+  const subPartsEn=[],subPartsEs=[];
+  if(tradeListEn.length>=2){
+    const tEn=tradeListEn.slice(0,3).map((x,i)=>i===0?x.charAt(0).toUpperCase()+x.slice(1):x.toLowerCase()).join(', ');
+    const tEs=tradeListEs.slice(0,3).map((x,i)=>i===0?x.charAt(0).toUpperCase()+x.slice(1):x.toLowerCase()).join(', ');
+    subPartsEn.push(tEn);subPartsEs.push(tEs);
+  }
+  if(topPl.length){subPartsEn.push(topPl.join(' · '));subPartsEs.push(topPl.join(' · '))}
+  else if(mPts&&mPts.length>=2){const rt=mPts.map(p=>p.label).join(' → ');subPartsEn.push(rt);subPartsEs.push(rt)}
+  const subEn=subPartsEn.length?subPartsEn.join(' — '):'Family roots & stories';
+  const subEs=subPartsEs.length?subPartsEs.join(' — '):'Raíces e historia familiar';
+
+  const relStr=rel(brId);
+  const brLife=!bn.lv&&life(bn)?` (${life(bn)})`:'';
+  const pnLife=pn&&!pn.lv&&life(pn)?` (${life(pn)})`:'';
+  const earlyRoleRaw=earlyId&&N[earlyId].cr&&N[earlyId].cr[0]?N[earlyId].cr[0].role:'';
+  const earlyCrEn=earlyRoleRaw?`, a ${_humanRole(earlyRoleRaw,false).toLowerCase()}`:'';
+  const earlyCrEs=earlyRoleRaw?`, ${_humanRole(earlyRoleRaw,true).toLowerCase()}`:'';
+  const earlyPl=earlyId&&N[earlyId].bp?_shortLoc(N[earlyId].bp):'';
+  const vAnc=viewerId?(anc[viewerId]||(anc[viewerId]=up(viewerId))):null;
+
+  // Helper: describe a root's immediate human family (parents, spouse, children, especially child leading to viewer)
+  const brKids=(kids[brId]||[]).map(([c])=>c).filter(c=>N[c]&&!N[c].u13);
+  let bridgeKid=vAnc?brKids.find(c=>vAnc.has(c)):null;
+  const brSpId=partnerId||(bn.sp||[]).map(([s])=>s).find(s=>N[s]&&!N[s].u13);
+  const brPars=(bn.pa||[]).map(([p])=>p).filter(p=>N[p]);
+
+  // Beat 1: Human opening hook (zero database counts for shallow branches!)
+  let openEn='',openEs='',dynEn='',dynEs='';
+  // Short lines have no crossing or war to date them, so the opening does
+  const bornEra=bn.b?_era(bn.b,false):null;
+  const famB=[bn.b,pn&&pn.b].filter(Boolean);
+  const famEra=famB.length?_era(Math.min(...famB)+25,false):null;
+  if(pn&&allIds.length<=4){
+    const sharedKids=(kids[brId]||[]).map(([c])=>c).filter(c=>N[c]&&!N[c].u13&&(kids[partnerId]||[]).some(([c2])=>c2===c));
+    const kList=sharedKids.length?sharedKids:brKids;
+    const plEn=topPl.length?` with roots in ${_joinList(topPl,false)}`:'';
+    const plEs=topPl.length?` con raíces en ${_joinList(topPl,true)}`:'';
+    openEn=`[[${brId}|${dispName(brId)}]]${brLife} and [[${partnerId}|${dispName(partnerId)}]]${pnLife}${relStr?` (${relStr.replace(/parent\b/i,'parents')})`:''} built their family together${plEn}${famEra?`, ${famEra[0]}`:''}.`;
+    openEs=`[[${brId}|${dispName(brId)}]]${brLife} y [[${partnerId}|${dispName(partnerId)}]]${pnLife} formaron juntos su familia${plEs}${famEra?`, ${famEra[1]}`:''}.`;
+    if(kList.length){
+      const featured=bridgeKid&&kList.includes(bridgeKid)?bridgeKid:null;
+      const bridgeTxtEn=featured?`, among them [[${featured}|${dispName(featured)}]]${rel(featured)?` (${rel(featured)})`:''}`:'';
+      const bridgeTxtEs=featured?`, entre ellos [[${featured}|${dispName(featured)}]]${rel(featured)?` (${rel(featured)})`:''}`:'';
+      dynEn=kList.length>=2?`Together they raised ${kList.length} children${bridgeTxtEn}.`:`They had one child, [[${kList[0]}|${dispName(kList[0])}]].`;
+      dynEs=kList.length>=2?`Juntos criaron ${kList.length} hijos${bridgeTxtEs}.`:`Tuvieron un hijo, [[${kList[0]}|${dispName(kList[0])}]].`;
+    }
+  }else if(allIds.length<=4){
+    const parEn=brPars.length?` was born to ${_joinList(brPars.map(p=>`[[${p}|${dispName(p)}]]`),false)}${topPl.length?` in ${topPl[0]}`:''}`:(topPl.length?` had roots in ${topPl[0]}`:'');
+    const parEs=brPars.length?` nació de ${_joinList(brPars.map(p=>`[[${p}|${dispName(p)}]]`),true)}${topPl.length?` en ${topPl[0]}`:''}`:(topPl.length?` tenía raíces en ${topPl[0]}`:'');
+    const whenEn=!bornEra?'':brPars.length?`, ${bornEra[0]}`:parEn?`, and was born ${bornEra[0]}`:'';
+    const whenEs=!bornEra?'':brPars.length?`, ${bornEra[1]}`:parEs?`, y nació ${bornEra[1]}`:'';
+    openEn=`[[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr},`:''}${parEn||(bornEra?` was born ${bornEra[0]}`:' anchors this branch of the family')}${whenEn}.`;
+    openEs=`[[${brId}|${dispName(brId)}]]${brLife}${relStr?`, ${relStr},`:''}${parEs||(bornEra?` nació ${bornEra[1]}`:' da origen a esta rama de la familia')}${whenEs}.`;
+    if(brSpId&&brKids.length){
+      // Parents, self and partner are already four names; keep the child for the family tree
+      if(brPars.length>1)bridgeKid=null;
+      const bKidEn=bridgeKid?`, among them [[${bridgeKid}|${dispName(bridgeKid)}]]${rel(bridgeKid)?` (${rel(bridgeKid)})`:''}`:'';
+      const bKidEs=bridgeKid?`, entre ellos [[${bridgeKid}|${dispName(bridgeKid)}]]${rel(bridgeKid)?` (${rel(bridgeKid)})`:''}`:'';
+      dynEn=brKids.length>=2
+        ?`With [[${brSpId}|${dispName(brSpId)}]] came ${brKids.length} children${bKidEn}.`
+        :`With [[${brSpId}|${dispName(brSpId)}]] came one child, [[${brKids[0]}|${dispName(brKids[0])}]].`;
+      dynEs=brKids.length>=2
+        ?`Con [[${brSpId}|${dispName(brSpId)}]] llegaron ${brKids.length} hijos${bKidEs}.`
+        :`Con [[${brSpId}|${dispName(brSpId)}]] llegó un hijo, [[${brKids[0]}|${dispName(brKids[0])}]].`;
+    }
+  }else{
+    openEn=(earlyId&&earlyId!==brId
+      ?`The furthest back we can follow this line is [[${earlyId}|${dispName(earlyId)}]], born ${N[earlyId].b?`in the ${Math.floor(N[earlyId].b/10)*10}s`:N[earlyId].bt}${earlyPl?` in ${earlyPl}`:''}${earlyCrEn}. From there it runs down the generations to [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`
+      :`This line leads to [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`);
+    openEs=(earlyId&&earlyId!==brId
+      ?`Lo más atrás que podemos seguir esta línea es hasta [[${earlyId}|${dispName(earlyId)}]], ${N[earlyId].b?`que nació en la década de ${Math.floor(N[earlyId].b/10)*10}`:`n. ${N[earlyId].bt}`}${earlyPl?` en ${earlyPl}`:''}${earlyCrEs}. Desde ahí desciende generación tras generación hasta [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`
+      :`Esta línea conduce hasta [[${brId}|${dispName(brId)}]]${relStr?`, ${relStr}`:''}.`);
+    dynEn=bestDyn.len>=4
+      ?(mPts&&mPts.length>=2
+        ?`For ${bestDyn.len} unbroken generations, the family stayed rooted in ${bestDyn.town} before migration carried them to ${mPts[mPts.length-1].label}.`
+        :`For ${bestDyn.len} unbroken generations, the family remained rooted in ${bestDyn.town}.`)
+      :(topPl.length>1?`Over the generations they made their lives in ${_joinList(topPl,false)}.`:'');
+    dynEs=bestDyn.len>=4
+      ?(mPts&&mPts.length>=2
+        ?`Durante ${bestDyn.len} generaciones ininterrumpidas, la familia permaneció arraigada en ${bestDyn.town} antes de que la migración los llevara a ${mPts[mPts.length-1].label}.`
+        :`Durante ${bestDyn.len} generaciones ininterrumpidas, la familia permaneció arraigada en ${bestDyn.town}.`)
+      :(topPl.length>1?`A lo largo de las generaciones, sus vidas transcurrieron entre ${_joinList(topPl,true)}.`:'');
+  }
+
+  const blocks=[{type:'p',en:_joinSents(openEn,dynEn),es:_joinSents(openEs,dynEs)}];
+
+  // Collect local portraits & archive scans (prefer annotated & portraits first)
+  const seenU=new Set(),scans=[];
+  nonPub.forEach(k=>{
+    if(!N[k]||N[k].lv)return;
+    (N[k].med||[]).forEach(m=>{if((m.k==='doc'||m.k==='photo')&&!seenU.has(m.u)){seenU.add(m.u);scans.push({...m,i:k})}});
+  });
+  scans.sort((a,b)=>((ANNOT[b.u]?2:0)+(b.k==='photo'?1:0))-((ANNOT[a.u]?2:0)+(a.k==='photo'?1:0)));
+
+  // Beat 2: Best spotlight document crop (prefer meaningful human callout over generic header)
+  const spotPick=_pickSpotlightScan(scans);
+  const spotScan=spotPick?spotPick.m:null;
+  if(spotPick){
+    const {m,ann,co}=spotPick;
+    const tEn=(ann.title&&(ann.title.en||ann.title.es))||medTitle(m.t);
+    const tEs=(ann.title&&(ann.title.es||ann.title.en))||medTitle(m.t);
+    const sEn=(ann.summary&&ann.summary.en)||((co.label&&co.label.en)||'');
+    const sEs=(ann.summary&&ann.summary.es)||((co.label&&co.label.es)||sEn);
+    const capEn=sEn&&sEn.length<190?`${tEn} — ${sEn}`:tEn;
+    const capEs=sEs&&sEs.length<190?`${tEs} — ${sEs}`:tEs;
+    blocks.push({type:'crop',url:m.u,box:co.box,caption:{en:capEn,es:capEs}});
+  }
+
+  // Beat 3: Fluid crossings / domestic moves, then military service
+  const jNarr=_narrateJourneys(journeys,youngMigs);
+  if(jNarr)blocks.push({type:'p',en:jNarr.en,es:jNarr.es});
+  const service=_narrateService(info);
+  if(service)blocks.push({type:'p',en:service.en,es:service.es});
+
+  // Beat 4: Pull-quote from real news/court/autobiography, headstone inscription, or eyewitness longevity
+  const quoteBlk=_pickBranchQuote(info);
+  const autoSources=[];
+  const addAutoSrc=sid=>{if(sid&&S[sid]&&!autoSources.includes(sid)&&autoSources.length<6&&!/^fs_/.test(sid))autoSources.push(sid)};
+  if(earlyId)(N[earlyId].s||[]).slice(0,2).forEach(addAutoSrc);
+  if(quoteBlk){
+    blocks.push({type:'quote',en:quoteBlk.en,es:quoteBlk.es,cite:quoteBlk.cite});
+  }
+
+  if(mPts){
+    const lbl=mPts.map(p=>p.label).join(' → ');
+    blocks.push({type:'map',title:{en:lbl,es:lbl},points:mPts});
+  }
+  const restScans=spotScan?scans.filter(m=>m.u!==spotScan.u):scans;
+  if(restScans.length)blocks.push({type:'scans',items:restScans.slice(0,6)});
+  return {
+    ch:{
+      id:'br-'+brId,years,title:{en:titleEn,es:titleEs},subtitle:{en:subEn,es:subEs},
+      branch_person:brId,blocks,sources:autoSources,
+      ask_prompt:{
+        en:`Tell me the full story of the ${lineLabel} branch starting from ${dispName(brId)} — who are the key ancestors, where did they live, and what records do we have?`,
+        es:`Cuéntame la historia completa de la rama ${lineLabel} desde ${dispName(brId)}: quiénes son los ancestros clave, dónde vivieron y qué registros tenemos?`
+      }
+    },
+    direct,bpRel:badgeLabel||(pn&&relStr?relStr.replace(/parent\b/i,'parents'):relStr),auto:true
+  };
+}
+function _closeFamilyChapter(viewerId){
+  const vn=N[viewerId];if(!vn||vn.u13)return null;
+  const isU13=Boolean(vn.u13);
+  const parents=(vn.pa||[]).map(([p])=>p).filter(p=>N[p]).sort(byBirthId);
+  const spouses=(vn.sp||[]).map(([p])=>p).filter(p=>N[p]);
+  const siblings=sibs(viewerId).filter(p=>N[p]);
+  const children=(kids[viewerId]||[]).map(([c])=>c).filter(c=>N[c]);
+  const grandkids=[];
+  children.forEach(c=>(kids[c]||[]).forEach(([g])=>{if(N[g]&&!grandkids.includes(g))grandkids.push(g)}));
+  grandkids.sort(byBirthId);
+  const vAnc=anc[viewerId]||(anc[viewerId]=up(viewerId));
+  const cos=[];
+  const coSeen=new Set();
+  for(const [k,d] of vAnc){
+    if(d>0&&!N[k].pub){
+      const c=originOf(N[k]);
+      if(c!=='unk'&&COUNTRIES[c]&&!coSeen.has(c)){coSeen.add(c);cos.push(c)}
+    }
+  }
+  const coEn=_joinList(cos.map(c=>COUNTRIES[c][1]),false).replace('United States','the United States');
+  const coEs=_joinList(cos.map(c=>COUNTRIES[c][2]),true);
+  const earliest=[...vAnc.keys()].filter(k=>k!==viewerId&&N[k]&&!N[k].lv&&!N[k].pub&&N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
+
+  const groups=[
+    parents.length?[tr('Parents','Padres'),parents]:null,
+    spouses.length?[tr('Partner','Pareja'),spouses]:null,
+    siblings.length?[tr('Siblings','Hermanos'),siblings]:null,
+    children.length?[tr('Children','Hijos'),children]:null,
+    grandkids.length?[tr('Grandchildren','Nietos'),grandkids]:null,
+  ].filter(Boolean);
+
+  const sEn=[],sEs=[];
+  if(vAnc.size>1){
+    sEn.push(`Every story that follows leads here, to ${first(viewerId)}.`);
+    sEs.push(`Todas las historias que siguen llegan hasta aquí, hasta ${first(viewerId)}.`);
+    const c=earliest?Math.floor(N[earliest].b/100):0;
+    const since=c?` to the ${c}00s`:'',sinceEs=c?` hasta el siglo ${['XVI','XVII','XVIII','XIX','XX','XXI'][c-15]}`:'';
+    if(since||coEn){
+      sEn.push(`They reach back${since}${coEn?`, through ${coEn}`:''}.`);
+      sEs.push(`Se remontan${sinceEs}${coEs?`, por ${coEs}`:''}.`);
+    }
+  }else{
+    sEn.push(`This is ${first(viewerId)}'s family today.`);
+    sEs.push(`Esta es la familia de ${first(viewerId)} hoy.`);
+  }
+  if(vAnc.size<=1&&!isU13&&spouses.length){
+    const sp0=spouses[0],spAnc=anc[sp0]||(anc[sp0]=up(sp0));
+    if(spAnc.size>1){
+      sEn.push(`Through [[${sp0}|${dispName(sp0)}]], this home reaches further back: switch to All Stories above.`);
+      sEs.push(`A través de [[${sp0}|${dispName(sp0)}]], este hogar llega más atrás: cambia a «Todas» arriba.`);
+    }
+  }
+
+  return {
+    ch:{
+      id:'close-'+viewerId,years:'',
+      title:{en:`${first(viewerId)} & Close Family`,es:`${first(viewerId)} y familia cercana`},
+      subtitle:{en:'Your generation, parents, and descendants',es:'Tu generación, padres y descendientes'},
+      branch_person:viewerId,
+      blocks:[{type:'p',en:_joinSents(...sEn),es:_joinSents(...sEs)},{type:'famgrid',groups}],
+      sources:[]
+    },
+    direct:true,bpRel:tr('Your close family','Tu familia cercana'),isClose:true
+  };
+}
+function buildPersonalChapters(viewerId){
+  const allEditorial=(STORY&&STORY.chapters)||[];
+  const vAnc=anc[viewerId]||(anc[viewerId]=up(viewerId));
+  const mine=[],ext=[],usedEditorial=new Set(),coveredAnc=new Set();
+
+  // 1. Opening chapter: Close family (sideways & down)
+  const closeCh=_closeFamilyChapter(viewerId);
+  if(closeCh)mine.push(closeCh);
+
+  // 2. Collect viewer's direct branch roots (grandparents, falling back to parents)
+  const branchRoots=[];
+  const addBr=id=>{if(id&&N[id]&&!branchRoots.includes(id))branchRoots.push(id)};
+  const vPa=(N[viewerId]&&N[viewerId].pa)||[];
+  vPa.forEach(([p])=>{
+    const gps=(N[p]&&N[p].pa)||[];
+    if(gps.length)gps.forEach(([g])=>addBr(g));
+    else addBr(p);
+  });
+
+  // Strict lineage check: an editorial chapter with branch_person ONLY matches if branch_person is in brAnc
+  const edMatchesBr=(ch,brAnc)=>ch.branch_person
+    ?brAnc.has(ch.branch_person)
+    :_chapterPids(ch).some(pid=>brAnc.has(pid)&&pid!==viewerId);
+
+  // Pass 2a: Match editorial chapters first so we know which shallow roots are already richly told
+  const unmatchedRoots=[];
+  branchRoots.forEach(brId=>{
+    const brAnc=up(brId);
+    brAnc.forEach((_,k)=>coveredAnc.add(k));
+    const match=allEditorial.find(ch=>!usedEditorial.has(ch.id)&&edMatchesBr(ch,brAnc));
+    if(match){
+      usedEditorial.add(match.id);
+      const bpRel=(match.branch_person&&vAnc.has(match.branch_person)?rel(match.branch_person):'')||rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`);
+      mine.push({ch:match,direct:true,bpRel});
+    }else{
+      unmatchedRoots.push({brId,brAnc});
+    }
+  });
+
+  // Pass 2b: Auto-generate chapters for remaining roots — pairing shallow married couples and skipping roots already told in an editorial chapter
+  const edCoversBr=(ch,brId,brAnc)=>{
+    if(edMatchesBr(ch,brAnc))return true;
+    const pids=_chapterPids(ch);
+    const hitCnt=pids.filter(pid=>brAnc.has(pid)&&pid!==viewerId).length;
+    if(hitCnt>=2)return true;
+    if(pids.includes(brId)&&(brAnc.size<=3||(ch.branch_person&&(N[brId].sp||[]).some(([s])=>s===ch.branch_person))))return true;
+    return false;
+  };
+  const pairedSkip=new Set();
+  unmatchedRoots.forEach(({brId,brAnc})=>{
+    if(pairedSkip.has(brId))return;
+    const alreadyCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&edCoversBr(ch,brId,brAnc));
+    if(alreadyCovered)return;
+    // Check if another unmatched shallow root is this root's spouse -> pair them into one couple chapter!
+    let partner=null,mergedAnc=brAnc;
+    if(brAnc.size<=3){
+      const spMatch=unmatchedRoots.find(o=>o.brId!==brId&&!pairedSkip.has(o.brId)&&o.brAnc.size<=3&&(N[brId].sp||[]).some(([s])=>s===o.brId));
+      if(spMatch){
+        const spCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&_chapterPids(ch).includes(spMatch.brId));
+        if(!spCovered){
+          partner=spMatch.brId;
+          pairedSkip.add(partner);
+          mergedAnc=new Map(brAnc);
+          spMatch.brAnc.forEach((d,k)=>{if(!mergedAnc.has(k)||d<mergedAnc.get(k))mergedAnc.set(k,d)});
+        }
+      }
+    }
+    const bn=N[brId];
+    const hasRichRoot=bn&&!bn.lv&&((bn.no&&bn.no.length)||(bn.cr&&bn.cr.length)||(bn.med&&bn.med.length));
+    if(mergedAnc.size>=2||hasRichRoot){
+      const auto=_autoBranchChapter(brId,mergedAnc,true,'',partner,viewerId);
+      if(auto)mine.push(auto);
+    }
+  });
+
+  // Include any remaining hand-written editorial chapters that belong to viewer's direct ancestry
+  allEditorial.forEach(ch=>{
+    if(usedEditorial.has(ch.id))return;
+    const direct=ch.branch_person
+      ?vAnc.has(ch.branch_person)
+      :_chapterPids(ch).some(pid=>vAnc.has(pid)&&pid!==viewerId);
+    const bpRel=ch.branch_person&&N[ch.branch_person]?rel(ch.branch_person):'';
+    if(direct){
+      usedEditorial.add(ch.id);
+      mine.push({ch,direct:true,bpRel:bpRel||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`)});
+    }else{
+      usedEditorial.add(ch.id);
+      ext.push({ch,direct:false,bpRel});
+    }
+  });
+
+  // A chapter marked "before" reads just ahead of the chapter it names
+  for(const x of mine.filter(x=>x.ch.before)){
+    const at=mine.findIndex(y=>y.ch.id===x.ch.before);
+    if(at<0)continue;
+    mine.splice(mine.indexOf(x),1);
+    mine.splice(mine.findIndex(y=>y.ch.id===x.ch.before),0,x);
+  }
+
+  // 3. Discover major researched horizontal / in-law / step-family branches for "All Stories" (e.g. Maria's branches, Elaine's branches)
+  const extCandidates=[];
+  const addExtCand=(pid,viaLabel)=>{if(pid&&N[pid]&&!vAnc.has(pid)&&!extCandidates.some(x=>x.pid===pid))extCandidates.push({pid,viaLabel})};
+  // Partner/spouse of viewer, spouses of viewer's parents (e.g. Elaine!), spouses of siblings
+  (N[viewerId].sp||[]).forEach(([sp])=>addExtCand(sp,`${first(sp)}'s side`));
+  vPa.forEach(([p])=>(N[p].sp||[]).forEach(([sp])=>{if(!vAnc.has(sp))addExtCand(sp,`${first(sp)}'s side`)}));
+  sibs(viewerId).forEach(sb=>(N[sb].sp||[]).forEach(([sp])=>addExtCand(sp,`${first(sp)}'s side`)));
+  // Also partner/root if viewer is not ROOT
+  if(PARTNER&&!vAnc.has(PARTNER))addExtCand(PARTNER,`${first(PARTNER)}'s side`);
+
+  const extCovered=new Set([...coveredAnc]);
+  ext.forEach(({ch})=>{if(ch.branch_person)up(ch.branch_person).forEach((_,k)=>extCovered.add(k))});
+  extCandidates.forEach(({pid,viaLabel})=>{
+    const pPa=(N[pid]&&N[pid].pa)||[];
+    const roots=[];
+    pPa.forEach(([p])=>{
+      const gps=(N[p]&&N[p].pa)||[];
+      if(gps.length)gps.forEach(([g])=>roots.push(g));
+      else roots.push(p);
+    });
+    if(!roots.length&&pPa.length)roots.push(pid);
+    roots.forEach(brId=>{
+      const brAnc=up(brId);
+      if([...mine,...ext].some(({ch,auto,isClose})=>!auto&&!isClose&&edCoversBr(ch,brId,brAnc)))return;
+      if(ext.some(({ch})=>(ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).includes(brId)))return;
+      const fresh=[...brAnc.keys()].filter(k=>!extCovered.has(k)&&!N[k].pub);
+      if(fresh.length<6)return;
+      brAnc.forEach((_,k)=>extCovered.add(k));
+      const auto=_autoBranchChapter(brId,brAnc,false,viaLabel);
+      if(auto)ext.push(auto);
+    });
+  });
+
+  // Neighbouring lines share relatives: tell each moment once, in the first chapter that has it
+  const told=new Set();
+  const shown=new Set([...mine,...ext].flatMap(x=>x.ch.blocks.filter(b=>b.type==='scene').map(b=>b.url)));
+  for(const x of [...mine,...ext]){
+    if(!x.auto)continue;
+    x.ch.blocks=_placePhoto(_crossing(_orientPlaces(x.ch.blocks.filter(b=>b.type!=='p'||(!told.has(b.en)&&told.add(b.en)))),shown),shown);
+  }
+
+  return {mine,ext};
+}
+/* ---------- story tree: the classic view's cards, limited to one chapter's people ---------- */
+const stOpen=new Set();
+let stTrees=new Map();
+function storyTreeModel(ch,viewer){
+  const named=[...new Set(_chapterPids(ch))].filter(id=>N[id]);
+  if(!named.length)return null;
+  const isNamed=new Set(named);
+  const reach=id=>{const a=up(id);return named.filter(x=>a.has(x))};
+  // The tree ends at whoever descends from most of the story, by the shortest way; the reader hangs on below it
+  let best=null;
+  for(const id of ids){
+    const a=up(id),hit=named.filter(x=>a.has(x));
+    if(!hit.length)continue;
+    const wed=named.filter(x=>!a.has(x)&&(N[x].sp||[]).some(([y])=>a.has(y))).length;
+    const n=hit.length+wed,depth=Math.max(...hit.map(x=>a.get(x)));
+    if(!best||n>best.n||(n===best.n&&depth<best.depth))best={id,n,depth};
+  }
+  // If the way to the reader starts with a brother or sister of the end point, end at them instead:
+  // the family then sits in one row and the line carries straight on down
+  const tree=storyTreeAt(named,best.id,viewer);
+  const first_=tree.tail[0];
+  if(first_&&first_.op==='child'&&first_.from!==best.id&&N[first_.id].pa.some(([p])=>p&&N[best.id].pa.some(([q])=>q===p)))
+    return storyTreeAt(named,first_.id,viewer);
+  // Likewise higher up: a brother or sister of someone in the tree stands beside them, never underneath
+  const inTree=n=>[n,...n.pa.flatMap(inTree),...n.beside.flatMap(x=>inTree(x.node))];
+  if(first_&&first_.op==='child'&&first_.from!==best.id&&inTree(tree.root).some(n=>N[n.id].pa.some(([p])=>p===first_.from)))
+    // They're placed like the story's own people but stay a chip unless the story is about them
+    return {...storyTreeAt([...named,first_.id],best.id,viewer),quiet:isNamed.has(first_.id)?null:first_.id};
+  return tree;
+}
+function storyTreeAt(named,root,viewer){
+  const isNamed=new Set(named);
+  const reach=id=>{const a=up(id);return named.filter(x=>a.has(x))};
+  const at=new Map();
+  const make=(id,g,slot,st)=>{const n={id,g,slot,st,pa:[],beside:[]};at.set(id,n);return n};
+  const build=(id,g,slot,st)=>{
+    const node=make(id,g,slot,st);
+    N[id].pa.forEach(([p,pst],ix)=>{
+      if(!p||!N[p]||at.has(p)||!reach(p).length)return;
+      node.pa.push(build(p,g+1,g===0?ix*2:g===1?slot+ix:slot,pst));
+    });
+    return node;
+  };
+  const tree=build(root,0,0,'confirmed');
+  // Brothers, sisters and spouses the story names sit beside the person they belong to
+  const parentsOf=id=>N[id].pa.map(x=>x[0]).filter(p=>p&&N[p]);
+  const sharedParent=(a,b)=>parentsOf(a).find(p=>parentsOf(b).includes(p));
+  const spouses=(a,b)=>(N[a].sp||[]).some(x=>x[0]===b)||(N[b].sp||[]).some(x=>x[0]===a);
+  const beside=(anchor,id,kind)=>{
+    const n=make(id,anchor.g,anchor.slot,'confirmed');
+    anchor.beside.push({node:n,kind});return n;
+  };
+  const addSibling=(anchor,id)=>{
+    const shared=sharedParent(anchor.id,id);
+    if(!anchor.pa.some(q=>parentsOf(id).includes(q.id))){
+      if(at.has(shared))return null;
+      anchor.pa.push(make(shared,anchor.g+1,anchor.slot,'confirmed'));
+    }
+    return beside(anchor,id,'sib');
+  };
+  const inLine=()=>[...at.values()].filter(n=>!n.side);
+  let grew=true;
+  while(grew){
+    grew=false;
+    for(const x of named){
+      if(at.has(x))continue;
+      const partner=[...at.values()].find(n=>spouses(n.id,x));
+      if(partner){beside(partner,x,'spouse').side=true;grew=true;continue}
+      const kin=inLine().find(n=>sharedParent(n.id,x));
+      if(kin){const n=addSibling(kin,x);if(n){n.side=true;grew=true}continue}
+      // Married to an unnamed brother or sister of someone already here
+      for(const [y] of (N[x].sp||[])){
+        const via=N[y]&&!at.has(y)&&inLine().find(n=>sharedParent(n.id,y));
+        const n=via&&addSibling(via,y);
+        if(n){n.side=true;beside(n,x,'spouse').side=true;grew=true;break}
+      }
+    }
+  }
+  const tail=storyTail(at,tree.id,viewer);
+  const shown=new Set([...at.keys(),...tail.map(t=>t.id)]);
+  return {root:tree,tail,named:isNamed,others:named.filter(x=>!shown.has(x)),size:shown.size};
+}
+/* When the story does not come down to the reader, the way on to them: down to a descendant, across one
+   marriage and/or to one brother or sister, and down again. Never back up, so in-laws' stories stay out. */
+function storyTail(at,rootId,viewer){
+  if(!N[viewer]||at.has(viewer))return [];
+  // Nearest the bottom of the tree first, so the way on leaves from there
+  const queue=[...at.values()].map(n=>({id:n.id,cost:n.g*.01,wed:0,sib:0,path:[],from:n.id})),seen=new Set();
+  while(queue.length){
+    queue.sort((a,b)=>a.cost-b.cost);
+    const q=queue.shift(),k=q.id+':'+q.wed+q.sib;
+    if(q.id===viewer)return q.path.map(x=>({...x,from:q.from}));
+    if(seen.has(k))continue;
+    seen.add(k);
+    const go=(id,op,st,extra)=>{
+      if(!N[id]||at.has(id)||q.path.some(x=>x.id===id))return;
+      queue.push({...q,...extra,id,cost:q.cost+(op==='sib'?2:1),path:[...q.path,{id,op,st}]});
+    };
+    const link=(c,p)=>(N[c]?.pa.find(x=>x[0]===p)||[])[1]||'confirmed';
+    for(const [c] of kids[q.id]||[])go(c,'child',link(c,q.id));
+    // A second marriage is only ever the last step: the reader married into the family themselves
+    for(const x of N[q.id].sp||[])if(x[2]!=='divorced'&&(!q.wed||x[0]===viewer))go(x[0],'spouse','confirmed',{wed:1});
+    if(!q.sib)for(const [p,pst] of N[q.id].pa)for(const [c] of (p&&kids[p])||[])if(c!==q.id)go(c,'sib',pst,{sib:1});
+  }
+  return [];
+}
+/* Top-to-bottom story tree: oldest generation first, the reader at the bottom, the way the story is told */
+function chipName(id){
+  const f=first(id),nick=(N[id].n.match(/["“]([^"”]+)["”]/)||[])[1];
+  return nick&&nick[0]===f[0]&&nick.length<=f.length-2?nick:f;
+}
+let _pillCtx=null;
+// A name pill is only as wide as its face and name, like the site's chips
+function pillWidth(name){
+  _pillCtx=_pillCtx||document.createElement('canvas').getContext('2d');
+  _pillCtx.font=`600 12px ${getTheme().sans}`;
+  return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+4+24+8+13));
+}
+function storyTreeDown(chId,model,wide,room){
+  const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
+  const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
+  const small=n=>(!model.named.has(n.id)||n.id===model.quiet)&&!roles[n.id];
+  const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
+  const makeCard=(nd,isFold,row,key,run)=>{
+      const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
+      const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
+      if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
+      const n2=N[nd.id],role=roles[nd.id];
+      it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
+      it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
+      it.role=role?locTxt(role):'';
+      it.imgUrl=n2.img||'';
+      if(pill)it.w=pillWidth(it.name);
+      if(wide&&!pill){
+        const col=Math.min(3,nd.slot);
+        Object.assign(it,{gap:false,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,26)});
+      }
+      return it;
+    };
+  // Each subtree keeps its left and right edge per row, so shorter branches tuck in beside taller ones
+  const sibs=[],mates=[];
+  const place=(node,row,first_=false)=>{
+    let run=[],n=node;
+    while(passing(n)){run.push(n);n=n.pa[0]}
+    const key=run.length>1?chId+':'+run[0].id:'';
+    const fold=key&&!stOpen.has(key);
+    const parents=fold?[n]:node.pa;
+    const subs=parents.map((p,i)=>place(p,row+1,i===0&&parents.length>1));
+    const merged=new Map(),items=[];
+    for(const sub of subs){
+      let dx=0;
+      for(const [r,[l]] of sub.span)if(merged.has(r))dx=Math.max(dx,merged.get(r)[1]+XG-l);
+      if(merged.size&&!dx){for(const [,[l]] of sub.span)dx=Math.max(dx,-l)}
+      sub.shift(dx);
+      for(const [r,[l,h]] of sub.span){const m=merged.get(r);merged.set(r,m?[Math.min(m[0],l+dx),Math.max(m[1],h+dx)]:[l+dx,h+dx])}
+      sub.cx+=dx;items.push(sub);
+    }
+    const cx=items.length?(items[0].cx+items[items.length-1].cx)/2:W/2;
+    const card=(nd,isFold)=>makeCard(nd,isFold,row,key,run);
+    const item=card(node,fold);
+    // Spouses stay next to their partner; brothers and sisters follow, oldest first
+    const sorted=nd=>[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
+    const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
+        // The bottom row is centred as a whole under the parents, not just its first card
+    const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
+    const wrap=!wide&&row===0&&!fold&&flat(node).length>2&&across>room;
+    item.x=cx-(wrap?3*W+2*XG:across)/2;
+    // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
+    const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
+    if(!fold&&key)item.closeKey=key;
+    (fold?folds:cards).push(item);
+    edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
+    // Brothers and sisters go on the outer side of a couple, spouses on the other
+    const own=[item],ends={l:item.x,r:item.x+item.w};
+    const hang=(nd,anchorItem,side)=>{
+      for(const {node:o,kind} of sorted(nd)){
+        const it=card(o,false);
+        if(side<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
+        cards.push(it);own.push(it);
+        if(kind==='sib')sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:anchorItem,b:it});
+        hang(o,it,side);
+      }
+    };
+    if(wrap){
+      const left=item.x;
+      const placed=new Map([[node.id,item]]);
+      flat(node).forEach(({node:o,kind,of},i)=>{
+        const it=card(o,false),r=clear?Math.floor(i/2):Math.floor((i+1)/3),col=clear?1+i%2:(i+1)%3;
+        it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.h=H;it.pill=false;
+        cards.push(it);own.push(it);placed.set(o.id,it);
+        if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:placed.get(of),b:it});
+        merged.set(it.row,[left,left+3*W+2*XG]);
+      });
+      ends.r=left+3*W+2*XG;
+      if(clear)item.clear=true;
+    }else if(!fold)hang(node,item,first_?-1:1);
+    merged.set(row,[ends.l,ends.r]);
+    const all=[...own,...items.flatMap(c=>c.all)];
+    return {item,cx,span:merged,all,shift:dx=>all.forEach(o=>o.x+=dx)};
+  };
+  const root=place(model.root,0);
+  // The way on to the reader: each step goes under or beside the last, in the nearest free spot
+  const onward=[];
+  if(model.tail.length){
+    const byId=new Map(root.all.map(o=>[o.id,o]));
+    const lo=Math.min(...root.all.map(o=>o.x)),hi=Math.max(...root.all.map(o=>o.x+o.w));
+    const free=(row,x,w)=>root.all.every(o=>o.row!==row||x+w+XG<=o.x+.5||x>=o.x+o.w+XG-.5);
+    let prev=byId.get(model.tail[0].from);
+    model.tail.forEach((step,i)=>{
+      const it=makeCard({id:step.id,g:0,slot:prev.slot||0,st:step.st,pa:[],beside:[]},false,prev.row,'',[]);
+      const down=step.op==='child';
+      let row=down?(prev.clear?Math.min(...root.all.map(o=>o.row))-1:prev.row-1):prev.row;
+      const gap=step.op==='sib'?SG:XG;
+      const near=down?[prev.x+(prev.w-it.w)/2]:[prev.x+prev.w+gap,prev.x-gap-it.w];
+      const rowItems=root.all.filter(o=>o.row===row);
+      if(rowItems.length&&down)near.push(Math.max(...rowItems.map(o=>o.x+o.w))+XG,Math.min(...rowItems.map(o=>o.x))-XG-it.w);
+      const fits=v=>free(row,v,it.w)&&Math.max(hi,v+it.w)-Math.min(lo,v)<=Math.max(room,hi-lo)+1;
+      const next=model.tail[i+1];
+      // Room has to be left for a brother or sister who comes next, or the line to them reads as a child
+      const also=step.op==='spouse'&&next&&next.op==='sib'?SG+pillWidth(chipName(next.id)):0;
+      let x=near.find(v=>fits(v)&&(!also||fits(v<prev.x?v-also:v+also)));
+      // A wrapped row of brothers and sisters may have a gap for one more
+      if(x===undefined&&down){
+        const low=Math.min(...root.all.map(o=>o.row));
+        for(let r=row-1;r>=low&&x===undefined;r--){row=r;x=near.find(fits)}
+      }
+      // A phone has no room to the side: start a row underneath instead
+      if(x===undefined){row=Math.min(...root.all.map(o=>o.row))-1;x=prev.x+(prev.w-it.w)/2}
+      it.row=row;it.x=x;root.all.push(it);cards.push(it);
+      // Say what a line across means: these two are brothers or sisters, not parent and child
+      const tag=step.op==='sib'?(N[step.id].x==='f'?tr('sister','hermana'):N[step.id].x==='m'?tr('brother','hermano'):''):'';
+      onward.push({a:prev,b:it,op:step.op,under:row<prev.row,unsure:step.st!=='confirmed',tag});
+      prev=it;
+    });
+  }
+  const rows=new Map();
+  for(const o of root.all)rows.set(o.row,Math.max(rows.get(o.row)||0,o.h));
+  let y=0;const top=new Map();
+  for(const r of [...rows.keys()].sort((a,b)=>b-a)){top.set(r,y);y+=rows.get(r)+YG}
+  const minX=Math.min(...root.all.map(o=>o.x));
+  for(const o of root.all){
+    o.x-=minX;o.top=top.get(o.row);
+    if(o.pill)o.y=o.top+(rows.get(o.row)-o.h)/2;else{o.y=o.top;o.h=rows.get(o.row)}
+  }
+  const lines=[],tags=[];
+  for(const {from,to,unsure} of edges){
+    const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.top-YG/2;
+    lines.push({unsure,x0,y0:to.y+to.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+  }
+  for(const {a,b,trunk,unsure} of sibs){
+    const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
+    // A proven child is joined to the parents by a solid line, even where the one beside them is not
+    if(!unsure&&!trunk)for(const {from,to,unsure:u} of edges)if(u&&from===a){
+      const px=to.x+to.w/2;
+      lines.push({x0:px,y0:to.y+to.h,x1:px,y1:ym},{x0:px,y0:ym,x1,y1:ym});
+    }
+    if(trunk){
+      // A wrapped row hangs from a line run down between the second and third columns
+      const tx=a.x+trunk,yb=b.top-YG/2;
+      lines.push({unsure,x0,y0:ym,x1:tx,y1:ym},{unsure,x0:tx,y0:ym,x1:tx,y1:yb},{unsure,x0:tx,y0:yb,x1,y1:yb},{unsure,x0:x1,y0:yb,x1,y1:b.y});
+      continue;
+    }
+    lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+  }
+  const wed=(a,b)=>(N[a.id]?.sp||[]).some(x=>x[0]===b.id&&x[2]!=='divorced'&&x[2]!=='partner');
+  const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
+  people.forEach((l,i)=>{
+    const r=people[i+1];
+    if(!r||r.row!==l.row||r.x-(l.x+l.w)>XG+1||!wed(l,r))return;
+    const low=l.h<r.h?l:r,y=low.y+low.h/2;
+    lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
+  });
+  for(const {a,b,op,under,unsure,tag} of onward){
+    const x0=a.x+a.w/2,x1=b.x+b.w/2;
+    if(op==='spouse'&&!under)continue;
+    else if(op==='sib'&&!under){
+      const [l,r]=a.x<b.x?[a,b]:[b,a],low=a.h<b.h?a:b,y=low.y+low.h/2;
+      lines.push({unsure,x0:l.x+l.w,y0:y,x1:r.x,y1:y});
+      if(tag)tags.push({text:tag,x:(l.x+l.w+r.x)/2,y:y-5});
+    }else if(op==='spouse'){
+      const ym=b.top-YG/2;
+      for(const d of [-2,2])lines.push({x0:x0+d,y0:a.y+a.h,x1:x0+d,y1:ym},{x0:x0+d,y0:ym,x1:x1+d,y1:ym},{x0:x1+d,y0:ym,x1:x1+d,y1:b.y});
+    }else{
+      const ym=b.top-YG/2;
+      lines.push({unsure,x0,y0:a.y+a.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+    }
+  }
+  for(const c of cards)if(c.closeKey&&stOpen.has(c.closeKey))folds.push({key:c.closeKey,x:c.x+c.w/2-34,y:c.y+c.h-10,w:68,h:20,open:true,label:tr('− fold','− plegar'),title:tr('Fold these generations','Plegar estas generaciones')});
+  return {cards,folds,tags,edges:lines,wide,w:Math.max(...root.all.map(o=>o.x+o.w)),h:y-YG};
+}
+function paintStoryCard(ctx,c,thm,repaint,isHov){
+  rrect(ctx,c.x,c.y,c.w,c.h,c.pill?c.h/2:12);
+  ctx.fillStyle=thm.card;ctx.fill();
+  ctx.strokeStyle=isHov?thm.ac:thm.edge;ctx.globalAlpha=isHov?1:.35;ctx.lineWidth=isHov?1.8:1.1;ctx.stroke();ctx.globalAlpha=1;
+  const cx=c.x+c.w/2,fit=t=>{while(t.length>1&&ctx.measureText(t).width>c.w-12)t=t.slice(0,-2)+'…';return t};
+  const lines=(t,max)=>{
+    const out=[''];
+    for(const w of String(t).split(/\s+/)){
+      const i=out.length-1,next=out[i]?out[i]+' '+w:w;
+      if(!out[i]||ctx.measureText(next).width<=c.w-12)out[i]=next;else if(out.length<max)out.push(w);else out[i]=next;
+    }
+    return out.map(fit);
+  };
+  ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  if(c.pill){
+    const ax=c.x+16,ay=c.y+c.h/2,r=12,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
+    if(img){
+      ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
+      const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+      ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+    }else drawAvPh(ctx,ax,ay,r,thm);
+    ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;
+    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-48)t=t.slice(0,-2)+'…';
+    ctx.textAlign='left';ctx.fillText(t,ax+r+8,ay+4);return;
+  }
+  const ay=c.y+28,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
+  if(img){
+    ctx.save();ctx.beginPath();ctx.arc(cx,ay,20,0,Math.PI*2);ctx.clip();
+    const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(40/iw,40/ih);
+    ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+  }else drawAvPh(ctx,cx,ay,20,thm);
+  let y=c.y+63;
+  ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
+  for(const l of lines(c.name,2)){ctx.fillText(l,cx,y);y+=14}
+  ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
+  if(c.years){ctx.fillText(c.years,cx,y);y+=15}
+  ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
+  if(c.role)for(const l of lines(c.role,2)){ctx.fillText(l,cx,y);y+=13}
+}
+function storyTreeHtml(ch,viewer=storyMe()){
+  if(!ch.tree)return '';
+  const model=storyTreeModel(ch,viewer);
+  if(!model||model.size<2)return '';
+  model.roles=ch.tree_roles||{};
+  model.viewer=viewer;
+  stTrees.set(ch.id,{model});
+  const people=[...model.named].map(id=>`<button type="button" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('');
+  const rest=model.others.length?`<div class="st-tree-also"><span>${tr('Also in this story','También en esta historia')}</span>${model.others.map(id=>ppChip(id)).join('')}</div>`:'';
+  return `<figure class="st-tree"><figcaption>${tr('Who’s who in this story','Quién es quién en esta historia')}</figcaption><div class="st-tree-scroll"><canvas data-sttree="${esc(ch.id)}" role="img" aria-label="${esc(tr('Family tree of the people in this story','Árbol de las personas de esta historia'))}"></canvas></div><div class="vh">${people}</div><p class="st-tree-note">${tr('Dashed line: likely, not yet proven','Línea discontinua: probable, sin probar')}</p>${rest}</figure>`;
+}
+function paintStoryTree(cv){
+  const t=stTrees.get(cv.dataset.sttree),box=cv.parentElement;
+  if(!t||!box.clientWidth)return;
+  const PAD=box.clientWidth<420?4:10,key=cv.dataset.sttree;
+  // Classic cards when there is room for them, compact upright ones on narrow screens
+  const room=(box.clientWidth-PAD*2)/.8,narrow=(box.clientWidth-PAD*2)/.62;
+  let L=storyTreeDown(key,t.model,true,room);
+  if(L.w*.9>box.clientWidth-PAD*2)L=storyTreeDown(key,t.model,false,box.clientWidth<600?narrow:room);
+  t.layout=L;
+  // Shrink to fit down to a readable size, then scroll sideways
+  const k=t.k=Math.max(.62,Math.min(1,(box.clientWidth-PAD*2)/L.w));
+  const W=Math.ceil(L.w*k+PAD*2),H=Math.ceil(L.h*k+PAD*2+12),dpr=devicePixelRatio||1;
+  t.pad=PAD;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
+  const ctx=cv.getContext('2d'),thm=getTheme();
+  ctx.setTransform(dpr*k,0,0,dpr*k,dpr*PAD,dpr*PAD);
+  ctx.strokeStyle=thm.edge;ctx.globalAlpha=.42;ctx.lineWidth=1.5;
+  // Solid lines go last, so a stretch shared with an unproven link still reads as proven
+  for(const unsure of [true,false]){
+    ctx.setLineDash(unsure?[4,4]:[]);ctx.beginPath();
+    for(const e of L.edges)if(!!e.unsure===unsure){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  cv.closest('figure').classList.toggle('unsure',L.edges.some(e=>e.unsure));
+  ctx.setLineDash([]);ctx.fillStyle=thm.mut;ctx.font=`500 10px ${thm.sans}`;ctx.textAlign='center';
+  for(const g of L.tags)ctx.fillText(g.text,g.x,g.y);
+  const again=cv._again||(cv._again=()=>{if(!cv._due)cv._due=requestAnimationFrame(()=>{cv._due=0;paintStoryTree(cv)})});
+  for(const c of L.cards)if(c.pill||!L.wide)paintStoryCard(ctx,c,thm,again,t.hover===c);else paintPedCard(ctx,c,thm,1,false,t.hover===c,again);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const f of L.folds){
+    rrect(ctx,f.x,f.y,f.w,f.h,f.h/2);
+    ctx.fillStyle=f.open?thm.card:thm.ac;ctx.fill();
+    ctx.strokeStyle=thm.ac;ctx.lineWidth=1.2;ctx.stroke();
+    ctx.font=`600 11.5px ${thm.sans}`;ctx.fillStyle=f.open?thm.ink:thm.aci;
+    ctx.fillText(f.label,f.x+f.w/2,f.y+f.h/2+.5);
+  }
+  // When it has to scroll, open on the older end: that is who the story is about
+  if(!t.placed){t.placed=true;box.scrollLeft=0}
+}
+// Classic view from the story's end point (the reader, when the story reaches them) up to everyone it names
+function openStoryOnTree(chId){
+  const t=stTrees.get(chId);if(!t)return;
+  let root=t.model.root.id;
+  for(const s of t.model.tail){if(s.op!=='child')break;root=s.id}
+  const named=[...t.model.named],anc0=up(root),depth=Math.max(1,...named.map(x=>anc0.get(x)||0));
+  layout='tree';
+  gens=Math.max(gens,Math.min(20,depth+1));
+  setFocus(root);initTreeExp(0);
+  // Open a parent step only where the story lies above it
+  for(const id of anc0.keys())if(N[id].pa.some(([p])=>p&&N[p]&&named.some(x=>up(p).has(x))))treeExp.add(id);
+  // Brothers, sisters and their families: open children from the nearest direct ancestor down to them
+  const reveal=x=>{
+    const line=[...up(x).keys()].find(a=>a!==x&&anc0.has(a));
+    if(!line)return false;
+    for(let k=x;k!==line;){
+      const next=N[k].pa.map(q=>q[0]).find(q=>q&&N[q]&&up(q).has(line));
+      if(!next)break;
+      descExp.add(next);
+      // The line itself has to be on screen for its children to hang from it
+      for(const id of anc0.keys())if(up(id).has(next)&&N[id].pa.some(([p])=>p&&up(p).has(next)))treeExp.add(id);
+      k=next;
+    }
+    return true;
+  };
+  for(const x of named)if(!anc0.has(x)&&!reveal(x))(N[x].sp||[]).some(([y])=>N[y]&&!anc0.has(y)&&reveal(y));
+  go('tree');
+  // Frame the story's people rather than whatever else is open
+  setTimeout(()=>{
+    const pts=[root,...named].map(id=>cardPos.get(id)).filter(Boolean);if(!pts.length)return;
+    const x0=Math.min(...pts.map(q=>q.x)),x1=Math.max(...pts.map(q=>q.x+206)),y0=Math.min(...pts.map(q=>q.y)),y1=Math.max(...pts.map(q=>q.y+62));
+    const W=$('fan').clientWidth||innerWidth,H=$('fan').clientHeight||innerHeight,small=W<860,top=small?112:96,bot=small?122:86,side=small?12:28;
+    const k=Math.max(.22,Math.min(1,(W-2*side)/(x1-x0),(H-top-bot)/(y1-y0)));
+    animateFanTo({k,x:W/2-(x0+x1)/2*k,y:top+(H-top-bot)/2-(y0+y1)/2*k},300);
+  },80);
+}
+function paintStoryTrees(){document.querySelectorAll('canvas[data-sttree]').forEach(paintStoryTree)}
+function hitStoryTree(cv,e){
+  const t=stTrees.get(cv.dataset.sttree);if(!t||!t.layout)return null;
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-t.pad)/t.k,y=(e.clientY-r.top-t.pad)/t.k;
+  const at=o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h;
+  const fold=t.layout.folds.find(at);if(fold)return {fold};
+  const card=t.layout.cards.find(at);return card?{card}:null;
+}
+document.addEventListener('click',e=>{
+  const cv=e.target.closest('canvas[data-sttree]');if(!cv)return;
+  const hit=hitStoryTree(cv,e);if(!hit)return;
+  if(hit.fold){const key=hit.fold.key;stOpen.has(key)?stOpen.delete(key):stOpen.add(key);return paintStoryTree(cv)}
+  go(view,hit.card.id);
+});
+document.addEventListener('pointermove',e=>{
+  const cv=e.target.closest&&e.target.closest('canvas[data-sttree]');if(!cv||e.pointerType!=='mouse')return;
+  const hit=hitStoryTree(cv,e),t=stTrees.get(cv.dataset.sttree);
+  cv.style.cursor=hit?'pointer':'';cv.title=hit&&hit.fold?hit.fold.title:'';
+  if(hit&&hit.card){const r=cv.getBoundingClientRect(),c=hit.card,x=r.left+t.pad+c.x*t.k,y=r.top+t.pad+c.y*t.k;
+    showPeek(c.id,{left:x,right:x+c.w*t.k,top:y,bottom:y+c.h*t.k,height:c.h*t.k})}else hidePeek();
+  if(t.hover!==hit?.card){t.hover=hit?.card;paintStoryTree(cv)}
+});
+addEventListener('resize',()=>requestAnimationFrame(paintStoryTrees));
+document.addEventListener('pointerout',e=>{const cv=e.target.closest&&e.target.closest('canvas[data-sttree]');if(!cv)return;const t=stTrees.get(cv.dataset.sttree);hidePeek();if(t&&t.hover){t.hover=null;paintStoryTree(cv)}});
+function _fmtStoryPara(txt,fnMap,fnOrder,chId){
+  let h=esc(txt||'');
+  h=h.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g,(_,pid,lbl)=>N[pid]?`<button type="button" class="st-plink" data-go="${esc(pid)}">${lbl}</button>`:lbl);
+  h=h.replace(/\[\^([a-zA-Z0-9_-]+)\]/g,(_,sid)=>{
+    if(!fnMap.has(sid)){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}
+    const n=fnMap.get(sid);
+    const fnId=chId?`fn-${chId}-${sid}`:`fn-${sid}`;
+    return `<button type="button" class="fn-ref" data-fn="${esc(fnId)}" aria-label="${esc(tr(`Jump to source ${n}`,`Ir a la fuente ${n}`))}">[${n}]</button>`;
+  });
+  return `<p class="st-p">${h}</p>`;
+}
+const DOC_SVG='<svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M1 1h6.5L11 4.5V13H1z"/><path d="M3.5 7h5M3.5 9.5h5"/></svg>';
+// Parent-by-parent path from the viewer back to the earliest direct ancestor the chapter names
+function _storyLine(ch){
+  if(!me||!N[me])return '';
+  const vAnc=anc[me]||(anc[me]=up(me));
+  const pids=_chapterPids(ch).filter(p=>p!==me&&vAnc.has(p));
+  if(!pids.length)return '';
+  const born=p=>parseInt((String(N[p].bt||'').match(/\d{4}/)||[9999])[0],10);
+  const top=pids.sort((a,b)=>vAnc.get(b)-vAnc.get(a)||born(a)-born(b))[0];
+  if(vAnc.get(top)<2)return '';
+  const prev=new Map([[me,null]]),q=[me];
+  for(let h=0;h<q.length&&!prev.has(top);h++)for(const [p] of N[q[h]].pa)if(!prev.has(p)){prev.set(p,q[h]);q.push(p)}
+  const path=[];for(let k=top;k;k=prev.get(k))path.push(k);
+  return `<div class="st-line" role="group" aria-label="${tr('Line of descent','Línea de descendencia')}">${tr('Down to','Hasta')} <span data-peek="${esc(me)}">${esc(first(me))}</span>: `+
+    path.map((p,i)=>{
+      const hid=path.length>6&&i>0&&i<path.length-2,sep=i?'<i aria-hidden="true">&#8250;</i>':'';
+      const label=i===0?dispName(p)+(born(p)<9999?` (${born(p)})`:''):first(p);
+      const item=`<span${hid?' class="mid"':''}>${sep}${p===me?`<span data-peek="${esc(p)}">${esc(label)}</span>`:`<button type="button" data-go="${esc(p)}">${esc(label)}</button>`}</span>`;
+      return path.length>6&&i===0?item+`<span class="more"><i aria-hidden="true">&#8250;</i><button type="button" data-stline>${tr(`${path.length-3} generations`,`${path.length-3} generaciones`)}</button></span>`:item;
+    }).join(' ')+`</div>`;
+}
+// Hover or focus a name in a story to see who it is without leaving the page
+function peekBox(){
+  let box=$('st-peek');
+  if(!box){box=document.createElement('div');box.id='st-peek';box.hidden=true;document.body.appendChild(box)}
+  return box;
+}
+function hidePeek(){const b=$('st-peek');if(b)b.hidden=true}
+// a is the rectangle to sit beside; rows try the side first so the card does not cover the next row
+function showPeek(id,a,side=false,extra=''){
+  if(!id||!N[id])return hidePeek();
+  const box=peekBox();
+  box.innerHTML=ppCardInner(id,extra);
+  box.hidden=false;
+  const h=box.offsetHeight,w=box.offsetWidth,clampX=x=>Math.max(8,Math.min(x,innerWidth-w-8)),clampY=y=>Math.max(8,Math.min(y,innerHeight-h-8));
+  let x=clampX(a.left),y=a.top-h-8>8?a.top-h-8:a.bottom+8;
+  if(side&&(a.right+w+16<=innerWidth||a.left-w-16>=0)){x=a.right+w+16<=innerWidth?a.right+8:a.left-w-8;y=clampY(a.top+a.height/2-h/2)}
+  box.style.left=x+'px';box.style.top=y+'px';
+}
+function _storyPeek(el){
+  if(!el)return hidePeek();
+  const d=el.dataset;
+  showPeek(d.go||d.peek||d.me||d.msel,el.getBoundingClientRect(),el.classList.contains('pp-row'));
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stline]');if(b)b.closest('.st-line').classList.add('open')});
+// Story links, the line of descent, chips and rows all preview the same way
+const PEEK_SEL='.st-plink,.st-line [data-go],[data-peek],.pp';
+if(matchMedia('(hover:hover)').matches){
+  for(const [on,off] of [['mouseover','mouseout'],['focusin','focusout']]){
+    document.addEventListener(on,e=>{const el=e.target.closest&&e.target.closest(PEEK_SEL);if(el)_storyPeek(el)});
+    document.addEventListener(off,e=>{const el=e.target.closest&&e.target.closest(PEEK_SEL);if(el&&!el.contains(e.relatedTarget))hidePeek()});
+  }
+  for(const ev of ['scroll','click','input','keydown'])document.addEventListener(ev,hidePeek,true);
+}
+let _stJumpObs=null,_stJumpTm=0,_stJumpMaxTm=0,_stJumpCleanup=null,storyJumpTarget=null;
+function cancelStoryJump(){
+  storyJumpTarget=null;
+  clearTimeout(_stJumpTm);clearTimeout(_stJumpMaxTm);
+  if(_stJumpObs){_stJumpObs.disconnect();_stJumpObs=null}
+  if(_stJumpCleanup){_stJumpCleanup();_stJumpCleanup=null}
+}
+function jumpToStoryCh(cid,smooth=false){
+  cancelStoryJump();
+  const v=$('v-overview'),el=cid?$('ch-'+cid):null;
+  if(!v||!el)return;
+  activeStoryCh=cid;
+  document.querySelectorAll('.st-nav').forEach(b=>b.classList.toggle('on',b.dataset.stjump===cid));
+  const align=(useSmooth)=>{
+    const top=Math.max(0,el.getBoundingClientRect().top-v.getBoundingClientRect().top+v.scrollTop-86);
+    v.scrollTo({top,behavior:useSmooth&&!REDUCED()?'smooth':'auto'});
+  };
+  const art=v.querySelector('.st-art');
+  if(art)art.querySelectorAll('img[loading="lazy"]').forEach(im=>{im.loading='eager'});
+  const dist=Math.abs(el.getBoundingClientRect().top-v.getBoundingClientRect().top-86);
+  const doSmooth=Boolean(smooth&&!REDUCED()&&dist<=v.clientHeight*2);
+  storyJumpTarget=cid;
+  align(doSmooth);
+  syncUrl();
+  const stopOnUser=()=>cancelStoryJump();
+  const evs=['wheel','touchstart','pointerdown','keydown'];
+  evs.forEach(ev=>v.addEventListener(ev,stopOnUser,{passive:true,once:true}));
+  const scheduleSettle=(ms=350)=>{
+    clearTimeout(_stJumpTm);
+    _stJumpTm=setTimeout(()=>{
+      if(storyJumpTarget!==cid)return;
+      align(false);
+      const pending=art?[...art.querySelectorAll('img')].some(im=>!im.complete):false;
+      if(!pending)cancelStoryJump();
+      else _stJumpTm=setTimeout(()=>{if(storyJumpTarget===cid){align(false);cancelStoryJump()}},600);
+    },ms);
+  };
+  const onImgEvt=()=>{if(storyJumpTarget===cid){if(!doSmooth)align(false);scheduleSettle(250)}};
+  if(art){
+    art.addEventListener('load',onImgEvt,true);
+    art.addEventListener('error',onImgEvt,true);
+  }
+  _stJumpCleanup=()=>{
+    evs.forEach(ev=>v.removeEventListener(ev,stopOnUser));
+    if(art){art.removeEventListener('load',onImgEvt,true);art.removeEventListener('error',onImgEvt,true)}
+  };
+  if(art&&typeof ResizeObserver!=='undefined'){
+    _stJumpObs=new ResizeObserver(()=>{
+      if(storyJumpTarget!==cid)return;
+      if(!doSmooth)align(false);
+      scheduleSettle(350);
+    });
+    _stJumpObs.observe(art);
+  }
+  if(!doSmooth)requestAnimationFrame(()=>{if(storyJumpTarget===cid)align(false)});
+  scheduleSettle(doSmooth?700:450);
+  _stJumpMaxTm=setTimeout(()=>{if(storyJumpTarget===cid){align(false);cancelStoryJump()}},2800);
+}
+function renderStoryReader(scrollCh=null){
+  cancelStoryJump();
+  const viewer=storyMe();
+  const {mine,ext}=buildPersonalChapters(viewer);
+  const canFilter=mine.length>0&&ext.length>0;
+  if(!canFilter)storyFilter='all';
+  if(scrollCh&&storyFilter==='mine'&&!mine.some(x=>x.ch.id===scrollCh)&&ext.some(x=>x.ch.id===scrollCh))storyFilter='all';
+  const ordered=storyFilter==='mine'?mine:[...mine,...ext];
+  storyMed=[];
+  const seg=`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash">${tr('Overview','Resumen')}</button><button data-ovm="story" class="on">${tr('Family Story','Historia Familiar')}</button></div>${canFilter?`<div class="pill"><button data-stf="mine" class="${storyFilter==='mine'?'on':''}">${tr(`${esc(first(viewer))}'s Story`,`Historia de ${esc(first(viewer))}`)} (${mine.length})</button><button data-stf="all" class="${storyFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${mine.length+ext.length})</button></div>`:''}</div>`;
+  const rail=`<nav class="st-rail" aria-label="${tr('Chapters','Capítulos')}"><div class="st-rail-h">${tr('Chapters','Capítulos')}</div>`+
+    ordered.map(({ch,isClose},ix)=>`<button type="button" class="st-nav${ix===0?' on':''}" data-stjump="${esc(ch.id)}">${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${ix} · ${esc(locTxt(ch.title))}`}<small>${esc(ch.years||(isClose?tr('Close family','Familia cercana'):''))}</small></button>`).join('')+
+    `<div class="st-prog"><i id="st-prog-bar"></i></div></nav>`;
+  stTrees=new Map();
+  const arts=ordered.map(({ch,direct,bpRel,isClose},ix)=>{
+    const fnMap=new Map(),fnOrder=[];
+    const body=(ch.blocks||[]).map(blk=>{
+      if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder,ch.id);
+      if(blk.type==='quote')return `<blockquote class="st-quote">${esc(locTxt(blk))}${blk.cite?`<cite>— ${esc(blk.cite)}</cite>`:''}</blockquote>`;
+      if(blk.type==='map')return _storyMapSvg(blk);
+      // A period view of a place or event: sets the scene, never presented as the family's own
+      if(blk.type==='scene'&&blk.url){
+        const cap=locTxt(blk.caption),src=/^https:\/\//.test(blk.source||'')?blk.source:'';
+        const credit=esc(blk.credit||'');
+        // Opens in the lightbox like any other picture, keeping its credit and source link there
+        const idx=storyMed.length;
+        storyMed.push({u:blk.url,k:'photo',t:[cap,blk.credit].filter(Boolean).join(' · '),eu:src});
+        return `<figure class="st-scene"><button type="button" data-lb="st:${idx}"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"></button><figcaption>${esc(cap)}<small>${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}</small></figcaption></figure>`;
+      }
+      if(blk.type==='famgrid'){
+        return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>ppChip(pid)).join('')}</div></div>`).join('')+`</div>`;
+      }
+      if(blk.type==='scans'&&blk.items&&blk.items.length){
+        const baseIdx=storyMed.length;
+        blk.items.forEach(m=>storyMed.push(m));
+        const card=(m,j)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button type="button" class="mcard" data-lb="st:${baseIdx+j}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`};
+        // Photographs are part of the telling, so they stay on the page; only document scans fold away
+        const docs=[],pics=[];
+        blk.items.forEach((m,j)=>(!m.k||m.k==='doc'?docs:pics).push([m,j]));
+        const n=docs.length;
+        return (pics.length?`<div class="st-pics">${pics.map(([m,j])=>{const mt=medTitle(m.t);return `<figure><button type="button" data-lb="st:${baseIdx+j}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"></button><figcaption>${esc(mt)}</figcaption></figure>`}).join('')}</div>`:'')+(n?`<details class="st-recs"><summary><span class="st-rec">${DOC_SVG}<span>${n===1?tr('1 original record','1 registro original'):tr(`${n} original records`,`${n} registros originales`)} <span class="st-rec-go" aria-hidden="true">&#8250;</span></span></span></summary><div class="mstrip">${docs.map(([m,j])=>card(m,j)).join('')}</div></details>`:'');
+      }
+      if(blk.type==='crop'&&blk.box&&blk.box.length===4){
+        return `<button type="button" class="st-rec" data-lburl="${esc(blk.url)}" data-lbbox="${blk.box.join(',')}">${DOC_SVG}<span>${esc(locTxt(blk.caption))} <span class="st-rec-go" aria-hidden="true">&#8599;</span></span></button>`;
+      }
+      return '';
+    }).join('');
+    (ch.sources||[]).forEach(sid=>{if(!fnMap.has(sid)&&S[sid]){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}});
+    const fnHtml=fnOrder.length?`<details class="st-fn"><summary>${tr('Sources','Fuentes')} (${fnOrder.length})</summary><ol>`+fnOrder.map(sid=>{
+      const s=S[sid],fnId=`fn-${esc(ch.id)}-${esc(sid)}`;
+      if(!s)return `<li id="${fnId}">${esc(sid)}</li>`;
+      const {imgs}=srcMedia(s);
+      if(imgs.length)return `<li id="${fnId}"><button type="button" data-lbs="${esc(sid)}">${esc(s.t)}</button></li>`;
+      if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="${fnId}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
+      return `<li id="${fnId}">${esc(s.t)}</li>`;
+    }).join('')+'</ol></details>':'';
+    const tree=isClose?'':storyTreeHtml(ch,viewer);
+    const bpFacts=(ch.branch_person&&N[ch.branch_person]&&buildFacts(ch.branch_person).length>=2)?ch.branch_person:(buildFacts(viewer).length?viewer:null);
+    const ffBtn=bpFacts?`<button type="button" class="act" data-stff="${esc(bpFacts)}">&#10022; ${tr('Fun facts','Datos curiosos')}</button>`:'';
+    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ffBtn}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
+    const prevCh=ix>0?ordered[ix-1].ch:null,nextCh=ix<ordered.length-1?ordered[ix+1].ch:null;
+    const stepNav=ordered.length>1?`<div class="st-stepnav">${prevCh?`<button type="button" class="st-step" data-stjump="${esc(prevCh.id)}">&larr; <span>${esc(locTxt(prevCh.title))}</span></button>`:'<span></span>'}${nextCh?`<button type="button" class="st-step next" data-stjump="${esc(nextCh.id)}"><span>${tr('Next','Siguiente')}: ${esc(locTxt(nextCh.title))}</span> &rarr;</button>`:''}</div>`:'';
+    const line=isClose?'':_storyLine(ch),bp=ch.branch_person;
+    const kin=bp&&N[viewer]&&[viewer,...N[viewer].sp.map(x=>x[0])].some(b=>b===bp||(N[b]&&blood(bp,b)));
+    const badge=bpRel&&!line&&!isClose&&(kin||!tree)?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
+    const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
+    const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
+    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${acts}${stepNav}</article>`;
+  }).join('');
+  const stTitle=storyFilter==='mine'?tr(`${first(viewer)}'s Family Story`,`Historia Familiar de ${first(viewer)}`):tr('The Complete Family Story','La Historia Familiar Completa');
+  const stSub=storyFilter==='mine'
+    ?tr(`Personalized for ${first(viewer)} — tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(viewer)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
+    :tr(`Exploring ${first(viewer)}'s direct lines alongside extended and in-law branches across the tree.`,`Explorando las líneas directas de ${first(viewer)} junto con las ramas políticas y extendidas del árbol.`);
+  $('overview').classList.add('story-mode');
+  $('overview').innerHTML=seg+`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
+  requestAnimationFrame(()=>$('overview').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)));
+  paintStoryTrees();
+  if(!storyScrollBound){
+    storyScrollBound=true;
+    $('v-overview').addEventListener('scroll',()=>{
+      if(view!=='overview'||ovMode!=='story')return;
+      const v=$('v-overview'),bar=$('st-prog-bar');
+      if(bar){const pct=Math.max(0,Math.min(100,(v.scrollTop/Math.max(1,v.scrollHeight-v.clientHeight))*100));bar.style.width=pct.toFixed(1)+'%'}
+      if(storyJumpTarget)return;
+      const els=[...document.querySelectorAll('.st-ch')];
+      let cur=els[0]&&els[0].id.replace(/^ch-/,'');
+      if(els.length&&v.scrollTop+v.clientHeight>=v.scrollHeight-24){
+        cur=els[els.length-1].id.replace(/^ch-/,'');
+      }else{
+        for(const el of els){if(el.getBoundingClientRect().top<=150)cur=el.id.replace(/^ch-/,'')}
+      }
+      if(cur&&cur!==activeStoryCh){activeStoryCh=cur;schedUrlSync()}
+      document.querySelectorAll('.st-nav').forEach(b=>{
+        const on=b.dataset.stjump===cur,moved=on&&!b.classList.contains('on');
+        b.classList.toggle('on',on);
+        // keep the current chapter in sight in a long list, without moving the page
+        if(moved){
+          const r=b.parentElement,box=r.getBoundingClientRect(),it=b.getBoundingClientRect();
+          r.scrollBy({top:Math.min(0,it.top-box.top-32)+Math.max(0,it.bottom-box.bottom+22),left:Math.min(0,it.left-box.left-8)+Math.max(0,it.right-box.right+8)});
+        }
+      });
+    },{passive:true});
+  }
+  if(scrollCh)jumpToStoryCh(scrollCh,false);
+}
+function overview(){
+  const hasStory=Boolean(ids.length);
+  if(hasStory&&ovMode==='story')return renderStoryReader(activeStoryCh);
+  $('overview').classList.remove('story-mode');
+  const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(!seen.has(p)&&(!ok||ok.includes(st))){seen.add(p);q.push(p)}return q};
+  const sm=storyMe();
+  const card=(i,c,ix)=>{const all=walk(i),conf=walk(i,['confirmed']),pl={};all.forEach(k=>{if(N[k].pl)pl[N[k].pl]=(pl[N[k].pl]||0)+1});
+    const early=l=>l.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];const e=early(conf),top=Object.entries(pl).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+    const hasM=all.some(k=>N[k].ll),brCh=_storyChapterFor(i,sm);
+    return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${avaHtml(N[i],'pp-av','',' loading="lazy" decoding="async"')}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeHtml(N[i],true)].filter(Boolean).join('<br>')}</div></div></div>
+    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: ${ppChip(e)}</div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}${brCh?`<button class="chip" data-stch="${esc(brCh)}">${tr('Read story','Leer historia')} &rarr;</button>`:''}</div></div>`};
+  const base=me||ROOT;
+  let ovRoot=base;
+  if(!anc[ovRoot])anc[ovRoot]=up(ovRoot);
+  const baseSp=N[base].sp.length?N[base].sp[0][0]:null;
+  if(anc[ovRoot].size<=1&&baseSp&&N[baseSp]){
+    if(!anc[baseSp])anc[baseSp]=up(baseSp);
+    if(anc[baseSp].size>1)ovRoot=baseSp;
+  }
+  const ovSp=N[ovRoot].sp.length?N[ovRoot].sp[0][0]:null;
+  const sides=[],seenSide=new Set();
+  const addSide=(id,col)=>{if(id&&N[id]&&!seenSide.has(id)){sides.push(card(id,col,sides.length));seenSide.add(id)}};
+  if(N[ovRoot].pa.length){
+    N[ovRoot].pa.forEach(([p],a)=>{
+      if(N[p].pa.length)N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b)));
+      else addSide(p,Math.min(3,a*2));
+    });
+  }
+  if(ovRoot===ROOT&&PARTNER)N[PARTNER].pa.forEach(([p])=>addSide(p,4));
+  else if(ovSp&&N[ovSp]&&N[ovSp].pa.length)addSide(ovSp,4);
+  if(!sides.length)N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b))));
+  const ovRoots=ovRoot===ROOT?[ROOT,PARTNER].filter(Boolean):[ovRoot];
+  const gaps=[],weak=[];for(const r of ovRoots){if(!anc[r])anc[r]=up(r);for(const [i,d] of anc[r]){if(d>0&&d<=5&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r]);if(d<=3)N[i].pa.forEach(([p,s])=>{if(s!=='confirmed')weak.push([i,p,s])})}}
+  gaps.sort((a,b)=>a[0]-b[0]);
+  featGal=[...GAL.filter(x=>x.k==='photo'),...GAL.filter(x=>x.k==='doc'&&x.i)].slice(0,12);
+  const srcTot=Object.keys(S).length;
+  let ovSubEn,ovSubEs;
+  if(base===ROOT){
+    ovSubEn=esc(C.overviewSubEn||"Explore {first}'s family history and records.").replaceAll('{first}',esc(first(ROOT)));
+    ovSubEs=esc(C.overviewSubEs||"Explora la historia familiar y los registros de {first}.").replaceAll('{first}',esc(first(ROOT)));
+  }else{
+    const coCnt=new Map();
+    for(const [i,d] of anc[ovRoot]){if(d===0||N[i].pub)continue;const c=originOf(N[i]);if(c!=='unk')coCnt.set(c,(coCnt.get(c)||0)+1)}
+    const topCos=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([c])=>c);
+    const fmtList=(arr,conj)=>arr.length<=1?arr[0]||'':arr.length===2?`${arr[0]} ${conj} ${arr[1]}`:`${arr.slice(0,-1).join(', ')}${conj==='and'?',':''} ${conj} ${arr.at(-1)}`;
+    const enCo=c=>{const nm=(COUNTRIES[c]||[])[1]||'';return (nm==='United States'||nm==='United Kingdom'||nm==='Netherlands')?`the ${nm}`:nm};
+    const coEn=fmtList(topCos.map(enCo).filter(Boolean),'and');
+    const coEs=fmtList(topCos.map(c=>(COUNTRIES[c]||[])[2]||'').filter(Boolean),'y');
+    if(topCos.length){
+      ovSubEn=ovRoot===base
+        ?`Explore ${esc(first(base))}'s ancestry across ${esc(coEn)}.`
+        :`Explore ${esc(first(base))}'s family tree (through ${esc(first(ovRoot))}) across ${esc(coEn)}.`;
+      ovSubEs=ovRoot===base
+        ?`Explora las raíces de ${esc(first(base))} en ${esc(coEs)}.`
+        :`Explora el árbol familiar de ${esc(first(base))} (por ${esc(first(ovRoot))}) en ${esc(coEs)}.`;
+    }else{
+      ovSubEn=`Explore ${esc(first(base))}'s family history and records.`;
+      ovSubEs=`Explora la historia familiar y los registros de ${esc(first(base))}.`;
+    }
+  }
+  const stSeg=hasStory?`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash" class="on">${tr('Overview','Resumen')}</button><button data-ovm="story">${tr(`${esc(first(sm))}'s Story`,`Historia de ${esc(first(sm))}`)}</button></div></div>`:'';
+  const stBanner=hasStory?`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(sm))}'s Family Story`,`Lee la Historia Familiar de ${esc(first(sm))}`)}</h3><p>${tr(`A personalized illustrated book tracing ${esc(first(sm))}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado personalizado que recorre la familia cercana y cada rama ancestral directa de ${esc(first(sm))}, con mapas y actas originales.`)}</p></div><button type="button" class="act on" data-ovm="story">${tr('Read your story','Leer tu historia')} &rarr;</button></div>`:'';
+  $('overview').innerHTML=`${stSeg}<h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p>
+  <div class="stats">
+   <button class="stat stagger" style="--d:0ms" data-tab="tree"><b data-cnt="${ids.length}">${ids.length.toLocaleString()}</b><span>${tr('People in the tree','Personas en el árbol')}</span></button>
+   <button class="stat stagger" style="--d:55ms" data-rm="gal" data-tab="records"><b data-cnt="${GAL.length}">${GAL.length.toLocaleString()}</b><span>${tr('Photos &amp; document scans','Fotos y documentos')}</span></button>
+   <button class="stat stagger" style="--d:110ms" data-rm="src" data-tab="records"><b data-cnt="${srcTot}">${srcTot.toLocaleString()}</b><span>${tr('Cited historical sources','Fuentes históricas citadas')}</span></button>
+  </div>
+  ${stBanner}
+  <div id="ov-ff"></div>
+  ${featGal.length?`<h3 style="margin:20px 0 6px;font-size:22px">${tr('Family photos &amp; original certificates','Fotos familiares y actas originales')}</h3><p class="sm mut">${tr(`Tap any photo or scan to view full size, or open the Records tab to browse all ${GAL.length}.`,`Toca cualquier foto o documento para ampliarlo, o abre la pestaña Registros para ver los ${GAL.length}.`)}</p><div class="mstrip">${featGal.map((x,idx)=>{const xt=medTitle(x.t);const tagA=ANNOT[x.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="f:${idx}">${tagA}<img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><span>${esc(xt)}</span></button>`}).join('')}</div>`:''}
+  <h3 style="margin:22px 0 6px;font-size:22px">${tr('Explore by family branch','Explorar por rama familiar')}</h3><div class="grid">${sides.join('')}</div>
+  <details style="margin-top:24px"><summary>${tr("Mysteries we're still solving",'Misterios que seguimos investigando')} <span class="mut sm">(${gaps.length} ${tr('closest gaps','líneas más cercanas')})</span></summary><p class="sm mut">${tr('Closest ancestors with a parent still missing.','Antepasados más cercanos a los que aún les falta un padre o madre.')}</p><div class="grid">${gaps.slice(0,14).map(([d,i,r])=>`<button class="per" data-go="${esc(i)}"><span class="per-l">${avaHtml(N[i],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(i))}<small>${[esc(rel(i)),lifeFlagHtml(N[i])].filter(Boolean).join(' · ')}</small></span></span><span class="sm mut">${N[i].pa.length?tr('1 parent','1 padre/madre'):tr('no parents','sin padres')}</span></button>`).join('')}</div></details>
+  ${weak.length?`<details style="margin-top:14px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(p))}<small>${[`${tr('parent of','padre/madre de')} ${esc(dispName(i))}`,lifeFlagHtml(N[p])].filter(Boolean).join(' · ')}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}
+  <p class="priv-ft"><button class="priv-link" data-privacy="1"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span>${tr('Data privacy','Privacidad de datos')}</span></button></p>`;
+  $('overview').querySelectorAll('[data-cnt]').forEach(el=>animCount(el,+el.dataset.cnt));
+  requestAnimationFrame(()=>$('overview').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)));
+  renderOvFacts()}
+
+/* ---------- navigation ---------- */
+const TABS=[['tree','Tree','Árbol'],['records','Records','Registros'],['timeline','Timeline','Cronología'],['places','Places','Lugares'],['overview','Overview','Resumen']];
+let view='',depth=0,activePlace=null,activeFlist=null,activeGap=null,activePt=null,activePlf=null,activePmf=null,urlSyncTm=0,treeDirty=false;const built={};

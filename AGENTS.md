@@ -19,12 +19,14 @@ This repository is the **open-source engine** for building, validating, and host
 
 ## Fast Validation Workflow
 
-After modifying engine scripts or server code, run the full demo pipeline:
+After modifying engine scripts or server code, run the parallel fast-check suite (~0.5s) and demo pipeline:
 
 ```bash
-# 1. Validate demo dataset and engine regression guards
-python3 check_integrity.py --data demo
-python3 story_check.py --data demo   # read docs/STORY_GUIDE.md before touching story text
+# 0. Instant symbol & module map before reading/editing engine or web/ UI files (<800 tokens)
+python3 tools/codemap.py [keyword]
+
+# 1. Run all non-browser checks in parallel (integrity, story_check, web/js syntax, all Python+Node unit tests)
+python3 tools/fast_check.py
 
 # 2. Sync runtime JS and build all demo views into a temp directory
 rm -rf /tmp/demo-build && mkdir -p /tmp/demo-build
@@ -35,21 +37,8 @@ cp vercel.json /tmp/demo-build/vercel.json
 # 3. Run Vercel buildCommand (verifies child_photos.txt removal)
 (cd /tmp/demo-build && sh -c "$(python3 -c "import json;print(json.load(open('vercel.json'))['buildCommand'])")")
 
-# 4. Verify Node serverless modules load cleanly
-(cd /tmp/demo-build && for f in middleware.js api/*.js api/auth/*.js; do
-  node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
-done)
-
-# 5. Verify SQLite+FTS5 research CLI on demo dataset
-FAMILY_TREE_DATA=demo python3 research.py stats
-
-# 6. Security and privacy regression tests
-node tests/auth.test.mjs
-node tests/ask.test.mjs
-node tests/connection.test.mjs
+# 4. Security, privacy, and Playwright smoke tests
 python3 tests/privacy_test.py
-
-# 7. Run Playwright smoke tests (requires playwright + chromium)
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
 
@@ -77,10 +66,11 @@ Whenever you report new people, upgraded records, or research updates to the use
 
 - `privacy_rules.py` — Shared `site.json` / `site_rules.json` loader, 50-state allowlist, living-person PII/city detectors, under-13 classifier.
 - `build.py` — Validates `people.json` + `sources.json` and generates `TREE.md`, `PEOPLE.md`, and fallback `index.html`.
-- `explorer.py` — Compiles the single-file interactive SPA (`explorer.html`), renders `login.html`, writes `child_photos.txt`, and exports privacy-safe `api/_tree_data.json` + `api/_config.json`.
+- `explorer.py` + `web/` (`web/styles.css`, `web/body.html`, `web/js/01_core.js`..`07_app_ask.js`) — Compiles the single-file interactive SPA (`explorer.html`), renders `login.html`, writes `child_photos.txt`, and exports privacy-safe `api/_tree_data.json` + `api/_config.json`. Edit the focused `web/` module directly instead of searching a monolith; run `python3 tools/codemap.py` to locate symbols.
 - `find_photos.py` — Finds openly licensed photos on Wikimedia Commons and saves them to `documents/places/`. When writing or refreshing stories, add them (see "Photos of places and events" in the writing standard): in `stories.json` for written chapters, in `site_rules.json` `place_context` for generated ones.
 - `story_check.py` — Readability limits for written Family Story chapters (rules in [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md)).
 - `check_integrity.py` — Reference, reciprocity, privacy, URL-scheme, and monotonic `--base` anti-overwrite guard.
-- `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `person`, `sql`, `stats`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`).
+- `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `query`, `path`, `batch`, `archive-media`, `person`, `sql`, `stats`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`, `verify`).
+- `tools/codemap.py` & `tools/fast_check.py` — Compact symbol map (<800 tokens) and parallel unit/syntax/integrity runner (~0.5s).
 - `sync.py` — Syncs `middleware.js` and `api/*.js` from the engine into a consumer data repo and rebuilds views.
 - `middleware.js` + `api/` — Optional Vercel Edge auth middleware (HMAC-SHA256 cookies, Resend 8-digit OTP) and streaming read-only AI Historian (`/api/ask`).

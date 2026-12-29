@@ -1,0 +1,720 @@
+function renderLbSide(it){
+  const lb=$('lb'),side=$('lb-side');
+  const ann=it&&ANNOT[it.u];
+  if(!isDocItem(it)){lb.classList.remove('has-doc');side.hidden=true;side.innerHTML='';return}
+  lb.classList.add('has-doc');side.hidden=false;
+  const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'');
+  const topBar=lbHistory.length?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`:'';
+  const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
+  const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3>${meta?`<div class="lb-smeta">${meta}</div>`:''}</div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
+  const hasTxt=Boolean(ann&&(ann.transcription||ann.translation));
+  if(lbTab==='text'&&!hasTxt)lbTab='inspect';
+  const tabs=hasTxt?`<div class="lb-stabs" role="tablist">
+    <button type="button" data-lbtab="inspect" class="${lbTab==='inspect'?'on':''}">${tr('Inspect','Inspeccionar')}</button>
+    <button type="button" data-lbtab="text" class="${lbTab==='text'?'on':''}">${tr('Parsed text','Texto transcrito')}</button>
+  </div>`:'';
+  let body='';
+  if(lbTab==='inspect'){
+    if(ann&&ann.summary)body+=`<div>${esc(locTxt(ann.summary))}</div>`;
+    if(ann&&ann.callouts&&ann.callouts.length){
+      body+=`<div class="lb-sh">${tr('Click to zoom into record','Toca para acercar en el acta')}</div><div class="lb-callouts">`+
+        ann.callouts.map((c,ix)=>{
+          const cid=c.id||String(ix);
+          const on=lbActiveCo===cid?' on':'';
+          return `<button type="button" class="lb-co${on}" data-co="${esc(cid)}" data-cobox="${c.box?c.box.join(','):''}"><b><span>${esc(locTxt(c.label))}</span><span style="opacity:.6;font-size:11px">&#8981;</span></b>${c.detail?`<small>${esc(locTxt(c.detail))}</small>`:''}</button>`;
+        }).join('')+'</div>';
+    }
+    const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
+    if(ppl.length){
+      body+=`<div class="lb-sh">${tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
+        ppl.map(pid=>{
+          const r=rel(pid);
+          return ppChip(pid,{cls:'lb-chip',extra:r?`<span style="opacity:.65">· ${esc(r)}</span>`:''});
+        }).join('')+'</div>';
+    }
+    if(ann&&ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
+    if(ann&&ann.compare&&ann.compare.length){
+      body+=`<div class="lb-sh">${tr('Related records','Registros relacionados')}</div><div class="lb-cmp">`+
+        ann.compare.map(cm=>{
+          const lbl=locTxt(cm.label).replace(/^(?:Compare|Comparar):\s*/i,'');
+          return `<button type="button" data-lbcmp="${esc(cm.url)}"><span>${esc(lbl)}</span><span>&rarr;</span></button>`;
+        }).join('')+'</div>';
+    }
+    if(!ann){
+      const srcs=sourcesForDoc(it.u);
+      if(srcs.length){
+        body+=`<div class="lb-sh">${tr('Source citation','Cita de fuente')}</div>`+srcs.map(s=>`<div class="lb-smeta" style="color:rgba(255,255,255,.8)">${esc(s.t)}</div>`).join('');
+      }
+    }
+  }else if(ann){
+    const origLang=String(ann.lang||'');
+    const sameLang=(lang==='en'&&/^english\b/i.test(origLang))||(lang==='es'&&/^(spanish|español)\b/i.test(origLang));
+    const origLbl=origLang?`${tr('Original','Original')} (${origLang})`:tr('Original','Original');
+    const trLbl=lang==='es'?'Español':'English';
+    const hasOrig=Boolean(ann.transcription),hasTr=Boolean(ann.translation);
+    if(sameLang){
+      const txt=(hasOrig?ann.transcription:locTxt(ann.translation))||'';
+      body+=`<div class="lb-txt">${esc(txt)}</div>`;
+    }else{
+      if(lbTxtMode==='trans'&&!hasTr)lbTxtMode='orig';
+      if(lbTxtMode==='orig'&&!hasOrig)lbTxtMode='trans';
+      if(hasOrig&&hasTr){
+        body+=`<div class="pill" id="lb-txt-pill">
+          <button type="button" data-lbtxt="trans" class="${lbTxtMode==='trans'?'on':''}">${esc(trLbl)}</button>
+          <button type="button" data-lbtxt="orig" class="${lbTxtMode==='orig'?'on':''}">${esc(origLbl)}</button>
+        </div>`;
+      }
+      const txt=lbTxtMode==='orig'?(ann.transcription||''):locTxt(ann.translation);
+      body+=`<div class="lb-txt">${esc(txt)}</div>`;
+    }
+    if(ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
+  }
+  const origHref=safeHref(it.u)||'#';
+  const extUrl=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
+  const foot=`<div class="lb-sfoot"><a href="${esc(origHref)}" target="_blank" rel="noopener noreferrer">${tr('Open original','Abrir original')} &#8599;</a>${extUrl?`<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${tr('Original archive','Archivo original')} &#8599;</a>`:''}</div>`;
+  side.innerHTML=topBar+hd+tabs+`<div class="lb-sbody">${body}</div>`+foot;
+  if($('lb-txt-pill'))requestAnimationFrame(()=>syncSlider($('lb-txt-pill'),true));
+}
+function openLbUrl(url,box=null,pushHistory=false){
+  if(pushHistory&&lbList.length&&lbList[lbIdx]){
+    const cur=lbList[lbIdx],cAnn=ANNOT[cur.u];
+    lbHistory.push({list:lbList,idx:lbIdx,title:(cAnn&&cAnn.title?locTxt(cAnn.title):medTitle(cur.t||''))});
+  }else if(!pushHistory){
+    lbHistory=[];
+  }
+  const g=GAL.find(x=>x.u===url)||storyMed.find(x=>x.u===url);
+  const ann=ANNOT[url];
+  const item=g?{...g}:{u:url,k:'doc',t:ann?locTxt(ann.title):url.split('/').pop(),i:(ann&&ann.people&&ann.people[0])||''};
+  lbList=[item];lbIdx=0;lbTab='inspect';clearTimeout(lbTimer);showLb(0);$('lb').classList.add('on');syncUrl();
+  if(box&&box.length===4)focusLbBox(box,'_crop');
+}
+function popLbHistory(){
+  const prev=lbHistory.pop();if(!prev)return;
+  lbList=prev.list;lbIdx=prev.idx;lbTab='inspect';showLb(-1);syncUrl();
+}
+function resetLb(){lbZ=1;lbX=0;lbY=0;hideLbBox();applyLb()}
+function openLb(list,idx){if(!list||!list.length)return;clearTimeout(lbTimer);lbHistory=[];lbList=list;lbIdx=((idx%list.length)+list.length)%list.length;lbTab='inspect';showLb(0);$('lb').classList.add('on');syncUrl()}
+function showLb(dir=0){resetLb();lbPendingBox=null;const it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'');
+  img.classList.remove('lb-pop','lb-next','lb-prev');
+  img.src=it.u;img.alt=ttl;
+  if(!REDUCED()){void img.offsetWidth;img.classList.add(dir>0?'lb-next':dir<0?'lb-prev':'lb-pop')}
+  $('lb-title').textContent=ttl;
+  $('lb-cnt').textContent=lbList.length>1?tr(`${lbIdx+1} of ${lbList.length}`,`${lbIdx+1} de ${lbList.length}`):'';
+  $('lb-prev').hidden=lbList.length<2;$('lb-next').hidden=lbList.length<2;
+  const openEl=$('lb-open'),ou=safeHref(it.u);
+  if(ou){openEl.href=ou;openEl.hidden=false}else{openEl.hidden=true;openEl.removeAttribute('href')}
+  const extEl=$('lb-ext'),eu=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
+  if(eu){extEl.href=eu;extEl.hidden=false;extEl.innerHTML=tr('Original archive','Archivo original')+' &#8599;'}else{extEl.hidden=true;extEl.removeAttribute('href')}
+  const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+dispName(it.i);w.dataset.go=it.i}else w.hidden=true;
+  renderLbSide(it)}
+$('lb-img').addEventListener('load',()=>{if(lbPendingBox){const pb=lbPendingBox;lbPendingBox=null;focusLbBox(pb.box,pb.coId)}});
+function closeLb(){lbHistory=[];$('lb').classList.remove('on','zoomed','dragging','live','has-doc');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
+function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d);syncUrl()}
+(()=>{
+  const lb=$('lb'),st=$('lb-stage'),img=$('lb-img'),pts=new Map();let start=null,moved=0,gScale=1;
+  img.addEventListener('animationend',()=>img.classList.remove('lb-pop','lb-next','lb-prev'));
+  const xy=e=>[e.clientX,e.clientY];
+  st.addEventListener('pointerdown',e=>{if(e.target!==img&&e.target!==st)return;if(e.target===img)e.preventDefault();pts.set(e.pointerId,xy(e));
+    if(pts.size===1){start=xy(e);moved=0;if(lbZ>1)lb.classList.add('dragging')}else moved=99});
+  addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId),now=xy(e);
+    if(pts.size===2){const o=[...pts].find(([k])=>k!==e.pointerId)[1];const d0=Math.hypot(old[0]-o[0],old[1]-o[1]),d1=Math.hypot(now[0]-o[0],now[1]-o[1]);
+      if(d0>0)zoomLb(d1/d0,(now[0]+o[0])/2,(now[1]+o[1])/2,true)}
+    else if(lbZ>1){moved=Math.max(moved,Math.hypot(now[0]-start[0],now[1]-start[1]));if(moved>4){lbX+=now[0]-old[0];lbY+=now[1]-old[1];applyLb(true)}}
+    else moved=Math.max(moved,Math.hypot(now[0]-start[0],now[1]-start[1]));
+    pts.set(e.pointerId,now)});
+  const end=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(!pts.size)lb.classList.remove('dragging')};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  st.addEventListener('click',e=>{if(moved>6)return;if(e.target===st)return closeLb();if(e.target===img){if(lbZ>1.05)resetLb();else zoomLb(2.5,e.clientX,e.clientY)}});
+  lb.addEventListener('wheel',e=>{if(!lb.classList.contains('on')||e.target.closest('#lb-side'))return;e.preventDefault();const sens=e.ctrlKey?0.012:0.0025;zoomLb(Math.exp(-e.deltaY*sens),e.clientX,e.clientY,true)},{passive:false});
+  lb.addEventListener('gesturestart',e=>{e.preventDefault();gScale=1},{passive:false});
+  lb.addEventListener('gesturechange',e=>{e.preventDefault();if(gScale){zoomLb(e.scale/gScale,e.clientX,e.clientY,true);gScale=e.scale}},{passive:false});
+})();
+$('lb').onclick=e=>{if(e.target===$('lb'))closeLb()};
+
+/* ---------- person panel ---------- */
+const sub=i=>[rel(i),life(N[i])].filter(Boolean).join(' · ');
+const subHtml=i=>[rel(i)?esc(rel(i)):'',lifeFlagHtml(N[i])].filter(Boolean).join(' · ');
+const sibs=i=>ids.filter(k=>k!==i&&((N[i].sb||[]).includes(k)||N[k].pa.some(([p])=>N[i].pa.some(([q])=>q===p)))).sort(byBirthId);
+function kin(){}
+const per=(i,st,of,extra)=>ppRow(i,{cls:'per',right:lifeHtml(N[i]),sub:[[esc(rel(i)),extra?esc(extra):''].filter(Boolean).join(' · '),of&&dispName(of)===dispName(i)?tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.'):'',st?tag(st):''].filter(Boolean).join('<br>')});
+const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+const REC_RX=new RegExp('familysearch\\.org\\/ark|antenati|^documents\\/|^ancestry\\/media\\/|ancestry\\.com\\/search\\/collections|justia\\.com|courtlistener\\.com|casetext\\.com|case\\.law'+(EXTRA_REC_DOM.length?'|'+EXTRA_REC_DOM.join('|'):''));
+const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
+const isLocPath=u=>/^(documents\/|ancestry\/media\/)/.test(u||'');
+function kind(k){const s=S[k],u=s.u||'',ls=s.l||[];if(!u&&!ls.length)return 'Private family sources';if(k.startsWith('fg_')||/findagrave/.test(u))return 'Gravestone memorials';if(REC_RX.test(u)||ls.some(isLocPath))return 'Government and church records';if(k.startsWith('fs_')||/ancestors\.familysearch|ancestry\.com\/family-tree/.test(u))return 'Public family tree (leads, not proof)';return 'Obituaries, bios and profiles'}
+const ORDER=['Government and church records','Gravestone memorials','Obituaries, bios and profiles','Private family sources','Public family tree (leads, not proof)'];
+const kindLbl=g=>lang!=='es'?g:({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Árbol público (pistas, no prueba)'}[g]||g);
+const srcMedia=s=>{
+  const imgs=(s.l||[]).filter(isImgPath);
+  if(!imgs.length&&isLocPath(s.u)&&isImgPath(s.u))imgs.push(s.u);
+  const doc=(s.l||[]).find(u=>/\.(pdf|html?)$/i.test(u))||(isLocPath(s.u)&&/\.(pdf|html?)$/i.test(s.u)?s.u:'');
+  return {imgs,doc};
+};
+const link=k=>{
+  const s=S[k],{imgs,doc}=srcMedia(s);
+  const ext=/^https?:\/\//.test(s.u||'');
+  const isPdf=/\.pdf$/i.test(doc);
+  const origBtn=ext?`<a class="scan-btn" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${tr('Original archive','Archivo original')} &#8599;</a>`:'';
+  if(imgs.length)return `<button type="button" class="nlink" style="text-align:left" data-lbs="${esc(k)}" title="${tr('View archived scan','Ver documento archivado')}">${esc(s.t)}${imgs.length>1?` (${imgs.length})`:''}</button>${origBtn}`;
+  if(doc)return `<a href="${esc(doc)}" target="_blank" rel="noopener noreferrer" title="${isPdf?tr('Open archived PDF','Abrir PDF archivado'):tr('Open archived document','Abrir documento archivado')}">${esc(s.t)} &#8599;</a>${origBtn}`;
+  return /^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u)?`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens record','Abrir registro')}">${esc(s.t)} &#8599;</a>`:esc(s.t);
+};
+const srcHost=u=>{if(/^documents\/|^ancestry\/media\//.test(u))return tr('Local archived scan','Documento archivado');try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}};
+const srcItem=k=>{
+  const s=S[k],{imgs,doc}=srcMedia(s);
+  const ext=/^https?:\/\//.test(s.u||'');
+  const host=ext?srcHost(s.u):'';
+  if(imgs.length){
+    const subLbl=imgs.length>1?tr(`View archived scan (${imgs.length} pages)`,`Ver documento archivado (${imgs.length} págs.)`):tr('View archived scan','Ver documento archivado');
+    if(ext){
+      return `<div class="src-chip has-scan"><button type="button" class="src-main" data-lbs="${esc(k)}"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${esc(subLbl)}</span></span></button><a class="src-ext" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${esc(host||tr('Link','Enlace'))} &#8599;</a></div>`;
+    }
+    return `<button type="button" class="src-chip" style="width:100%;text-align:left" data-lbs="${esc(k)}"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${esc(subLbl)}</span></span><span class="src-arr" aria-hidden="true">&#128269;</span></button>`;
+  }
+  if(doc&&ext){
+    const isPdf=/\.pdf$/i.test(doc);
+    return `<div class="src-chip has-scan"><a class="src-main" href="${esc(doc)}" target="_blank" rel="noopener noreferrer"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${isPdf?tr('Open archived PDF','Abrir PDF archivado'):tr('Open archived document','Abrir documento archivado')}</span></span></a><a class="src-ext" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${esc(host||tr('Link','Enlace'))} &#8599;</a></div>`;
+  }
+  if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u)){
+    const h=srcHost(s.u);
+    return `<a class="src-chip" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens source','Abrir fuente')}"><span><span class="src-t">${esc(s.t)}</span>${h?`<span class="src-host">${esc(h)}</span>`:''}</span><span class="src-arr" aria-hidden="true">&#8599;</span></a>`;
+  }
+  return `<div class="src-plain">${esc(s.t)}</div>`;
+};
+function syncPanelBar(){
+  const el=$('panel'),bar=el.querySelector('.bar'),h2=el.querySelector('.ph h2,h2');
+  if(!bar)return;
+  const stuck=h2?(h2.getBoundingClientRect().bottom<=bar.getBoundingClientRect().bottom+4):(el.scrollTop>48);
+  bar.classList.toggle('stuck',stuck);
+  const bt=bar.querySelector('.bar-t');
+  if(bt){bt.tabIndex=stuck?0:-1;bt.setAttribute('aria-hidden',stuck?'false':'true')}
+}
+$('panel').addEventListener('scroll',syncPanelBar,{passive:true});
+let curMed=[];
+function renderGapPanel(id){
+  const n=N[id],el=$('panel');if(!n)return;sel=null;
+  const miss=2-n.pa.length;
+  el.innerHTML=`<div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${tr('Still searching','Aún buscando')}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  <h2>${tr('Still searching','Aún buscando')}</h2>
+  <div class="mut">${miss===2?tr(`Parents of ${esc(dispName(id))} not yet found`,`Padres de ${esc(dispName(id))} aún sin encontrar`):tr(`1 parent of ${esc(dispName(id))} not yet found`,`1 padre/madre de ${esc(dispName(id))} aún sin encontrar`)}</div>
+  <div class="facts"><div><small>${tr('Branch','Rama')}</small><span>${esc(dispName(id))}${rel(id)?' ('+esc(rel(id))+')':''}</span></div>${n.bp||n.bt?`<div><small>${tr('Known era / place','Época / lugar conocido')}</small><span>${esc([life(n),n.bp].filter(Boolean).join(' · '))}</span></div>`:''}</div>
+  <p style="margin-top:14px">${lang==='es'?`Todavía no hemos encontrado ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong> en los registros. Si tienes historias familiares, fotos antiguas, partidas o nombres que ayuden a continuar esta línea, ¡avísale ${esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '))}!`:`We haven't found ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> in the records yet. If you have family stories, old photos, certificates, or names that could help break through this wall, let ${esc(C.admin||'the site administrator')} know!`}</p>
+  <div class="row"><button class="act" data-go="${esc(id)}">${tr(`View ${esc(first(id))}'s profile`,`Ver perfil de ${esc(first(id))}`)}</button></div>`;
+  el.classList.add('on');el.scrollTop=0;
+}
+function gapPanel(id){if(!N[id])return;go('tree',null,{gap:id})}
+const LINK_ICO='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+const PCHEV='<span class="pchev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>';
+function _sortChrono(list,yrFn){
+  const key=x=>{
+    const s=String(yrFn(x)||'').trim();
+    const firstPart=s.split(/\s*[–—-]\s*/)[0]||s;
+    const p=parseDate(firstPart);
+    if(p&&p.y)return [p.y,p.m||0,p.d||0];
+    const ym=s.match(/\b(\d{4})\b/);
+    return [ym?+ym[1]:9999,0,0];
+  };
+  return [...list].sort((a,b)=>{const ka=key(a),kb=key(b);return ka[0]-kb[0]||ka[1]-kb[1]||ka[2]-kb[2]});
+}
+function _connTreeHtml(r,p,targetId){
+  const nodes=[{id:r,col:0,row:0,st:null}];
+  const occ=new Set(['0,0']);
+  const edges=[];
+  let curCol=0,curRow=0;
+  for(const [id,st,dir] of p){
+    const fromIdx=nodes.length-1;
+    let nc=curCol,nr=curRow;
+    if(dir==='up'){nr-=1;while(occ.has(`${nc},${nr}`))nc+=1}
+    else if(dir==='down'){nr+=1;while(occ.has(`${nc},${nr}`))nc+=1}
+    else{nc+=1;while(occ.has(`${nc},${nr}`))nc+=1}
+    occ.add(`${nc},${nr}`);
+    nodes.push({id,col:nc,row:nr,st});
+    edges.push({a:fromIdx,b:nodes.length-1,dir,unsure:cls(st)!=='confirmed'});
+    curCol=nc;curRow=nr;
+  }
+  const cardInner=(id,isT,isM)=>{
+    const sub=isM?tr('Viewing as','Viendo como'):(life(N[id])||rel(id)||'');
+    return `${faceHtml(id,'ava-xs')}<span class="pmt-t"><b>${esc(shortName(id))}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>`;
+  };
+  const allCol0=nodes.every(nd=>nd.col===0);
+  if(allCol0){
+    const ordered=[...nodes].sort((a,b)=>a.row-b.row);
+    const fold=ordered.length>5;
+    const renderNode=nd=>{
+      const isT=nd.id===targetId,isM=nd.id===r;
+      return `<button type="button" class="pp pmt-card${isT?' is-target':''}${isM?' is-me':''}" data-go="${esc(nd.id)}">${cardInner(nd.id,isT,isM)}</button>`;
+    };
+    let inner='';
+    if(fold){
+      const mid=ordered.slice(1,ordered.length-2);
+      inner+=renderNode(ordered[0])+`<div class="pmt-stem"></div>`+
+        `<button type="button" class="pmt-fold-btn" data-pmtfold="1">+${mid.length} ${tr('generations','generaciones')}</button>`+
+        `<div class="pmt-lin" data-pmtmid="1" hidden>`+mid.map(nd=>`${renderNode(nd)}<div class="pmt-stem"></div>`).join('')+`</div>`+
+        `<div class="pmt-stem"></div>`+renderNode(ordered[ordered.length-2])+`<div class="pmt-stem"></div>`+renderNode(ordered[ordered.length-1]);
+    }else{
+      inner=ordered.map((nd,ix)=>(ix?`<div class="pmt-stem"></div>`:'')+renderNode(nd)).join('');
+    }
+    return `<div class="pmt-box"><div class="pmt-hd"><small>${tr('How they connect','Cómo se conectan')}</small></div><div class="pmt-lin">${inner}</div></div>`;
+  }
+  const minC=Math.min(...nodes.map(x=>x.col)),maxC=Math.max(...nodes.map(x=>x.col));
+  const minR=Math.min(...nodes.map(x=>x.row)),maxR=Math.max(...nodes.map(x=>x.row));
+  const cols=maxC-minC+1,rows=maxR-minR+1;
+  const CW=cols>=3?112:132,CH=38,XG=cols>=3?52:56,YG=22,PAD=6;
+  const W=cols*CW+(cols-1)*XG+PAD*2,H=rows*CH+(rows-1)*YG+PAD*2;
+  const pos=nd=>({x:PAD+(nd.col-minC)*(CW+XG),y:PAD+(nd.row-minR)*(CH+YG)});
+  let svgPaths='',lbls='';
+  for(const e of edges){
+    const A=pos(nodes[e.a]),B=pos(nodes[e.b]);
+    const dash=e.unsure?' stroke-dasharray="4 3"':'';
+    if(e.dir==='spouse'||e.dir==='partner'||e.dir==='ex'){
+      const y=A.y+CH/2,x0=Math.min(A.x,B.x)+CW,x1=Math.max(A.x,B.x);
+      svgPaths+=`<path d="M${x0} ${y} H${x1}" stroke="var(--ac)" stroke-width="1.8"${dash}/>`;
+      const lbl=e.dir==='partner'?tr('partner','pareja'):(e.dir==='ex'?tr('ex','ex'):tr('married','casados'));
+      lbls+=`<span class="pmt-lbl" style="left:${(x0+x1)/2}px;top:${y-3}px">${lbl}</span>`;
+    }else{
+      const top=A.y<B.y?A:B,bot=A.y<B.y?B:A;
+      const x0=top.x+CW/2,y0=top.y+CH,x1=bot.x+CW/2,y1=bot.y;
+      if(Math.abs(x0-x1)<1){
+        svgPaths+=`<path d="M${x0} ${y0} V${y1}" stroke="var(--edge)" stroke-opacity=".45" stroke-width="1.6"${dash}/>`;
+      }else{
+        const midY=y0+(y1-y0)/2;
+        svgPaths+=`<path d="M${x0} ${y0} V${midY} H${x1} V${y1}" stroke="var(--edge)" stroke-opacity=".45" stroke-width="1.6"${dash}/>`;
+      }
+    }
+  }
+  const cards=nodes.map(nd=>{
+    const {x,y}=pos(nd),isT=nd.id===targetId,isM=nd.id===r;
+    return `<button type="button" class="pp pmt-card${isT?' is-target':''}${isM?' is-me':''}" data-go="${esc(nd.id)}" style="left:${x}px;top:${y}px;width:${CW}px;height:${CH}px">${cardInner(nd.id,isT,isM)}</button>`;
+  }).join('');
+  return `<div class="pmt-box"><div class="pmt-hd"><small>${tr('How they connect','Cómo se conectan')}</small></div><div class="pmt-stage" style="width:${W}px;height:${H}px"><svg class="pmt-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none">${svgPaths}</svg>${lbls}${cards}</div></div>`;
+}
+function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').hidden=true;
+  if(!anc[me])anc[me]=up(me);
+  const r=me,p=connectPath(i,r);
+  curMed=(n.med||[]).map(m=>({...m,i}));
+  curMed.sort((a,b)=>(b.u===n.img?2:ANNOT[b.u]?1:0)-(a.u===n.img?2:ANNOT[a.u]?1:0));
+  let imgIdx=n.img?curMed.findIndex(m=>m.u===n.img):-1;
+  if(n.img&&imgIdx<0){curMed.unshift({u:n.img,t:dispName(i),k:'photo',i});imgIdx=0}
+  const pn=parenNote(i);
+  const avaEl=n.img?`<img class="ava" src="${esc(th(n.img))}" alt="${esc(dispName(i))}" data-lb="p:${imgIdx}" decoding="async">`:`<span class="ava ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
+  const relSub=rel(i)||(i===me?tr('You’re viewing as ','Estás viendo como ')+first(me):'');
+  const hdrSub=[relSub?esc(relSub):'',lifeHtml(n,true)].filter(Boolean).join('<br>');
+  const akaHdr=(n.on&&n.on.length)?`<button type="button" class="paka-btn" data-ptog="aka" aria-expanded="false"><span>${tr('Also recorded as','También figura como')} <strong>${esc(n.on[0].name)}</strong>${n.on.length>1?` +${n.on.length-1}`:''}</span>${PCHEV}</button>`:'';
+  const akaBox=(n.on&&n.on.length)?`<div class="paka-box" data-ptog-box="aka" hidden>`+n.on.map(o=>`<div><strong>${esc(o.name)}</strong> <span class="mut">— ${esc(o.where)}</span></div>`).join('')+'</div>':'';
+  let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${akaHdr}</div></div>${akaBox}`;
+  const vitals=[];
+  if(n.bd||n.bt||n.bp){
+    const bDt=fmtLocDate(n.bd||n.bt||'');
+    const bpPart=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
+    const bParts=[bDt?esc(bDt):'',bpPart].filter(Boolean);
+    vitals.push(`<div class="pvital"><small>${tr('Born','Nac.')}</small><span>${bParts.join(' · ')}</span></div>`);
+  }
+  const deathAge=fmtAge(calcAge(n,n.dd||n.dt,n.d));
+  if(n.dd||n.dt||n.dp){
+    const dDt=fmtLocDate(n.dd||n.dt||'');
+    const dDate=dDt?(dDt+(deathAge?` (${deathAge})`:'')):'';
+    const dpPart=n.dp?(deathFlagHtml(n,true)+esc(n.dp)):'';
+    const dParts=[dDate?esc(dDate):'',dpPart].filter(Boolean);
+    vitals.push(`<div class="pvital"><small>${tr('Died','Fall.')}</small><span>${dParts.join(' · ')}</span></div>`);
+  }
+  if(n.bur)vitals.push(`<div class="pvital is-bur"><small>${tr('Buried','Sepult.')}</small><span>${esc(n.bur)}</span></div>`);
+  if(vitals.length)h+=`<div class="pvitals">${vitals.join('')}</div>`;
+  const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
+  h+=`<div class="row acts">${n.pa.length||(kids[i]&&kids[i].length)?`<button class="act" data-center="${esc(i)}">${n.pa.length?tr('Ancestor tree','Su árbol'):tr('View in tree','Ver en árbol')}</button>`:''}${hasMap?`<button class="act" data-map="${esc(i)}">${tr('Ancestor map','Su mapa')}</button>`:''}<button class="act" data-askp="${esc(i)}" aria-label="${tr('Ask about','Preguntar sobre')} ${esc(dispName(i))}">&#10022; ${tr('Ask','Preguntar')}</button>${me===i?'':`<button class="act" data-me="${esc(i)}">${tr(`View site as ${esc(first(i))}`,`Ver sitio como ${esc(first(i))}`)} &rarr;</button>`}</div>`;
+
+  // --- Life Timeline (chronological, including Education & Died flag, rail ends on Died/Buried) ---
+  const lifeRows=[];
+  if(!n.lv){
+    const sk=(dtStr,yrFb,prio)=>{
+      const pd=parseDate(dtStr,yrFb);
+      const y=(pd&&pd.y)||yrFb||9999;
+      const m=(pd&&pd.m)?pd.m:(prio===0?0:(prio>=8?13:6.5));
+      const d=(pd&&pd.d)?pd.d:(prio===0?0:(prio>=8?32:15));
+      return [y,m,d,prio];
+    };
+    const pushEv=(k,lbl,dt,y,prio,body,sub,showAge,badge='')=>{
+      const ag=showAge?fmtAge(calcAge(n,dt||String(y||''),y||null)):'';
+      lifeRows.push({k,lbl,badge,dt:fmtLocDate(dt||''),ag,body:body||'',sub:sub||'',sk:sk(dt,y,prio)});
+    };
+    if(n.bd||n.bt||n.b){
+      const dt=n.bd||n.bt||String(n.b);
+      const body=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
+      pushEv('born',tr('Born','Nacimiento'),dt,n.b,0,body,'',false);
+    }
+    const rawEv=(n.ev||[]);
+    const marrCount=rawEv.filter(e=>e[1]==='Marriage').length;
+    const singleSp=n.sp.length===1&&n.sp[0][2]!=='divorced'&&marrCount===1?n.sp[0][0]:null;
+    rawEv.forEach(([y,ft,dt,loc,orig,,,,,meta])=>{
+      const ds=dt||(y?String(y):tr('Later','Posterior'));
+      const sy=y||9998;
+      if(ft==='Migration'||ft==='Arrival'||ft==='Immigration'){
+        const rt=fmtMigration(orig,loc);
+        const mSub=(meta&&meta.ba)?esc(meta.ba):'';
+        pushEv('migration',tr('Migrated','Migró'),ds,sy,1,rt||(loc?esc(loc):''),mSub,true,migTag(meta));
+      }else if(ft==='Marriage'){
+        const spHtml=singleSp?`<button type="button" class="life-link" data-go="${esc(singleSp)}">${esc(dispName(singleSp))}</button>`:'';
+        pushEv('marriage',tr('Married','Matrimonio'),ds,sy,2,spHtml||(loc?esc(loc):''),spHtml&&loc?esc(loc):'',true);
+      }else if(ft==='Naturalization'){
+        pushEv('other',tr('Naturalized','Naturalización'),ds,sy,3,loc?esc(loc):'','',true);
+      }else if(ft==='Residence'){
+        pushEv('residence',tr('Residence','Residencia'),ds,sy,4,loc?esc(loc):'','',true);
+      }else if(ft==='Military'){
+        pushEv('military',tr('Military','Militar'),ds,sy,5,loc?esc(loc):'','',true);
+      }else{
+        pushEv('other',esc(ft),ds,sy,5,loc?esc(loc):'','',true);
+      }
+    });
+    (kids[i]||[]).forEach(([cid])=>{
+      const cn=N[cid];
+      if(!cn||(cn.lv&&!cn.b))return;
+      const cy=cn.b;
+      if(!cy)return;
+      if((n.b&&cy<n.b+12)||(n.d&&cy>n.d+1))return;
+      const dt=cn.lv?String(cy):(cn.bd||cn.bt||String(cy));
+      const body=`<button type="button" class="life-link" data-go="${esc(cid)}">${esc(dispName(cid))}</button>`;
+      const sub=cn.bp?(flagHtml(cn,true)+esc(cn.bp)):'';
+      pushEv('child',tr('Child born','Nació hijo/a'),dt,cy,3,body,sub,true);
+    });
+    (n.ed||[]).forEach(e=>{
+      const ym=(e.years||'').match(/\b(\d{4})\b/);
+      if(!ym)return;
+      const ey=+ym[1];
+      if((n.b&&ey<n.b+3)||(n.d&&ey>n.d+1))return;
+      const meta=[e.program,e.place].filter(Boolean).map(esc).join(' · ');
+      pushEv('school',tr('School','Estudios'),e.years,ey,5,esc(e.school||''),meta,true);
+    });
+    (n.cr||[]).forEach(c=>{
+      const ym=(c.years||'').match(/\b(\d{4})\b/);
+      if(!ym)return;
+      const cy=+ym[1];
+      if((n.b&&cy<n.b+10)||(n.d&&cy>n.d+1))return;
+      const meta=[c.org,c.place].filter(Boolean).map(esc).join(' · ');
+      pushEv('career',tr('Career','Trabajo'),c.years,cy,6,esc(c.role||''),meta,true);
+    });
+    (n.sp||[]).forEach(([sid,,relType])=>{
+      if(relType==='divorced')return;
+      const sn=N[sid];
+      if(!sn||sn.lv||!sn.d)return;
+      if((n.b&&sn.d<n.b+14)||(n.d&&sn.d>n.d))return;
+      if(n.d&&sn.d===n.d){
+        const md=parseDate(n.dd||n.dt,n.d),sd=parseDate(sn.dd||sn.dt,sn.d);
+        if(md&&sd&&md.m&&sd.m&&(sd.m>md.m||(sd.m===md.m&&md.d&&sd.d&&sd.d>md.d)))return;
+      }
+      const dt=sn.dd||sn.dt||String(sn.d);
+      const body=`<button type="button" class="life-link" data-go="${esc(sid)}">${esc(dispName(sid))}</button>`;
+      pushEv('spouse_died',relType==='partner'?tr('Partner died','Falleció su pareja'):tr('Spouse died','Falleció cónyuge'),dt,sn.d,7,body,sn.dp?esc(sn.dp):'',true);
+    });
+    if(n.dd||n.dt||n.d){
+      const dt=n.dd||n.dt||String(n.d);
+      const body=n.dp?(deathFlagHtml(n,true)+esc(n.dp)):'';
+      pushEv('died',tr('Died','Fallecimiento'),dt,n.d,8,body,'',true);
+    }
+    if(n.bur){
+      const bm=n.bur.match(/^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$/);
+      const burPl=bm?bm[1].trim():n.bur;
+      const burDt=bm?bm[2].trim():'';
+      const by=(burDt&&(parseDate(burDt)||{}).y)||n.d||0;
+      if(by||lifeRows.length){
+        pushEv('buried',tr('Buried','Sepultura'),burDt,by||9998,9,esc(burPl),'',false);
+      }
+    }
+    lifeRows.sort((a,b)=>a.sk[0]-b.sk[0]||a.sk[1]-b.sk[1]||a.sk[2]-b.sk[2]||a.sk[3]-b.sk[3]);
+  }
+  const showLife=lifeRows.length>=2||lifeRows.some(e=>e.k!=='born'&&e.k!=='died');
+
+  // --- Family data sorted by birth order (oldest first; used in Overview & Family tab) ---
+  const paList=[...n.pa].sort((a,b)=>byBirthId(a[0],b[0]));
+  const sib=sibs(i);
+  const kidList=kids[i]||[];
+  const famCnt=paList.length+n.sp.length+sib.length+kidList.length;
+
+  // --- Tab 1: Overview ---
+  let oH='';
+  const ovCardParts=[];
+  if(p){
+    const cnt={confirmed:0,probable:0,public:0,unproven:0};
+    p.forEach(([,st])=>{cnt[cls(st)]=(cnt[cls(st)]||0)+1});
+    const parts=[];
+    if(cnt.confirmed===p.length)parts.push(p.length===1?tr('Confirmed','Confirmado'):tr('All confirmed','Todo confirmado'));
+    else if(cnt.probable===p.length)parts.push(p.length===1?tr('Probable','Probable'):tr('All probable','Todo probable'));
+    else if(cnt.public===p.length)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${tr('Unverified (public tree)','Sin verificar (árbol público)')}</span>`);
+    else if(cnt.unproven===p.length)parts.push(tr('Unproven','Sin confirmar'));
+    else{
+      if(cnt.confirmed)parts.push(`${cnt.confirmed} ${tr('confirmed',cnt.confirmed===1?'confirmado':'confirmados')}`);
+      if(cnt.probable)parts.push(`${cnt.probable} ${tr('probable',cnt.probable===1?'probable':'probables')}`);
+      if(cnt.public)parts.push(`<span title="${tr('From an unverified public tree','De un árbol público sin verificar')}">${cnt.public} ${tr('unverified','sin verificar')}</span>`);
+      if(cnt.unproven)parts.push(`${cnt.unproven} ${tr('unproven','sin confirmar')}`);
+    }
+    const allUp=p.every(x=>x[2]==='up'),allDn=p.every(x=>x[2]==='down'),isSp=p.length===1&&(p[0][2]==='spouse'||p[0][2]==='partner'||p[0][2]==='ex');
+    const steps=foldSiblings(r,p),hops=steps.length-1;
+    const distLbl=allUp?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' arriba':`generation${p.length>1?'s':''} up`}`
+      :allDn?`${p.length} ${lang==='es'?(p.length>1?'generaciones':'generación')+' abajo':`generation${p.length>1?'s':''} down`}`
+      :isSp?(p[0][2]==='ex'?tr('Former spouse','Ex cónyuge'):p[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge'))
+      :hops===1&&(steps[1][2]==='sib'||steps[1][2]==='half')?gendered(steps[1][2]==='sib'?tr('sibling','hermano/a'):tr('half-sibling','medio hermano/a'),N[steps[1][0]].x).replace(/^./,c=>c.toUpperCase())
+      :`${hops} ${tr(hops===1?'step':'steps',hops===1?'paso':'pasos')}`;
+    const mixed=!allUp&&!allDn;
+    const edgeHtml=(dir,forceCompact,x)=>{
+      if(dir==='up')return `<span class="arr arr-up" title="${tr('Parent','Padre/madre')}">&uarr;${(!forceCompact&&mixed)?' '+gendered(tr('parent','padre/madre'),x):''}</span>`;
+      if(dir==='down')return `<span class="arr arr-dn" title="${tr('Child','Hijo/a')}">&darr;${(!forceCompact&&mixed)?' '+gendered(tr('child','hijo/a'),x):''}</span>`;
+      if(dir==='sib')return `<span class="arr arr-sib">${gendered(tr('sibling','hermano/a'),x)}</span>`;
+      if(dir==='half')return `<span class="arr arr-sib">${gendered(tr('half-sibling','medio hermano/a'),x)}</span>`;
+      if(dir==='spouse')return `<span class="arr arr-sp">${tr('married','casado/a')}</span>`;
+      if(dir==='partner')return `<span class="arr arr-sp">${tr('partner','pareja')}</span>`;
+      if(dir==='ex')return `<span class="arr arr-sp">${tr('ex-spouse','ex cónyuge')}</span>`;
+      return '<span class="arr">&middot;</span>';
+    };
+    const allP=allUp?allPaths(i,r,12):[];
+    const chipOf=([k])=>ppChip(k,{label:esc(shortName(k))});
+    const trailHtml=_connTreeHtml(r,p,i);
+    let mpHtml='';
+    if(allP.length>1){
+      const extra=allP.slice(1);
+      mpHtml=`<button type="button" class="mp-btn" data-mptog="1">${tr(`${allP.length} family paths to ${first(r)}`,`${allP.length} caminos familiares hacia ${first(r)}`)} &#9662;</button><div class="mp-list" id="mp-list" hidden>`+
+        extra.map((ep,ix)=>{
+          const est=[[r,null],...ep];
+          const esh=est.length>8?[...est.slice(0,3),null,...est.slice(-3)]:est;
+          return `<div class="mp-row"><div class="sm mut">${tr(`Path ${ix+2}`,`Camino ${ix+2}`)} · ${ep.length} ${tr('gens','gen.')}</div><div class="trail">${esh.map((s,idx)=>(idx?edgeHtml('up',true):'')+(s?chipOf(s):`<span class="sm mut">… ${est.length-6} ${tr('more','más')} …</span>`)).join('')}</div></div>`;
+        }).join('')+'</div>';
+    }
+    const connSent=(mixed&&hops>1)?`<div class="pconn-sub">${esc(connectSummary(r,p))}</div>`:'';
+    ovCardParts.push(`<div><button type="button" class="pconn-btn" data-ptog="conn" aria-expanded="false"><span class="pconn-l"><span class="pconn-main">${distLbl} · ${parts.join(', ')}</span>${connSent}</span><span class="pconn-r"><span>${tr('Path','Ruta')}</span>${PCHEV}</span></button><div class="pconn-body" data-ptog-box="conn" hidden>${trailHtml}${mpHtml}</div></div>`);
+  }
+  const immRows=[];
+  if(n.sp.length)immRows.push([n.sp.length>1?tr('Spouses','Cónyuges'):tr('Spouse','Cónyuge'),n.sp.map(([k])=>k),3]);
+  if(paList.length)immRows.push([tr('Parents','Padres'),paList.map(([k])=>k),2]);
+  if(kidList.length)immRows.push([tr('Children','Hijos'),kidList.map(([k])=>k),3]);
+  if(immRows.length){
+    ovCardParts.push(`<div class="${ovCardParts.length?'pfam-sec':''}"><div class="pfam-hd"><small>${tr('Immediate family','Familia cercana')}</small><button type="button" data-pt="family">${tr('All family','Toda la familia')} &rarr;</button></div>`+
+      immRows.map(([lbl,arr,lim])=>{
+        const chips=arr.slice(0,lim).map(k=>ppChip(k,{label:esc(shortName(k))})).join('');
+        const more=arr.length>lim?`<button type="button" class="pfam-more" data-pt="family">+${arr.length-lim} ${tr('more','más')}</button>`:'';
+        return `<div class="pfam-row"><small>${lbl}</small><div class="pfam-chips">${chips}${more}</div></div>`;
+      }).join('')+'</div>');
+  }
+  if(ovCardParts.length)oH+=`<div class="pov-card">${ovCardParts.join('')}</div>`;
+  if(n.lv){
+    oH+=`<div class="ppriv-box">${tr('Living or presumed living: exact birth dates, street addresses, and contact details are omitted.','Persona viva o presuntamente viva: se omiten fechas exactas de nacimiento, direcciones y datos de contacto.')}<button type="button" data-privacy="1">${tr('Learn more about data privacy.','Más sobre privacidad de datos.')}</button></div>`;
+  }
+  if(n.no.length){
+    let leadEnd=1,leadChars=n.no[0].length;
+    while(leadEnd<n.no.length&&leadChars<260&&leadEnd<3){leadChars+=n.no[leadEnd].length;leadEnd++}
+    oH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+n.no.slice(0,leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('');
+    if(n.no.length>leadEnd){
+      const rem=n.no.length-leadEnd;
+      oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+n.no.slice(leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('')+'</div>';
+    }
+  }
+  const hasMediaTab=curMed.length>=4;
+  if(curMed.length){
+    const prevMed=hasMediaTab?curMed.slice(0,6):curMed;
+    oH+=`<div class="psec-hd"><h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+  }
+  if(!n.u13){
+    const {ordered}=_storyChapterLookup(storyMe());
+    let storyHits=ordered.filter(x=>!x.auto&&!x.isClose&&(x.ch.branch_person===i||_chapterPids(x.ch).includes(i))).map(x=>x.ch).slice(0,4);
+    if(!storyHits.length){
+      storyHits=ordered.filter(x=>x.auto&&!x.isClose&&(x.ch.branch_person===i||_chapterPids(x.ch).includes(i)||(x.ch.branch_person&&(anc[x.ch.branch_person]||(anc[x.ch.branch_person]=up(x.ch.branch_person))).has(i)))).map(x=>x.ch).slice(0,2);
+    }
+    if(storyHits.length){
+      oH+=`<h3>${tr('Featured in Family Stories','En Historias Familiares')}</h3><div class="pstory-list">`+storyHits.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>';
+    }
+  }
+
+  // --- Tab 2: Life (dedicated tab with native animated sliding .pill sub-nav) ---
+  const sortedCr=n.cr&&n.cr.length?_sortChrono(n.cr,c=>c.years):[];
+  const sortedEd=n.ed&&n.ed.length?_sortChrono(n.ed,e=>e.years):[];
+  const placeRows=lifeRows.filter(e=>e.k==='residence'||e.k==='migration');
+  const lifeSubs=[];
+  if(showLife)lifeSubs.push(['timeline',tr('Timeline','Cronología'),lifeRows.length]);
+  if(sortedCr.length)lifeSubs.push(['work',tr('Work','Trabajo'),sortedCr.length]);
+  if(sortedEd.length)lifeSubs.push(['school',tr('School','Estudios'),sortedEd.length]);
+  if(n.nw&&n.nw.length)lifeSubs.push(['news',tr('News','Noticias'),n.nw.length]);
+  if(showLife&&placeRows.length)lifeSubs.push(['places',tr('Places','Lugares'),placeRows.length]);
+  const hasLifeTab=lifeSubs.length>0;
+  let lH='';
+  if(hasLifeTab){
+    const defLf=(initPlf&&lifeSubs.some(x=>x[0]===initPlf))?initPlf:lifeSubs[0][0];
+    if(lifeSubs.length>1){
+      lH+=`<div class="pseg-wrap"><div class="pill" data-pseg="life" role="tablist">`+lifeSubs.map(([k,lbl,cnt])=>`<button type="button" role="tab" data-plf="${k}" class="${defLf===k?'on':''}">${lbl}<b>${cnt}</b></button>`).join('')+'</div></div>';
+    }
+    const renderLifeList=rows=>`<div class="life-list">`+rows.map(e=>{
+      const when=(e.dt||e.ag)?`<span class="life-when">${e.dt?`<span class="life-dt">${esc(e.dt)}</span>`:''}${e.ag?`<span class="life-age">${esc(e.ag)}</span>`:''}</span>`:'';
+      return `<div class="life-ev k-${e.k}"><div class="life-top"><span><span class="life-kind">${e.lbl}</span>${e.badge||''}</span>${when}</div>${e.body?`<div class="life-body">${e.body}</div>`:''}${e.sub?`<div class="life-sub">${e.sub}</div>`:''}</div>`;
+    }).join('')+'</div>';
+    const renderSrcRef=sid=>{
+      const srcObj=sid&&S[sid]?S[sid]:null;if(!srcObj)return '';
+      const {imgs,doc}=srcMedia(srcObj);const lbl=esc(srcObj.t);
+      if(imgs.length&&!/^https?:\/\//.test(srcObj.u||''))return `<div class="career-src">${tr('Source','Fuente')}: <button type="button" data-lbs="${esc(sid)}">${lbl}</button></div>`;
+      if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(srcObj.u||''))return `<div class="career-src">${tr('Source','Fuente')}: <a href="${esc(srcObj.u)}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a></div>`;
+      if(imgs.length)return `<div class="career-src">${tr('Source','Fuente')}: <button type="button" data-lbs="${esc(sid)}">${lbl}</button></div>`;
+      if(safeHref(doc))return `<div class="career-src">${tr('Source','Fuente')}: <a href="${esc(safeHref(doc))}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a></div>`;
+      return `<div class="career-src">${tr('Source','Fuente')}: <span>${lbl}</span></div>`;
+    };
+    if(showLife)lH+=`<div data-lfp="timeline"${defLf==='timeline'?'':' hidden'}><h3>${tr('Life timeline','Cronología')} (${lifeRows.length})</h3>${renderLifeList(lifeRows)}</div>`;
+    if(sortedCr.length){
+      lH+=`<div data-lfp="work"${defLf==='work'?'':' hidden'}><h3>${tr('Career &amp; Work','Carrera y trabajo')}</h3><div class="career-list">`+sortedCr.map(c=>{
+        const meta=[c.org,c.place].filter(Boolean).map(esc).join(' · ');
+        const badges=(c.years?`<span class="career-yrs">${esc(fmtLocDate(c.years))}</span>`:'')+(c.confidence?tag(c.confidence):'');
+        return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(c.role||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${c.summary?`<div class="career-sum">${fmtNote(c.summary)}</div>`:''}${renderSrcRef(c.source)}</div>`;
+      }).join('')+'</div></div>';
+    }
+    if(sortedEd.length){
+      lH+=`<div data-lfp="school"${defLf==='school'?'':' hidden'}><h3>${tr('Education','Educación')}</h3><div class="career-list">`+sortedEd.map(e=>{
+        const meta=[e.program,e.place].filter(Boolean).map(esc).join(' · ');
+        const badges=(e.years?`<span class="career-yrs">${esc(fmtLocDate(e.years))}</span>`:'')+(e.confidence?tag(e.confidence):'');
+        return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(e.school||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${e.summary?`<div class="career-sum">${fmtNote(e.summary)}</div>`:''}${renderSrcRef(e.source)}</div>`;
+      }).join('')+'</div></div>';
+    }
+    if(n.nw&&n.nw.length){
+      lH+=`<div data-lfp="news"${defLf==='news'?'':' hidden'}><h3>${tr('In the News','En las noticias')} (${n.nw.length})</h3><div class="news-list">`+n.nw.map(w=>{
+        const meta=[w.publication,w.date?fmtLocDate(w.date):''].filter(Boolean).map(esc).join(' · ');
+        const conf=w.confidence?tag(w.confidence):'';
+        const metaRow=(meta||conf)?`<div class="news-meta">${meta?`<span>${meta}</span>`:''}${conf}</div>`:'';
+        const u=safeHref(w.url||(w.source&&S[w.source]?S[w.source].u:''));
+        const srcObj=w.source&&S[w.source]?S[w.source]:null;
+        const srcHtml=srcObj?`<div class="news-src">${tr('Source','Fuente')}: ${esc(srcObj.t)}</div>`:'';
+        const inner=`${metaRow}<div class="news-title">${esc(w.title||'')}${u?' &#8599;':''}</div>${w.summary?`<div class="news-sum">${u?fmtPlain(w.summary):fmtNote(w.summary)}</div>`:''}${srcHtml}`;
+        return u?`<a class="news-card" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${inner}</a>`:`<div class="news-card">${inner}</div>`;
+      }).join('')+'</div></div>';
+    }
+    if(showLife&&placeRows.length)lH+=`<div data-lfp="places"${defLf==='places'?'':' hidden'}><h3>${tr('Places &amp; Moves','Lugares y mudanzas')} (${placeRows.length})</h3>${renderLifeList(placeRows)}</div>`;
+  }
+
+  // --- Tab 3: Media (when >=4 items, with native animated sliding .pill sub-nav) ---
+  let mH='';
+  const photoMedCnt=curMed.filter(m=>m.k==='photo').length;
+  const annotMedCnt=curMed.filter(m=>Boolean(ANNOT[m.u])).length;
+  const recMedCnt=curMed.filter(m=>m.k!=='photo'&&!ANNOT[m.u]).length;
+  if(hasMediaTab){
+    const mSubs=[['all',tr('All','Todos'),curMed.length]];
+    if(photoMedCnt)mSubs.push(['photo',tr('Photos','Fotos'),photoMedCnt]);
+    if(annotMedCnt)mSubs.push(['annot',`&#10022; ${tr('Annotated','Anotados')}`,annotMedCnt]);
+    if(recMedCnt)mSubs.push(['rec',tr('Records','Registros'),recMedCnt]);
+    const defMf=(initPmf&&mSubs.some(x=>x[0]===initPmf))?initPmf:'all';
+    mH+=`<div class="pseg-wrap"><div class="pill" data-pseg="media" role="tablist">`+mSubs.map(([k,lbl,cnt])=>`<button type="button" role="tab" data-pmf="${k}" class="${defMf===k?'on':''}">${lbl}<b>${cnt}</b></button>`).join('')+'</div></div>';
+    mH+=`<div class="pmed-grid">`+curMed.map((m,idx)=>{
+      const mt=medTitle(m.t);const isA=Boolean(ANNOT[m.u]);const cat=m.k==='photo'?'photo':(isA?'annot':'rec');
+      const tagA=isA?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';
+      const hide=(defMf==='photo'&&m.k!=='photo')||(defMf==='annot'&&!isA)||(defMf==='rec'&&cat!=='rec');
+      return `<button class="mcard" data-lb="p:${idx}" data-mcat="${cat}" data-mphoto="${m.k==='photo'?1:0}" data-mannot="${isA?1:0}"${hide?' hidden':''}>${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`;
+    }).join('')+'</div>';
+  }
+
+  // --- Tab 4: Family (uses existing .per / ppRow with thumbnails + hover peek) ---
+  let fH='';
+  fH+=`<h3>${tr('Parents','Padres')} (${paList.length})</h3>`+(paList.length?paList.map(([p,s])=>per(p,s,i)).join(''):`<p class="mut">${tr('No parents found yet.','Aún no se han encontrado padres.')}</p>`);
+  if(n.sp.length){const hasPartner=n.sp.some(x=>x[2]==='partner');const spHead=n.sp.length>1?(hasPartner?tr('Spouses & partners','Cónyuges y parejas'):tr('Spouses','Cónyuges')):(n.sp[0][2]==='divorced'?tr('Former spouse','Ex cónyuge'):(n.sp[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge')));fH+=`<h3>${spHead} (${n.sp.length})</h3>`+n.sp.map(([p,s,d])=>per(p,s,null,d==='divorced'?tr('Divorced','Divorciados'):(d==='partner'?tr('Partner','Pareja'):''))).join('');}
+  if(sib.length)fH+=`<h3>${tr('Siblings and half-siblings','Hermanos y medio hermanos')} (${sib.length})</h3>`+sib.map(k=>per(k)).join('');
+  if(kidList.length)fH+=`<h3>${tr('Children','Hijos')} (${kidList.length})</h3>`+kidList.map(([k,s])=>per(k,s)).join('');
+
+  // --- Tab 5: Sources (filterable + collapsible large groups + Media cross-link) ---
+  const keys=n.s.filter(k=>S[k]).sort((a,b)=>ORDER.indexOf(kind(a))-ORDER.indexOf(kind(b)));
+  let rH='';
+  if(keys.length){
+    if(keys.length>=12)rH+=`<input type="search" id="psrc-q" class="psrc-q" placeholder="${tr(`Filter ${keys.length} sources…`,`Filtrar ${keys.length} fuentes…`)}" aria-label="${tr('Filter sources','Filtrar fuentes')}">`;
+    if(hasMediaTab&&photoMedCnt>=4)rH+=`<button type="button" class="psrc-banner" data-pt="media" data-pmf="photo"><span>${tr(`${photoMedCnt} family photographs also cited`,`${photoMedCnt} fotografías familiares también citadas`)}</span><span>${tr('Browse in Media','Ver en Medios')} &rarr;</span></button>`;
+    rH+=`<div class="sm mut">${tr('Tap any card with &#8599; to open the source.','Toca cualquier tarjeta con &#8599; para abrir la fuente.')}</div>`;
+    rH+=ORDER.map((g,gi)=>{
+      const l=keys.filter(k=>kind(k)===g);if(!l.length)return '';
+      const big=l.length>6;
+      const items=l.map((k,ix)=>`<div class="psrc-it" data-srcgi="${gi}" data-srct="${esc(fold(S[k].t))}"${big&&ix>=4?' hidden data-srcx="1"':''}>${srcItem(k)}</div>`).join('');
+      return `<div class="psrc-grp" data-srcgbox="${gi}"><div class="psrc-ghd"><small>${esc(kindLbl(g))} (${l.length})</small>${big?`<button type="button" data-srcg="${gi}" data-srccnt="${l.length}" aria-expanded="false"><span>${tr(`Show all ${l.length}`,`Ver los ${l.length}`)}</span>${PCHEV}</button>`:''}</div><div class="src-list">${items}</div></div>`;
+    }).join('');
+  }else{
+    rH=`<p class="mut">${tr('No sources listed yet.','Aún no hay fuentes registradas.')}</p>`;
+  }
+
+  // --- Adaptive Tab Bar ---
+  const tabs=[['overview',tr('Overview','Resumen'),null]];
+  if(hasLifeTab)tabs.push(['life',tr('Life','Vida'),showLife?lifeRows.length:(sortedCr.length+sortedEd.length+(n.nw?n.nw.length:0))]);
+  if(hasMediaTab)tabs.push(['media',tr('Media','Medios'),curMed.length]);
+  tabs.push(['family',tr('Family','Familia'),famCnt]);
+  if(keys.length||initPt==='sources')tabs.push(['sources',tr('Sources','Fuentes'),keys.length]);
+
+  const normPt=initPt==='story'?'overview':initPt;
+  const hasOverview=Boolean(oH);
+  const defTab=(normPt&&tabs.some(x=>x[0]===normPt))?normPt:(hasOverview?'overview':'family');
+  h+=`<div class="ptabs" role="tablist">`+tabs.map(([k,lbl,cnt])=>`<button role="tab" data-pt="${k}" class="${defTab===k?'on':''}">${lbl}${cnt!==null?`<b>${cnt}</b>`:''}</button>`).join('')+`</div>`;
+  h+=`<div class="ptab" data-pane="overview"${defTab==='overview'?'':' hidden'}>${oH||`<p class="mut">${tr('No overview notes yet.','Aún no hay notas de resumen.')}</p>`}</div>`;
+  if(hasLifeTab)h+=`<div class="ptab" data-pane="life"${defTab==='life'?'':' hidden'}>${lH}</div>`;
+  if(hasMediaTab)h+=`<div class="ptab" data-pane="media"${defTab==='media'?'':' hidden'}>${mH}</div>`;
+  h+=`<div class="ptab" data-pane="family"${defTab==='family'?'':' hidden'}>${fH}</div>`;
+  if(keys.length||initPt==='sources')h+=`<div class="ptab" data-pane="sources"${defTab==='sources'?'':' hidden'}>${rH}</div>`;
+
+  const wasOpen=el.classList.contains('on');
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}>${h}</div>`;el.classList.add('on');el.scrollTop=0;el.setAttribute('aria-label',tr('Details for ','Detalles de ')+n.n);
+  requestAnimationFrame(()=>el.querySelectorAll('.pseg-wrap .pill').forEach(pl=>syncSlider(pl,true)));
+  const sq=el.querySelector('#psrc-q');
+  if(sq){
+    sq.addEventListener('input',()=>{
+      const q=fold(sq.value.trim());
+      el.querySelectorAll('.psrc-grp').forEach(grp=>{
+        let vis=0;
+        grp.querySelectorAll('.psrc-it').forEach(it=>{
+          const m=!q||(it.dataset.srct||'').includes(q);
+          const collapsed=!q&&it.dataset.srcx==='1'&&grp.dataset.open!=='1';
+          it.hidden=!m||collapsed;
+          if(!it.hidden)vis++;
+        });
+        grp.hidden=Boolean(q&&!vis);
+        const btn=grp.querySelector('[data-srcg]');if(btn)btn.hidden=Boolean(q);
+      });
+    });
+  }
+  mark()}
+const mark=()=>{if(view==='tree')schedPlace()};
+
+/* ---------- records & photo gallery ---------- */
+let rmode='gal',gkind='all',curGal=[],galLim=60,srcWho=null,galLine=null;
+function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&(srcWho[k]=srcWho[k]||[]).push(i)));Object.values(srcWho).forEach(arr=>arr.sort(byBirthId))}
+  const who=srcWho,srcCount=Object.keys(who).length;galLim=60;
+  const lineSet=galLine&&N[galLine]?(anc[galLine]||(anc[galLine]=up(galLine))):null;
+  const baseGal=lineSet?GAL.filter(x=>x.i&&lineSet.has(x.i)):GAL;
+  $('records').innerHTML=`<div class="seg"><div class="pill"><button data-rm="gal" class="${rmode==='gal'?'on':''}">${tr('Photos &amp; Scans','Fotos y documentos')} (${GAL.length})</button><button data-rm="src" class="${rmode==='src'?'on':''}">${tr('All Sources','Todas las fuentes')} (${srcCount})</button></div></div>
+  <h2 style="font-size:30px">${rmode==='gal'?tr('Photos &amp; Historical Scans','Fotos y documentos históricos'):tr('Records &amp; Sources','Registros y fuentes')}</h2>
+  <p class="mut">${rmode==='gal'?tr('Original birth certificates, parish baptisms, marriage records, and family photographs. Tap any image to zoom in.','Partidas de nacimiento, bautismos parroquiales, actas de matrimonio y fotografías familiares. Toca cualquier imagen para ampliarla.'):tr('Every source in the tree and who it supports. Links open the original site.','Cada fuente en el árbol y a quién respalda. Los enlaces abren el sitio original.')}</p>
+  ${rmode==='gal'&&lineSet?`<div class="row" style="margin:0 0 10px"><button class="act on" id="gal-clr">${tr(`Filtered: ${esc(first(galLine))}'s line (${baseGal.length})`,`Filtro: línea de ${esc(first(galLine))} (${baseGal.length})`)} &times;</button></div>`:''}
+  ${rmode==='gal'?`<div class="row" style="margin:0 0 10px"><button class="act${gkind==='all'?' on':''}" aria-pressed="${gkind==='all'}" data-gk="all">${tr('All','Todo')} (${baseGal.length})</button><button class="act${gkind==='photo'?' on':''}" aria-pressed="${gkind==='photo'}" data-gk="photo">${tr('Family Photos','Fotos familiares')} (${baseGal.filter(x=>x.k==='photo').length})</button><button class="act${gkind==='doc'?' on':''}" aria-pressed="${gkind==='doc'}" data-gk="doc">${tr('Certificates &amp; Records','Actas y registros')} (${baseGal.filter(x=>x.k==='doc').length})</button><button class="act${gkind==='headstone'?' on':''}" aria-pressed="${gkind==='headstone'}" data-gk="headstone">${tr('Headstones','Lápidas')} (${baseGal.filter(x=>x.k==='headstone').length})</button></div>`:''}
+  <div class="fwrap"><input id="rq" placeholder="${rmode==='gal'?tr('Filter photos & scans by name, year or document type','Filtrar fotos y documentos por nombre, año o tipo'):tr('Filter by person, place or title','Filtrar por persona, lugar o título')}"><button class="fclr" id="rqx" hidden aria-label="${tr('Clear filter','Limpiar filtro')}">&times;</button></div><div class="sm mut" id="rcnt" style="margin:6px 0 4px"></div><div id="rlist"></div>`;
+  const renderGal=()=>{
+    const kLbl=k=>k==='photo'?tr('Photo','Foto'):k==='headstone'?tr('Headstone','Lápida'):tr('Scan','Doc.');
+    const slice=curGal.slice(0,galLim);
+    $('rcnt').textContent=tr(`Showing ${slice.length} of ${curGal.length} items`,`Mostrando ${slice.length} de ${curGal.length} elementos`);
+    $('rlist').innerHTML=slice.length?`<div class="ggrid">`+slice.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="gcard${idx<20?' stagger':''}" style="${idx<20?`--d:${idx*22}ms`:''}" data-lb="g:${idx}"><span class="gc-tag${x.k==='photo'?' photo':''}">${kLbl(x.k)}</span><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><div class="gc-b"><div class="gc-t">${esc(xt)}</div><div class="gc-m">${x.i&&N[x.i]?esc(dispName(x.i)):(x.k==='photo'?tr('Family photo','Foto familiar'):x.k==='headstone'?tr('Headstone','Lápida'):tr('Historical scan','Documento histórico'))}</div></div></button>`}).join('')+'</div>'+(curGal.length>galLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="galmore">${tr(`Show more (${curGal.length-galLim} remaining)`,`Mostrar más (quedan ${curGal.length-galLim})`)}</button></div>`:''):`<p class="mut">${tr('No photos or scans match that filter.','Ninguna foto o documento coincide con ese filtro.')}</p>`;
+    const gm=$('galmore');if(gm)gm.onclick=()=>{galLim+=60;renderGal()};
+  };
+  const draw=()=>{const raw=$('rq').value,v=fold(raw.trim());$('rqx').hidden=!raw;galLim=60;
+    if(rmode==='gal'){
+      curGal=baseGal.filter(x=>{
+        if(gkind!=='all'&&x.k!==gkind)return false;
+        if(!v)return true;
+        if(!x._f)x._f=fold(x.t+' '+medTitle(x.t)+' '+(x.i&&N[x.i]?N[x.i].n+' '+N[x.i].bp:''));
+        return x._f.includes(v);
+      });
+      renderGal();return;
+    }
+    const storyBySrc=new Map();
+    if(STORY&&STORY.chapters){
+      for(const ch of STORY.chapters){
+        for(const sid of ch.sources||[]){if(!storyBySrc.has(sid))storyBySrc.set(sid,ch)}
+      }
+    }
+    let tot=0;
+    const html=ORDER.map(g=>{let l=Object.keys(who).filter(k=>{
+      if(kind(k)!==g)return false;
+      if(!v)return true;
+      if(!S[k]._f)S[k]._f=fold(S[k].t+' '+who[k].map(i=>N[i].n+' '+N[i].bp).join(' '));
+      return S[k]._f.includes(v);
+    });
+      if(!l.length)return '';tot+=l.length;const cap=60;
+      return `<details${g.startsWith('Public')&&!v?'':' open'}><summary>${esc(kindLbl(g))} <span class="mut">${l.length}</span></summary>`+l.slice(0,cap).map(k=>{const chHit=storyBySrc.get(k);const chChip=chHit?`<button type="button" class="chip" style="border-color:color-mix(in srgb,var(--ac) 45%,var(--line));color:var(--ac)" data-stch="${esc(chHit.id)}">${tr('Story','Historia')}: ${esc(locTxt(chHit.title))} &rarr;</button>`:'';return `<div class="rec">${link(k)}<div>${who[k].slice(0,12).map(i=>ppChip(i)).join('')}${chChip}</div></div>`}).join('')+(l.length>cap?`<p class="mut">${tr(`${l.length-cap} more. Type a name to narrow.`,`${l.length-cap} más. Escribe un nombre para filtrar.`)}</p>`:'')+'</details>'}).join('');
+    $('rcnt').textContent=`${tot} ${lang==='es'?(tot===1?'fuente':'fuentes'):(tot===1?'source':'sources')}`;
+    $('rlist').innerHTML=html||`<p class="mut">${tr('Nothing matches.','Sin resultados.')}</p>`};
+  let rqt;
+  $('rq').oninput=()=>{clearTimeout(rqt);rqt=setTimeout(draw,80)};$('rqx').onclick=()=>{$('rq').value='';draw();$('rq').focus()};draw();requestAnimationFrame(()=>syncSlider($('records').querySelector('.seg .pill'),true))}
+
+/* ---------- timeline ---------- */
+let tmode='anc',tkind='all',tdir='asc',tlEv=[],tlLim=120,tlLine=null,tlMaxYr=null,tlConfOnly=false;
+try{const sd=localStorage.getItem('ft_tdir');if(sd==='asc'||sd==='desc')tdir=sd}catch{}
+const documented=i=>!N[i].pub;

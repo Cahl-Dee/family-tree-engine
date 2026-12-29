@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_DIR = path.resolve(__dirname, '..');
 
-const explorerPy = fs.readFileSync(path.join(ENGINE_DIR, 'explorer.py'), 'utf8');
+const storiesPath = path.join(ENGINE_DIR, 'web', 'js', '06_stories.js');
+const explorerPy = fs.readFileSync(fs.existsSync(storiesPath) ? storiesPath : path.join(ENGINE_DIR, 'explorer.py'), 'utf8');
 const match = explorerPy.match(/function _storyMapSvg\(blk\)\{[\s\S]*?\n\}/);
 assert.ok(match, '_storyMapSvg function not found in explorer.py');
 

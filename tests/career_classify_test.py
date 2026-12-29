@@ -18,7 +18,8 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def extract_classifier_js() -> str:
-    src = (ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")
+    js_path = ENGINE_ROOT / "web" / "js" / "01_core.js"
+    src = (js_path if js_path.exists() else ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")
     start = src.index("const CAREER_CATS=[")
     end = src.index("function careerProfile(", start)
     block = src[start:end]

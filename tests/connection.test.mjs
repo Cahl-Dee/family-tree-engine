@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const src = fs.readFileSync(fileURLToPath(new URL('../explorer.py', import.meta.url)), 'utf8');
+const corePath = fileURLToPath(new URL('../web/js/01_core.js', import.meta.url));
+const src = fs.readFileSync(fs.existsSync(corePath) ? corePath : fileURLToPath(new URL('../explorer.py', import.meta.url)), 'utf8');
 const grab = re => { const m = src.match(re); assert.ok(m, `${re} not found in explorer.py`); return m[0]; };
 const code = [
   grab(/const great=\(n,w\)=>\{[\s\S]*?\n\};/),

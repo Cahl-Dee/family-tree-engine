@@ -57,8 +57,12 @@ with tempfile.TemporaryDirectory() as t:
         if isinstance(v, str):
             site[k] = v + bad
     (data / "site.json").write_text(json.dumps(site), encoding="utf-8")
-    for script in ("build.py", "explorer.py"):
-        subprocess.run([sys.executable, str(ENGINE / script), "--data", str(data), "--out", str(out)], check=True, stdout=subprocess.DEVNULL)
+    procs = [
+        subprocess.Popen([sys.executable, str(ENGINE / script), "--data", str(data), "--out", str(out)], stdout=subprocess.DEVNULL)
+        for script in ("build.py", "explorer.py")
+    ]
+    for proc in procs:
+        assert proc.wait() == 0, "build/explorer failed in privacy_test"
 
     for f in ("explorer.html", "index.html", "api/_tree_data.json"):
         s = (out / f).read_text(encoding="utf-8")
@@ -71,7 +75,7 @@ with tempfile.TemporaryDirectory() as t:
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         for f in ("explorer.html", "index.html", "login.html"):
-            page = b.new_page()
+            page = b.new_page(reduced_motion="reduce")
             page.goto((out / f).as_uri())
             if f == "explorer.html":
                 for lang in ("en", "es"):
@@ -79,19 +83,20 @@ with tempfile.TemporaryDirectory() as t:
                     page.reload()
                     for h in ["tree", "places", "timeline", "records", "overview"] + ["tree/" + p["id"] for p in people]:
                         page.evaluate("h => { location.hash = h }", h)
-                        page.wait_for_timeout(60)
+                        page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
                         if h == "places":  # map previews and place cards are only built on demand
-                            page.wait_for_timeout(300)
+                            page.wait_for_function("() => typeof pins !== 'undefined' && pins.length > 0")
                             assert page.evaluate("pins.length") > 0
                             page.evaluate("pins.forEach((p, k) => showMapHover(k))")
-                            for k in range(page.locator(".pin").count()):
-                                page.evaluate("k => { const e = document.querySelectorAll('.pin')[k]; if (e) e.dispatchEvent(new MouseEvent('click', {bubbles: true})) }", k)
-                                page.wait_for_timeout(30)
+                            page.evaluate("""() => {
+                                document.querySelectorAll('.pin').forEach(e => e.dispatchEvent(new MouseEvent('click', {bubbles: true})));
+                            }""")
+                            page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
                         assert not page.evaluate("window.PWN"), f"script injection on #{h} ({lang})"
                 for p in people:
                     if p.get("under13"):
                         assert page.evaluate("id => Boolean(N[id] && N[id].u13 === 1 && _closeFamilyChapter(id) === null)", p["id"]), f"under13 {p['id']} not suppressed in story"
-            page.wait_for_timeout(200)
+            page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
             assert not page.evaluate("window.PWN"), f"script injection in {f}"
         b.close()
 print("privacy tests passed")

@@ -27,7 +27,12 @@ FULL_DATE_ES = re.compile(r'\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|j
 ABBR = re.compile(r'\b(?:St|Sr|Jr|Mr|Mrs|Dr|S|W|U)\.')
 
 
+WORD = re.compile(r'\w+')
+
+
 def fold(s):
+    if s.isascii():
+        return s.lower()
     return ''.join(c for c in unicodedata.normalize('NFD', s) if not unicodedata.combining(c)).lower()
 
 
@@ -41,10 +46,41 @@ def load_names(people):
     return names
 
 
-def people_in(text, names):
+def _build_name_index(names):
+    """Index full names by (first_token, last_token) for O(words) matching."""
+    by_pair = {}
+    fallback = []
+    for n, pid in names.items():
+        toks = WORD.findall(n)
+        rx = re.compile(rf'\b{re.escape(n)}\b')
+        if len(toks) >= 2:
+            by_pair.setdefault((toks[0], toks[-1]), []).append((pid, rx))
+        else:
+            fallback.append((pid, rx))
+    first_toks = frozenset(k[0] for k in by_pair)
+    by_first = {}
+    for (a, b), items in by_pair.items():
+        by_first.setdefault(a, []).append((b, items))
+    return first_toks, by_first, fallback
+
+
+def people_in(text, names, name_index=None):
     found = {m.group(1) for m in LINK.finditer(text)}
     rest = fold(LINK.sub(' ', text))
-    found |= {pid for n, pid in names.items() if re.search(rf'\b{re.escape(n)}\b', rest)}
+    if name_index is None:
+        found |= {pid for n, pid in names.items() if re.search(rf'\b{re.escape(n)}\b', rest)}
+        return found
+    first_toks, by_first, fallback = name_index
+    toks = set(WORD.findall(rest))
+    for a in toks & first_toks:
+        for b, items in by_first[a]:
+            if b in toks:
+                for pid, rx in items:
+                    if pid not in found and rx.search(rest):
+                        found.add(pid)
+    for pid, rx in fallback:
+        if pid not in found and rx.search(rest):
+            found.add(pid)
     return found
 
 
@@ -104,6 +140,7 @@ def check(data_dir):
     living = {p['id'] for p in people if is_living_privacy(p, rules)}
     children = {p['id'] for p in people if is_child_person(p)}
     names = load_names(people)
+    name_index = _build_name_index(names)
     hidden = {k for k, v in sources.items() if is_private_site_source(k, v.get('title', ''), rules)}
     errors = []
 
@@ -219,7 +256,7 @@ def check(data_dir):
                     errors.append(f'{where}: footnote {sid} is not in the chapter sources')
                 if sid not in sources or sid in hidden:
                     errors.append(f'{where}: footnote {sid} is not shown on the site')
-            who, n = people_in(en, names), len(plain(en).split())
+            who, n = people_in(en, names, name_index), len(plain(en).split())
             if who & children:
                 errors.append(f'{where}: mentions under-13 child ({", ".join(sorted(who & children))})')
             has_living = bool(who & living)
@@ -235,7 +272,7 @@ def check(data_dir):
                 errors.append(f'{where}: {len(who)} named people in one paragraph (limit {PARA_PEOPLE})')
             for s in sentences(en):
                 shown = plain(s)[:60]
-                if len(people_in(s, names)) > SENT_PEOPLE:
+                if len(people_in(s, names, name_index)) > SENT_PEOPLE:
                     errors.append(f'{where}: more than {SENT_PEOPLE} people in "{shown}…"')
                 if len(YEAR.findall(plain(s))) > SENT_YEARS:
                     errors.append(f'{where}: more than {SENT_YEARS} years in "{shown}…"')
