@@ -287,10 +287,10 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 #map .heat{pointer-events:none;mix-blend-mode:normal;opacity:.85;transition:opacity 240ms ease}
 #map .arc{fill:none;stroke:var(--ac);stroke-linecap:round;pointer-events:none;transition:opacity 200ms ease,stroke-width 200ms ease}
 #map .arc-base{opacity:.34}
-#map .arc-flow{opacity:.65;stroke-dasharray:5 11;animation:arcFlow 2.6s linear infinite}
+#map .arc-flow{opacity:0;stroke-dasharray:5 11;animation:arcFlow 2.6s linear infinite}
 #map .arc-dot{fill:var(--ac);opacity:.72;pointer-events:none;transition:opacity 200ms ease}
-#map.arc-focus .arc-base{opacity:.09}#map.arc-focus .arc-flow{opacity:.12}#map.arc-focus .arc-dot{opacity:.15}
-#map.arc-focus .arc-base.hi{opacity:.88}#map.arc-focus .arc-flow.hi{opacity:1}#map.arc-focus .arc-dot.hi{opacity:1}
+#map.arc-focus .arc-base{opacity:.09}#map.arc-focus .arc-flow{opacity:0}#map.arc-focus .arc-dot{opacity:.15}
+#map.arc-focus .arc-base.hi{opacity:.88}#map.arc-focus .arc-flow.hi{opacity:0}#map.arc-focus .arc-dot.hi{opacity:1}
 @keyframes arcFlow{from{stroke-dashoffset:32}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){#map .arc-flow{animation:none;stroke-dasharray:none;opacity:.35}}
 .pin{cursor:pointer}.pin .pin-i{transform-box:fill-box;transform-origin:center;transition:transform 200ms var(--ease-spring)}.pin-anim .pin .pin-i{opacity:0;animation:pinPop 300ms var(--ease-spring) both;animation-delay:var(--d,0ms)}

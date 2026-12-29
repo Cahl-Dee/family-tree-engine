@@ -658,8 +658,20 @@ function mapHits(){
 }
 $('mq').oninput=mapHits;
 $('mqx').onclick=()=>{$('mq').value='';mapHits();$('mq').focus()};
-$('yrmin').oninput=e=>{const {lo,hi}=mapYearBounds(),v=+e.target.value;mapMinYr=v<=lo?null:v;if(mapMaxYr!==null&&v>mapMaxYr)mapMaxYr=v>=hi?null:v;schedMap()};
-$('yrmax').oninput=e=>{const {lo,hi}=mapYearBounds(),v=+e.target.value;mapMaxYr=v>=hi?null:v;if(mapMinYr!==null&&v<mapMinYr)mapMinYr=v<=lo?null:v;schedMap()};
+$('yrmin').oninput=e=>{
+  if(tlActive){stopTimeLapse(false);tlActive=false;tlSaved=null;document.body.classList.remove('tl-on');$('maptime').classList.remove('on')}
+  const {lo,hi}=mapYearBounds(),v=+e.target.value;
+  mapMinYr=v<=lo?null:v;
+  if(mapMaxYr!==null&&v>mapMaxYr)mapMaxYr=v>=hi?null:v;
+  schedMap();
+};
+$('yrmax').oninput=e=>{
+  if(tlActive){stopTimeLapse(false);tlActive=false;tlSaved=null;document.body.classList.remove('tl-on');$('maptime').classList.remove('on')}
+  const {lo,hi}=mapYearBounds(),v=+e.target.value;
+  mapMaxYr=v>=hi?null:v;
+  if(mapMinYr!==null&&v<mapMinYr)mapMinYr=v<=lo?null:v;
+  schedMap();
+};
 $('mt-scrub').oninput=e=>{
   const {hi}=mapYearBounds(),v=+e.target.value;
   if(v>=hi){stopTimeLapse(true);return}

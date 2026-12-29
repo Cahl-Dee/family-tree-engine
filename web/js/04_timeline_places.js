@@ -555,7 +555,9 @@ function renderMapOpts(shownCount){
   const effMin=mapMinYr===null?lo:Math.max(lo,Math.min(hi,mapMinYr));
   const effMax=mapMaxYr===null?hi:Math.max(lo,Math.min(hi,mapMaxYr));
   const brEl=$('m-branch');
-  if(brEl){
+  const brKey=bs.slice(0,5).map(([k,l])=>k+':'+l).join('|')+'|'+mapBranch;
+  if(brEl&&brEl._k!==brKey){
+    brEl._k=brKey;
     brEl.innerHTML=bs.slice(0,5).map(([k,l])=>`<button type="button" data-mb="${esc(k)}" class="${mapBranch===k?'on':''}">${esc(l)}</button>`).join('');
     requestAnimationFrame(()=>syncSlider(brEl));
   }
@@ -575,7 +577,9 @@ function renderMapOpts(shownCount){
   $('m-yrval').textContent=yrTxt+(shownCount!==undefined?` · ${shownCount} ${tr('people','personas')}`:'');
   const active=mapBranch!=='all'||yrFiltered||mapEndpoints;
   const frEl=$('m-front');
-  if(frEl){
+  const frKey=`${mapEndpoints?1:0}|${lang}`;
+  if(frEl&&frEl._k!==frKey){
+    frEl._k=frKey;
     frEl.innerHTML=`<button type="button" data-mf="0" class="${!mapEndpoints?'on':''}">${tr('All moves','Todos los viajes')}</button><button type="button" data-mf="1" class="${mapEndpoints?'on':''}">${tr('Birth & final place','Origen y destino')}</button>`;
     requestAnimationFrame(()=>syncSlider(frEl));
   }
@@ -595,7 +599,7 @@ function renderMapOpts(shownCount){
   $('moptbtn').setAttribute('aria-label',tr('Filters','Filtros'));
 }
 
-let mapAnimRaf=0,clusterAnimRaf=0,animTargetK=null;
+let mapAnimRaf=0,clusterAnimRaf=0,arcFlowRaf=0,animTargetK=null;
 let prevClusterSig='',prevPlaceGeo=new Map(),prevPinsSnap=[];
 const glideMap=new Map(),arcAnimMap=new Map();
 let mergeGhosts=[],popRipples=[],prevArcKeys=new Set();
@@ -620,9 +624,7 @@ function animateMapTo(target,dur=420,onDone){
 function region(name,animate=true){
   if(!REG[name])name=REG.World?'World':Object.keys(REG)[0];
   curReg=name;
-  if($('regions')){document.querySelectorAll('#regions button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));requestAnimationFrame(()=>syncSlider($('regions'),!animate))}
-  if($('reg-dd-lbl'))$('reg-dd-lbl').textContent=tr(...(REG_LBL[name]||[name,name]));
-  if($('reg-pop'))$('reg-pop').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));
+  renderRegions();
   if(name==='World'&&typeof fitMapPins==='function'){fitMapPins(animate);return}
   const m=$('map'),W=mapVisibleW(),H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
   const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min(W/((b-a)*KX),(H-200)/(d-c))});
@@ -1027,6 +1029,16 @@ function renderMapCanvas(){
       const qx=p1.x+(cx-p1.x)*prog,qy=p1.y+(cy-p1.y)*prog,u=1-prog;
       const ex=u*u*p1.x+2*u*prog*cx+prog*prog*p2.x,ey=u*u*p1.y+2*u*prog*cy+prog*prog*p2.y;
       ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo(qx,qy,ex,ey);ctx.stroke();
+      if(!REDUCED()&&prog>=1){
+        ctx.save();
+        ctx.setLineDash([6,12]);
+        ctx.lineDashOffset=-(nowMs*0.026)%18;
+        ctx.globalAlpha=activeIdx>=0?(isHi?0.95:0.12):0.68;
+        ctx.lineWidth=Math.max(1.2,(isHi?sw+0.5:sw)*0.8);
+        ctx.stroke();
+        ctx.restore();
+        needFrame=true;
+      }
     }
     ctx.restore();
   }
@@ -1135,8 +1147,8 @@ function renderMapCanvas(){
     ctx.fillText(yrStr,18+tw/2,36);
     ctx.restore();
   }
-  if(needFrame&&!mapAnimRaf&&!clusterAnimRaf){
-    clusterAnimRaf=requestAnimationFrame(()=>{clusterAnimRaf=0;drawMap(false,false)});
+  if(needFrame&&!mapAnimRaf&&!clusterAnimRaf&&!arcFlowRaf&&view==='places'){
+    arcFlowRaf=requestAnimationFrame(()=>{arcFlowRaf=0;if(view==='places')renderMapCanvas()});
   }
 }
 function hitMapPin(clientX,clientY){
@@ -1308,7 +1320,7 @@ function drawMap(moving=false,animPins=false){
         glideMap.set(p.key,{fromLat:p.lat,fromLon:p.lon,t0:nowMs+delay,dur:260,pulse:true});
       }
     }
-  }else if(prevClusterSig&&sig!==prevClusterSig&&!REDUCED()&&(zoomChanged||!tlActive)){
+  }else if(prevClusterSig&&sig!==prevClusterSig&&!REDUCED()&&zoomChanged){
     for(let i=0;i<pins.length;i++){
       const p=pins[i],prev=prevPlaceGeo.get(p.places[0].key);
       if(prev&&Math.hypot(prev.lat-p.lat,prev.lon-p.lon)>0.15){
