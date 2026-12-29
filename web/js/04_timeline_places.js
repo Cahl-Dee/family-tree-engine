@@ -355,6 +355,7 @@ function _topBy(places,keyFn){
   }
   return {list:[...m.entries()].sort((a,b)=>b[1]-a[1]),total};
 }
+const _and=()=>tr(' & ',' y ');
 function _multiCountryTitle(p,conts){
   const {list,total}=_topBy(p.places,g=>g.geo.country);
   if(list.length===1)return _locGeoName(list[0][0]);
@@ -367,7 +368,7 @@ function _multiCountryTitle(p,conts){
   if(list.length===2){
     const c0=list[0][0],c1=list[1][0];
     const dup=pins.some(q=>q!==p&&q.places.some(x=>x.geo.country===c0||x.geo.country===c1));
-    if(!dup)return `${_locGeoName(c0)} & ${_locGeoName(c1)}`;
+    if(!dup)return `${_locGeoName(c0)}${_and()}${_locGeoName(c1)}`;
   }
   if(conts.size===1){
     const ct=[...conts][0];
@@ -409,8 +410,8 @@ function clusterTitle(p){
     const sibReg=pins.some(q=>q!==p&&q.places.some(x=>x.geo.region===rName&&x.geo.country===cName));
     if(!sibReg)return _locGeoName(rName);
     const cities=p.places.filter(g=>g.geo.kind==='city').map(g=>_locGeoName(g.name));
-    if(cities.length===1)return `${cities[0]} & ${_locGeoName(rName)}`;
-    if(cities.length===2)return `${cities[0]} & ${cities[1]}`;
+    if(cities.length===1)return `${cities[0]}${_and()}${_locGeoName(rName)}`;
+    if(cities.length===2)return `${cities[0]}${_and()}${cities[1]}`;
   }
   if(ctrs.size===1){
     const cName=[...ctrs][0];
@@ -428,9 +429,9 @@ function clusterTitle(p){
       if(!sibSub)return _locGeoName(sName);
     }
     const cities=p.places.filter(g=>g.geo.kind==='city').map(g=>_locGeoName(g.name));
-    if(cities.length===1&&geos.some(x=>x.kind==='country'))return `${cities[0]} & ${_locGeoName(cName)}`;
+    if(cities.length===1&&geos.some(x=>x.kind==='country'))return `${cities[0]}${_and()}${_locGeoName(cName)}`;
     const regTop=_topBy(p.places,g=>g.geo.region).list.map(x=>x[0]);
-    if(regTop.length===2)return `${_locGeoName(regTop[0])} & ${_locGeoName(regTop[1])}`;
+    if(regTop.length===2)return `${_locGeoName(regTop[0])}${_and()}${_locGeoName(regTop[1])}`;
     if(regTop.length>=3){
       // Directional country label (e.g. Southern Italy, Central Germany) when distinct among country siblings
       const sibPts=sibSolo.filter(q=>q.places.every(x=>x.geo.country===cName));
@@ -444,9 +445,9 @@ function clusterTitle(p){
       };
       const myDir=dirOf(p);
       if(!sibPts.some(q=>q.places.length>1&&dirOf(q)===myDir))return _dirGeoName(myDir,cName);
-      return `${_locGeoName(regTop[0])} & ${_locGeoName(regTop[1])}`;
+      return `${_locGeoName(regTop[0])}${_and()}${_locGeoName(regTop[1])}`;
     }
-    if(cities.length===2)return `${cities[0]} & ${cities[1]}`;
+    if(cities.length===2)return `${cities[0]}${_and()}${cities[1]}`;
     return `${_locGeoName(p.places[0].name)} (${tr('area','zona')})`;
   }
   if(ctrs.size>1)return _multiCountryTitle(p,conts);
@@ -587,7 +588,7 @@ function renderMapOpts(shownCount){
   if($('m-layers')){
     $('m-layers').innerHTML=`<button type="button" role="switch" class="sw-row" data-ml="heat" aria-checked="${showHeat}"><span class="sw-copy"><b>${tr('Heatmap','Mapa de calor')}</b><small>${tr('Soft glow where more relatives lived','Halo donde vivieron más familiares')}</small></span><span class="sw-tog" aria-hidden="true"></span></button>`;
   }
-  $('m-rst-wrap').hidden=!active;
+  if($('m-rst'))$('m-rst').disabled=!active;
   $('moptbtn').classList.toggle('active',active);
   syncMapDock();
   $('moptlbl').textContent=tr('Filters','Filtros');
@@ -1700,6 +1701,13 @@ function renderPinList(k,p=pins[k]){
 }
 function pinList(k){
   const p=pins[k];if(!p)return;
+  if(innerWidth>860){
+    const visRight=Math.max(300,(($('map-cv')||$('map')).clientWidth||innerWidth)-Math.min(500,innerWidth-20)-22);
+    if(p.x>visRight-36){
+      const shiftPx=p.x-(visRight-84);
+      animateMapTo({lon:M.lon+shiftPx/(KX*M.k),lat:M.lat,k:M.k},300);
+    }
+  }
   go('places',null,{place:p.name});
 }
 
