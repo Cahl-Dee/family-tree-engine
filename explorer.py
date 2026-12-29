@@ -3315,13 +3315,14 @@ const _imgCache=new Map();
 function getPortrait(url,onLoad){
   if(!url)return null;
   let e=_imgCache.get(url);
-  if(e)return e.ok?e.img:null;
+  // Everyone who asked while it was loading gets told: the same face can be on several canvases
+  if(e){if(e.ok)return e.img;if(e.wait&&onLoad)e.wait.add(onLoad);return null}
   const img=new Image();
-  e={img,ok:false};
+  e={img,ok:false,wait:new Set(onLoad?[onLoad]:[])};
   _imgCache.set(url,e);
   img.decoding='async';
-  img.onload=()=>{e.ok=true;if(onLoad)onLoad()};
-  img.onerror=()=>{e.ok=false};
+  img.onload=()=>{e.ok=true;const w=e.wait;e.wait=null;w.forEach(f=>f())};
+  img.onerror=()=>{e.ok=false;e.wait=null};
   img.src=th(url);
   return null;
 }
@@ -8144,7 +8145,7 @@ function paintStoryTree(cv){
   cv.closest('figure').classList.toggle('unsure',L.edges.some(e=>e.unsure));
   ctx.setLineDash([]);ctx.fillStyle=thm.mut;ctx.font=`500 10px ${thm.sans}`;ctx.textAlign='center';
   for(const g of L.tags)ctx.fillText(g.text,g.x,g.y);
-  const again=()=>requestAnimationFrame(()=>paintStoryTree(cv));
+  const again=cv._again||(cv._again=()=>{if(!cv._due)cv._due=requestAnimationFrame(()=>{cv._due=0;paintStoryTree(cv)})});
   for(const c of L.cards)if(c.pill||!L.wide)paintStoryCard(ctx,c,thm,again,t.hover===c);else paintPedCard(ctx,c,thm,1,false,t.hover===c,again);
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const f of L.folds){
