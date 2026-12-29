@@ -290,16 +290,17 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
         if p.get("living") and born and MONTH_RE.search(born):
             errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({born!r})")
         if p.get("under13"):
-            for forbidden in ("born", "birthplace", "died", "buried", "careers", "news"):
+            for forbidden in ("born", "birthplace", "died", "buried", "careers", "education", "news"):
                 if p.get(forbidden):
                     errors.append(f"Privacy violation: under13 person {pid} has forbidden field {forbidden}={p[forbidden]!r}")
         ch = is_child_person(p)
         if ch:
             kid_ids.add(pid)
         careers = p.get("careers")
+        education = p.get("education")
         news = p.get("news")
-        if ch and (careers or news):
-            errors.append(f"Privacy violation: child/under13 person {pid} cannot have careers or news")
+        if ch and (careers or education or news):
+            errors.append(f"Privacy violation: child/under13 person {pid} cannot have careers, education, or news")
         lv = is_living_privacy(p, rules)
         if careers:
             for idx, c in enumerate(careers):
@@ -324,6 +325,30 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
                         if val:
                             val_s = str(val)
                             for msg in check_living_pii_text(val_s, f"{pid}.careers[{idx}].{fld}", rules):
+                                errors.append(f"Privacy violation: living {msg} ({val_s!r})")
+        if education:
+            for idx, ed in enumerate(education):
+                if not isinstance(ed, dict) or not str(ed.get("school") or "").strip():
+                    errors.append(f"{pid}.education[{idx}] has malformed entry: {ed}")
+                    continue
+                if ed.get("confidence") not in _VALID_STATUSES:
+                    errors.append(f"{pid}.education[{idx}] has invalid confidence: {ed.get('confidence')!r}")
+                src = ed.get("source")
+                if not src or not isinstance(src, str):
+                    errors.append(f"{pid}.education[{idx}] missing required source")
+                elif src not in sources:
+                    errors.append(f"{pid}.education[{idx}] references unknown source: {src}")
+                elif _is_private_src(src):
+                    errors.append(f"{pid}.education[{idx}] cites private source: {src}")
+                if lv:
+                    pl = (ed.get("place") or "").strip()
+                    if pl and not validate_living_career_place(pl, rules):
+                        errors.append(f"Privacy violation: living {pid}.education[{idx}].place={pl!r} must be State/Region, Country or bare Country")
+                    for fld in ("school", "program", "place", "summary"):
+                        val = ed.get(fld)
+                        if val:
+                            val_s = str(val)
+                            for msg in check_living_pii_text(val_s, f"{pid}.education[{idx}].{fld}", rules):
                                 errors.append(f"Privacy violation: living {msg} ({val_s!r})")
         if news:
             for idx, nw in enumerate(news):
@@ -516,6 +541,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
     for needle, desc in [
         ("other_names", "build.py other_names rendering"),
         ("careers", "build.py careers rendering"),
+        ("education", "build.py education rendering"),
         ("In the News:", "build.py news rendering"),
         ("_is_child", "build.py _is_child suppression/validation"),
         ("local_file", "build.py local_file rendering"),

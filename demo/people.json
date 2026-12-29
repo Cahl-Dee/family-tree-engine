@@ -42,6 +42,16 @@
     "notes": [
       "University student studying architecture."
     ],
+    "education": [
+      {
+        "school": "State University",
+        "program": "Architecture",
+        "years": "2024–present",
+        "place": "Massachusetts, United States",
+        "source": "src_family_note",
+        "confidence": "confirmed"
+      }
+    ],
     "sources": [
       "src_family_note"
     ],

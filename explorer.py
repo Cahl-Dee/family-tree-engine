@@ -641,7 +641,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
-        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
+        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
     if p.get('sex') in ('f','m'): N[p['id']]['x']=p['sex']
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
@@ -1066,10 +1066,10 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'x':None,'no':[],'on':[],'cr':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
+    if i in N: N[i].update({'x':None,'no':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
-used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
+used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
 _BIRTHY=re.compile(r'\b(born|birth|bapti[sz]|b\. )',re.I)
 _TRIM_SPLIT_RE=re.compile(r'((?<!\bb)\. |; )')
 def _trim(s): return ''.join(_year_only(x) if _BIRTHY.search(x) else x for x in _TRIM_SPLIT_RE.split(s))
@@ -1091,7 +1091,7 @@ for n in N.values():
     if n.get('lv'): no=[_trim(x) for x in no]
     if _lvd_re: no=[_lvd_re.sub(_last_year,x) for x in no]
     n['no']=no
-_dead={k for n in N.values() if not n.get('lv') for k in n.get('s',[])}|{c['source'] for n in N.values() if not n.get('lv') for c in n.get('cr',[]) if c.get('source') in SRC}|{w['source'] for n in N.values() if not n.get('lv') for w in n.get('nw',[]) if w.get('source') in SRC}
+_dead={k for n in N.values() if not n.get('lv') for k in n.get('s',[])}|{c['source'] for n in N.values() if not n.get('lv') for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() if not n.get('lv') for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() if not n.get('lv') for w in n.get('nw',[]) if w.get('source') in SRC}
 _more=set()
 _lv_lfs=set()
 _lv_eus={_ext_http(v.get('url')) for v in S.values() if v.get('shows_child') and _ext_http(v.get('url'))}
@@ -1107,6 +1107,8 @@ for k in RULES.get('living_record_year_only_ids', []):
 for n in N.values():
     if n.get('cr'):
         n['cr']=[{k:v for k,v in c.items() if k!='source' or v in SRC} for c in n['cr']]
+    if n.get('ed'):
+        n['ed']=[{k:v for k,v in e.items() if k!='source' or v in SRC} for e in n['ed']]
     if n.get('nw'):
         n['nw']=[{k:v for k,v in w.items() if k!='source' or v in SRC} for w in n['nw']]
     if n.get('lv'):
@@ -1118,6 +1120,12 @@ for n in N.values():
                 **({'place': state_only_place(safe_city(state_only_text(c['place'])))} if c.get('place') else {}),
                 **({'summary': state_only_text(_trim(c['summary']))} if c.get('summary') else {}),
                 'story': None} for c in n['cr']]
+        if n.get('ed'):
+            n['ed']=[{**e,
+                **({'school': state_only_text(_trim(e['school']))} if e.get('school') else {}),
+                **({'program': state_only_text(_trim(e['program']))} if e.get('program') else {}),
+                **({'place': state_only_place(safe_city(state_only_text(e['place'])))} if e.get('place') else {}),
+                **({'summary': state_only_text(_trim(e['summary']))} if e.get('summary') else {})} for e in n['ed']]
         if n.get('nw'):
             n['nw']=[{**w,
                 **({'title': state_only_text(_trim(w['title']))} if w.get('title') else {}),
@@ -1285,7 +1293,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
+    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -5095,6 +5103,24 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
       return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(c.role||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${c.summary?`<div class="career-sum">${fmtNote(c.summary)}</div>`:''}${srcHtml}</div>`;
     }).join('')+'</div>';
   }
+  if(n.ed&&n.ed.length){
+    sH+=`<h3>${tr('Education','Educación')}</h3><div class="career-list">`+n.ed.map(e=>{
+      const meta=[e.program,e.place].filter(Boolean).map(esc).join(' · ');
+      const badges=(e.years?`<span class="career-yrs">${esc(e.years)}</span>`:'')+(e.confidence?tag(e.confidence):'');
+      const srcObj=e.source&&S[e.source]?S[e.source]:null;
+      let srcHtml='';
+      if(srcObj){
+        const {imgs,doc}=srcMedia(srcObj);
+        const lbl=esc(srcObj.t);
+        if(imgs.length&&!/^https?:\/\//.test(srcObj.u||''))srcHtml=`<div class="career-src">${tr('Source','Fuente')}: <button type="button" data-lbs="${esc(e.source)}">${lbl}</button></div>`;
+        else if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(srcObj.u||''))srcHtml=`<div class="career-src">${tr('Source','Fuente')}: <a href="${esc(srcObj.u)}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a></div>`;
+        else if(imgs.length)srcHtml=`<div class="career-src">${tr('Source','Fuente')}: <button type="button" data-lbs="${esc(e.source)}">${lbl}</button></div>`;
+        else if(safeHref(doc))srcHtml=`<div class="career-src">${tr('Source','Fuente')}: <a href="${esc(safeHref(doc))}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a></div>`;
+        else srcHtml=`<div class="career-src">${tr('Source','Fuente')}: <span>${lbl}</span></div>`;
+      }
+      return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(e.school||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${e.summary?`<div class="career-sum">${fmtNote(e.summary)}</div>`:''}${srcHtml}</div>`;
+    }).join('')+'</div>';
+  }
   if(n.nw&&n.nw.length){
     sH+=`<h3>${tr('In the News','En las noticias')} (${n.nw.length})</h3><div class="news-list">`+n.nw.map(w=>{
       const meta=[w.publication,w.date].filter(Boolean).map(esc).join(' · ');
@@ -5121,7 +5147,7 @@ function panel(i,initPt){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').h
   const keys=n.s.filter(k=>S[k]).sort((a,b)=>ORDER.indexOf(kind(a))-ORDER.indexOf(kind(b)));
   rH=keys.length?`<div class="sm mut">${tr('Tap any card with &#8599; to open the source.','Toca cualquier tarjeta con &#8599; para abrir la fuente.')}</div>`+ORDER.map(g=>{const l=keys.filter(k=>kind(k)===g);return l.length?`<div class="sm mut" style="margin-top:10px">${esc(kindLbl(g))}</div><div class="src-list">${l.map(srcItem).join('')}</div>`:''}).join(''):`<p class="mut">${tr('No sources listed yet.','Aún no hay fuentes registradas.')}</p>`;
 
-  const hasStory=Boolean(curMed.length||showLife||p||(n.cr&&n.cr.length)||(n.nw&&n.nw.length)||(n.on&&n.on.length)||n.no.length);
+  const hasStory=Boolean(curMed.length||showLife||p||(n.cr&&n.cr.length)||(n.ed&&n.ed.length)||(n.nw&&n.nw.length)||(n.on&&n.on.length)||n.no.length);
   const defTab=(initPt==='story'||initPt==='family'||initPt==='sources')?initPt:(hasStory?'story':'family');
   h+=`<div class="ptabs" role="tablist">
     <button role="tab" data-pt="story" class="${defTab==='story'?'on':''}">${tr('Story','Historia')}</button>

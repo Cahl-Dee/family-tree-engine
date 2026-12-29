@@ -161,15 +161,16 @@ def main():
         if p.get("living") and born and MONTH_RE.search(born):
             bad.append(f"{pid}: living exact month/day DOB ({born!r})")
         if p.get("under13"):
-            for forb in ("born", "birthplace", "died", "buried", "careers", "news"):
+            for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news"):
                 if p.get(forb):
                     bad.append(f"{pid}: under13 has forbidden field {forb}")
         ch = _is_child(p)
         is_child_by_id[pid] = ch
         careers = p.get("careers")
+        education = p.get("education")
         news = p.get("news")
-        if ch and (careers or news):
-            bad.append(f"{pid}: child/under13 cannot have careers or news")
+        if ch and (careers or education or news):
+            bad.append(f"{pid}: child/under13 cannot have careers, education, or news")
         lv = is_living_privacy(p, rules)
         is_living_by_id[pid] = lv
         if careers:
@@ -192,6 +193,26 @@ def main():
                         val = c.get(fld)
                         if val:
                             bad.extend(check_living_pii_text(str(val), f"{pid}.careers[{idx}].{fld}", rules))
+        if education:
+            for idx, ed in enumerate(education):
+                if not isinstance(ed, dict) or not str(ed.get("school") or "").strip():
+                    bad.append(f"{pid}.education[{idx}]: missing school")
+                    continue
+                if ed.get("confidence") not in CONFIDENCE_VALUES:
+                    bad.append(f'{pid}.education[{idx}]: invalid confidence {ed.get("confidence")!r}')
+                src = ed.get("source")
+                if not src or src not in S:
+                    bad.append(f"{pid}.education[{idx}]: missing or unknown source {src!r}")
+                elif _is_private_src(src):
+                    bad.append(f"{pid}.education[{idx}]: private source {src!r} forbidden")
+                if lv:
+                    pl = (ed.get("place") or "").strip()
+                    if pl and not validate_living_career_place(pl, rules):
+                        bad.append(f"{pid}.education[{idx}]: living place {pl!r} must be State/Region, Country or Country")
+                    for fld in ("school", "program", "place", "summary"):
+                        val = ed.get(fld)
+                        if val:
+                            bad.extend(check_living_pii_text(str(val), f"{pid}.education[{idx}].{fld}", rules))
         if news:
             for idx, nw in enumerate(news):
                 if not isinstance(nw, dict) or not str(nw.get("title") or "").strip():
@@ -307,6 +328,15 @@ def main():
                         src = f" (Source: {link(csrc)})" if csrc in S else ""
                         summ = f' — {c["summary"]}' if c.get("summary") else ""
                         o_append(f"- Career: {desc}{conf}{summ}{src}")
+                education = p.get("education")
+                if education:
+                    for ed in education:
+                        desc = " — ".join(filter(None, (ed.get("school"), ed.get("program"), ed.get("years"), ed.get("place"))))
+                        conf = f' [{ed["confidence"]}]' if ed.get("confidence") else ""
+                        esrc = ed.get("source")
+                        src = f" (Source: {link(esrc)})" if esrc in S else ""
+                        summ = f' — {ed["summary"]}' if ed.get("summary") else ""
+                        o_append(f"- Education: {desc}{conf}{summ}{src}")
                 news = p.get("news")
                 if news:
                     for nw in news:
@@ -411,6 +441,17 @@ def main():
                         cu = safe_url(cs.get("url", ""))
                         src = f' (Source: <a href="{e(cu)}" target="_blank" rel="noopener noreferrer">{e(cs["title"])}</a>)' if cu else f' (Source: {e(cs["title"])})'
                     h_append(f'<div class=s>Career: {desc}{conf}{src}</div>')
+            education = p.get("education")
+            if education:
+                for ed in education:
+                    desc = e(" — ".join(filter(None, (ed.get("school"), ed.get("program"), ed.get("years"), ed.get("place")))))
+                    conf = f' [{e(ed["confidence"])}]' if ed.get("confidence") else ""
+                    es = S.get(ed.get("source", ""))
+                    src = ""
+                    if es:
+                        eu = safe_url(es.get("url", ""))
+                        src = f' (Source: <a href="{e(eu)}" target="_blank" rel="noopener noreferrer">{e(es["title"])}</a>)' if eu else f' (Source: {e(es["title"])})'
+                    h_append(f'<div class=s>Education: {desc}{conf}{src}</div>')
             news = p.get("news")
             if news:
                 for nw in news:
