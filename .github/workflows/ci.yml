@@ -65,11 +65,7 @@ jobs:
             playwright install-deps chromium
           fi
 
-      - name: Run Playwright privacy & smoke tests in parallel
+      - name: Run Playwright privacy & smoke tests
         run: |
-          python3 tests/privacy_test.py &
-          PID_PRIV=$!
-          python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt &
-          PID_SMOKE=$!
-          wait $PID_PRIV
-          wait $PID_SMOKE
+          python3 tests/privacy_test.py
+          python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
