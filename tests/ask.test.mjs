@@ -120,10 +120,15 @@ assert.equal(tree.getAncestors({ id: 'alex', born_to: 1775, confirmed_only: true
 const byKids = tree.getAncestors({ id: 'alex', sort_by: 'children' }, 'alex');
 assert(byKids.ancestors.length > 0 && byKids.ancestors[0].children_count >= 1);
 
-// 2. Ask handler loop, budget, recovery pass, and SSE error handling
+// 2. Ask handler loop, budget, recovery pass, provider routing, and SSE error handling
 process.env.SESSION_SECRET = 'x'.repeat(40);
 process.env.ALLOWED_EMAILS = 'alex@example.com:alex';
-process.env.AI_GATEWAY_API_KEY = 'test-key';
+delete process.env.AI_GATEWAY_API_KEY;
+delete process.env.AI_BASE_URL;
+delete process.env.AI_API_KEY;
+delete process.env.AI_MODEL;
+delete process.env.THE_GRID_AI_MODEL;
+process.env.THE_GRID_AI_API_KEY = 'test-grid-key';
 const sessionToken = auth.signToken({ email: 'alex@example.com', exp: Math.floor(Date.now() / 1000) + 3600 }, process.env.SESSION_SECRET);
 
 function makeSSE(chunks) {
@@ -168,8 +173,12 @@ async function runAsk(mockFetch, messages = [{ role: 'user', text: 'Did any rela
 
 // Scenario A: Exhaust MAX_STEPS (6), isFinal returns empty reasoning -> recovery pass produces answer
 let step = 0;
-const evA = await runAsk(async (_url, opts) => {
+const evA = await runAsk(async (url, opts) => {
+  assert.equal(url, 'https://api.thegrid.ai/v1/chat/completions');
+  assert.equal(opts.headers.Authorization, 'Bearer test-grid-key');
   const body = JSON.parse(opts.body);
+  assert.equal(body.model, 'text-prime');
+  assert(!('providerOptions' in body));
   for (const m of body.messages) assert(!('_internal' in m));
   step++;
   if (step <= 5) {
@@ -271,6 +280,36 @@ const evH = await runAsk(async (_url, opts) => {
 });
 globalThis.setTimeout = realSetTimeout;
 assert.equal(textOf(evH), 'Long answer.');
+
+// Scenario I: Custom OpenAI-compatible provider fallback requires all three vars
+delete process.env.THE_GRID_AI_API_KEY;
+process.env.AI_BASE_URL = 'https://custom.example.com/v1/';
+process.env.AI_API_KEY = 'custom-key';
+// Missing AI_MODEL -> fails closed with 503
+{
+  const res = {
+    setHeader() {},
+    status(c) { this.statusCode = c; return { json: (j) => { this.jsonBody = j; } }; },
+  };
+  await ask(
+    {
+      method: 'POST',
+      headers: { cookie: `${auth.SESSION_COOKIE}=${encodeURIComponent(sessionToken)}` },
+      body: { me: 'alex', lang: 'en', messages: [{ role: 'user', text: 'Hello' }] },
+    },
+    res
+  );
+  assert.equal(res.statusCode, 503);
+}
+process.env.AI_MODEL = 'custom-model';
+const evI = await runAsk(async (url, opts) => {
+  assert.equal(url, 'https://custom.example.com/v1/chat/completions');
+  assert.equal(opts.headers.Authorization, 'Bearer custom-key');
+  const body = JSON.parse(opts.body);
+  assert.equal(body.model, 'custom-model');
+  return makeSSE([{ choices: [{ delta: { content: 'Answered via custom endpoint.' } }] }]);
+});
+assert(textOf(evI).includes('Answered via custom endpoint.'));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ask.test.mjs passed');

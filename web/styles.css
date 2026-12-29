@@ -1005,6 +1005,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .rcue-badge{font-size:11.5px;font-weight:600}
 .rcue-link{font-size:12.5px;font-weight:600;color:var(--ac);text-decoration:underline;text-underline-offset:2px}
 .rcue-body{font-size:13px;line-height:1.45;color:var(--ink)}
+.rc-more{color:var(--ac);font-weight:600;font-size:12px;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .optin-card{margin-top:14px;border:1px dashed color-mix(in srgb,var(--ac) 45%,var(--line));border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--ac) 6%,var(--bg));display:grid;gap:8px}
 .optin-card h3{font-size:18px;margin:0}
 .optin-card p{margin:0;font-size:13px;line-height:1.45;color:var(--ink)}

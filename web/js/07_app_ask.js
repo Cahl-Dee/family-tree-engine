@@ -297,6 +297,11 @@ document.addEventListener('click',e=>{
   if(t.id==='cm-close')return closeContribModal();
   if(d.ct){contribType=d.ct;document.querySelectorAll('#cm-chips button').forEach(b=>b.classList.toggle('on',b.dataset.ct===contribType));return}
   if(t.id==='cm-copy')return copyContribNote();
+  if(d.rctog){
+    const box=t.parentElement,sh=box&&box.querySelector('.rc-short'),fl=box&&box.querySelector('.rc-full');
+    if(sh&&fl){const exp=fl.hidden;fl.hidden=!exp;sh.hidden=exp;t.setAttribute('aria-expanded',String(exp));t.textContent=exp?tr('Show less','Ver menos'):tr('Read more','Leer más')}
+    return;
+  }
   if(d.contrib)return openContribModal(d.contrib,d.contribCh||'');
   if(d.rc){
     rcuesPref=d.rc==='on'?'on':'off';

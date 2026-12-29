@@ -191,6 +191,12 @@ function syncPanelBar(){
 }
 $('panel').addEventListener('scroll',syncPanelBar,{passive:true});
 let curMed=[];
+function fmtResearchTxt(raw,lim=220){
+  const s=String(raw||'').trim();
+  if(s.length<=lim)return esc(s);
+  const cut=s.slice(0,lim).replace(/\s+\S*$/,'').replace(/[,;:\s]+$/,'');
+  return `<span class="rc-short">${esc(cut)}&hellip;</span><span class="rc-full" hidden>${esc(s)}</span> <button type="button" class="rc-more" data-rctog="1" aria-expanded="false">${tr('Read more','Leer más')}</button>`;
+}
 function renderGapPanel(id){
   const n=N[id],el=$('panel');if(!n)return;sel=null;
   const miss=2-n.pa.length,rq=RQ[id]||null,isExh=Boolean(rq&&rq.st==='exh');
@@ -198,8 +204,8 @@ function renderGapPanel(id){
   const pill=isExh?`<span class="rc-pill exh">⊘ ${tr('Exhausted online','Agotado en línea')}</span>`:`<span class="rc-pill open">○ ${tr('Not yet researched','Aún sin investigar')}</span>`;
   const admEn=esc(C.admin||'the site administrator');
   const admEs=esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '));
-  const checkedHtml=rq&&rq.sum?`<div class="rcue-card ${isExh?'exh':'open'}" style="margin-top:14px"><div class="rcue-badge">${tr('What we already checked','Qué ya revisamos')}</div><div class="rcue-body">${esc(rq.sum)}</div></div>`:'';
-  const helpText=rq&&rq.next?esc(rq.next):(isExh
+  const checkedHtml=rq&&rq.sum?`<div class="rcue-card ${isExh?'exh':'open'}" style="margin-top:14px"><div class="rcue-badge">${tr('What we already checked','Qué ya revisamos')}</div><div class="rcue-body">${fmtResearchTxt(rq.sum,260)}</div></div>`:'';
+  const helpText=rq&&rq.next?fmtResearchTxt(rq.next,260):(isExh
     ?(lang==='es'?`Los registros en línea disponibles ya fueron revisados sin hallar ${miss===2?'a sus padres':'al otro padre/madre'}. Papeles familiares, fotos antiguas o libros parroquiales locales ayudarían más.`:`Available online archives have already been searched without finding ${miss===2?'either parent':'the other parent'}. Family papers, old photos, or local parish records would help most.`)
     :(lang==='es'?`Todavía no hemos investigado a fondo ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong>. Si tienes historias familiares, fotos antiguas, partidas o nombres, compártelos con ${admEs}.`:`We haven't searched ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> yet. If you have family stories, old photos, certificates, or names, share a note with ${admEn}.`));
   el.innerHTML=`<div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${title}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
@@ -517,7 +523,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const isAxisB=Boolean(rq&&rq.ax==='b');
     const clsR=isAxisB?'axisb':(isExh?'exh':'open');
     const bdg=isAxisB?tr('💬 Research note','💬 Nota de investigación'):(isExh?tr('⊘ Online archives exhausted (parents)','⊘ Archivos en línea agotados (padres)'):(n.pa.length===1?tr('○ 1 parent not yet researched','○ Falta investigar 1 padre/madre'):tr('○ Parents not yet researched','○ Padres aún sin investigar')));
-    const txt=(rq&&(rq.next||rq.sum))?esc(rq.next||rq.sum):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
+    const txt=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,220):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
     oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}</div></div>`;
   }
   const dispNotes=n.pub?n.no.filter(t=>!/^From the public FamilySearch tree\./i.test(String(t||'').trim())):n.no;
