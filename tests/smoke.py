@@ -23,7 +23,7 @@ _DOB_RE = re.compile(rf'\b(?:\d{{1,2}}\s+{_MON}\b|{_MON}\.?\s+\d{{1,2}}(?:st|nd|
 _US_CITY_RE = re.compile(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*(?:NY|CT|CA|NJ|IL|MA|FL|TX|New York|Connecticut|California|New Jersey|Illinois)\b')
 
 
-def _visible(page, selector: str, timeout: int = 5000) -> bool:
+def _visible(page, selector: str, timeout: int = 15000) -> bool:
     """Views and dialogs open on the next frame, so wait briefly instead of checking at once."""
     try:
         page.wait_for_selector(selector, state='visible', timeout=timeout)

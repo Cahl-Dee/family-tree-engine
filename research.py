@@ -7,6 +7,7 @@ Core commands:
   python3 research.py person <id-or-name>  # Complete dossier + matching unlinked local files
   python3 research.py sql "<SELECT ...>"   # Arbitrary <1 ms SQL over the full genealogy graph
   python3 research.py stats                # Instant full-tree dashboard & gap metrics
+  python3 research.py handoff              # Compact <500-token session handoff snapshot
   python3 research.py queue [--direct]     # Prioritized probable links, brick walls & archive windows
   python3 research.py reconcile            # Cross-match people.json vs local scans, Ancestry & maternal exports
   python3 research.py plan [filters]       # Generate archive search URLs & parallel research shards
@@ -716,6 +717,151 @@ def cmd_stats(_args: argparse.Namespace) -> None:
         f"{mig_sum['gaps_total']} uncovered gap(s) ({mig_sum['gaps_generational']} generational, {mig_sum['gaps_intra_life']} intra-life)"
     )
     print(f"Local unlinked assets: {unref_anc} ancestry/media files, {unref_doc} documents/ files, {mat_new} maternal snapshot profiles not yet in people.json")
+
+
+def _git_status_summary(root: pathlib.Path) -> dict[str, Any] | None:
+    """Return active git branch and dirty file count for root, or None if not in a git repo."""
+    try:
+        br = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--abbrev-ref", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        if br.returncode != 0:
+            return None
+        st = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        if st.returncode != 0:
+            return None
+        dirty = sum(1 for ln in st.stdout.splitlines() if ln.strip())
+        return {"branch": br.stdout.strip(), "dirty_files": dirty}
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def cmd_handoff(args: argparse.Namespace) -> None:
+    """Emit a compact <500-token session handoff snapshot for any AI tool or human workflow."""
+    con, _, _ = ri.ensure_index()
+    lim = max(1, int(args.limit))
+
+    agg = con.execute(
+        """
+        SELECT
+            COUNT(*) AS total_people,
+            COALESCE(SUM(is_direct), 0) AS direct_ancestors,
+            COALESCE(SUM(living), 0) AS living,
+            COALESCE(SUM(probable_parents), 0) AS probable_parent_links,
+            COALESCE(SUM(CASE WHEN is_direct=1 AND parent_count=0 THEN 1 ELSE 0 END), 0) AS brick_walls
+        FROM people
+        """
+    ).fetchone()
+    sources_cnt = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+    local_scans_cnt = con.execute("SELECT COUNT(*) FROM local_files").fetchone()[0]
+    ruled_out_cnt = con.execute("SELECT COUNT(*) FROM ledger_ruled_out").fetchone()[0]
+    neg_arch_cnt = con.execute("SELECT COUNT(*) FROM ledger_archives").fetchone()[0]
+
+    probable_rows = [
+        dict(r)
+        for r in con.execute(
+            "SELECT id, name, gen FROM people WHERE probable_parents > 0 ORDER BY gen ASC, id ASC LIMIT ?",
+            (lim,),
+        ).fetchall()
+    ]
+    brick_rows = [
+        dict(r)
+        for r in con.execute(
+            "SELECT id, name, gen, born, birthplace FROM people WHERE is_direct = 1 AND parent_count = 0 ORDER BY gen ASC, id ASC LIMIT ?",
+            (lim,),
+        ).fetchall()
+    ]
+
+    recent_log_headers: list[str] = []
+    search_log = ROOT / "SEARCH_LOG.md"
+    if search_log.exists():
+        headings = [
+            ln[3:].strip()
+            for ln in search_log.read_text(encoding="utf-8", errors="replace").splitlines()
+            if ln.startswith("## ")
+        ]
+        recent_log_headers = headings[-5:]
+
+    git_info = _git_status_summary(ROOT)
+
+    totals = {
+        "total_people": int(agg["total_people"]),
+        "direct_ancestors": int(agg["direct_ancestors"]),
+        "living": int(agg["living"]),
+        "sources": int(sources_cnt),
+        "local_scans": int(local_scans_cnt),
+        "probable_parent_links": int(agg["probable_parent_links"]),
+        "brick_walls": int(agg["brick_walls"]),
+    }
+    ledger = {
+        "ruled_out": int(ruled_out_cnt),
+        "negative_archives": int(neg_arch_cnt),
+    }
+
+    payload: dict[str, Any] = {
+        "totals": totals,
+        "probable_parent_links": probable_rows,
+        "brick_walls": brick_rows,
+        "recent_search_log": recent_log_headers,
+        "ledger": ledger,
+    }
+    if git_info is not None:
+        payload["git"] = git_info
+
+    if args.json:
+        output = json.dumps(payload, ensure_ascii=False, indent=2)
+    else:
+        lines = [
+            "# Research Handoff Snapshot",
+            (
+                f"- **Totals:** {totals['total_people']} people "
+                f"({totals['direct_ancestors']} direct, {totals['living']} living) · "
+                f"{totals['sources']} sources · {totals['local_scans']} local scans · "
+                f"{totals['probable_parent_links']} probable parent links · "
+                f"{totals['brick_walls']} brick walls"
+            ),
+            f"- **Ledger:** {ledger['ruled_out']} ruled-out · {ledger['negative_archives']} negative archives",
+        ]
+        if git_info is not None:
+            lines.append(f"- **Git:** `{git_info['branch']}` ({git_info['dirty_files']} dirty)")
+
+        lines.append(f"\n## Open Probable Parent Links ({len(probable_rows)}/{totals['probable_parent_links']})")
+        if probable_rows:
+            for r in probable_rows:
+                lines.append(f"- `{r['id']}` {r['name']} (Gen {r['gen']})")
+        else:
+            lines.append("- (none)")
+
+        lines.append(f"\n## Direct-Ancestor Brick Walls ({len(brick_rows)}/{totals['brick_walls']})")
+        if brick_rows:
+            for r in brick_rows:
+                meta = ", ".join(x for x in (r["born"], r["birthplace"]) if x)
+                lines.append(f"- `{r['id']}` {r['name']} (Gen {r['gen']})" + (f" — {meta}" if meta else ""))
+        else:
+            lines.append("- (none)")
+
+        if recent_log_headers:
+            lines.append("\n## Recent Search Log")
+            for h in recent_log_headers:
+                lines.append(f"- {h}")
+
+        output = "\n".join(lines)
+
+    if args.out:
+        out_p = pathlib.Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(output + "\n", encoding="utf-8")
+        print(f"Wrote handoff snapshot to {out_p}")
+    else:
+        print(output)
 
 
 def _reconcile_media(con: sqlite3.Connection, limit: int) -> list[dict]:
@@ -1999,6 +2145,12 @@ def main() -> None:
 
     p_st = sub.add_parser("stats", help="Full-tree dashboard: lineages, countries, gaps & unlinked assets")
     p_st.set_defaults(func=cmd_stats)
+
+    p_ho = sub.add_parser("handoff", help="Compact <500-token session handoff snapshot (totals, probable links, brick walls, logs)")
+    p_ho.add_argument("--limit", type=int, default=8, help="Max probable links and brick walls to list (default 8)")
+    p_ho.add_argument("--json", action="store_true", help="Output machine-readable JSON")
+    p_ho.add_argument("--out", help="Write snapshot to a file path instead of stdout")
+    p_ho.set_defaults(func=cmd_handoff)
 
     p_r = sub.add_parser("reconcile", help="Cross-match people.json against local scans, Ancestry exports & external sources")
     p_r.add_argument("--kind", choices=["all", "media", "ancestry", "sources"], default="all")
