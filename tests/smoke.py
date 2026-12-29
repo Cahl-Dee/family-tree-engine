@@ -290,8 +290,8 @@ def main():
                 if page.evaluate("() => document.getElementById('welcome').classList.contains('on')"):
                     problems.append(f'welcome modal reopened after dismissal at width {width}')
             for tab in ('tree', 'records', 'timeline', 'places', 'overview'):
-                page.goto(f'{url}#{tab}')
-                if not _visible(page, f'#v-{tab}'):
+                page.locator(f'#tabs [data-tab="{tab}"]').click()
+                if not _visible(page, f'#v-{tab}.on'):
                     problems.append(f'{tab} tab did not open at width {width}')
 
             # 0b. Places & Tree canvas views must render visible, unoccluded, non-blank content
