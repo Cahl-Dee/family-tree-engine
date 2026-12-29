@@ -198,6 +198,7 @@ def main():
     parser.add_argument("--data", default=".", help="Directory containing people.json and optional site.json")
     parser.add_argument("--public", default="public", help="Built public/ directory to test")
     parser.add_argument("--child-photos", default="child_photos.txt", help="Path to child_photos.txt")
+    parser.add_argument("--viewport", choices=("all", "1280", "390"), default="all", help="Run all viewports or a single width (for parallel CI)")
     args = parser.parse_args()
 
     data_dir = pathlib.Path(args.data)
@@ -219,9 +220,10 @@ def main():
             for f in child_list.read_text(encoding='utf-8').split() if (public / f).exists()
         ]
 
+    widths = (1280, 390) if args.viewport == "all" else (int(args.viewport),)
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for width in (1280, 390):
+        for width in widths:
             vp_h = 667 if width == 390 else 800
             page = browser.new_page(viewport={'width': width, 'height': vp_h}, reduced_motion='reduce')
             page.on('pageerror', lambda e: problems.append(f'page error: {e}'))

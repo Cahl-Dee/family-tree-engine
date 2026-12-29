@@ -1752,15 +1752,23 @@ def cmd_batch(args: argparse.Namespace) -> None:
     print(json.dumps(results, ensure_ascii=False))
 
 
-def cmd_archive_media(args: argparse.Namespace) -> None:
-    """One-shot media archiver: decode base64/output.txt or copy file -> optimize JPEG -> generate 480px thumb."""
+def _archive_one_media(
+    rel_out: str,
+    *,
+    input_path: str | None = None,
+    from_output: str | None = None,
+    url: str | None = None,
+    max_px: int = 2000,
+    quality: int = 82,
+) -> dict[str, Any]:
     import base64 as _b64
     import shutil as _shutil
     import tempfile as _tf
+    import urllib.request as _ureq
 
-    rel_out = args.out.lstrip("/")
+    rel_out = rel_out.lstrip("/")
     if ".." in pathlib.Path(rel_out).parts or not (rel_out.startswith("documents/") or rel_out.startswith("ancestry/media/")):
-        raise SystemExit("--out must be a clean relative path under documents/ or ancestry/media/")
+        raise SystemExit(f"out path must be a clean relative path under documents/ or ancestry/media/: {rel_out!r}")
     dst = ROOT / rel_out
     dst.parent.mkdir(parents=True, exist_ok=True)
     thumb_rel = "thumbs/" + re.sub(r"\.[^.]+$", ".jpg", rel_out)
@@ -1769,36 +1777,84 @@ def cmd_archive_media(args: argparse.Namespace) -> None:
 
     with _tf.TemporaryDirectory() as td:
         raw_path = pathlib.Path(td) / "raw.bin"
-        if args.from_output:
-            txt = pathlib.Path(args.from_output).read_text(encoding="utf-8", errors="replace")
+        if from_output:
+            txt = pathlib.Path(from_output).read_text(encoding="utf-8", errors="replace")
             m = re.search(r"data:image/[a-zA-Z0-9+.-]+;base64,([A-Za-z0-9+/=\s]+)", txt)
             if m:
                 b64_data = re.sub(r"\s+", "", m.group(1))
             else:
                 jm = re.search(r'"(?:b64|base64|data)"\s*:\s*"([A-Za-z0-9+/=]{100,})"', txt)
                 if not jm:
-                    raise SystemExit(f"No base64 image payload found in {args.from_output}")
+                    raise SystemExit(f"No base64 image payload found in {from_output}")
                 b64_data = jm.group(1)
             raw_path.write_bytes(_b64.b64decode(b64_data))
-        elif args.input:
-            _shutil.copy2(args.input, raw_path)
+        elif url:
+            if not url.startswith(("https://", "http://")):
+                raise SystemExit(f"Unsupported --url scheme: {url!r}")
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                "Accept": "image/jpeg,image/png,image/*,*/*;q=0.8",
+            }
+            if "antenati" in url or "dam-antenati" in url:
+                headers["Referer"] = "https://antenati.cultura.gov.it/"
+            req = _ureq.Request(url, headers=headers)
+            with _ureq.urlopen(req, timeout=30) as resp:
+                raw_path.write_bytes(resp.read())
+        elif input_path:
+            _shutil.copy2(input_path, raw_path)
         else:
-            raise SystemExit("Provide either --input <file> or --from-output <step_output.txt>")
+            raise SystemExit("Provide --input <file>, --from-output <output.txt>, --url <https://...>, or --batch <manifest.json>")
 
         sips = _shutil.which("sips")
         if sips:
-            subprocess.run([sips, "-Z", str(args.max_px), "-s", "format", "jpeg", "-s", "formatOptions", str(args.quality), str(raw_path), "--out", str(dst)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([sips, "-Z", str(max_px), "-s", "format", "jpeg", "-s", "formatOptions", str(quality), str(raw_path), "--out", str(dst)], check=True, stdout=subprocess.DEVNULL)
             subprocess.run([sips, "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "75", str(dst), "--out", str(thumb_dst)], check=True, stdout=subprocess.DEVNULL)
         else:
             _shutil.copy2(raw_path, dst)
             _shutil.copy2(raw_path, thumb_dst)
 
-    print(json.dumps({
+    return {
         "local_file": rel_out,
         "thumb": thumb_rel,
         "bytes": dst.stat().st_size,
         "thumb_bytes": thumb_dst.stat().st_size,
-    }, ensure_ascii=False))
+    }
+
+
+def cmd_archive_media(args: argparse.Namespace) -> None:
+    """One-shot or parallel batch media archiver: URL/base64/file -> optimized JPEG -> 480px thumb."""
+    if args.batch:
+        import concurrent.futures as _cf
+        items = json.loads(pathlib.Path(args.batch).read_text(encoding="utf-8"))
+        if not isinstance(items, list):
+            raise SystemExit("--batch file must be a JSON array of {out, url|input|from_output, max_px?, quality?}")
+        with _cf.ThreadPoolExecutor(max_workers=min(8, max(1, len(items)))) as ex:
+            futs = [
+                ex.submit(
+                    _archive_one_media,
+                    it["out"],
+                    input_path=it.get("input"),
+                    from_output=it.get("from_output"),
+                    url=it.get("url"),
+                    max_px=int(it.get("max_px", args.max_px)),
+                    quality=int(it.get("quality", args.quality)),
+                )
+                for it in items
+            ]
+            out = [f.result() for f in futs]
+        print(json.dumps(out, ensure_ascii=False))
+        return
+    if not args.out:
+        raise SystemExit("--out is required unless --batch is specified")
+    res = _archive_one_media(
+        args.out,
+        input_path=args.input,
+        from_output=args.from_output,
+        url=args.url,
+        max_px=args.max_px,
+        quality=args.quality,
+    )
+    print(json.dumps(res, ensure_ascii=False))
 
 
 def cmd_migrations(args: argparse.Namespace) -> None:
@@ -2030,10 +2086,12 @@ def main() -> None:
     p_batch.add_argument("--file", default="-", help="JSONL file or '-' for stdin")
     p_batch.set_defaults(func=cmd_batch)
 
-    p_am = sub.add_parser("archive-media", help="Decode base64/output.txt or copy file -> optimize JPEG -> generate 480px thumb")
+    p_am = sub.add_parser("archive-media", help="Direct URL / base64 / file / parallel batch -> optimized JPEG + 480px thumb")
     p_am.add_argument("--input", help="Source image file path")
     p_am.add_argument("--from-output", help="Chrome DevTools offloaded output.txt containing base64 image")
-    p_am.add_argument("--out", required=True, help="Relative output path under documents/ or ancestry/media/")
+    p_am.add_argument("--url", help="Direct HTTPS image URL (e.g., Antenati IIIF or Wikimedia; bypasses Chrome DevTools)")
+    p_am.add_argument("--batch", help="JSON manifest array of {out, url|input|from_output} for parallel archiving")
+    p_am.add_argument("--out", help="Relative output path under documents/ or ancestry/media/")
     p_am.add_argument("--max-px", type=int, default=2000)
     p_am.add_argument("--quality", type=int, default=82)
     p_am.set_defaults(func=cmd_archive_media)
