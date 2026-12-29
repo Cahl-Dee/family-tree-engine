@@ -98,5 +98,36 @@ with tempfile.TemporaryDirectory() as t:
                         assert page.evaluate("id => Boolean(N[id] && N[id].u13 === 1 && _closeFamilyChapter(id) === null)", p["id"]), f"under13 {p['id']} not suppressed in story"
             page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
             assert not page.evaluate("window.PWN"), f"script injection in {f}"
+
+        # Verify default English-only build (no `languages` in site.json) hides all Spanish toggles
+        out_en = out.parent / "out_en"
+        out_en.mkdir()
+        site_en = json.loads((data / "site.json").read_text(encoding="utf-8"))
+        site_en.pop("languages", None)
+        (data / "site.json").write_text(json.dumps(site_en), encoding="utf-8")
+        assert subprocess.run(
+            [sys.executable, str(ENGINE / "explorer.py"), "--data", str(data), "--out", str(out_en)],
+            stdout=subprocess.DEVNULL,
+        ).returncode == 0, "explorer.py failed for English-only build"
+
+        p_exp = b.new_page(reduced_motion="reduce")
+        p_exp.goto((out_en / "explorer.html").as_uri())
+        p_exp.evaluate("() => localStorage.setItem('ft_lang', 'es')")
+        p_exp.reload()
+        p_exp.wait_for_selector("#welcome.on")
+        assert p_exp.evaluate("() => document.documentElement.lang") == "en", "English-only build switched to es"
+        assert p_exp.locator("#welcome-box .w-lang").count() == 0, "welcome modal showed language toggle when Spanish is off"
+        p_exp.click("#welcome-cta")
+        p_exp.click("#mebtn")
+        p_exp.wait_for_selector("#mepop.on")
+        assert not p_exp.locator("#og-lang").is_visible(), "As: menu showed language toggle when Spanish is off"
+
+        p_log = b.new_page(reduced_motion="reduce")
+        p_log.goto((out_en / "login.html").as_uri())
+        p_log.evaluate("() => localStorage.setItem('ft_lang', 'es')")
+        p_log.reload()
+        assert p_log.evaluate("() => document.documentElement.lang") == "en", "English-only login.html switched to es"
+        assert not p_log.locator("#langbtn").is_visible(), "login.html showed language toggle when Spanish is off"
+
         b.close()
 print("privacy tests passed")

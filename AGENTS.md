@@ -49,11 +49,17 @@ python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photo
 
 Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
 
+### Spanish Translation (`languages`)
+
+Spanish site translation is **opt-in** and defaults to English-only (`"languages": ["en"]`) when unset in `site.json`.
+- **When `"es"` is not in `site.json` `languages` (default):** Do **not** spend tokens translating `stories.json`, `documents/annotations.json`, `site.json`, `site_rules.json`, or `careers[].story` into Spanish. Write English-only fields (`en`); the engine automatically hides all Spanish UI toggles (`As:` menu, welcome modal, and sign-in page) and `story_check.py` only requires `en`.
+- **When `"languages": ["en", "es"]` in `site.json`:** Keep English and Spanish in step across `stories.json`, `documents/annotations.json`, `site.json`, and `site_rules.json`.
+
 ### Document Scan Annotations (`annotate_documents`)
 
-Interactive document annotations (`documents/annotations.json` — callout boxes, full transcriptions, and bilingual translations) are **opt-in** and default to `"annotate_documents": false` in `site.json`.
+Interactive document annotations (`documents/annotations.json` — callout boxes, full transcriptions, and translations) are **opt-in** and default to `"annotate_documents": false` in `site.json`.
 - **When `"annotate_documents"` is `false` or unset:** Do **not** spend vision tokens annotating primary document scans automatically unless the user explicitly asks.
-- **When `"annotate_documents": true` in `site.json`:** Whenever you capture or archive any new **deceased-only** primary document scan (`documents/` or `ancestry/media/`), send it through the annotation pipeline **in the same PR** (delegate high-resolution visual inspection to a short-lived vision subagent so main context stays lean): add its entry to `documents/annotations.json` with bilingual `title` (`en`/`es`), `date`, `archive`, `lang`, `summary` (`en`/`es`), verified deceased `people` IDs, 2–4 normalized `[x, y, w, h]` `callouts`, complete verbatim `transcription`, full bilingual `translation` (`en`/`es`), and optional `notes`/`compare` links, then rebuild `explorer.py`.
+- **When `"annotate_documents": true` in `site.json`:** Whenever you capture or archive any new **deceased-only** primary document scan (`documents/` or `ancestry/media/`), send it through the annotation pipeline **in the same PR** (delegate high-resolution visual inspection to a short-lived vision subagent so main context stays lean): add its entry to `documents/annotations.json` with `title`, `date`, `archive`, `lang`, `summary`, verified deceased `people` IDs, 2–4 normalized `[x, y, w, h]` `callouts`, complete verbatim `transcription`, full `translation`, and optional `notes`/`compare` links (include both `en` and `es` only when `"es"` is enabled in `site.json` `languages`; otherwise `en` only), then rebuild `explorer.py`.
 - **Privacy:** Never annotate scans involving living people or children under 13, pure portraits, blank covers, or viewer screenshots.
 
 ### Reporting Findings & Relationship Clarity (Mandatory)

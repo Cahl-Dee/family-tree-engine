@@ -3,9 +3,12 @@ function renderTabs(){
   requestAnimationFrame(()=>syncSlider($('tabs'),true));
 }
 function applyLang(){
+  if(!HAS_ES)lang='en';
   document.documentElement.lang=lang;
   document.title=tr('Family Tree','Árbol Familiar');
   $('home').textContent=tr('Family Tree','Árbol Familiar');
+  if($('mebtn'))$('mebtn').title=HAS_ES?tr('View as & language settings','Ver como e idioma'):'View as & settings';
+  if($('og-lang'))$('og-lang').hidden=!HAS_ES;
   if($('l-lang'))$('l-lang').textContent=tr('Language','Idioma');
   document.querySelectorAll('#opt-lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   if($('l-rcues'))$('l-rcues').textContent=tr('Research clues','Pistas de investigación');
@@ -15,7 +18,7 @@ function applyLang(){
     if(rb[1]){rb[1].textContent=tr('On (show leads)','Sí (mostrar pistas)');rb[1].classList.toggle('on',isResearchOn())}
   }
   if($('rcues-help'))$('rcues-help').textContent=tr('Show open leads, exhausted archives, and where family help is needed across the site.','Muestra líneas sin investigar, archivos agotados y dónde la familia puede ayudar.');
-  requestAnimationFrame(()=>{syncSlider($('opt-lang'));syncSlider($('opt-rcues'))});
+  requestAnimationFrame(()=>{if(HAS_ES)syncSlider($('opt-lang'));syncSlider($('opt-rcues'))});
   $('srchlbl').textContent=tr('Search','Buscar');
   $('open').setAttribute('aria-label',tr('Search','Buscar'));
   if($('find-t'))$('find-t').textContent=tr('Search','Buscar');
@@ -335,7 +338,7 @@ document.addEventListener('click',e=>{
   if(t.id==='priv-x')return togglePrivacy(false);
   if(d.welcome)return toggleWelcome(true);
   if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
-  if(d.lang){lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
+  if(d.lang){if(!HAS_ES&&d.lang!=='en')return;lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
   if(t.id==='askbtn'){askFocus=null;askOffer=false;return toggleAsk()}
   if(d.askp)return askAbout(d.askp);
   if(t.id==='ask-x')return toggleAsk(false);
@@ -583,7 +586,10 @@ renderMeBtn();
 renderOpts();
 $('meq').oninput=meHits;
 $('meqx').onclick=()=>{$('meq').value='';meHits();$('meq').focus()};
-$('meq').onkeydown=e=>{if(e.key==='Enter'){const b=$('mehits').querySelector('[data-me]');if(b)b.click()}};
+$('meq').onkeydown=e=>{const bs=[...$('mehits').querySelectorAll('[data-me]')];if(!bs.length)return;
+  if(e.key==='ArrowDown'){e.preventDefault();meHitIdx=(meHitIdx+1)%bs.length;bs.forEach((b,k)=>b.classList.toggle('hi',k===meHitIdx));bs[meHitIdx].scrollIntoView({block:'nearest'})}
+  else if(e.key==='ArrowUp'){e.preventDefault();meHitIdx=(meHitIdx-1+bs.length)%bs.length;bs.forEach((b,k)=>b.classList.toggle('hi',k===meHitIdx));bs[meHitIdx].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();(bs[meHitIdx]||bs[0]).click()}};
 let genTimer=0;
 const applyGens=()=>{clearTimeout(genTimer);if(layout==='tree')initTreeExp(Math.min(gens,8));drawChart(false);renderOpts();fit(false);mark();syncUrl()};
 $('genslider').oninput=e=>{gens=+e.target.value;renderOpts();clearTimeout(genTimer);genTimer=setTimeout(applyGens,110)};
@@ -677,8 +683,9 @@ function renderWelcome(){
   if(!D.W)return;
   const w=D.W[lang==='es'?'es':'en']||D.W.en;
   const items=(w.items||[]).map(it=>typeof it==='string'?`<li>${esc(it)}</li>`:`<li>${it.label?`<strong>${esc(it.label)}:</strong> `:''}${esc(it.text||'')}</li>`).join('');
+  const langCtl=HAS_ES?`<div class="w-lang" role="group" aria-label="Language"><button data-lang="en" class="${lang!=='es'?'on':''}">EN</button><button data-lang="es" class="${lang==='es'?'on':''}">ES</button></div>`:'';
   $('welcome-box').innerHTML=
-    `<div class="w-hd"><h2 id="welcome-t">${esc(w.title||'')}</h2><div class="w-ctl"><div class="w-lang" role="group" aria-label="Language"><button data-lang="en" class="${lang!=='es'?'on':''}">EN</button><button data-lang="es" class="${lang==='es'?'on':''}">ES</button></div><button class="ib" id="welcome-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div></div>`+
+    `<div class="w-hd"><h2 id="welcome-t">${esc(w.title||'')}</h2><div class="w-ctl">${langCtl}<button class="ib" id="welcome-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div></div>`+
     (w.intro?`<p class="w-intro">${esc(w.intro)}</p>`:'')+
     (items?`<ul class="w-list">${items}</ul>`:'')+
     (w.privacyNote?`<p class="w-priv">${esc(w.privacyNote)}<button type="button" data-privacy="1">${tr('Data privacy','Privacidad de datos')}</button></p>`:'')+

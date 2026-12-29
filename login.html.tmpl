@@ -61,8 +61,9 @@ button:disabled{opacity:.55;cursor:default}
 </main>
 <script>
 const $=id=>document.getElementById(id);
+const HAS_ES=__HAS_ES__;
 let lang='en';
-try{const sv=localStorage.getItem('ft_lang');if(sv==='es'||sv==='en')lang=sv;else{const nl=(navigator.languages&&navigator.languages[0])||navigator.language||'en';if(/^es\b/i.test(nl))lang='es'}}catch{}
+if(HAS_ES){try{const sv=localStorage.getItem('ft_lang');if(sv==='es'||sv==='en')lang=sv;else{const nl=(navigator.languages&&navigator.languages[0])||navigator.language||'en';if(/^es\b/i.test(nl))lang='es'}}catch{}}
 const TITLE_EN=__TITLE_EN_JSON__,TITLE_ES=__TITLE_ES_JSON__;
 const T={
   en:{title:TITLE_EN,docTitle:`Sign in — ${TITLE_EN}`,sub:"Enter your email and we'll send you a 8-digit sign-in code.",sent:e=>`We sent a 8-digit code to ${e}.`,lEmail:'Email address',phEmail:'you@example.com',send:'Send sign-in code',sending:'Sending…',lCode:'8-digit code',verify:'Sign in',verifying:'Signing in…',back:'← Use a different email',errSend:'Could not send code.',errCode:'Invalid code.',btn:'ES'},
@@ -71,14 +72,15 @@ const T={
 let curEmail='';
 const setMsg=(t,ok)=>{$('msg').textContent=t||'';$('msg').classList.toggle('ok',!!ok)};
 function applyLang(){
+  if(!HAS_ES)lang='en';
   const t=T[lang];document.documentElement.lang=lang;document.title=t.docTitle;
-  $('title').textContent=t.title;$('langbtn').textContent=t.btn;
+  $('title').textContent=t.title;$('langbtn').hidden=!HAS_ES;$('langbtn').textContent=t.btn;
   $('sub').textContent=$('f-code').hidden?t.sub:t.sent(curEmail);
   $('l-email').textContent=t.lEmail;$('email').placeholder=t.phEmail;
   $('b-send').textContent=t.send;$('l-code').textContent=t.lCode;
   $('b-verify').textContent=t.verify;$('b-back').textContent=t.back;
 }
-$('langbtn').onclick=()=>{lang=lang==='en'?'es':'en';try{localStorage.setItem('ft_lang',lang)}catch{}applyLang()};
+$('langbtn').onclick=()=>{if(!HAS_ES)return;lang=lang==='en'?'es':'en';try{localStorage.setItem('ft_lang',lang)}catch{}applyLang()};
 applyLang();
 $('f-email').onsubmit=async e=>{
   e.preventDefault();setMsg('');

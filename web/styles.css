@@ -36,7 +36,7 @@ header>.h-l{justify-self:start;min-width:0;max-width:100%}header>.h-r{justify-se
 #melbl{overflow:hidden;text-overflow:ellipsis}
 #mebtn img{width:20px;height:20px;border-radius:50%;object-fit:cover;object-position:50% 22%;border:1px solid var(--line);flex-shrink:0}
 #mepop{position:fixed;z-index:10;top:calc(max(12px,env(safe-area-inset-top)) + 52px);left:14px;width:min(320px,calc(100vw - 24px));background:color-mix(in srgb,var(--card) 96%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #00000033;padding:12px 14px;display:grid;gap:8px;opacity:0;visibility:hidden;pointer-events:none;transform-origin:top left;transform:translateY(-8px) scale(.97);transition:opacity 180ms var(--ease-out),transform 220ms var(--ease-out),visibility 0s linear 220ms}
-#mepop.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 240ms var(--ease-out),visibility 0s}
+#mepop.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity 200ms var(--ease-out),transform 240ms var(--ease-out)}
 #mehits{display:grid;gap:3px;max-height:220px;overflow:auto}
 #mehits button:active{transform:scale(.985)}
 #home{font:italic 500 18px var(--serif);padding:5px 12px}
@@ -759,6 +759,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .pp-row .ev-dot{margin-right:5px}
 .pp-row b{font-weight:600}
 .pp-row:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--bg))}
+.pp-row.hi{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--bg))}
 .pp-n{flex:1;min-width:0;overflow-wrap:anywhere}
 .pp-nm{display:block}
 .pp-n small,.pp-m{color:var(--mut);font-size:12px}
@@ -1037,7 +1038,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  #tlscrub{right:6px;top:72px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 68px);width:44px}
  #ts-ticks span{font-size:9.5px;right:11px}#ts-tip{right:48px}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}}
 /* Research layer & contribution UX (V3) */
 :root{--res-exh:#d8d5ce;--res-exh-ink:#2f312c;--res-open-bg:#f7ecd6;--res-open-bd:#a8641f;--res-open-ink:#6e3f0d}
 @media(prefers-color-scheme:dark){:root{--res-exh:#343632;--res-exh-ink:#dfe0d8;--res-open-bg:#332919;--res-open-bd:#dfa158;--res-open-ink:#ffd394}}

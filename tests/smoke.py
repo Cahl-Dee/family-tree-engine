@@ -16,7 +16,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
-from privacy_rules import build_city_leak_re, is_child_person, load_site_and_rules
+from privacy_rules import build_city_leak_re, is_child_person, load_site_and_rules, spanish_enabled
 
 _MON = r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
 _DOB_RE = re.compile(rf'\b(?:\d{{1,2}}\s+{_MON}\b|{_MON}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b|(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{{2}})\b', re.I)
@@ -205,6 +205,7 @@ def main():
     public = pathlib.Path(args.public)
     child_list = pathlib.Path(args.child_photos)
     site, rules = load_site_and_rules(data_dir)
+    es_on = spanish_enabled(site)
     city_leak_re = build_city_leak_re(rules)
     people = json.loads((data_dir / "people.json").read_text(encoding="utf-8"))
 
@@ -229,18 +230,25 @@ def main():
             page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
             url = (public / 'index.html').resolve().as_uri()
             page.goto(f'{url}#tree')
-            # 0. Welcome modal: opens on first visit, fits without scrolling (EN & ES), persists dismissal
+            # 0. Welcome modal: opens on first visit, fits without scrolling, persists dismissal
             if page.evaluate("() => Boolean(typeof D !== 'undefined' && D.W)"):
                 page.wait_for_selector('#welcome.on')
-                for lc in ('en', 'es'):
-                    page.click(f'#welcome-box .w-lang button[data-lang="{lc}"]')
+                if es_on:
+                    for lc in ('en', 'es'):
+                        page.click(f'#welcome-box .w-lang button[data-lang="{lc}"]')
+                        overflow = page.evaluate("() => { const b = document.getElementById('welcome-box'); return b.scrollHeight - b.clientHeight; }")
+                        if overflow > 1:
+                            problems.append(f'welcome modal scrolled ({overflow}px overflow) in {lc} at {width}x{vp_h}')
+                    es_text = page.locator('#welcome-box').inner_text()
+                    if 'the site administrator' in es_text or 'the site maintainer' in es_text:
+                        problems.append(f'welcome modal leaked English admin_name in Spanish at width {width}')
+                    page.click('#welcome-box .w-lang button[data-lang="en"]')
+                else:
+                    if page.locator('#welcome-box .w-lang').count() > 0:
+                        problems.append(f'welcome modal showed language toggle when Spanish is disabled at width {width}')
                     overflow = page.evaluate("() => { const b = document.getElementById('welcome-box'); return b.scrollHeight - b.clientHeight; }")
                     if overflow > 1:
-                        problems.append(f'welcome modal scrolled ({overflow}px overflow) in {lc} at {width}x{vp_h}')
-                es_text = page.locator('#welcome-box').inner_text()
-                if 'the site administrator' in es_text or 'the site maintainer' in es_text:
-                    problems.append(f'welcome modal leaked English admin_name in Spanish at width {width}')
-                page.click('#welcome-box .w-lang button[data-lang="en"]')
+                        problems.append(f'welcome modal scrolled ({overflow}px overflow) in en at {width}x{vp_h}')
                 page.click('#welcome-cta')
                 page.wait_for_function("!document.getElementById('welcome').classList.contains('on')")
                 page.reload()
@@ -548,6 +556,8 @@ def main():
                 if not _visible(page, '#lb.on', timeout=2000):
                     problems.append(f"Records gallery item did not open lightbox at width {width}")
                 else:
+                    if not page.evaluate("() => document.getElementById('lb').classList.contains('has-doc') && !document.getElementById('lb-side').hidden"):
+                        problems.append(f"Records gallery item did not show lightbox details side panel at width {width}")
                     _audit_links(page, public, '#lb', f'records gallery lightbox w={width}', problems)
                 _close_lb(page)
             if page.locator('#rec-sel').count():
@@ -600,6 +610,42 @@ def main():
             page.wait_for_timeout(280)
             _check_view_not_blank(page, 'tree chart', width, vp_h, problems)
             page.click('#mebtn')
+            page.wait_for_selector('#mepop.on')
+            # As dropdown keyboard navigation: type -> ArrowDown/ArrowUp -> Enter selects highlighted match
+            if width >= 1200:
+                prev_me = page.evaluate("() => me")
+                active_id = page.evaluate("() => document.activeElement && document.activeElement.id")
+                if active_id != 'meq':
+                    problems.append(f"As dropdown did not focus #meq on open: activeElement={active_id!r}")
+                page.keyboard.type('a')
+                if not _visible(page, '#mehits [data-me]', timeout=3000):
+                    dbg = page.evaluate("() => ({ae: document.activeElement?.id, val: document.getElementById('meq')?.value, html: document.getElementById('mehits')?.innerHTML.slice(0,120), on: document.getElementById('mepop')?.classList.contains('on')})")
+                    problems.append(f"As dropdown typing did not render matches: {dbg}")
+                    me_hit_ids = []
+                else:
+                    me_hit_ids = page.evaluate("() => [...document.querySelectorAll('#mehits [data-me]')].map(b => b.dataset.me)")
+                if len(me_hit_ids) >= 2:
+                    hi0 = page.evaluate("() => document.querySelector('#mehits [data-me].hi')?.dataset.me || null")
+                    if hi0 != me_hit_ids[0]:
+                        problems.append(f"As dropdown did not highlight first match: got {hi0!r}, want {me_hit_ids[0]!r}")
+                    page.keyboard.press('ArrowDown')
+                    hi1 = page.evaluate("() => document.querySelector('#mehits [data-me].hi')?.dataset.me || null")
+                    if hi1 != me_hit_ids[1]:
+                        problems.append(f"As dropdown ArrowDown did not highlight second match: got {hi1!r}, want {me_hit_ids[1]!r}")
+                    page.keyboard.press('ArrowUp')
+                    hi_back = page.evaluate("() => document.querySelector('#mehits [data-me].hi')?.dataset.me || null")
+                    if hi_back != me_hit_ids[0]:
+                        problems.append(f"As dropdown ArrowUp did not return to first match: got {hi_back!r}, want {me_hit_ids[0]!r}")
+                    page.keyboard.press('ArrowDown')
+                    page.keyboard.press('Enter')
+                    page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
+                    after_me = page.evaluate("() => me")
+                    if after_me != me_hit_ids[1]:
+                        problems.append(f"As dropdown Enter did not select highlighted match: got {after_me!r}, want {me_hit_ids[1]!r}")
+                    # restore previous perspective and reopen #mepop for the privacy check below
+                    page.evaluate("id => setMe(id, false)", prev_me)
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
             page.click('#me-priv')
             if not _visible(page, '#priv'):
                 problems.append('data privacy dialog did not open')
@@ -726,20 +772,28 @@ def main():
                             _close_lb(page)
 
                 _close_panel(page)
-                _set_lang(page, 'es')
-                _open_profile(page, dec_info['id'])
-                headings_es = page.evaluate("() => [...document.querySelectorAll('#panel h3')].map(h => h.textContent)")
-                tags_es = page.evaluate(
-                    "() => [...document.querySelectorAll('#panel .career-card .tag, #panel .news-card .tag')].map(t => t.textContent.trim())"
-                )
-                if dec_info['cr'] and not any('Carrera y trabajo' in h for h in headings_es):
-                    problems.append(f"deceased {dec_info['id']} missing Spanish Carrera y trabajo heading at width {width}")
-                if dec_info['nw'] and not any('En las noticias' in h for h in headings_es):
-                    problems.append(f"deceased {dec_info['id']} missing Spanish En las noticias heading at width {width}")
-                if not any(t in ('confirmado', 'probable', 'sin confirmar') for t in tags_es):
-                    problems.append(f"deceased {dec_info['id']} missing Spanish confidence tag at width {width}: {tags_es}")
-                _close_panel(page)
-                _set_lang(page, 'en')
+                if es_on:
+                    _set_lang(page, 'es')
+                    _open_profile(page, dec_info['id'])
+                    headings_es = page.evaluate("() => [...document.querySelectorAll('#panel h3')].map(h => h.textContent)")
+                    tags_es = page.evaluate(
+                        "() => [...document.querySelectorAll('#panel .career-card .tag, #panel .news-card .tag')].map(t => t.textContent.trim())"
+                    )
+                    if dec_info['cr'] and not any('Carrera y trabajo' in h for h in headings_es):
+                        problems.append(f"deceased {dec_info['id']} missing Spanish Carrera y trabajo heading at width {width}")
+                    if dec_info['nw'] and not any('En las noticias' in h for h in headings_es):
+                        problems.append(f"deceased {dec_info['id']} missing Spanish En las noticias heading at width {width}")
+                    if not any(t in ('confirmado', 'probable', 'sin confirmar') for t in tags_es):
+                        problems.append(f"deceased {dec_info['id']} missing Spanish confidence tag at width {width}: {tags_es}")
+                    _close_panel(page)
+                    _set_lang(page, 'en')
+                else:
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
+                    if page.locator('#og-lang').is_visible():
+                        problems.append(f'As: menu showed language toggle when Spanish is disabled at width {width}')
+                    page.keyboard.press('Escape')
+                    page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
 
             # 4. Ancestor tree button from drawer must redraw chart immediately (without refresh)
             page.goto(f'{url}#tree')

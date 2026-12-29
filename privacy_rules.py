@@ -374,3 +374,17 @@ def check_living_pii_text(text: str, label: str, rules: dict | None = None) -> l
     if cr.city_leak_re and cr.city_leak_re.search(text):
         errs.append(f"{label} contains city/town or local school name")
     return errs
+
+
+def site_languages(site: dict | None) -> list[str]:
+    """Return normalized enabled language codes from site.json (default ['en'])."""
+    raw = (site or {}).get("languages")
+    if not isinstance(raw, list) or not raw:
+        return ["en"]
+    codes = {str(item or "").strip().lower() for item in raw}
+    return ["en", "es"] if "es" in codes else ["en"]
+
+
+def spanish_enabled(site: dict | None) -> bool:
+    """Return True when 'es' is explicitly enabled in site.json's languages list."""
+    return "es" in site_languages(site)
