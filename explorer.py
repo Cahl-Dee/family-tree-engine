@@ -7805,7 +7805,8 @@ function storyTreeModel(ch,viewer){
   // Likewise higher up: a brother or sister of someone in the tree stands beside them, never underneath
   const inTree=n=>[n,...n.pa.flatMap(inTree),...n.beside.flatMap(x=>inTree(x.node))];
   if(first_&&first_.op==='child'&&first_.from!==best.id&&inTree(tree.root).some(n=>N[n.id].pa.some(([p])=>p===first_.from)))
-    return storyTreeAt([...named,first_.id],best.id,viewer);
+    // They're placed like the story's own people but stay a chip unless the story is about them
+    return {...storyTreeAt([...named,first_.id],best.id,viewer),quiet:isNamed.has(first_.id)?null:first_.id};
   return tree;
 }
 function storyTreeAt(named,root,viewer){
@@ -7899,7 +7900,7 @@ function pillWidth(name){
 function storyTreeDown(chId,model,wide,room){
   const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
   const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
-  const small=n=>!model.named.has(n.id)&&!roles[n.id];
+  const small=n=>(!model.named.has(n.id)||n.id===model.quiet)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
       const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
