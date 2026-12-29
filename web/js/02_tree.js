@@ -433,8 +433,7 @@ function paintPedCard(ctx,c,thm,k,isSel,isHov,repaint){
     ctx.lineWidth=isSel?2.4:(isHov?1.8:1.1);
     ctx.stroke();
   }
-  const hasAv=!c.gap&&!(c.noPh&&!c.imgUrl);
-  if(hasAv&&k>=0.22){
+  if(!c.gap&&k>=0.22){
     const ax=c.x+30,ay=c.y+(c.h-(c.role?ROLE_H:0))/2,ar=19;
     const img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
     if(img){
@@ -451,7 +450,7 @@ function paintPedCard(ctx,c,thm,k,isSel,isHov,repaint){
   }
   if(k>=0.32){
     ctx.textAlign='left';ctx.textBaseline='alphabetic';
-    const tx=hasAv?c.x+56:c.x+14;
+    const tx=c.gap?c.x+14:c.x+56;
     const ls=c.lines;
     const topY=c.gap?c.y+28:c.y+(ls.length===1?(c.meta?26:35):(c.meta?20:26));
     ctx.font=`600 13px ${thm.sans}`;

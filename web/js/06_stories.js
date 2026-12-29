@@ -1126,26 +1126,23 @@ function pillWidth(name,hasImg=true){
   return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+(hasImg?49:24)));
 }
 function storyTreeDown(chId,model,wide,room){
-  const W=wide?240:(room>=520?176:136),H=wide?62:106,PW=120,PH=30,XG=wide?16:(room>=520?10:6),YG=22;
+  const W=wide?224:(room>=520?176:136),H=106,PW=120,PH=30,XG=wide?16:(room>=520?10:6),YG=22;
   const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
   const small=n=>(!model.named.has(n.id)||n.id===model.quiet)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
       const pill=isFold||small(nd);
       const n2=isFold?null:N[nd.id],role=isFold?null:roles[nd.id],hasImg=Boolean(n2&&n2.img);
-      const cardH=wide?H+(role?ROLE_H:0):(hasImg?(role?106:84):(role?72:54));
+      const cardH=hasImg?(role?106:84):(role?72:54);
       const w=pill?PW:W,h=pill?PH:cardH;
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
       it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
-      it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
+      const yrs=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
+      it.years=(wide&&yrs&&n2.pl)?`${yrs} · ${n2.pl}`:yrs;
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
       if(pill)it.w=pillWidth(it.name,hasImg);
-      if(wide&&!pill){
-        const col=Math.min(3,nd.slot);
-        Object.assign(it,{gap:false,noPh:true,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,hasImg?26:32)});
-      }
       return it;
     };
   // Each subtree keeps its left and right edge per row, so shorter branches tuck in beside taller ones
@@ -1350,7 +1347,7 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
   for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
   ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
-  if(c.years){ctx.fillText(c.years,cx,y);y+=14}
+  if(c.years){ctx.fillText(fit(c.years),cx,y);y+=14}
   ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
   for(const l of rLines){ctx.fillText(l,cx,y);y+=13}
 }
@@ -1392,7 +1389,7 @@ function paintStoryTree(cv){
   ctx.setLineDash([]);ctx.fillStyle=thm.mut;ctx.font=`500 10px ${thm.sans}`;ctx.textAlign='center';
   for(const g of L.tags)ctx.fillText(g.text,g.x,g.y);
   const again=cv._again||(cv._again=()=>{if(!cv._due)cv._due=requestAnimationFrame(()=>{cv._due=0;paintStoryTree(cv)})});
-  for(const c of L.cards)if(c.pill||!L.wide)paintStoryCard(ctx,c,thm,again,t.hover===c);else paintPedCard(ctx,c,thm,1,false,t.hover===c,again);
+  for(const c of L.cards)paintStoryCard(ctx,c,thm,again,t.hover===c);
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const f of L.folds){
     rrect(ctx,f.x,f.y,f.w,f.h,f.h/2);
