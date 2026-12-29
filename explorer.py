@@ -5280,9 +5280,21 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   }
   const showLife=lifeRows.length>=2||lifeRows.some(e=>e.k!=='born'&&e.k!=='died');
 
-  // --- Family data (used in both Overview Immediate Family card & Family tab) ---
-  const sib=sibs(i),kidList=kids[i]||[];
-  const famCnt=n.pa.length+n.sp.length+sib.length+kidList.length;
+  // --- Family data sorted by birth order (oldest first; used in Overview & Family tab) ---
+  const byBirthId=(a,b)=>{
+    const pa=parseDate(N[a]?.bd||N[a]?.bt,N[a]?.b),pb=parseDate(N[b]?.bd||N[b]?.bt,N[b]?.b);
+    const ya=(pa&&pa.y)||9999,yb=(pb&&pb.y)||9999;
+    if(ya!==yb)return ya-yb;
+    const ma=(pa&&pa.m)||13,mb=(pb&&pb.m)||13;
+    if(ma!==mb)return ma-mb;
+    const da=(pa&&pa.d)||32,db=(pb&&pb.d)||32;
+    if(da!==db)return da-db;
+    return (dispName(a)||'').localeCompare(dispName(b)||'');
+  };
+  const paList=[...n.pa].sort((a,b)=>byBirthId(a[0],b[0]));
+  const sib=[...sibs(i)].sort(byBirthId);
+  const kidList=[...(kids[i]||[])].sort((a,b)=>byBirthId(a[0],b[0]));
+  const famCnt=paList.length+n.sp.length+sib.length+kidList.length;
 
   // --- Tab 1: Overview ---
   let oH='';
@@ -5337,7 +5349,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   }
   const immRows=[];
   if(n.sp.length)immRows.push([n.sp.length>1?tr('Spouses','Cónyuges'):tr('Spouse','Cónyuge'),n.sp.map(([k])=>k),3]);
-  if(n.pa.length)immRows.push([tr('Parents','Padres'),n.pa.map(([k])=>k),2]);
+  if(paList.length)immRows.push([tr('Parents','Padres'),paList.map(([k])=>k),2]);
   if(kidList.length)immRows.push([tr('Children','Hijos'),kidList.map(([k])=>k),3]);
   if(immRows.length){
     ovCardParts.push(`<div class="${ovCardParts.length?'pfam-sec':''}"><div class="pfam-hd"><small>${tr('Immediate family','Familia cercana')}</small><button type="button" data-pt="family">${tr('All family','Toda la familia')} &rarr;</button></div>`+
@@ -5452,7 +5464,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
 
   // --- Tab 4: Family (uses existing .per / ppRow with thumbnails + hover peek) ---
   let fH='';
-  fH+=`<h3>${tr('Parents','Padres')} (${n.pa.length})</h3>`+(n.pa.length?n.pa.map(([p,s])=>per(p,s,i)).join(''):`<p class="mut">${tr('No parents found yet.','Aún no se han encontrado padres.')}</p>`);
+  fH+=`<h3>${tr('Parents','Padres')} (${paList.length})</h3>`+(paList.length?paList.map(([p,s])=>per(p,s,i)).join(''):`<p class="mut">${tr('No parents found yet.','Aún no se han encontrado padres.')}</p>`);
   if(n.sp.length){const hasPartner=n.sp.some(x=>x[2]==='partner');const spHead=n.sp.length>1?(hasPartner?tr('Spouses & partners','Cónyuges y parejas'):tr('Spouses','Cónyuges')):(n.sp[0][2]==='divorced'?tr('Former spouse','Ex cónyuge'):(n.sp[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge')));fH+=`<h3>${spHead} (${n.sp.length})</h3>`+n.sp.map(([p,s,d])=>per(p,s,null,d==='divorced'?tr('Divorced','Divorciados'):(d==='partner'?tr('Partner','Pareja'):''))).join('');}
   if(sib.length)fH+=`<h3>${tr('Siblings and half-siblings','Hermanos y medio hermanos')} (${sib.length})</h3>`+sib.map(k=>per(k)).join('');
   if(kidList.length)fH+=`<h3>${tr('Children','Hijos')} (${kidList.length})</h3>`+kidList.map(([k,s])=>per(k,s)).join('');
