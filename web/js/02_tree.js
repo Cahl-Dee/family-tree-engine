@@ -1054,7 +1054,7 @@ function renderFanCanvas(activeGesture=false){
   const maxD=Math.max(Math.hypot(vx0,vy0),Math.hypot(vx1,vy0),Math.hypot(vx0,vy1),Math.hypot(vx1,vy1));
   const invK=1/k;
   const strokeW=Math.min(2.2,Math.max(0.7,1.0*invK));
-  let selCell=null,hovCell=null;
+  const selCells=[];let hovCell=null;
   const labelCands=[];
 
   // 1. Fast path during active pan/zoom: single GPU/blit drawImage of pre-rendered wedges (<1ms!), vector Path2D on settle!
@@ -1071,7 +1071,6 @@ function renderFanCanvas(activeGesture=false){
         const cells=s.cells;
         for(let ci=0;ci<cells.length;ci++){
           const c=cells[ci];
-          if(!c.gap&&c.p===sel)selCell=c;
           const lb=c.lbl;
           if(!lb||lb.fs*k<7.0)continue;
           if(c.r*(c.a1r-c.a0r)*k<9.5)continue;
@@ -1121,7 +1120,6 @@ function renderFanCanvas(activeGesture=false){
         const mayLabel=midR*s.avgArcRad*k>=5.0||g<=5;
         for(let ci=0;ci<cells.length;ci++){
           const c=cells[ci];
-          if(!c.gap&&c.p===sel)selCell=c;
           if(hoverTree&&hoverTree.cell===c)hovCell=c;
           if(!mayLabel)continue;
           const lb=c.lbl;
@@ -1197,16 +1195,23 @@ function renderFanCanvas(activeGesture=false){
     ctx.scale(k,k);
   }
 
-  for(const hi of [hovCell,selCell]){
-    if(!hi)continue;
+  if(sel){
+    for(let i=0;i<fanCells.length;i++){
+      const c=fanCells[i];
+      if(!c.gap&&c.p===sel&&c.bx1>=vx0&&c.bx0<=vx1&&c.by1>=vy0&&c.by0<=vy1)selCells.push(c);
+    }
+  }
+  const strokeHi=(hi,w)=>{
     ctx.beginPath();
     ctx.arc(0,0,hi.r1,hi.a0r,hi.a1r);
     ctx.arc(0,0,hi.r0,hi.a1r,hi.a0r,true);
     ctx.closePath();
     ctx.strokeStyle=thm.ac;
-    ctx.lineWidth=(hi===selCell?2.8:1.8)*invK;
+    ctx.lineWidth=w*invK;
     ctx.stroke();
-  }
+  };
+  if(hovCell)strokeHi(hovCell,1.8);
+  for(let i=0;i<selCells.length;i++)strokeHi(selCells[i],2.8);
   if(fanHub&&R0>=minD){
     const hr=fanHub.r;
     ctx.beginPath();ctx.arc(0,0,hr,0,Math.PI*2);
