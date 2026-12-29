@@ -187,7 +187,7 @@ function renderTimelineStories(){
     const validPpl=(st.people||[]).filter(pid=>N[pid]);
     const pplHtml=validPpl.length?`<div class="tl-st-ppl">${validPpl.map(pid=>ppChip(pid)).join('')}</div>`:'';
     const chObj=st.chapter&&STORY&&STORY.chapters?STORY.chapters.find(c=>c.id===st.chapter):null;
-    const chBtn=st.chapter?`<button type="button" class="tl-st-ch" data-stch="${esc(st.chapter)}" title="${chObj?esc(locTxt(chObj.title)):''}">${tr('Read in Family Story','Leer en Historia Familiar')} &rarr;</button>`:'';
+    const chBtn=st.chapter?`<button type="button" class="tl-st-ch" data-stch="${esc(st.chapter)}" title="${chObj?esc(locTxt(chObj.title)):''}">${tr('Read in Family Story','Leer en Historia familiar')} &rarr;</button>`:'';
     const relInfo=tlStoryRel(st,viewer,vAnc,chObj);
     const lineBadge=relInfo&&relInfo.label?`<span class="st-badge" style="margin-bottom:6px;display:inline-block${relInfo.mine?'':';opacity:.78'}">${esc(relInfo.label)}</span>`:'';
     return `<article class="tl-st"><div class="tl-st-yr">${esc(String(st.year))}</div><div class="tl-st-body">${lineBadge}<h3>${esc(locTxt(st.title))}</h3>${imgHtml}<p>${esc(locTxt(st.body))}</p>${pplHtml||chBtn?`<div class="tl-st-foot">${pplHtml}${chBtn}</div>`:''}</div></article>`;
@@ -195,7 +195,7 @@ function renderTimelineStories(){
   $('timeline').innerHTML=seg+`<div class="tl-stories">${cards}</div>`;
   if($('tlscrub'))$('tlscrub').classList.remove('on');
   $('v-timeline').scrollTop=0;
-  requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)));
+  requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p)));
 }
 function timeline(){
   const hasSt=Boolean(STORY&&STORY.timeline&&STORY.timeline.length);
@@ -237,7 +237,7 @@ function timeline(){
   <div class="row" style="justify-content:center;margin:0 0 12px">${fBtn('all',tr('All','Todo'))}${fBtn('born',tr('Births','Nacimientos'))}${fBtn('married',tr('Marriages','Matrimonios'))}${fBtn('migrated',tr('Migrations','Migraciones'))}${fBtn('died',tr('Deaths','Fallecimientos'))}</div>
   <div class="sm mut">${lang==='es'?`${tlEv.length.toLocaleString()} evento${tlEv.length===1?'':'s'} en ${ks.length} siglo${ks.length===1?'':'s'}. Toca una barra o usa la barra lateral para saltar.`:`${tlEv.length.toLocaleString()} event${tlEv.length===1?'':'s'} across ${ks.length} centur${ks.length===1?'y':'ies'}. Tap a bar or drag the side scrubber to jump.`}</div><div class="hist">${ks.map((k,ix)=>`<button data-jump="${k}" aria-label="${k}s: ${c[k]} ${tr('events','eventos')}">${c[k]}<i style="height:${Math.max(3,c[k]/max*80)}px;--d:${Math.min(ix*28,280)}ms"></i>${k}s</button>`).join('')}</div>`+
   (minCent<1550?`<p class="sm mut">${tr('Entries before 1550 are unverified public-tree material.','Los registros anteriores a 1550 provienen de árboles públicos sin verificar.')}</p>`:'')+`<div id="tlrows"></div>`;
-  renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)))}
+  renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p)))}
 
 /* ---------- places ---------- */
 const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-58,84]};

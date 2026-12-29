@@ -49,7 +49,7 @@ def _close_lb(page):
         page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
 
-_VALID_SPA_HASH_RE = re.compile(r'^#(tree|records|timeline|places|overview)(?:/|\?|$)')
+_VALID_SPA_HASH_RE = re.compile(r'^#(overview|tree|story|places|timeline|records)(?:/|\?|$)')
 
 
 def _audit_links(page, public: pathlib.Path, scope_sel: str, label: str, problems: list):
@@ -246,7 +246,7 @@ def main():
                 page.reload()
                 if page.evaluate("() => document.getElementById('welcome').classList.contains('on')"):
                     problems.append(f'welcome modal reopened after dismissal at width {width}')
-            for tab in ('tree', 'records', 'timeline', 'places', 'overview'):
+            for tab in ('overview', 'tree', 'story', 'places', 'timeline'):
                 page.locator(f'#tabs [data-tab="{tab}"]').click()
                 if not _visible(page, f'#v-{tab}.on'):
                     problems.append(f'{tab} tab did not open at width {width}')
@@ -443,23 +443,24 @@ def main():
                     if not _visible(page, '#panel.on', timeout=2000):
                         problems.append(f"overview [data-flist] link did not open panel at width {width}")
                     _close_panel(page)
-                page.locator('#overview [data-ovm="story"]').first.click()
-                if not page.locator('#overview .st-ch').count():
+                page.locator('#tabs [data-tab="story"]').click()
+                page.wait_for_selector('#v-story.on')
+                if not page.locator('#story .st-ch').count():
                     problems.append(f"Family Story reader rendered 0 chapters at width {width}")
-                if not page.locator('#overview .st-fam').count():
+                if not page.locator('#story .st-fam').count():
                     problems.append(f"Family Story reader missing Close Family section at width {width}")
-                if page.locator('#overview [data-stf="all"]').count():
-                    page.click('#overview [data-stf="all"]')
-                _audit_links(page, public, '#overview', f'family story w={width}', problems)
-                dead = page.evaluate("() => [...document.querySelectorAll('#overview .st-ch img')].filter(i => !i.closest('[data-lb],[data-lburl],[data-lbs],[data-go]')).map(i => i.getAttribute('src'))")
+                if page.locator('#story [data-stf="all"]').count():
+                    page.locator('#story [data-stf="all"]').first.click()
+                _audit_links(page, public, '#story', f'family story w={width}', problems)
+                dead = page.evaluate("() => [...document.querySelectorAll('#story .st-ch img')].filter(i => !i.closest('[data-lb],[data-lburl],[data-lbs],[data-go]')).map(i => i.getAttribute('src'))")
                 if dead:
                     problems.append(f"Story images that do not open anything at width {width}: {dead}")
-                if page.locator('#overview .st-scene [data-lb]').count():
-                    page.locator('#overview .st-scene [data-lb]').first.click()
+                if page.locator('#story .st-scene [data-lb]').count():
+                    page.locator('#story .st-scene [data-lb]').first.click()
                     if not _visible(page, '#lb.on', timeout=2000):
                         problems.append(f"Clicking a story photo did not open lightbox at width {width}")
                     _close_lb(page)
-                fn_refs = page.locator('#overview .fn-ref')
+                fn_refs = page.locator('#story .fn-ref')
                 fn_count = fn_refs.count()
                 if fn_count:
                     sample_idxs = sorted({0, fn_count // 2, fn_count - 1})
@@ -473,56 +474,57 @@ def main():
                         after_hash = page.evaluate("() => location.hash")
                         norm_before = re.sub(r'([?&])ch=[^&]*&?', r'\1', before_hash).rstrip('?&')
                         norm_after = re.sub(r'([?&])ch=[^&]*&?', r'\1', after_hash).rstrip('?&')
-                        if not _visible(page, '#v-overview.on', timeout=2000):
-                            problems.append(f"Clicking story superscript source link #{idx} left Overview at width {width}")
-                        elif norm_after != norm_before or not after_hash.startswith('#overview'):
+                        if not _visible(page, '#v-story.on', timeout=2000):
+                            problems.append(f"Clicking story superscript source link #{idx} left Story at width {width}")
+                        elif norm_after != norm_before or not after_hash.startswith('#story'):
                             problems.append(f"Clicking story superscript source link #{idx} mutated hash {before_hash!r} -> {after_hash!r} at width {width}")
                         elif fn_target and not page.locator(f'#{fn_target}').count():
                             problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
-                if page.locator('#overview .st-nav[data-stjump]').count() > 1:
-                    page.evaluate("() => { const v = document.getElementById('v-overview'); if (v) v.scrollTo({top: 0, behavior: 'instant'}); }")
-                    page.locator('#overview .st-nav[data-stjump]').nth(1).click()
-                    if not _visible(page, '#v-overview.on', timeout=2000):
-                        problems.append(f"Clicking story chapter rail link left Overview at width {width}")
-                if page.locator('#overview .st-plink[data-go]').count():
-                    page.locator('#overview .st-plink[data-go]').first.click()
-                    if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-overview.on', timeout=2000):
+                if page.locator('#story .st-nav[data-stjump]').count() > 1:
+                    page.evaluate("() => { const v = document.getElementById('v-story'); if (v) v.scrollTo({top: 0, behavior: 'instant'}); }")
+                    page.locator('#story .st-nav[data-stjump]').nth(1).click()
+                    if not _visible(page, '#v-story.on', timeout=2000):
+                        problems.append(f"Clicking story chapter rail link left Story at width {width}")
+                if page.locator('#story .st-plink[data-go]').count():
+                    page.locator('#story .st-plink[data-go]').first.click()
+                    if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-story.on', timeout=2000):
                         problems.append(f"Clicking story inline person link failed at width {width}")
                     _close_panel(page)
-                if page.locator('#overview .st-fn [data-lbs]').count():
-                    page.locator('#overview .st-fn [data-lbs]').first.click()
+                if page.locator('#story .st-fn [data-lbs]').count():
+                    page.evaluate("() => { const b = document.querySelector('#story .st-fn [data-lbs]'); const dt = b && b.closest('details'); if (dt) dt.open = true; }")
+                    page.locator('#story .st-fn [data-lbs]').first.click()
                     if not _visible(page, '#lb.on', timeout=2000):
                         problems.append(f"Clicking story source scan button did not open lightbox at width {width}")
                     else:
                         _audit_links(page, public, '#lb', f'story source lightbox w={width}', problems)
                     _close_lb(page)
-                if page.locator('#overview .st-acts [data-map]').count():
-                    page.locator('#overview .st-acts [data-map]').first.click()
+                if page.locator('#story .st-acts [data-map]').count():
+                    page.locator('#story .st-acts [data-map]').first.click()
                     if not _visible(page, '#v-places.on', timeout=2000):
                         problems.append(f"Story chapter View on Map button did not open Places at width {width}")
                     page.wait_for_timeout(900)
                     off = page.evaluate("() => { const r = document.getElementById('map').getBoundingClientRect(); return pins.filter(p => p.x < 0 || p.x > r.width || p.y < 0 || p.y > r.height).length; }")
                     if off:
                         problems.append(f"Story View on Map left {off} map dots off screen at width {width}")
-                    page.goto(f'{url}#overview?st=1')
-                    page.wait_for_selector('#v-overview.on')
-                if page.locator('#overview .st-acts [data-center]').count():
-                    page.locator('#overview .st-acts [data-center]').first.click()
+                    page.goto(f'{url}#story')
+                    page.wait_for_selector('#v-story.on')
+                if page.locator('#story .st-acts [data-center]').count():
+                    page.locator('#story .st-acts [data-center]').first.click()
                     if not _visible(page, '#v-tree.on', timeout=2000):
                         problems.append(f"Story chapter Explore on Tree button did not open Tree at width {width}")
-                    page.goto(f'{url}#overview?st=1')
-                    page.wait_for_selector('#v-overview.on')
-                if page.locator('#overview [data-stf="mine"]').count():
-                    page.click('#overview [data-stf="mine"]')
-                if page.locator('#overview .st-ch').count() > 1 and not page.locator('#overview .st-stepnav .st-step[data-stjump]').count():
+                    page.goto(f'{url}#story')
+                    page.wait_for_selector('#v-story.on')
+                if page.locator('#story [data-stf="mine"]').count():
+                    page.locator('#story [data-stf="mine"]').first.click()
+                if page.locator('#story .st-ch').count() > 1 and not page.locator('#story .st-stepnav .st-step[data-stjump]').count():
                     problems.append(f"Family Story reader missing bottom Next/Prev chapter nav at width {width}")
-                if page.locator('#overview .st-stepnav .st-step.next[data-stjump]').count():
-                    nxt_ch = page.locator('#overview .st-stepnav .st-step.next[data-stjump]').first.get_attribute('data-stjump')
-                    page.locator('#overview .st-stepnav .st-step.next[data-stjump]').first.click()
+                if page.locator('#story .st-stepnav .st-step.next[data-stjump]').count():
+                    nxt_ch = page.locator('#story .st-stepnav .st-step.next[data-stjump]').first.get_attribute('data-stjump')
+                    page.locator('#story .st-stepnav .st-step.next[data-stjump]').first.click()
                     if page.evaluate("() => activeStoryCh") != nxt_ch or f'ch={nxt_ch}' not in page.evaluate("() => location.hash"):
                         problems.append(f"Clicking Next chapter button did not update activeStoryCh/hash to {nxt_ch!r} at width {width}")
-                if page.locator('#overview .st-acts [data-stff]').count():
-                    page.locator('#overview .st-acts [data-stff]').first.click()
+                if page.locator('#story .st-acts [data-stff]').count():
+                    page.locator('#story .st-acts [data-stff]').first.click()
                     if not _visible(page, '#ffpop.on', timeout=2000):
                         problems.append(f"Story chapter Fun facts button did not open #ffpop at width {width}")
                     else:
@@ -531,42 +533,36 @@ def main():
                         if page.locator('#ffpop [data-stch]').count():
                             page.locator('#ffpop [data-stch]').first.click()
                             page.wait_for_function("!document.getElementById('ffpop').classList.contains('on')")
-                            if not _visible(page, '#v-overview.on', timeout=2000):
-                                problems.append(f"Clicking Read in Story from #ffpop left Overview at width {width}")
+                            if not _visible(page, '#v-story.on', timeout=2000):
+                                problems.append(f"Clicking Read in Story from #ffpop left Story at width {width}")
                         else:
                             page.click('#ff-x')
                             page.wait_for_function("!document.getElementById('ffpop').classList.contains('on')")
-                page.locator('#overview [data-ovm="dash"]').first.click()
-                if page.locator('#overview [data-ff="all"]').count():
-                    page.click('#overview [data-ff="all"]')
-                    if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)") and not page.locator('#overview .ff-grid [data-stch]').count():
-                        problems.append(f"Overview See all Fun Facts grid missing Read in Story link at width {width}")
-                    page.click('#overview [data-ff="all"]')
 
-            # 0d. Records (Gallery & Sources) and Timeline (Events & Stories) link audits
+            # 0d. Records (Gallery & Sources under Overview) and Timeline (Events & Stories) link audits
             page.goto(f'{url}#records')
-            page.wait_for_selector('#v-records.on')
-            _audit_links(page, public, '#records', f'records gallery w={width}', problems)
-            if page.locator('#records [data-lb]').count():
-                page.locator('#records [data-lb]').first.click()
+            page.wait_for_selector('#v-overview.on')
+            _audit_links(page, public, '#overview', f'records gallery w={width}', problems)
+            if page.locator('#overview [data-lb]').count():
+                page.locator('#overview [data-lb]').first.click()
                 if not _visible(page, '#lb.on', timeout=2000):
                     problems.append(f"Records gallery item did not open lightbox at width {width}")
                 else:
                     _audit_links(page, public, '#lb', f'records gallery lightbox w={width}', problems)
                 _close_lb(page)
-            if page.locator('#records [data-rm="src"]').count():
-                page.click('#records [data-rm="src"]')
-                _audit_links(page, public, '#records', f'records sources w={width}', problems)
-                if page.locator('#records [data-lbs]').count():
-                    page.locator('#records [data-lbs]').first.click()
+            if page.locator('#rec-sel').count():
+                page.select_option('#rec-sel', 'src:all')
+                _audit_links(page, public, '#overview', f'records sources w={width}', problems)
+                if page.locator('#overview [data-lbs]').count():
+                    page.locator('#overview [data-lbs]').first.click()
                     if not _visible(page, '#lb.on', timeout=2000):
                         problems.append(f"Records source scan button did not open lightbox at width {width}")
                     else:
                         _audit_links(page, public, '#lb', f'records source lightbox w={width}', problems)
                     _close_lb(page)
-                if page.locator('#records [data-go]').count():
-                    page.locator('#records [data-go]').first.click()
-                    if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-records.on', timeout=2000):
+                if page.locator('#overview [data-go]').count():
+                    page.locator('#overview [data-go]').first.click()
+                    if not _visible(page, '#panel.on', timeout=2000) or not _visible(page, '#v-overview.on', timeout=2000):
                         problems.append(f"Records source person link failed at width {width}")
                     _close_panel(page)
 
@@ -592,7 +588,7 @@ def main():
                     problems.append(f"Timeline Stories rendered 0 cards at width {width}")
                 if page.locator('#timeline .tl-st-ch').count():
                     page.locator('#timeline .tl-st-ch').first.click()
-                    if not _visible(page, '#v-overview.on', timeout=4000) or not page.locator('#overview .st-ch').count():
+                    if not _visible(page, '#v-story.on', timeout=4000) or not page.locator('#story .st-ch').count():
                         problems.append(f"Read in Family Story link did not navigate to Story chapter at width {width}")
                     page.goto(f'{url}#timeline')
                     page.wait_for_selector('#v-timeline.on')
@@ -861,12 +857,12 @@ def main():
                 auth_state['delay'] = 0.3
                 apage.goto(f'{base_http}?dl=1#overview?st=1&ch={last_ch}')
                 apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=other_id)
-                apage.wait_for_selector('#v-overview.on')
+                apage.wait_for_selector('#v-story.on')
                 apage.wait_for_timeout(900)
                 if f'ch={last_ch}' not in apage.evaluate("() => location.hash"):
                     problems.append(f"HTTP delayed /api/auth/me dropped ch={last_ch!r} from #overview?st=1&ch=...")
                 ch_pos = apage.evaluate("""cid => {
-                    const el = document.getElementById('ch-' + cid), v = document.getElementById('v-overview');
+                    const el = document.getElementById('ch-' + cid), v = document.getElementById('v-story');
                     if (!el || !v) return null;
                     const r = el.getBoundingClientRect(), vr = v.getBoundingClientRect();
                     const atBottom = Math.abs(v.scrollHeight - v.clientHeight - v.scrollTop) <= 4;
