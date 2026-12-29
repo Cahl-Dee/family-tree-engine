@@ -93,6 +93,81 @@ function jumpTlToFrac(frac,flash=false){
   v.addEventListener('scroll',()=>{if(view!=='timeline'||scrubDragging)return;if(!scrRaf)scrRaf=requestAnimationFrame(()=>{scrRaf=0;syncTlScrub(true)})},{passive:true});
 })();
 let tlView='events',tlStoryFilter='all';
+function tlStoryRel(st,viewer,vAnc,chObj){
+  const ppl=(st.people||[]).filter(pid=>N[pid]);
+  const fmt=(owner,word)=>lang==='es'?`${word} de ${first(owner)}`:`${first(owner)}'s ${word}`;
+  const pluralAnc=(d)=>{
+    const w=great(d,'parent');
+    return lang==='es'?w.replace('padre/madre','padres').replace(/o\/a(?![a-z])/g,'os'):`${w}s`;
+  };
+  const pickFromAnc=(owner,ancMap,cands)=>{
+    let bestD=Infinity,best=[];
+    for(const pid of cands){
+      const d=ancMap.get(pid);
+      if(d>0&&d<bestD){bestD=d;best=[pid]}
+      else if(d===bestD)best.push(pid);
+    }
+    if(!best.length)return null;
+    if(best.length>=2){
+      const hasPair=best.some((a,ix)=>best.slice(ix+1).some(b=>N[a].sp.some(x=>x[0]===b)));
+      if(hasPair)return fmt(owner,pluralAnc(bestD));
+    }
+    const w=blood(best[0],owner);
+    return w?fmt(owner,w):rel(best[0],viewer);
+  };
+  const direct=pickFromAnc(viewer,vAnc,ppl);
+  if(direct)return {label:direct,mine:true};
+  for(const pid of ppl){
+    const b=blood(pid,viewer);
+    if(b)return {label:fmt(viewer,b),mine:true};
+  }
+  const vSp=(N[viewer]&&N[viewer].sp||[]).map(x=>x[0]).filter(id=>N[id]);
+  for(const sp of vSp){
+    const spAnc=anc[sp]||(anc[sp]=up(sp));
+    const spDirect=pickFromAnc(sp,spAnc,ppl);
+    if(spDirect)return {label:spDirect,mine:false};
+  }
+  for(const sp of vSp){
+    for(const pid of ppl){
+      const sb=blood(pid,sp);
+      if(sb)return {label:fmt(sp,sb),mine:false};
+    }
+  }
+  const bp=chObj&&chObj.branch_person&&N[chObj.branch_person]?chObj.branch_person:null;
+  const findAnchor=(cands)=>{
+    let bestAnchor=null,bestIdx=Infinity,bestLen=Infinity;
+    for(const pid of cands){
+      const cp=connectPath(pid,viewer);
+      if(!cp)continue;
+      for(let ix=0;ix<cp.length-1;ix++){
+        const k=cp[ix][0];
+        if(!N[k]||N[k].u13)continue;
+        const kAnc=anc[k]||(anc[k]=up(k));
+        if(kAnc.has(pid)||blood(pid,k)){
+          if(ix<bestIdx||(ix===bestIdx&&cp.length<bestLen)){bestAnchor=k;bestIdx=ix;bestLen=cp.length}
+          break;
+        }
+      }
+    }
+    return bestAnchor;
+  };
+  const anchor=findAnchor(ppl)||(bp?findAnchor([bp]):null);
+  if(anchor){
+    const aAnc=anc[anchor]||(anc[anchor]=up(anchor));
+    const aDirect=pickFromAnc(anchor,aAnc,ppl)||(bp?pickFromAnc(anchor,aAnc,[bp]):null);
+    if(aDirect)return {label:aDirect,mine:false};
+    for(const pid of [...ppl,...(bp?[bp]:[])]){
+      const ab=blood(pid,anchor);
+      if(ab)return {label:fmt(anchor,ab),mine:false};
+    }
+    return {label:tr(`${first(anchor)}'s line`,`Línea de ${first(anchor)}`),mine:false};
+  }
+  if(bp){
+    const r=rel(bp,viewer);
+    if(r)return {label:r,mine:vAnc.has(bp)||Boolean(blood(bp,viewer))};
+  }
+  return {label:tr('Extended family','Familia extendida'),mine:false};
+}
 function renderTimelineStories(){
   const items=(STORY&&STORY.timeline)||[];
   const viewer=storyMe();
@@ -106,14 +181,15 @@ function renderTimelineStories(){
   const filtered=tlStoryFilter==='mine'?items.filter(isMine):items;
   const sorted=[...filtered].sort((a,b)=>tdir==='desc'?b.year-a.year:a.year-b.year);
   const linePill=canFilter?`<div class="pill"><button data-tlf="all" class="${tlStoryFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${items.length})</button><button data-tlf="mine" class="${tlStoryFilter==='mine'?'on':''}">${tr(`${esc(first(viewer))}'s line`,`Línea de ${esc(first(viewer))}`)} (${mineCount})</button></div>`:'';
-  const seg=`<div class="seg"><div class="pill"><button data-tlv="stories" class="on">${tr('Stories','Historias')} (${items.length})</button><button data-tlv="events">${tr('All events','Todos los eventos')}</button></div>${linePill}<div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>`;
+  const seg=`<div class="seg"><div class="pill"><button data-tlv="stories" class="on">${tr('Stories','Historias')} (${items.length})</button><button data-tlv="events">${tr('All events','Todos los eventos')}</button></div>${linePill}<div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest first','Más antiguos')}</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest first','Más recientes')}</button></div></div>`;
   const cards=sorted.map(st=>{
     const imgHtml=st.image?`<img class="tl-st-img" src="${esc(th(st.image))}" alt="${esc(locTxt(st.title))}" data-lburl="${esc(st.image)}" loading="lazy" decoding="async">`:'';
     const validPpl=(st.people||[]).filter(pid=>N[pid]);
     const pplHtml=validPpl.length?`<div class="tl-st-ppl">${validPpl.map(pid=>ppChip(pid)).join('')}</div>`:'';
     const chObj=st.chapter&&STORY&&STORY.chapters?STORY.chapters.find(c=>c.id===st.chapter):null;
     const chBtn=st.chapter?`<button type="button" class="tl-st-ch" data-stch="${esc(st.chapter)}" title="${chObj?esc(locTxt(chObj.title)):''}">${tr('Read in Family Story','Leer en Historia Familiar')} &rarr;</button>`:'';
-    const lineBadge=canFilter&&isMine(st)?`<span class="st-badge" style="margin-bottom:6px;display:inline-block">${esc(tr(`${first(viewer)}'s line`,`Línea de ${first(viewer)}`))}</span>`:'';
+    const relInfo=tlStoryRel(st,viewer,vAnc,chObj);
+    const lineBadge=relInfo&&relInfo.label?`<span class="st-badge" style="margin-bottom:6px;display:inline-block${relInfo.mine?'':';opacity:.78'}">${esc(relInfo.label)}</span>`:'';
     return `<article class="tl-st"><div class="tl-st-yr">${esc(String(st.year))}</div><div class="tl-st-body">${lineBadge}<h3>${esc(locTxt(st.title))}</h3>${imgHtml}<p>${esc(locTxt(st.body))}</p>${pplHtml||chBtn?`<div class="tl-st-foot">${pplHtml}${chBtn}</div>`:''}</div></article>`;
   }).join('');
   $('timeline').innerHTML=seg+`<div class="tl-stories">${cards}</div>`;
@@ -156,7 +232,7 @@ function timeline(){
   if(tlMaxYr)fParts.push(tr(`Before ${tlMaxYr+1}`,`Antes de ${tlMaxYr+1}`));
   if(tlConfOnly)fParts.push(tr('Verified only','Solo confirmados'));
   const hasTlSt=Boolean(STORY&&STORY.timeline&&STORY.timeline.length);
-  $('timeline').innerHTML=`<div class="seg">${hasTlSt?`<div class="pill"><button data-tlv="stories">${tr('Stories','Historias')} (${STORY.timeline.length})</button><button data-tlv="events" class="on">${tr('All events','Todos los eventos')}</button></div>`:''}<div class="pill"><button data-tm="anc" class="${tmode==='anc'?'on':''}">${tr(`${esc(first(me))}'s ancestors`,`Ancestros de ${esc(first(me))}`)}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('Everyone','Todos')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>
+  $('timeline').innerHTML=`<div class="seg">${hasTlSt?`<div class="pill"><button data-tlv="stories">${tr('Stories','Historias')} (${STORY.timeline.length})</button><button data-tlv="events" class="on">${tr('All events','Todos los eventos')}</button></div>`:''}<div class="pill"><button data-tm="anc" class="${tmode==='anc'?'on':''}">${tr(`${esc(first(me))}'s ancestors`,`Ancestros de ${esc(first(me))}`)}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('Everyone','Todos')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest first','Más antiguos')}</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest first','Más recientes')}</button></div></div>
   ${fParts.length?`<div class="row" style="justify-content:center;margin:0 0 10px"><button class="act on" id="tl-clr">${esc(fParts.join(' · '))} &times;</button></div>`:''}
   <div class="row" style="justify-content:center;margin:0 0 12px">${fBtn('all',tr('All','Todo'))}${fBtn('born',tr('Births','Nacimientos'))}${fBtn('married',tr('Marriages','Matrimonios'))}${fBtn('migrated',tr('Migrations','Migraciones'))}${fBtn('died',tr('Deaths','Fallecimientos'))}</div>
   <div class="sm mut">${lang==='es'?`${tlEv.length.toLocaleString()} evento${tlEv.length===1?'':'s'} en ${ks.length} siglo${ks.length===1?'':'s'}. Toca una barra o usa la barra lateral para saltar.`:`${tlEv.length.toLocaleString()} event${tlEv.length===1?'':'s'} across ${ks.length} centur${ks.length===1?'y':'ies'}. Tap a bar or drag the side scrubber to jump.`}</div><div class="hist">${ks.map((k,ix)=>`<button data-jump="${k}" aria-label="${k}s: ${c[k]} ${tr('events','eventos')}">${c[k]}<i style="height:${Math.max(3,c[k]/max*80)}px;--d:${Math.min(ix*28,280)}ms"></i>${k}s</button>`).join('')}</div>`+

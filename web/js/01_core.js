@@ -480,7 +480,7 @@ function connectSummary(r,p){
 function tieLabel(x,name){
   return x[2]==='partner'?tr(`partner of ${name}`,`pareja de ${name}`):x[2]==='divorced'?tr(`former spouse of ${name}`,`ex cónyuge de ${name}`):tr(`married to ${name}`,`casado/a con ${name}`);
 }
-function rel(i){const base=me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)return relCache[ck];
+function rel(i,baseOverride){const base=baseOverride||me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)return relCache[ck];
   if(!anc[base])anc[base]=up(base);
   const fSp=N[base].sp.map(x=>x[0]);let t='';
   const fmtRel=(r,b)=>lang==='es'?`${b} de ${first(r)}`:`${first(r)}'s ${b}`;
