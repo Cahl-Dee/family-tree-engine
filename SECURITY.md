@@ -17,14 +17,14 @@
 ## Important Production Recommendations (Vercel)
 
 1. **Always set a strong `SESSION_SECRET`** (at least 32 random bytes, e.g. `openssl rand -hex 32`) and `ALLOWED_EMAILS` on any site containing living family members.
-2. **Enable Vercel Firewall rate limiting on `/api/auth/*`:**
-   Because the built-in 8-digit email code flow is stateless (zero external database dependencies) and cannot count failed attempts, configure a Vercel Firewall rate-limit rule on `/api/auth/request` (e.g. 5 requests / 10 min per IP) and `/api/auth/verify` (e.g. 10 requests / 10 min per IP) to prevent OTP brute-force or email-quota abuse.
+2. **Enable Vercel Firewall rate limiting on `/api/auth/*` and `/api/ask`:**
+   Because the built-in 8-digit email code flow is stateless (zero external database dependencies) and cannot count failed attempts, configure a Vercel Firewall rate-limit rule on `/api/auth/request` (e.g. 5 requests / 10 min per IP) and `/api/auth/verify` (e.g. 10 requests / 10 min per IP) to prevent OTP brute-force or email-quota abuse. If `/api/ask` is enabled, also add a rate-limit rule on `/api/ask` (e.g. 20 requests / 10 min per IP) to cap inference spend.
 3. **Never put raw living-PII scans in `documents/`:** Keep raw vital sheets or unredacted living-person documents in a separate git-only `private_archive/` directory that is never referenced in `sources.json` or copied to `public/`.
 4. **Everything in `documents/` and `ancestry/media/` is deployed,** including files whose source is hidden from the site. Sign-in protects them, but any signed-in relative can open one by its address. Never set `PUBLIC_SITE=true` on a repo with real documents.
 5. **The sign-in page tells visitors whether an email is on the family list.** That is deliberate, so relatives get a clear message. Do not treat the list as secret.
 6. **Review engine updates before you take them.** Engine code runs inside your family site. The submodule pins one commit, so nothing changes until you run `git submodule update --remote`; read the diff first.
 7. **Redaction is a safety net, not a guarantee.** Free-text notes can still name a town outside the US. Read the built page as a stranger would before inviting people.
-8. **Configure zero data retention on your AI provider** if you enable `/api/ask`.
+8. **Protect your AI key and zero-data-retention settings** if you enable `/api/ask`: mint a dedicated consumption API key per family site, keep it strictly in server-side environment variables (never in Git or client code), discard any temporary OAuth setup token once the key is created, and ensure zero data retention is enabled (enforced by default on The Grid; verify your provider's policy if using a custom `AI_BASE_URL`).
 
 ## Reporting a Vulnerability
 

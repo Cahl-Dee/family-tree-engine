@@ -32,7 +32,7 @@ Help me launch my own private family tree site using https://github.com/Cahl-Dee
 2. Read engine/README.md, engine/AGENTS.md, and engine/SECURITY.md so you follow the exact schema, build workflow, and privacy rules (living people: birth year + state/country only; children under 13: name & relationships only, zero photos).
 3. Ask me a few quick setup questions: our family name, who the starting root person(s) should be, whether I have any existing notes/GEDCOM/Ancestry/FamilySearch exports to seed the tree, and whether I want private Vercel hosting with passwordless email sign-in and the optional AI Historian.
 4. Initialize site.json, people.json, sources.json, and documents/ with our initial family members, run `python3 engine/sync.py --data . --out .` and `python3 engine/check_integrity.py --data .`, and open the generated explorer.html so I can preview my tree right away.
-5. If I want to deploy to Vercel, guide me through setting SESSION_SECRET, ALLOWED_EMAILS, RESEND_API_KEY, and optional AI_GATEWAY_API_KEY while keeping the repo and site private.
+5. If I want to deploy to Vercel, guide me through setting SESSION_SECRET, ALLOWED_EMAILS, and RESEND_API_KEY while keeping the repo and site private. For the optional AI Historian (/api/ask), help me connect The Grid (https://thegrid.ai): once I sign up, follow https://thegrid.ai/docs/start-here/programmatic-onboarding.md to use The Grid's OAuth 2.0 device flow to mint a dedicated consumption key named after the project (e.g. `family-tree`, adding a suffix if that name already exists) and set THE_GRID_AI_API_KEY directly in Vercel (never writing the key or OAuth token to any tracked file).
 ```
 
 ---
@@ -96,8 +96,9 @@ Every person, portrait, and document below is 100% fictional (`demo/`). Portrait
 - **Dynamic Child Protection** — Children under 13 (`"under13": true` or dynamically detected from birth year) show only name and family relationships; their photos are excluded from `explorer.html` and deleted from `public/` via `child_photos.txt`.
 - **Fail-Closed Passwordless Auth** — Optional Vercel Edge middleware + Resend 8-digit email OTP + HMAC-SHA256 cookies with immediate revocation via `ALLOWED_EMAILS` and zero external database dependencies. See [SECURITY.md](SECURITY.md).
 
-### Grounded AI Family Historian (`/api/ask`)
-- Optional streaming assistant via Vercel AI Gateway with read-only tools (`search_people`, `get_person`, `get_relationship`, `get_ancestors`, `get_descendants`, `get_stats`, `search_sources`) that only ever inspect the privacy-redacted tree and answer from the active viewer's perspective.
+### Grounded AI Family Historian (`/api/ask`) — Sponsored by [The Grid](https://thegrid.ai)
+- Optional streaming assistant with read-only tools (`search_people`, `get_person`, `get_relationship`, `get_ancestors`, `get_descendants`, `get_stats`, `search_sources`) that only ever inspect the privacy-redacted tree and answer from the active viewer's perspective.
+- **Works out of the box with [The Grid](https://thegrid.ai)** (`THE_GRID_AI_API_KEY`, defaulting to the `text-prime` tier with zero data retention and no prompt training; free starter credits are awarded after a first deposit). Agents can mint a dedicated key via The Grid's OAuth 2.0 device flow ([programmatic onboarding](https://thegrid.ai/docs/start-here/programmatic-onboarding.md)). Also supports any OpenAI-compatible endpoint via `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`.
 
 ### Fast Research CLI & Integrity Guard (`research.py`, `check_integrity.py`, `build.py`)
 - **Zero-Dependency SQLite+FTS5 CLI (`research.py`)** — Sub-millisecond search (`search`, `check-log`, `person`, `sql`), gap planning (`plan`, `queue`, `stats`, `reconcile`), and transactional batch capture (`apply`, `apply-dir`) designed for both humans and parallel AI research agents.
@@ -253,8 +254,11 @@ Copy `vercel.json` and `vercel_build.py` into your private repo, import it in Ve
 | `ALLOWED_EMAILS` | Yes (private) | Comma- or newline-separated `email:person_id` allowlist (e.g. `alex@example.com:alex_id`) |
 | `RESEND_API_KEY` | Yes (private) | Sends 8-digit passwordless login codes via [Resend](https://resend.com/) |
 | `AUTH_FROM_EMAIL` | Optional | Custom sender header for login code emails |
-| `AI_GATEWAY_API_KEY` | Optional | Enables the read-only `/api/ask` AI Family Historian via Vercel AI Gateway |
+| `THE_GRID_AI_API_KEY` | Optional | Enables the read-only `/api/ask` AI Family Historian via [The Grid](https://thegrid.ai) (`text-prime` default, zero data retention; agent OAuth setup in [onboarding docs](https://thegrid.ai/docs/start-here/programmatic-onboarding.md)) |
 | `PUBLIC_SITE` | Demo only | Set `true` *only* for a public demo tree with zero real family data; `/api/ask` still requires sign-in |
+
+> [!TIP]
+> `/api/ask` supports any OpenAI-compatible provider: override the Grid tier with `THE_GRID_AI_MODEL`, or point at another endpoint by setting `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`.
 
 > [!IMPORTANT]
 > The site is **private by default**: without `SESSION_SECRET` and `ALLOWED_EMAILS`, middleware responds `503`. Read [SECURITY.md](SECURITY.md) before deploying a private family tree.
@@ -275,6 +279,7 @@ Contributions, bug reports, and ideas are welcome! See [CONTRIBUTING.md](CONTRIB
 
 ## Credits
 
+- **Sponsor:** in-app AI Historian inference (`/api/ask`) is sponsored by [The Grid](https://thegrid.ai) (and works with any OpenAI-compatible endpoint).
 - **Inspiration:** this project was kicked off by [this post on X](https://x.com/TylerJBeauchamp/status/2135126507156906114) from [@TylerJBeauchamp](https://x.com/TylerJBeauchamp), showing a 19-generation family tree with documents and a map. Thank you! This is an independent project and is not affiliated with or endorsed by him.
 - **Map data:** country outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com/) (public domain), with countries packaged by [world-atlas](https://github.com/topojson/world-atlas). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
