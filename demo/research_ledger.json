@@ -1,0 +1,69 @@
+{
+  "description": "Fictional demo research ledger for the Alder & Morales sample family tree.",
+  "updated": "2026-12-29",
+  "exhausted_searches": [
+    {
+      "target": "Carmela Bellini (Montefalco / Umbria civil registers)",
+      "archive": "Portale Antenati — Montefalco Matrimoni & Morti 1820–1865 (42 volumes)",
+      "result": "Exhausted all 42 extant online volumes with zero parent matches.",
+      "gap_or_next": "Pre-1820 parish books in Montefalco or family papers naming her parents are needed."
+    },
+    {
+      "target": "Gennaro Rossi (Campania civil birth & marriage indexes)",
+      "archive": "Portale Antenati — Campania Civil Indexes 1809–1850",
+      "result": "All extant online civil indexes scanned negative for Gennaro Rossi's parents.",
+      "gap_or_next": "Diocesan parish baptism registers or family prayer cards would help most."
+    }
+  ],
+  "negative_archives": [
+    {
+      "archive": "FamilySearch — Montefalco Parish Indexes 1830–1860",
+      "branch": "rossi",
+      "target": "Carmela Bellini parents & marriage",
+      "status": "exhausted_negative",
+      "gap_or_next": "All indexed volumes checked negative; check unfilmed diocesan records."
+    },
+    {
+      "archive": "Portale Antenati — Montefalco Nati 1825–1845",
+      "branch": "rossi",
+      "target": "Carmela Bellini birth",
+      "status": "exhausted_negative",
+      "gap_or_next": "Completes 100% online exhaustion for Carmela Bellini; family papers or parish inquiry needed."
+    },
+    {
+      "archive": "FamilySearch Mexico Civil Registration — Guanajuato 1890–1940",
+      "branch": "morales",
+      "target": "Pilar Ortega parents & marriage",
+      "status": "exhausted_negative",
+      "gap_or_next": "0 online indexed hits across Guanajuato civil registration."
+    },
+    {
+      "archive": "FamilySearch Full-Text Search — Pilar Ortega (Guanajuato)",
+      "branch": "morales",
+      "target": "Pilar Ortega parents",
+      "status": "EXHAUSTED_NEGATIVE",
+      "gap_or_next": "All indexed civil & parish collections checked; family memories or local parish inquiry needed."
+    },
+    {
+      "archive": "Portale Antenati — Campania Morti 1840–1865",
+      "branch": "rossi",
+      "target": "Gennaro Rossi death & parents",
+      "status": "EXHAUSTED_NEGATIVE",
+      "gap_or_next": "Online civil deaths exhausted; pre-1809 parish books needed."
+    },
+    {
+      "archive": "Bavaria Lutheran Church Books (Online Microfilms 1790–1825)",
+      "branch": "alder",
+      "target": "Conrad Alder parents & baptism",
+      "status": "exhausted_negative",
+      "gap_or_next": "Online Bavarian films exhausted; regional church archive request needed."
+    },
+    {
+      "archive": "Open-Web / Find a Grave — 19th-c. Burials",
+      "branch": "ferrari",
+      "target": "Burials/deathplaces for Lorenzo Ferrari",
+      "status": "EXHAUSTED_NEGATIVE",
+      "gap_or_next": "No online cemetery index entry found."
+    }
+  ]
+}

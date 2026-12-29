@@ -1,0 +1,23 @@
+{
+  "barbara_huber": {
+    "name": "Barbara Huber",
+    "dates": "1775–1840",
+    "place": "Bavaria, Germany",
+    "gen": 5,
+    "parents": ["DEMO-PUB1", "DEMO-PUB2"]
+  },
+  "DEMO-PUB1": {
+    "name": "Kaspar Huber",
+    "dates": "1742–1808",
+    "place": "Bavaria, Germany",
+    "gen": 6,
+    "parents": []
+  },
+  "DEMO-PUB2": {
+    "name": "Ursula Weber",
+    "dates": "1746–1812",
+    "place": "Bavaria, Germany",
+    "gen": 6,
+    "parents": []
+  }
+}

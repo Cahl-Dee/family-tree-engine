@@ -1,4 +1,4 @@
-const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},ANNOT=D.A||{},STORY=D.ST||null,$=id=>document.getElementById(id),ids=Object.keys(N);
+const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},ANNOT=D.A||{},STORY=D.ST||null,RQ=D.RQ||{},$=id=>document.getElementById(id),ids=Object.keys(N);
 for(let _k=0;_k<ids.length;_k++){const _n=N[ids[_k]];if(!_n.pa)_n.pa=[];if(!_n.sp)_n.sp=[];if(!_n.no)_n.no=[];if(!_n.s)_n.s=[];if(_n.bp===undefined)_n.bp='';if(_n.bt===undefined)_n.bt='';if(_n.dt===undefined)_n.dt='';if(_n.bd===undefined)_n.bd='';if(_n.dd===undefined)_n.dd='';if(_n.bur===undefined)_n.bur='';if(_n.pl===undefined)_n.pl=null;if(_n.ll===undefined)_n.ll=null;if(_n.b===undefined)_n.b=null;if(_n.d===undefined)_n.d=null}
 for(const _sk in S){if(S[_sk].u===undefined)S[_sk].u=''}
 const th=u=>TH.has(u)?'thumbs/'+u.replace(/\.[^.]+$/i,'.jpg'):u;
@@ -35,7 +35,7 @@ const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 let lang='en';
 try{const sl=localStorage.getItem('ft_lang');if(sl==='en'||sl==='es')lang=sl;else{const nav=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(x=>String(x||''));if(nav.some(x=>/^es\b/i.test(x)))lang='es'}}catch{}
 const tr=(en,es)=>lang==='es'?es:en;
-const stLbl=st=>lang!=='es'?st:({confirmed:'confirmado',probable:'probable',inferred:'inferido','public tree':'árbol público',unproven:'sin confirmar'}[st]||st);
+const stLbl=st=>lang!=='es'?({'public tree':'Unverified tree'}[st]||st):({confirmed:'confirmado',probable:'probable',inferred:'inferido','public tree':'árbol sin verificar',unproven:'sin confirmar'}[st]||st);
 const _medCache=new Map();
 const _MON_ES={january:'enero',february:'febrero',march:'marzo',april:'abril',may:'mayo',june:'junio',july:'julio',august:'agosto',september:'septiembre',october:'octubre',november:'noviembre',december:'diciembre',jan:'ene',feb:'feb',mar:'mar',apr:'abr',jun:'jun',jul:'jul',aug:'ago',sep:'sep',sept:'sep',oct:'oct',nov:'nov',dec:'dic'};
 function medTitle(t){
@@ -497,7 +497,7 @@ function toggleMePop(on){
   const next=on===undefined?!el.classList.contains('on'):!!on;
   if(next)toggleFfPop(false);
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
-  if(next){$('meq').value='';meHits();$('meq').focus()}
+  if(next){$('meq').value='';meHits();$('meq').focus();requestAnimationFrame(()=>{syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
 }
 function renderMeBtn(){
   const n=N[me],img=n.img?`<img src="${esc(th(n.img))}" alt="" decoding="async">`:`<span class="ava-xs ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
@@ -654,10 +654,13 @@ function gestures(el,move,zoom,onStart,onClick){const pts=new Map();let start=nu
 
 /* ---------- fan & tree charts ---------- */
 const DEF_GENS=innerWidth<760?5:11;
-let focus=ROOT,sel=null,gens=DEF_GENS,layout='radial',colorBy='branch',legFilter=null,showGaps=true,T={x:0,y:0,k:1},box={w:1,h:1,cx:0,cy:0};
+let focus=ROOT,sel=null,gens=DEF_GENS,layout='radial',colorBy='branch',legFilter=null,rcuesPref='unset',gapFilter='all',ovResFilter='all',T={x:0,y:0,k:1},box={w:1,h:1,cx:0,cy:0};
 try{const sv=localStorage.getItem('ft_layout');if(sv==='radial'||sv==='tree')layout=sv}catch{}
 try{const sc=localStorage.getItem('ft_color');if(['branch','confidence','country','media','career'].includes(sc))colorBy=sc}catch{}
-try{const sg=localStorage.getItem('ft_gaps');if(sg==='0')showGaps=false}catch{}
+try{const rc=localStorage.getItem('ft_rcues');if(rc==='on'||rc==='off')rcuesPref=rc}catch{}
+const isResearchOn=()=>rcuesPref==='on';
+const gapKindOf=id=>(RQ[id]&&RQ[id].st==='exh'&&RQ[id].ax==='a')?'exh':'open';
+const showGapFor=id=>isResearchOn()&&(gapFilter==='all'||gapKindOf(id)==='open');
 const HAS_CAREERS=ids.some(i=>N[i].cr&&N[i].cr.length);
 if(colorBy==='career'&&!HAS_CAREERS)colorBy='branch';
 const CAREER_CATS=[
@@ -895,6 +898,7 @@ function toggleOpts(on){
   el.classList.toggle('on',next);
   btn.setAttribute('aria-expanded',String(next));
   btn.classList.toggle('on',next);
+  if(next)requestAnimationFrame(()=>{const gp=$('opt-gaps')?.querySelector('.pill');if(gp)syncSlider(gp,true)});
 }
 function renderWho(){
   const w=$('whodock');
@@ -928,6 +932,13 @@ function renderOpts(){
   }
   $('gspark').innerHTML=bars;
   $('optlbl').textContent=innerWidth<580?tr('Display','Vista'):`${tr('Display','Vista')} · ${cur>=st.maxG?tr('All','Todo'):cur+tr(' gen',' gen.')}`;
-  if($('opt-gaps'))$('opt-gaps').innerHTML=`<button data-gp="1" class="${showGaps?'on':''}">${tr('Show ? markers','Mostrar ?')}</button><button data-gp="0" class="${!showGaps?'on':''}">${tr('Hide','Ocultar')}</button>`;
+  if($('opt-gaps')){
+    if(isResearchOn()){
+      $('opt-gaps').innerHTML=`<div class="pill pop-pill"><button data-gf="open" class="${gapFilter==='open'?'on':''}">${tr('Open leads only','Solo sin investigar')}</button><button data-gf="all" class="${gapFilter==='all'?'on':''}">${tr('Open + Exhausted','Abiertas + Agotadas')}</button></div>`;
+      requestAnimationFrame(()=>{const gp=$('opt-gaps')?.querySelector('.pill');if(gp)syncSlider(gp)});
+    }else{
+      $('opt-gaps').innerHTML=`<span class="sm mut" style="line-height:1.35">${tr('Research clues are off.','Las pistas están ocultas.')} <button type="button" class="rc-inline-btn" data-rc="on">${tr('Turn on','Activar')}</button></span>`;
+    }
+  }
   if($('opt-br-wrap')){$('opt-br-wrap').hidden=layout!=='tree';const on=descExp.size>0||famExp.size>0;$('opt-fam').innerHTML=`<button data-fm="0" class="${!on?'on':''}">${tr('Direct line','Línea directa')}</button><button data-fm="1" class="${on?'on':''}">${tr('Show children & siblings','Mostrar hijos y hermanos')}</button>`}
 }

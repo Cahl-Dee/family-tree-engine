@@ -20,5 +20,8 @@
       49.452,
       11.077
     ]
-  ]
+  ],
+  "maternal_snapshot": {
+    "file": "maternal_ancestors.json"
+  }
 }
