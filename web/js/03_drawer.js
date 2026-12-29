@@ -3,6 +3,8 @@ function renderLbSide(it){
   const ann=it&&ANNOT[it.u];
   if(!isDocItem(it)){lb.classList.remove('has-doc');side.hidden=true;side.innerHTML='';return}
   lb.classList.add('has-doc');side.hidden=false;
+  const g=GAL.find(x=>x.u===it.u);
+  const isPhoto=!ann&&((it.k||(g&&g.k))==='photo');
   const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'');
   const topBar=lbHistory.length?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`:'';
   const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
@@ -26,7 +28,7 @@ function renderLbSide(it){
     }
     const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
     if(ppl.length){
-      body+=`<div class="lb-sh">${tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
+      body+=`<div class="lb-sh">${isPhoto?tr('People in this photo','Personas en esta foto'):tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
         ppl.map(pid=>{
           const r=rel(pid);
           return ppChip(pid,{cls:'lb-chip',extra:r?`<span style="opacity:.65">· ${esc(r)}</span>`:''});
@@ -43,7 +45,10 @@ function renderLbSide(it){
     if(!ann){
       const srcs=sourcesForDoc(it.u);
       if(srcs.length){
-        body+=`<div class="lb-sh">${tr('Source citation','Cita de fuente')}</div>`+srcs.map(s=>`<div class="lb-smeta" style="color:rgba(255,255,255,.8)">${esc(s.t)}</div>`).join('');
+        body+=`<div class="lb-sh">${tr('Source citation','Cita de fuente')}</div>`+srcs.map(s=>{
+          const su=s.u&&/^https?:\/\//.test(s.u)?safeHref(s.u):'';
+          return `<div class="lb-smeta" style="color:rgba(255,255,255,.8)">${su?`<a href="${esc(su)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;text-underline-offset:2px">${esc(s.t)} &#8599;</a>`:esc(s.t)}</div>`;
+        }).join('');
       }
     }
   }else if(ann){
