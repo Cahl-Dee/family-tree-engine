@@ -49,7 +49,7 @@ def _close_lb(page):
         page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
 
-_VALID_SPA_HASH_RE = re.compile(r'^#(overview|tree|story|places|timeline|records)(?:/|\?|$)')
+_VALID_SPA_HASH_RE = re.compile(r'^#(overview|tree|story|places|timeline|records|map)(?:/|\?|$)')
 
 
 def _audit_links(page, public: pathlib.Path, scope_sel: str, label: str, problems: list):
@@ -297,6 +297,7 @@ def main():
                 const origStroke = CanvasRenderingContext2D.prototype.stroke;
                 const dpr = window.devicePixelRatio || 1;
                 let maxPx = 0, solidMaxPx = 0, dashedMaxPx = 0, dashedAtLowZoom = 0;
+                const tgt = (typeof pins !== 'undefined' && pins.length) ? {lat: pins[0].lat, lon: pins[0].lon} : origM;
                 const runAt = (k, onStroke) => {
                     CanvasRenderingContext2D.prototype.stroke = function(...a) {
                         const t = this.getTransform();
@@ -305,7 +306,7 @@ def main():
                         return origStroke.apply(this, a);
                     };
                     try {
-                        M = clampMap({lat: origM.lat, lon: origM.lon, k});
+                        M = clampMap({lat: tgt.lat, lon: tgt.lon, k});
                         renderMapCanvas();
                     } finally {
                         CanvasRenderingContext2D.prototype.stroke = origStroke;
@@ -409,6 +410,8 @@ def main():
                 if story_pin_idx >= 0:
                     page.evaluate("k => renderPinList(k)", story_pin_idx)
                     page.wait_for_selector('#panel.on')
+                    if page.locator('#panel [data-plt="stories"]').count():
+                        page.click('#panel [data-plt="stories"]')
                     if not page.locator('#panel .pstory-card[data-stch]').count():
                         problems.append(f"places story pin {story_pin_idx} missing .pstory-card[data-stch] at width {width}")
                     _close_panel(page)

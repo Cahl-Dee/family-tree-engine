@@ -787,7 +787,8 @@ function matchesLegFilter(id,st,branchCol,isNeutralParent){
 const COUNTRIES={
   us:['🇺🇸','United States','Estados Unidos'],it:['🇮🇹','Italy','Italia'],ch:['🇨🇭','Switzerland','Suiza'],de:['🇩🇪','Germany','Alemania'],
   nl:['🇳🇱','Netherlands','Países Bajos'],fr:['🇫🇷','France','Francia'],pl:['🇵🇱','Poland','Polonia'],gb:['🇬🇧','United Kingdom','Reino Unido'],
-  pt:['🇵🇹','Portugal','Portugal'],ve:['🇻🇪','Venezuela','Venezuela'],at:['🇦🇹','Austria','Austria'],be:['🇧🇪','Belgium','Bélgica'],unk:['','Unknown','Desconocido']
+  pt:['🇵🇹','Portugal','Portugal'],ve:['🇻🇪','Venezuela','Venezuela'],at:['🇦🇹','Austria','Austria'],be:['🇧🇪','Belgium','Bélgica'],
+  es:['🇪🇸','Spain','España'],mx:['🇲🇽','Mexico','México'],unk:['','Unknown','Desconocido']
 };
 const EXTRA_CO=Object.entries(C.extraCountries||{}).flatMap(([code,pat])=>{try{return [[code,new RegExp(pat,'i')]]}catch{return []}});
 function countryOfPlace(raw){
@@ -806,6 +807,8 @@ function countryOfPlace(raw){
   if(/\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin)\b/.test(s))return 'gb';
   if(/\b(portugal|portuguese|lisbon|porto|azores)\b/.test(s))return 'pt';
   if(/\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/.test(s))return 've';
+  if(/\b(spain|espana|madrid|seville|sevilla|andalusia|andalucia|barcelona|catalonia|galicia|valencia|bilbao|granada|toledo)\b/.test(s))return 'es';
+  if(/\b(mexico|oaxaca|veracruz|jalisco|guadalajara|monterrey|puebla|yucatan|chihuahua|guanajuato|michoacan|sonora)\b/.test(s))return 'mx';
   return 'unk';
 }
 function originOf(n){

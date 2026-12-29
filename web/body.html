@@ -37,34 +37,22 @@
 </section>
 <section class="view scroll" id="v-story"><div class="col" id="story"></div></section>
 <section class="view scroll" id="v-timeline"><div class="col" id="timeline"></div></section>
-<section class="view" id="v-places"><canvas class="stage-cv" id="map-cv" role="img" aria-label="Map of birthplaces"></canvas><svg class="stage" id="map" aria-hidden="true"></svg>
+<section class="view" id="v-places"><canvas class="stage-cv" id="map-cv" role="img" aria-label="Map of family places"></canvas><svg class="stage" id="map" aria-hidden="true"></svg>
  <div id="maphover" aria-hidden="true"></div>
- <div id="maptime" role="region" aria-label="Time-lapse playback">
+ <div id="maptime" role="region" aria-label="Playback through time">
   <button class="mt-btn" id="mt-play" aria-label="Play or pause">&#9646;&#9646;</button>
-  <span class="mt-yr" id="mt-yr">1850</span>
-  <input type="range" id="mt-scrub" min="1550" max="2000" step="10" value="2000" aria-label="Time-lapse year">
+  <div class="mt-yr-wrap"><span class="mt-lbl" id="mt-lbl">Through</span><span class="mt-yr" id="mt-yr">1850</span></div>
+  <div class="mt-track-wrap"><input type="range" id="mt-scrub" min="1550" max="2000" step="10" value="2000" aria-label="Year cutoff"><div class="mt-ticks" id="mt-ticks" aria-hidden="true"></div></div>
   <span class="mt-cnt" id="mt-cnt"></span>
   <button class="mt-spd" id="mt-spd" aria-label="Playback speed" title="Playback speed">1&times;</button>
-  <button class="mt-x" id="mt-x" aria-label="Exit time-lapse">&times;</button>
+  <button class="mt-x" id="mt-x" aria-label="Exit playback">&times;</button>
  </div>
- <div class="legend" id="mapnote"></div>
- <div id="map-toast" hidden></div>
- <div id="mapopts" role="dialog" aria-label="Map filters">
-  <div class="og"><div class="og-l" id="l-mbr">Family branch</div><div class="seg-row wrap" id="m-branch"></div><div class="fwrap"><input id="mq" placeholder="Or search any person's line…" autocomplete="off" style="width:100%;padding:7px 28px 7px 11px;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"><button class="fclr" id="mqx" hidden aria-label="Clear">&times;</button></div><div id="m-hits" hidden></div></div>
-  <div class="og">
-   <div class="og-h"><span class="og-l" id="l-mborn">Born between</span><span class="og-val" id="m-yrval"></span></div>
-   <div class="gspark" id="m-spark" aria-hidden="true"></div>
-   <div class="drange"><div class="dr-track"></div><div class="dr-fill" id="dr-fill"></div><input type="range" id="yrmin" min="1500" max="2000" step="25" value="1500" aria-label="Born from year"><input type="range" id="yrmax" min="1500" max="2000" step="25" value="2000" aria-label="Born to year"></div>
-   <div class="gscale" id="m-yrscale"><span>1500</span><span>1750</span><span>2000</span></div>
-  </div>
-  <div class="og"><div class="og-l" id="l-msh">Places shown</div><div class="seg-row" id="m-front"></div></div>
-  <div class="og"><div class="og-l" id="l-mlay">Map layers</div><div class="seg-row wrap" id="m-layers"></div></div>
-  <div class="og" id="m-rst-wrap" hidden><div class="seg-row"><button id="m-rst">Reset filters</button></div></div>
- </div>
+ <div id="mapnote"></div>
  <div class="dock">
   <div class="pill" id="regions" role="group" aria-label="Map region"></div>
+  <div class="pill" id="reg-dd-wrap"><button type="button" id="reg-dd-btn" aria-expanded="false" aria-controls="reg-pop"><span id="reg-dd-lbl">World</span> <span class="chev">&#9662;</span></button></div>
   <div class="pill">
-   <button id="mjourbtn" aria-pressed="true" title="Show family migration journeys"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 11.5Q8 2.5 13.5 9.5"/><circle cx="2.5" cy="11.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="13.5" cy="9.5" r="1.4" fill="currentColor" stroke="none"/></svg><span id="mjourlbl">Journeys</span></button>
+   <button id="mjourbtn" aria-pressed="false" title="Show family migration journeys"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 11.5Q8 2.5 13.5 9.5"/><circle cx="2.5" cy="11.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="13.5" cy="9.5" r="1.4" fill="currentColor" stroke="none"/></svg><span id="mjourlbl">Journeys</span></button>
    <button id="mplaybtn" aria-pressed="false" title="Play through time"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3.2v9.6l8-4.8z"/></svg><span id="mplaylbl">Play</span></button>
    <button id="moptbtn" aria-expanded="false" aria-controls="mapopts"><span class="dot"></span><span id="moptlbl">Filters</span> <span class="chev">&#9662;</span></button>
   </div>
@@ -72,6 +60,23 @@
  <div class="zoombar"><div class="pill"><button data-z="map:0.7" aria-label="Zoom out">&minus;</button><button id="mfit">Fit</button><button data-z="map:1.4" aria-label="Zoom in">+</button></div></div></section>
 <section class="view scroll" id="v-overview"><div class="col" id="overview"></div></section>
 </main>
+<div id="map-scrim"></div>
+<div id="map-toast" role="status" aria-live="polite" hidden></div>
+<div id="reg-pop" role="menu" aria-label="Select region"></div>
+<div id="mapopts" role="dialog" aria-label="Map filters">
+ <div class="sheet-handle" aria-hidden="true"></div>
+ <div class="mopt-hd"><h3 id="mopt-title">Filters</h3><button type="button" class="ib" id="mopt-x" aria-label="Close filters">&times;</button></div>
+ <div class="og"><div class="og-l" id="l-mbr">Family branch</div><div class="pill pop-pill" id="m-branch" data-pk="m-branch"></div><div class="fwrap"><input id="mq" placeholder="Or search any person's line…" autocomplete="off" style="width:100%;padding:7px 28px 7px 11px;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"><button class="fclr" id="mqx" hidden aria-label="Clear">&times;</button></div><div id="m-hits" hidden></div></div>
+ <div class="og">
+  <div class="og-h"><span class="og-l" id="l-mborn">Born between</span><span class="og-val" id="m-yrval"></span></div>
+  <div class="gspark" id="m-spark" aria-hidden="true"></div>
+  <div class="drange"><div class="dr-track"></div><div class="dr-fill" id="dr-fill"></div><input type="range" id="yrmin" min="1500" max="2000" step="25" value="1500" aria-label="Born from year"><input type="range" id="yrmax" min="1500" max="2000" step="25" value="2000" aria-label="Born to year"></div>
+  <div class="gscale" id="m-yrscale"><span>1500</span><span>1750</span><span>2000</span></div>
+ </div>
+ <div class="og"><div class="og-l" id="l-msh">Places shown</div><div class="pill pop-pill" id="m-front" data-pk="m-front"></div></div>
+ <div class="og"><div class="og-l" id="l-mlay">Map display</div><div class="sw-list" id="m-layers"></div></div>
+ <div class="og" id="m-rst-wrap" hidden><button type="button" id="m-rst">Reset filters</button></div>
+</div>
 <aside id="panel" aria-label="Person details"></aside>
 <div id="tlscrub" role="slider" aria-label="Jump to year" tabindex="0"><div class="ts-rail"></div><div id="ts-ticks"></div><div id="ts-thumb"></div><div id="ts-tip"></div></div>
 <aside id="askpanel" role="dialog" aria-label="Ask the Family Tree">
