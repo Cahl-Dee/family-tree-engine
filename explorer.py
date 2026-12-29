@@ -13,7 +13,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 from geocoder import DEFAULT_GEO, Geocoder, collect_effective_birthplaces
-from privacy_rules import US_ST, is_private_site_source as _is_private_src, living_place, load_site_and_rules
+from privacy_rules import US_ST, check_living_pii_text, is_private_site_source as _is_private_src, living_place, load_site_and_rules
 
 args = sys.argv[1:]
 DATA = pathlib.Path('.')
@@ -676,8 +676,15 @@ for i,n in N.items():
                 y=yr(dt) or 0
                 tll,tpl=geo(to_st)
                 fll,fpl=geo(fr_st) if fr_st else (None,None)
+                st=(m.get('status') or '').strip().lower()
+                ba=safe_city((m.get('basis') or '').strip())
+                if ba and check_living_pii_text(ba,f'{i}.migrations.basis',RULES): ba=''
+                meta={}
+                if st in ('inferred','probable'): meta['st']=st
+                if ba: meta['ba']=ba
                 row=[y,'Migration',dt,to_st,fr_st]
-                if tll: row+=[tll,tpl,fll,fpl]
+                if tll or meta: row+=[tll,tpl,fll,fpl]
+                if meta: row.append(meta)
                 ev_lv.append(row)
             if ev_lv:
                 n['ev']=ev_lv
@@ -699,8 +706,14 @@ for i,n in N.items():
                 to_p=(m.get('to') or '').strip(); fr_p=(m.get('from') or '').strip()
                 if not to_p and not fr_p: continue
                 tll,tpl=geo(to_p); fll,fpl=geo(fr_p) if fr_p else (None,None)
+                st=(m.get('status') or '').strip().lower()
+                ba=(m.get('basis') or '').strip()
+                meta={}
+                if st in ('inferred','probable'): meta['st']=st
+                if ba: meta['ba']=ba
                 row=[y,'Migration',dt,to_p,fr_p]
-                if tll or fll: row+=[tll,tpl,fll,fpl]
+                if tll or fll or meta: row+=[tll,tpl,fll,fpl]
+                if meta: row.append(meta)
                 ev_cur.append(row)
             if ev_cur: n['_has_curated_mig']=True
         if raw_ev:
@@ -1680,7 +1693,8 @@ nav{justify-self:center}
 .node-new{opacity:0;animation:fanCellIn 240ms var(--ease-out) both}
 .line{display:inline-block;width:26px;border-top:2px solid var(--edge)}.line.probable{border-top-style:dashed}.line.unproven{border-top:3px dotted #b4572f}.line.public{border-top:2px dotted var(--mut)}
 .tag{display:inline-block;font-size:11.5px;border:1px solid var(--edge);border-radius:999px;padding:0 8px;white-space:nowrap}
-.tag.probable{border-style:dashed}.tag.unproven{border:1.5px dotted #b4572f;color:#b4572f}.tag.public{border-style:dotted;color:var(--mut)}
+.tag.probable{border-style:dashed}.tag.inferred{border-style:dashed;color:var(--mut);font-size:10.5px;padding:0 6px}.tag.unproven{border:1.5px dotted #b4572f;color:#b4572f}.tag.public{border-style:dotted;color:var(--mut)}
+.life-top .tag{margin-left:6px;vertical-align:middle}
 #panel{position:fixed;z-index:9;top:calc(max(12px,env(safe-area-inset-top)) + 54px);right:10px;bottom:10px;width:min(500px,calc(100vw - 20px));background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 40px #0000002b;overflow:auto;padding:0 22px 28px;display:block;overscroll-behavior:contain;overflow-wrap:anywhere;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 24px));transition:transform 300ms var(--ease-out),opacity 200ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s linear 300ms;will-change:transform,opacity}
 body.ask-open #panel{right:522px;width:min(460px,calc(100vw - 542px))}
 #panel.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);transition:transform 320ms var(--ease-out),opacity 220ms var(--ease-out),right 280ms var(--ease-out),width 280ms var(--ease-out),visibility 0s}
@@ -2510,7 +2524,7 @@ const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 let lang='en';
 try{const sl=localStorage.getItem('ft_lang');if(sl==='en'||sl==='es')lang=sl;else{const nav=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(x=>String(x||''));if(nav.some(x=>/^es\b/i.test(x)))lang='es'}}catch{}
 const tr=(en,es)=>lang==='es'?es:en;
-const stLbl=st=>lang!=='es'?st:({confirmed:'confirmado',probable:'probable','public tree':'árbol público',unproven:'sin confirmar'}[st]||st);
+const stLbl=st=>lang!=='es'?st:({confirmed:'confirmado',probable:'probable',inferred:'inferido','public tree':'árbol público',unproven:'sin confirmar'}[st]||st);
 const _medCache=new Map();
 const _MON_ES={january:'enero',february:'febrero',march:'marzo',april:'abril',may:'mayo',june:'junio',july:'julio',august:'agosto',september:'septiembre',october:'octubre',november:'noviembre',december:'diciembre',jan:'ene',feb:'feb',mar:'mar',apr:'abr',jun:'jun',jul:'jul',aug:'ago',sep:'sep',sept:'sep',oct:'oct',nov:'nov',dec:'dic'};
 function medTitle(t){
@@ -2730,8 +2744,9 @@ const cardName=(i,maxLen=22)=>{
   const s=shortName(i);
   return s.length<d.length?s:d;
 };
-const cls=st=>st==='confirmed'?'confirmed':st==='probable'?'probable':st==='public tree'?'public':'unproven';
+const cls=st=>st==='confirmed'?'confirmed':st==='probable'?'probable':st==='inferred'?'inferred':st==='public tree'?'public':'unproven';
 const tag=st=>`<span class="tag ${cls(st)}">${esc(stLbl(st))}</span>`;
+const migTag=meta=>{if(!meta||(meta.st!=='inferred'&&meta.st!=='probable'))return '';const lbl=meta.st==='inferred'?tr('Inferred','Inferido'):tr('Probable','Probable');return `<span class="tag ${cls(meta.st)}"${meta.ba?` title="${esc(meta.ba)}"`:''}>${esc(lbl)}</span>`};
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
 const _MON_NUM={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 function parseDate(s,yrFallback){
@@ -5175,9 +5190,9 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
       const d=(pd&&pd.d)?pd.d:(prio===0?0:(prio>=8?32:15));
       return [y,m,d,prio];
     };
-    const pushEv=(k,lbl,dt,y,prio,body,sub,showAge)=>{
+    const pushEv=(k,lbl,dt,y,prio,body,sub,showAge,badge='')=>{
       const ag=showAge?fmtAge(calcAge(n,dt||String(y||''),y||null)):'';
-      lifeRows.push({k,lbl,dt:fmtLocDate(dt||''),ag,body:body||'',sub:sub||'',sk:sk(dt,y,prio)});
+      lifeRows.push({k,lbl,badge,dt:fmtLocDate(dt||''),ag,body:body||'',sub:sub||'',sk:sk(dt,y,prio)});
     };
     if(n.bd||n.bt||n.b){
       const dt=n.bd||n.bt||String(n.b);
@@ -5187,12 +5202,13 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const rawEv=(n.ev||[]);
     const marrCount=rawEv.filter(e=>e[1]==='Marriage').length;
     const singleSp=n.sp.length===1&&n.sp[0][2]!=='divorced'&&marrCount===1?n.sp[0][0]:null;
-    rawEv.forEach(([y,ft,dt,loc,orig])=>{
+    rawEv.forEach(([y,ft,dt,loc,orig,,,,,meta])=>{
       const ds=dt||(y?String(y):tr('Later','Posterior'));
       const sy=y||9998;
       if(ft==='Migration'||ft==='Arrival'||ft==='Immigration'){
         const rt=fmtMigration(orig,loc);
-        pushEv('migration',tr('Migrated','Migró'),ds,sy,1,rt||(loc?esc(loc):''),'',true);
+        const mSub=(meta&&meta.ba)?esc(meta.ba):'';
+        pushEv('migration',tr('Migrated','Migró'),ds,sy,1,rt||(loc?esc(loc):''),mSub,true,migTag(meta));
       }else if(ft==='Marriage'){
         const spHtml=singleSp?`<button type="button" class="life-link" data-go="${esc(singleSp)}">${esc(dispName(singleSp))}</button>`:'';
         pushEv('marriage',tr('Married','Matrimonio'),ds,sy,2,spHtml||(loc?esc(loc):''),spHtml&&loc?esc(loc):'',true);
@@ -5373,7 +5389,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     }
     const renderLifeList=rows=>`<div class="life-list">`+rows.map(e=>{
       const when=(e.dt||e.ag)?`<span class="life-when">${e.dt?`<span class="life-dt">${esc(e.dt)}</span>`:''}${e.ag?`<span class="life-age">${esc(e.ag)}</span>`:''}</span>`:'';
-      return `<div class="life-ev k-${e.k}"><div class="life-top"><span class="life-kind">${e.lbl}</span>${when}</div>${e.body?`<div class="life-body">${e.body}</div>`:''}${e.sub?`<div class="life-sub">${e.sub}</div>`:''}</div>`;
+      return `<div class="life-ev k-${e.k}"><div class="life-top"><span><span class="life-kind">${e.lbl}</span>${e.badge||''}</span>${when}</div>${e.body?`<div class="life-body">${e.body}</div>`:''}${e.sub?`<div class="life-sub">${e.sub}</div>`:''}</div>`;
     }).join('')+'</div>';
     const renderSrcRef=sid=>{
       const srcObj=sid&&S[sid]?S[sid]:null;if(!srcObj)return '';
@@ -5550,11 +5566,12 @@ function renderTlRows(){
   const evLbl=w=>lang!=='es'?w:({born:'nació',married:'se casó',migrated:'migró',arrived:'migró',died:'falleció'}[w]||w);
   const snip=notes=>{if(!notes||!notes.length)return '';const raw=notes[0].replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1').replace(/\s+/g,' ').trim();if(raw.length<=150)return raw;const cut=raw.slice(0,150).replace(/\s+\S*$/,'');return cut+'…'};
   const slice=tlEv.slice(0,tlLim);
-  $('tlrows').innerHTML=slice.map(([y,i,what,t,loc,orig],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
+  $('tlrows').innerHTML=slice.map(([y,i,what,t,loc,orig,meta],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
     const ag=what!=='born'?fmtAge(calcAge(n,t,y)):'';
     const migRoute=what==='migrated'?fmtMigration(orig,loc):'';
+    const mTag=what==='migrated'?migTag(meta):'';
     const locPart=what==='migrated'?(migRoute?' · '+migRoute:''):(loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):''));
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body">${ppRow(i,{cls:'ev-row',sub:`<i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${rel(i)?' · '+esc(rel(i)):''}`})}${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body">${ppRow(i,{cls:'ev-row',sub:`<i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${mTag?' '+mTag:''}${rel(i)?' · '+esc(rel(i)):''}`})}${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -5678,7 +5695,7 @@ function timeline(){
     if(tlConfOnly&&!documented(i))return;
     if(tmode==='anc'&&!meAnc.has(i))return;
     if(n.b)allEv.push([n.b,i,'born',n.bd||n.bt,n.bp,'']);
-    if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig])=>{if(y&&(ft==='Marriage'||ft==='Migration'||ft==='Arrival'))allEv.push([y,i,(ft==='Migration'||ft==='Arrival')?'migrated':'married',dt||String(y),loc,orig||''])});
+    if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,,,,meta])=>{if(y&&(ft==='Marriage'||ft==='Migration'||ft==='Arrival'))allEv.push([y,i,(ft==='Migration'||ft==='Arrival')?'migrated':'married',dt||String(y),loc,orig||'',meta||null])});
     if(n.d)allEv.push([n.d,i,'died',n.dd||n.dt,'',''])});
   if(tkind==='arrived')tkind='migrated';
   tlEv=allEv.filter(e=>(tkind==='all'||e[2]===tkind)&&(!tlMaxYr||e[0]<=tlMaxYr));
@@ -6433,11 +6450,11 @@ function _placeEvents(p){
   ids.forEach(i=>{
     const n=N[i];if(!n)return;
     if(pSet.has(i)&&(n.b||n.bp))evs.push({y:n.b||9999,dt:n.bd||n.bt||'',kind:tr('Born','Nacimiento'),i,detail:n.bp||p.name});
-    if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,epl,,fpl])=>{
+    if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,epl,,fpl,meta])=>{
       if(n.lv&&ft!=='Migration')return;
       if(here(epl)||here(fpl)){
         const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?tr('Migrated','Migración'):ft==='Naturalization'?tr('Naturalized','Naturalización'):ft==='Residence'?tr('Residence','Residencia'):ft==='Military'?tr('Military','Militar'):ft;
-        evs.push({y:y||9999,dt:dt||(y?String(y):''),kind:lbl,i,detail:[orig,loc].filter(Boolean).join(' → ')});
+        evs.push({y:y||9999,dt:dt||(y?String(y):''),kind:lbl,i,detail:[orig,loc].filter(Boolean).join(' → '),meta:meta||null});
       }
     });
     if(!n.lv&&n.dp&&here(n.dpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
@@ -6451,7 +6468,7 @@ function renderPinBody(p,l,evs){
   const box=$('pl-body');if(!box)return;
   if(placeTab==='events'){
     const f=q?evs.filter(e=>fold(dispName(e.i)+' '+e.kind+' '+e.dt+' '+e.detail).includes(q)):evs;
-    box.innerHTML=f.length?f.slice(0,180).map(e=>ppRow(e.i,{cls:'pl-ev',sub:esc(e.detail),right:`${esc(e.kind)} <b>${esc(e.dt|| (e.y<9999?String(e.y):'—'))}</b>`})).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
+    box.innerHTML=f.length?f.slice(0,180).map(e=>ppRow(e.i,{cls:'pl-ev',sub:esc(e.detail)+(e.meta?(' '+migTag(e.meta)):''),right:`${esc(e.kind)} <b>${esc(e.dt|| (e.y<9999?String(e.y):'—'))}</b>`})).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
   }else{
     const f=q?l.filter(i=>fold(dispName(i)+' '+(N[i].bt||'')+' '+(N[i].bp||'')).includes(q)):l;
     box.innerHTML=f.length?f.slice(0,150).map(i=>per(i)).join('')+(f.length>150?`<p class="mut">${tr(`${f.length-150} more. Narrow with the filter above.`,`${f.length-150} más. Filtra arriba para reducir.`)}</p>`:''):`<p class="mut sm">${tr('No matching people.','No hay personas que coincidan.')}</p>`;
@@ -6574,14 +6591,15 @@ function _analyzeLine(anchorId,ancMap){
     .filter(i=>N[i]&&!N[i].lv&&!N[i].pub&&N[i].on&&N[i].on.length>=3)
     .sort((a,b)=>N[b].on.length-N[a].on.length||((ancMap.get(a)||99)-(ancMap.get(b)||99)))[0]||null;
 
-  // Documented migrations & arrivals (deceased ancestors)
+  // Documented migrations & arrivals (deceased ancestors; exclude inferred from exact-age claims)
   const journeys=[];
   const seenJ=new Set();
   for(const i of allIds){
     const n=N[i];
     if(!n||n.lv||!n.ev)continue;
-    for(const [y,ft,dt,loc,orig] of n.ev){
+    for(const [y,ft,dt,loc,orig,,,,,meta] of n.ev){
       if(!y||(ft!=='Migration'&&ft!=='Arrival'))continue;
+      if(meta&&meta.st==='inferred')continue;
       const key=`${i}|${y}|${ft}`;
       if(seenJ.has(key))continue;
       seenJ.add(key);

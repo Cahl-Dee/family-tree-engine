@@ -27,6 +27,16 @@ from typing import Any
 from urllib.parse import quote_plus
 
 import research_index as ri
+from geocoder import Geocoder
+from migrations import (
+    DEFAULT_THRESHOLD_KM,
+    build_inference_patch,
+    detect_migration_gaps,
+    infer_migrations,
+    merge_migrations_list,
+    summarize_migrations,
+    validate_person_migrations,
+)
 
 from privacy_rules import (
     _MON_NAMES,
@@ -697,6 +707,12 @@ def cmd_stats(_args: argparse.Namespace) -> None:
     unref_doc = lf_counts.get("documents", 0)
     mat_new = con.execute("SELECT COUNT(*) FROM maternal_profiles WHERE in_people_json=0 AND gen IS NOT NULL").fetchone()[0]
     print(f"\nCareers & News coverage (excluding under13/is_child): {agg['has_car']}/{agg['eligible']} with structured careers, {agg['has_nw']}/{agg['eligible']} with news articles")
+    mig_sum = summarize_migrations(ROOT)
+    print(
+        f"Migrations: {mig_sum['total_migrations']} recorded across {mig_sum['people_with_migrations']} people "
+        f"({mig_sum['confirmed']} confirmed, {mig_sum['probable']} probable, {mig_sum['inferred']} inferred) | "
+        f"{mig_sum['gaps_total']} uncovered gap(s) ({mig_sum['gaps_generational']} generational, {mig_sum['gaps_intra_life']} intra-life)"
+    )
     print(f"Local unlinked assets: {unref_anc} ancestry/media files, {unref_doc} documents/ files, {mat_new} maternal snapshot profiles not yet in people.json")
 
 
@@ -1146,6 +1162,17 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                                 idx_map[r["id"]].update(r)
                             else:
                                 existing.append(r)
+                    elif k == "migrations":
+                        gc_apply = Geocoder(ROOT, _RULES)
+                        merged_migs, m_added, m_upg = merge_migrations_list(cur.get("migrations") or [], v, gc_apply)
+                        cur["migrations"] = merged_migs
+                        for m in v:
+                            if isinstance(m, dict):
+                                for msid in m.get("sources") or ():
+                                    if msid not in cur.setdefault("sources", []):
+                                        cur["sources"].append(msid)
+                        if m_added or m_upg:
+                            summary.append(f"migrations merged ({pid}): +{m_added} added, {m_upg} upgraded")
                     elif k == "attributes":
                         cur.setdefault("attributes", {}).update(v)
                     else:
@@ -1252,10 +1279,11 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
         if p.get("living") and MONTH_RE.search(p.get("born", "")):
             errors.append(f"Privacy violation: living {pid} has exact month/day DOB ({p.get('born')!r})")
         if p.get("under13"):
-            for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news"):
+            for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news", "migrations"):
                 if p.get(forb):
                     errors.append(f"Privacy violation: under13 {pid} has forbidden field {forb}")
         errors.extend(validate_careers_news_person(p, sources, ROOT))
+        errors.extend(validate_person_migrations(p, sources, _RULES))
     if errors:
         sys.exit("ABORT (validation failed; 0 files modified):\n  - " + "\n  - ".join(errors))
 
@@ -1417,13 +1445,17 @@ def cmd_audit(_args: argparse.Namespace) -> None:
             priv.append(f"{p['id']}: child/under13 has career_count={p['career_count']}, news_count={p['news_count']}")
 
     cn_rows = con.execute("SELECT raw_json FROM people WHERE career_count>0 OR news_count>0").fetchall()
+    sources_map = {
+        r["id"]: {"title": r["title"], "url": r["url"], "local_file": r["local_file"]}
+        for r in con.execute("SELECT id, title, url, local_file FROM sources").fetchall()
+    }
     if cn_rows:
-        sources = {
-            r["id"]: {"title": r["title"], "url": r["url"], "local_file": r["local_file"]}
-            for r in con.execute("SELECT id, title, url, local_file FROM sources").fetchall()
-        }
         for row in cn_rows:
-            priv.extend(validate_careers_news_person(json.loads(row["raw_json"]), sources, ROOT))
+            priv.extend(validate_careers_news_person(json.loads(row["raw_json"]), sources_map, ROOT))
+    for row in con.execute("SELECT raw_json FROM people").fetchall():
+        p_obj = json.loads(row["raw_json"])
+        if p_obj.get("migrations"):
+            priv.extend(validate_person_migrations(p_obj, sources_map, _RULES))
     priv = list(dict.fromkeys(priv))
 
     if priv:
@@ -1458,6 +1490,12 @@ def cmd_audit(_args: argparse.Namespace) -> None:
         "COALESCE(SUM(CASE WHEN is_local=0 AND url LIKE 'http%' THEN 1 ELSE 0 END), 0) AS ext "
         "FROM sources"
     ).fetchone()
+    mig_sum = summarize_migrations(ROOT)
+    print(
+        f"[INFO] Migrations: {mig_sum['total_migrations']} recorded "
+        f"({mig_sum['confirmed']} confirmed, {mig_sum['probable']} probable, {mig_sum['inferred']} inferred); "
+        f"{mig_sum['gaps_total']} uncovered gap(s) ({mig_sum['gaps_generational']} generational, {mig_sum['gaps_intra_life']} intra-life)"
+    )
     print(f"[INFO] Totals: {tot_p} people, {s_agg['tot']} sources ({s_agg['loc']} local, {s_agg['ext']} external-only)")
     if issues:
         sys.exit(1)
@@ -1515,6 +1553,71 @@ def cmd_verify(args: argparse.Namespace) -> None:
         if res.returncode != 0:
             sys.exit(res.returncode)
     ri.ensure_index()
+
+
+def cmd_migrations(args: argparse.Namespace) -> None:
+    """Detect uncovered migration gaps and/or infer privacy-safe migrations."""
+    people = json.loads((ROOT / "people.json").read_text(encoding="utf-8"))
+    sources = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+    gc = Geocoder(ROOT, _RULES)
+
+    include_ids: set[str] | None = None
+    if args.direct:
+        con, _, _ = ri.ensure_index()
+        include_ids = {r[0] for r in con.execute("SELECT id FROM people WHERE is_direct=1").fetchall()}
+
+    threshold = float(args.threshold_km)
+    want_gaps = args.gaps or (not args.infer and not args.patch_out)
+    want_infer = args.infer or bool(args.patch_out)
+
+    gaps = detect_migration_gaps(people, gc, _RULES, threshold_km=threshold, include_ids=include_ids) if want_gaps else []
+    inferred = (
+        infer_migrations(people, gc, _RULES, sources=sources, threshold_km=threshold, include_ids=include_ids)
+        if want_infer
+        else {}
+    )
+
+    if args.patch_out:
+        patch = build_inference_patch(inferred)
+        out_p = pathlib.Path(args.patch_out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(patch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if not args.json:
+            total_m = sum(len(v) for v in inferred.values())
+            print(f"Wrote inference patch with {total_m} migration(s) for {len(inferred)} people to {out_p}")
+
+    if args.json:
+        payload: dict[str, Any] = {
+            "threshold_km": threshold,
+            "direct_only": bool(args.direct),
+        }
+        if want_gaps:
+            payload["gaps_count"] = len(gaps)
+            payload["gaps"] = gaps
+        if want_infer:
+            payload["inferred_people_count"] = len(inferred)
+            payload["inferred_migrations_count"] = sum(len(v) for v in inferred.values())
+            payload["inferred"] = inferred
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    if want_gaps:
+        gen_n = sum(1 for g in gaps if g["kind"] == "generational")
+        intra_n = sum(1 for g in gaps if g["kind"] == "intra_life")
+        print(f"=== MIGRATION GAPS: {len(gaps)} uncovered ({gen_n} generational, {intra_n} intra-life; threshold {threshold:.0f} km) ===")
+        for g in gaps:
+            dist_s = f" [{g['distance_km']:.0f} km]" if g.get("distance_km") is not None else ""
+            lv_s = " (living)" if g.get("living") else ""
+            extra = f" -> child {g['child_id']} ({g.get('child_born_year') or '?'})" if g["kind"] == "generational" else f" [{g.get('trigger', '')}]"
+            print(f"  [{g['scope']:7s}] {g['person_id']} ({g['person_name']}){lv_s}: {g['from_place']} -> {g['to_place']}{dist_s}{extra}")
+
+    if want_infer:
+        total_m = sum(len(v) for v in inferred.values())
+        print(f"\n=== INFERRED MIGRATIONS: {total_m} across {len(inferred)} people ===")
+        for pid, migs in sorted(inferred.items()):
+            for m in migs:
+                dt_s = f"{m['date']}: " if m.get("date") else ""
+                print(f"  [{m['status']:8s}] {pid}: {dt_s}{m['from']} -> {m['to']} | {m.get('basis', '')}")
 
 
 def cmd_bench(_args: argparse.Namespace) -> None:
@@ -1645,6 +1748,15 @@ def main() -> None:
     p_v = sub.add_parser("verify", help="Run build.py, explorer.py, and check_integrity.py in one command")
     p_v.add_argument("--base", help="Git ref for check_integrity.py --base (e.g. origin/main)")
     p_v.set_defaults(func=cmd_verify)
+
+    p_m = sub.add_parser("migrations", help="Detect uncovered migration gaps and infer privacy-safe migrations")
+    p_m.add_argument("--gaps", action="store_true", help="List uncovered generational and intra-life migration gaps")
+    p_m.add_argument("--infer", action="store_true", help="Infer privacy-safe migrations with bounded date windows & basis")
+    p_m.add_argument("--threshold-km", type=float, default=DEFAULT_THRESHOLD_KM, help=f"Ignore short-range hops under this distance in km (default {DEFAULT_THRESHOLD_KM:.0f})")
+    p_m.add_argument("--direct", action="store_true", help="Limit to direct ancestors of configured root people")
+    p_m.add_argument("--patch-out", help="Write inferred migrations to a patch JSON file for `research.py apply`")
+    p_m.add_argument("--json", action="store_true", help="Output machine-readable JSON")
+    p_m.set_defaults(func=cmd_migrations)
 
     p_b = sub.add_parser("bench", help="Benchmark raw JSON scan vs SQLite+FTS5 indexed queries")
     p_b.set_defaults(func=cmd_bench)
