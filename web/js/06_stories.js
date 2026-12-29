@@ -1133,12 +1133,18 @@ function storyTreeDown(chId,model,wide,room){
   const makeCard=(nd,isFold,row,key,run)=>{
       const pill=isFold||small(nd);
       const n2=isFold?null:N[nd.id],role=isFold?null:roles[nd.id],hasImg=Boolean(n2&&n2.img);
-      const cardH=hasImg?(role?106:84):(role?72:54);
+      const cardH=hasImg?(role?114:84):(role?80:54);
       const w=pill?PW:W,h=pill?PH:cardH;
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
       it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
-      const yrs=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
+      const bf=birthFlag(n2),dc=n2.dp?countryOfPlace(n2.dp):'unk',df=(dc!=='unk'&&COUNTRIES[dc]&&COUNTRIES[dc][0])?COUNTRIES[dc][0]:'';
+      let yrs='';
+      if(!n2.lv&&[n2.b,n2.d].some(Boolean)){
+        const bPart=`${bf?bf.flag+' ':''}${n2.b||'?'}`;
+        const dPart=`${df&&(df!==(bf&&bf.flag)||!bf)?df+' ':''}${n2.d||'?'}`;
+        yrs=`${bPart} – ${dPart}`;
+      }
       it.years=(wide&&yrs&&n2.pl)?`${yrs} · ${n2.pl}`:yrs;
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
@@ -1330,10 +1336,11 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   const nLines=lines(c.name,2);
   ctx.font=`500 11px ${thm.sans}`;
   const rLines=c.role?lines(c.role,2):[];
-  const avH=c.imgUrl?40:0;
-  const txtH=nLines.length*14+(c.years?14:0)+rLines.length*13;
-  const totH=avH+txtH;
-  let y=c.y+Math.max(8,(c.h-totH)/2);
+  const roleBoxH=rLines.length?(rLines.length*13+10):0;
+  const topH=c.h-roleBoxH;
+  const avH=c.imgUrl?38:0;
+  const idH=avH+nLines.length*14+(c.years?14:0);
+  let y=c.y+Math.max(6,(topH-idH)/2);
   if(c.imgUrl){
     const r=16,ay=y+r,img=getPortrait(c.imgUrl,repaint);
     if(img){
@@ -1347,9 +1354,14 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
   for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
   ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
-  if(c.years){ctx.fillText(fit(c.years),cx,y);y+=14}
-  ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
-  for(const l of rLines){ctx.fillText(l,cx,y);y+=13}
+  if(c.years){ctx.fillText(fit(c.years),cx,y)}
+  if(rLines.length){
+    const divY=c.y+topH;
+    ctx.beginPath();ctx.moveTo(c.x+12,divY);ctx.lineTo(c.x+c.w-12,divY);ctx.strokeStyle=thm.line;ctx.lineWidth=1;ctx.stroke();
+    ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
+    let ry=divY+Math.max(13,(roleBoxH-rLines.length*13)/2+10);
+    for(const l of rLines){ctx.fillText(l,cx,ry);ry+=13}
+  }
 }
 function storyTreeHtml(ch,viewer=storyMe()){
   if(!ch.tree)return '';
