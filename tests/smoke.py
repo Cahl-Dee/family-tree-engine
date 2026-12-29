@@ -1,11 +1,15 @@
 """Run after the Vercel build command: the deployed page must open cleanly and hold no child photos."""
 import argparse
 from collections import Counter
+import functools
+import http.server
 import json
 import pathlib
 import re
+import socketserver
 import struct
 import sys
+import threading
 from urllib.parse import unquote
 import zlib
 from playwright.sync_api import sync_playwright
@@ -286,8 +290,8 @@ def main():
                 if page.evaluate("() => document.getElementById('welcome').classList.contains('on')"):
                     problems.append(f'welcome modal reopened after dismissal at width {width}')
             for tab in ('tree', 'records', 'timeline', 'places', 'overview'):
-                page.goto(f'{url}#{tab}')
-                if not _visible(page, f'#v-{tab}'):
+                page.locator(f'#tabs [data-tab="{tab}"]').click()
+                if not _visible(page, f'#v-{tab}.on'):
                     problems.append(f'{tab} tab did not open at width {width}')
 
             # 0b. Places & Tree canvas views must render visible, unoccluded, non-blank content
@@ -432,6 +436,14 @@ def main():
                     if not _visible(page, '#panel [data-pt]', timeout=2000):
                         problems.append(f"clicking person in places inspector did not open profile at width {width}")
                 _close_panel(page)
+            if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)"):
+                story_pin_idx = page.evaluate("() => pins.findIndex(p => _pinStoryChapters(p).length > 0)")
+                if story_pin_idx >= 0:
+                    page.evaluate("k => renderPinList(k)", story_pin_idx)
+                    page.wait_for_selector('#panel.on')
+                    if not page.locator('#panel .pstory-card[data-stch]').count():
+                        problems.append(f"places story pin {story_pin_idx} missing .pstory-card[data-stch] at width {width}")
+                    _close_panel(page)
 
             # 0c. Interactive Document Reader, Illustrated Story Reader, and Timeline Stories (when present)
             first_ann = page.evaluate("() => Object.keys(ANNOT || {})[0] || null")
@@ -494,12 +506,16 @@ def main():
                     for idx in sample_idxs:
                         fn_btn = fn_refs.nth(idx)
                         fn_target = fn_btn.get_attribute('data-fn')
+                        fn_btn.scroll_into_view_if_needed()
+                        page.wait_for_timeout(300)
                         before_hash = page.evaluate("() => location.hash")
                         fn_btn.click()
                         after_hash = page.evaluate("() => location.hash")
+                        norm_before = re.sub(r'([?&])ch=[^&]*&?', r'\1', before_hash).rstrip('?&')
+                        norm_after = re.sub(r'([?&])ch=[^&]*&?', r'\1', after_hash).rstrip('?&')
                         if not _visible(page, '#v-overview.on', timeout=2000):
                             problems.append(f"Clicking story superscript source link #{idx} left Overview at width {width}")
-                        elif after_hash != before_hash:
+                        elif norm_after != norm_before or not after_hash.startswith('#overview'):
                             problems.append(f"Clicking story superscript source link #{idx} mutated hash {before_hash!r} -> {after_hash!r} at width {width}")
                         elif fn_target and not page.locator(f'#{fn_target}').count():
                             problems.append(f"Story superscript source target #{fn_target} missing at width {width}")
@@ -538,7 +554,34 @@ def main():
                     page.wait_for_selector('#v-overview.on')
                 if page.locator('#overview [data-stf="mine"]').count():
                     page.click('#overview [data-stf="mine"]')
+                if page.locator('#overview .st-ch').count() > 1 and not page.locator('#overview .st-stepnav .st-step[data-stjump]').count():
+                    problems.append(f"Family Story reader missing bottom Next/Prev chapter nav at width {width}")
+                if page.locator('#overview .st-stepnav .st-step.next[data-stjump]').count():
+                    nxt_ch = page.locator('#overview .st-stepnav .st-step.next[data-stjump]').first.get_attribute('data-stjump')
+                    page.locator('#overview .st-stepnav .st-step.next[data-stjump]').first.click()
+                    if page.evaluate("() => activeStoryCh") != nxt_ch or f'ch={nxt_ch}' not in page.evaluate("() => location.hash"):
+                        problems.append(f"Clicking Next chapter button did not update activeStoryCh/hash to {nxt_ch!r} at width {width}")
+                if page.locator('#overview .st-acts [data-stff]').count():
+                    page.locator('#overview .st-acts [data-stff]').first.click()
+                    if not _visible(page, '#ffpop.on', timeout=2000):
+                        problems.append(f"Story chapter Fun facts button did not open #ffpop at width {width}")
+                    else:
+                        if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)") and not page.locator('#ffpop .ff-card [data-stch]').count():
+                            problems.append(f"#ffpop compact cards missing Read in Story link at width {width}")
+                        if page.locator('#ffpop [data-stch]').count():
+                            page.locator('#ffpop [data-stch]').first.click()
+                            page.wait_for_function("!document.getElementById('ffpop').classList.contains('on')")
+                            if not _visible(page, '#v-overview.on', timeout=2000):
+                                problems.append(f"Clicking Read in Story from #ffpop left Overview at width {width}")
+                        else:
+                            page.click('#ff-x')
+                            page.wait_for_function("!document.getElementById('ffpop').classList.contains('on')")
                 page.locator('#overview [data-ovm="dash"]').first.click()
+                if page.locator('#overview [data-ff="all"]').count():
+                    page.click('#overview [data-ff="all"]')
+                    if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)") and not page.locator('#overview .ff-grid [data-stch]').count():
+                        problems.append(f"Overview See all Fun Facts grid missing Read in Story link at width {width}")
+                    page.click('#overview [data-ff="all"]')
 
             # 0d. Records (Gallery & Sources) and Timeline (Events & Stories) link audits
             page.goto(f'{url}#records')
@@ -613,15 +656,33 @@ def main():
 
             # 1. under13 profile check
             if child_id and page.evaluate("id => Boolean(typeof N !== 'undefined' && N[id])", child_id):
+                if not page.evaluate("id => N[id].u13 === 1 && _closeFamilyChapter(id) === null", child_id):
+                    problems.append(f'under13 {child_id} missing u13 flag or _closeFamilyChapter not suppressed at width {width}')
                 _open_profile(page, child_id)
                 panel_text = page.locator('#panel').inner_text()
-                for heading in ('Career & Work', 'Carrera y trabajo', 'In the News', 'En las noticias'):
+                for heading in ('Career & Work', 'Carrera y trabajo', 'In the News', 'En las noticias', 'Featured in Family Stories', 'En Historias Familiares'):
                     if heading in panel_text:
                         problems.append(f'under13 {child_id} leaked heading {heading!r} at width {width}')
-                if page.locator('#panel .career-card, #panel .news-card').count():
-                    problems.append(f'under13 {child_id} rendered career/news card at width {width}')
+                if page.locator('#panel .career-card, #panel .news-card, #panel .pstory-card').count():
+                    problems.append(f'under13 {child_id} rendered career/news/story card at width {width}')
                 if page.locator('#panel .facts').count():
                     problems.append(f'under13 {child_id} rendered .facts rows at width {width}')
+                _close_panel(page)
+
+            # 1b. auto branch chapter link in profile drawer (non-under13 person with br-* match)
+            br_person = page.evaluate("""() => {
+                const {mine} = buildPersonalChapters(storyMe());
+                const auto = mine.find(x => x.auto && x.ch && x.ch.branch_person && !N[x.ch.branch_person]?.u13);
+                if (!auto) return null;
+                const pid = auto.ch.branch_person;
+                const hasWritten = (STORY && STORY.chapters || []).some(ch => ch.branch_person === pid || _chapterPids(ch).includes(pid));
+                return hasWritten ? null : pid;
+            }""")
+            if br_person:
+                _open_profile(page, br_person)
+                if not page.locator('#panel .pstory-card[data-stch^="br-"]').count():
+                    problems.append(f'profile {br_person} missing auto branch chapter link at width {width}')
+                _close_panel(page)
 
             # 2. living profile with careers/news (when present in N)
             living_info = page.evaluate(
@@ -751,6 +812,127 @@ def main():
             if not page.locator('#ask-log [data-askq]').count():
                 problems.append(f'Ask from a profile did not offer questions at width {width}')
             page.close()
+
+        # 5. HTTP-mocked /api/auth/me, signout, and deep-link preservation
+        auth_state = {'pid': None, 'delay': 0.0}
+        class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+            def do_GET(self):
+                if self.path.startswith('/api/auth/me'):
+                    if auth_state['delay']:
+                        import time
+                        time.sleep(auth_state['delay'])
+                    body = json.dumps({'authEnabled': True, 'email': 'relative@example.com', 'pid': auth_state['pid']}).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if self.path.startswith('/login.html'):
+                    body = b'<!doctype html><html><body>login</body></html>'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                super().do_GET()
+            def do_POST(self):
+                if self.path.startswith('/api/auth/logout'):
+                    body = b'{"ok":true}'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_error(404)
+        handler = functools.partial(_QuietHandler, directory=str(public))
+        httpd = socketserver.ThreadingTCPServer(('127.0.0.1', 0), handler)
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
+            apage = ctx.new_page()
+            apage.on('pageerror', lambda e: problems.append(f'http auth page error: {e}'))
+            base_http = f'http://127.0.0.1:{port}/index.html'
+            auth_candidates = [p['id'] for p in people if not is_child_person(p) and p.get('parents')]
+            auth_id = ask_profile_id
+            other_id = next((pid for pid in auth_candidates if pid != auth_id), auth_id)
+            auth_state['pid'] = auth_id
+
+            # 5a. Fresh login applies d.pid without writing ft_me and reveals #me-auth + #me-story
+            apage.goto(f'{base_http}#tree')
+            apage.wait_for_function("pid => typeof me !== 'undefined' && authPid === pid", arg=auth_id)
+            if apage.evaluate("() => me") != auth_id:
+                problems.append(f"HTTP /api/auth/me did not set me={auth_id!r}")
+            if apage.evaluate("() => localStorage.getItem('ft_me')") is not None:
+                problems.append("HTTP /api/auth/me auto-login persisted ft_me to localStorage")
+            if apage.evaluate("() => document.getElementById('welcome').classList.contains('on')"):
+                apage.click('#welcome-cta')
+            apage.click('#mebtn')
+            apage.wait_for_selector('#mepop.on')
+            if apage.evaluate("() => document.getElementById('me-auth').hidden") or 'relative@example.com' not in apage.locator('#me-email').inner_text():
+                problems.append("HTTP /api/auth/me did not show #me-auth email in #mepop")
+            if apage.evaluate("() => document.getElementById('me-story').hidden"):
+                problems.append("HTTP /api/auth/me did not show #me-story shortcut in #mepop")
+            apage.keyboard.press('Escape')
+
+            # 5b. Deep-link #tree/<other>?focus=<other> preserved across /api/auth/me
+            if other_id != auth_id:
+                apage.goto(f'{base_http}#tree/{other_id}?focus={other_id}')
+                apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=auth_id)
+                apage.wait_for_selector('#panel.on')
+                if apage.evaluate("() => ({focus, sel})").get('focus') != other_id:
+                    problems.append(f"HTTP /api/auth/me clobbered deep-linked focus={other_id!r}")
+
+                # 5c. ?me=<other> query param override not overwritten by /api/auth/me
+                apage.goto(f'{base_http}?me={other_id}#tree')
+                apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=auth_id)
+                if apage.evaluate("() => me") != other_id:
+                    problems.append(f"HTTP /api/auth/me overwrote ?me={other_id!r} override")
+
+            # 5d. Deep-link #overview?st=1&ch=<last_ch> preserved across delayed /api/auth/me without scroll drift
+            last_ch = apage.evaluate("() => (STORY && STORY.chapters && STORY.chapters.length && STORY.chapters[STORY.chapters.length - 1].id) || null")
+            if last_ch:
+                auth_state['pid'] = other_id
+                auth_state['delay'] = 0.3
+                apage.goto(f'{base_http}?dl=1#overview?st=1&ch={last_ch}')
+                apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=other_id)
+                apage.wait_for_selector('#v-overview.on')
+                apage.wait_for_timeout(900)
+                if f'ch={last_ch}' not in apage.evaluate("() => location.hash"):
+                    problems.append(f"HTTP delayed /api/auth/me dropped ch={last_ch!r} from #overview?st=1&ch=...")
+                ch_pos = apage.evaluate("""cid => {
+                    const el = document.getElementById('ch-' + cid), v = document.getElementById('v-overview');
+                    if (!el || !v) return null;
+                    const r = el.getBoundingClientRect(), vr = v.getBoundingClientRect();
+                    const atBottom = Math.abs(v.scrollHeight - v.clientHeight - v.scrollTop) <= 4;
+                    return {top: r.top - vr.top, atBottom};
+                }""", last_ch)
+                if not ch_pos or (not ch_pos['atBottom'] and (ch_pos['top'] < 0 or ch_pos['top'] > 160)):
+                    problems.append(f"HTTP delayed /api/auth/me drifted deep-link #ch-{last_ch}: {ch_pos}")
+                auth_state['pid'] = auth_id
+                auth_state['delay'] = 0.0
+
+            # 5e. Sign out clears ft_me before redirecting to /login.html
+            apage.evaluate("id => localStorage.setItem('ft_me', id)", other_id)
+            apage.goto(f'{base_http}#tree')
+            apage.reload()
+            apage.wait_for_function("pid => typeof authPid !== 'undefined' && authPid === pid", arg=auth_id)
+            apage.click('#mebtn')
+            apage.wait_for_selector('#mepop.on')
+            apage.click('#signout')
+            apage.wait_for_url('**/login.html')
+            if apage.evaluate("() => localStorage.getItem('ft_me')") is not None:
+                problems.append("signout did not clear ft_me from localStorage")
+            ctx.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
         browser.close()
 
     print('\n'.join(problems) or 'smoke test passed')

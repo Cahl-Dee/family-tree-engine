@@ -88,6 +88,9 @@ with tempfile.TemporaryDirectory() as t:
                                 page.evaluate("k => { const e = document.querySelectorAll('.pin')[k]; if (e) e.dispatchEvent(new MouseEvent('click', {bubbles: true})) }", k)
                                 page.wait_for_timeout(30)
                         assert not page.evaluate("window.PWN"), f"script injection on #{h} ({lang})"
+                for p in people:
+                    if p.get("under13"):
+                        assert page.evaluate("id => Boolean(N[id] && N[id].u13 === 1 && _closeFamilyChapter(id) === null)", p["id"]), f"under13 {p['id']} not suppressed in story"
             page.wait_for_timeout(200)
             assert not page.evaluate("window.PWN"), f"script injection in {f}"
         b.close()

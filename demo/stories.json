@@ -12,7 +12,9 @@
       "id": "demo-crossing",
       "tree": true,
       "tree_roles": {
-        "marco_rossi": {"en": "Made the crossing", "es": "Hizo la travesía"}
+        "marco_rossi": {"en": "Made the crossing", "es": "Hizo la travesía"},
+        "giulia_ferrari": {"en": "Co-founded the bakery", "es": "Cofundó la panadería"},
+        "nico_rossi": {"en": "Took over the ovens", "es": "Se hizo cargo de los hornos"}
       },
       "num": 1,
       "years": "1938–1985",
