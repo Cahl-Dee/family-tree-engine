@@ -44,6 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright/python:v1.56.0-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +52,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install Playwright Python client (Chromium pre-baked in image)
+        run: pip install --quiet --break-system-packages playwright==1.56.0
 
       - name: Build demo site for Playwright
         run: |
