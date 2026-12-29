@@ -653,10 +653,13 @@ function buildMapPaths(){
   for(let lon=-150;lon<=150;lon+=30){const x=lon*KX;_gratPath.moveTo(x,-85);_gratPath.lineTo(x,62)}
   for(let lat=-60;lat<=60;lat+=30){const y=-lat;_gratPath.moveTo(-180*KX,y);_gratPath.lineTo(180*KX,y)}
 }
-function getMapGroups(){
-  const key=`${mapBranch}|${onlyId||''}|${mapMinYr??''}|${mapMaxYr??''}|${mapEndpoints?1:0}|${tlActive?1:0}`;
-  if(_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
-  const set=mapSet(),yrCut=tlActive?mapMaxYr:null,yrFiltered=!tlActive&&(mapMinYr!==null||mapMaxYr!==null);
+function getMapGroups(ignoreYear=false){
+  const effTl=ignoreYear?false:tlActive;
+  const effMin=ignoreYear?null:mapMinYr;
+  const effMax=ignoreYear?null:mapMaxYr;
+  const key=`${mapBranch}|${onlyId||''}|${effMin??''}|${effMax??''}|${mapEndpoints?1:0}|${effTl?1:0}`;
+  if(!ignoreYear&&_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
+  const set=mapSet(),yrCut=effTl?effMax:null,yrFiltered=!effTl&&(effMin!==null||effMax!==null);
   const shown=[];
   const by=Object.create(null);
   const mappedPeople=new Set();
@@ -690,7 +693,7 @@ function getMapGroups(){
     const i=ids[idx],n=N[i];
     if(!n||n.u13)continue;
     if(set&&!set.has(i))continue;
-    if(yrFiltered){const y=n.b;if(!y||(mapMinYr!==null&&y<mapMinYr)||(mapMaxYr!==null&&y>mapMaxYr))continue}
+    if(yrFiltered){const y=n.b;if(!y||(effMin!==null&&y<effMin)||(effMax!==null&&y>effMax))continue}
     if(yrCut!==null&&(!n.b||n.b>yrCut))continue;
     shown.push(i);
     if(n.ll)addPersonToGrp(ensureGrp(n.ll,n.pl,n.bp),i,true);
@@ -776,8 +779,9 @@ function getMapGroups(){
     for(let k=0;k<stops.length-1;k++)addEdge(stops[k].gi,stops[k+1].gi,stops[k].ll,stops[k+1].ll);
   }
   const rawEdges=[...rawEdgeMap.values()];
-  _mapCacheKey=key;
-  return _mapCacheData={shown,rawGroups,rawEdges,mapped,placeCount};
+  const res={shown,rawGroups,rawEdges,mapped,placeCount};
+  if(!ignoreYear){_mapCacheKey=key;_mapCacheData=res}
+  return res;
 }
 function syncArcFlowHover(){
   const svg=$('map');if(!svg)return;
@@ -1116,14 +1120,9 @@ function _renderTlTicks(lo,hi){
     mids.map(m=>`<span class="tk-mid" style="left:${m.pct.toFixed(2)}%">${m.y}</span>`).join('')+
     `<span class="tk-r" style="left:100%">${hi}</span>`;
 }
-function drawMap(moving=false,animPins=false){
-  if(!mapReady){buildMapPaths();mapReady=true}
-  if(moving)hideMapHover();
-  const {rawGroups,rawEdges,mapped,placeCount}=getMapGroups();
-  const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
-  const cx0=mapCenterX(),mob=innerWidth<=860;
-  const effK=animTargetK!==null?animTargetK:M.k;
-  const makePin=g=>{
+let _tlPartKey='',_tlPartMap=null;
+function _clusterOverlap(groups,effK,mob,cx0,H){
+  const clusters=groups.map(g=>{
     const c={
       key:g.key,name:g.name,lat:g.ll[0],lon:g.ll[1],
       x:cx0+(g.ll[1]-M.lon)*KX*M.k,y:H/2-(g.ll[0]-M.lat)*M.k,
@@ -1131,10 +1130,7 @@ function drawMap(moving=false,animPins=false){
     };
     c.r=_pinRad(c,mob);
     return c;
-  };
-
-  // Pure screen-space visual overlap clustering (closest overlapping pair first)
-  const clusters=rawGroups.map(makePin);
+  });
   const pad=mob?8:10;
   for(;;){
     let bi=-1,bj=-1,bestD=Infinity;
@@ -1149,6 +1145,56 @@ function drawMap(moving=false,animPins=false){
     if(bi<0)break;
     _mergePin(clusters[bi],clusters[bj],mob,cx0,H);
     clusters.splice(bj,1);
+  }
+  return clusters;
+}
+function _getTlPartition(effK,mob,cx0,H){
+  const pk=`${mapBranch}|${onlyId||''}|${mapEndpoints?1:0}|${Math.round(effK*10)}|${mob?1:0}`;
+  if(_tlPartKey===pk&&_tlPartMap)return _tlPartMap;
+  const full=getMapGroups(true).rawGroups;
+  const fullC=_clusterOverlap(full,effK,mob,cx0,H);
+  const mp=new Map();
+  for(let ci=0;ci<fullC.length;ci++){
+    const c=fullC[ci];
+    for(let pi=0;pi<c.places.length;pi++)mp.set(c.places[pi].key,{cid:ci,lat:c.lat,lon:c.lon});
+  }
+  _tlPartKey=pk;_tlPartMap=mp;
+  return mp;
+}
+function drawMap(moving=false,animPins=false){
+  if(!mapReady){buildMapPaths();mapReady=true}
+  if(moving)hideMapHover();
+  const {rawGroups,rawEdges,mapped,placeCount}=getMapGroups();
+  const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
+  const cx0=mapCenterX(),mob=innerWidth<=860;
+  const effK=animTargetK!==null?animTargetK:M.k;
+
+  let clusters;
+  if(tlActive){
+    // Lock cluster membership and anchor positions to the full-timeline overlap partition so circles grow in place without drifting or ping-ponging
+    const part=_getTlPartition(effK,mob,cx0,H);
+    const byCid=new Map();
+    for(let i=0;i<rawGroups.length;i++){
+      const g=rawGroups[i],pa=part.get(g.key);
+      const cid=pa?pa.cid:('u:'+g.key);
+      const lat=pa?pa.lat:g.ll[0],lon=pa?pa.lon:g.ll[1];
+      let c=byCid.get(cid);
+      if(!c){
+        c={key:'tl:'+cid,name:g.name,lat,lon,x:cx0+(lon-M.lon)*KX*M.k,y:H/2-(lat-M.lat)*M.k,weight:g.people.size,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],r:14};
+        c.r=_pinRad(c,mob);
+        byCid.set(cid,c);
+      }else{
+        c.places.push(g);
+        g.ids.forEach(id=>c.ids.push(id));
+        g.people.forEach(id=>c.people.add(id));
+        g.photos.forEach(id=>{if(!c.photos.includes(id))c.photos.push(id)});
+        c.weight+=g.people.size;
+        c.r=_pinRad(c,mob);
+      }
+    }
+    clusters=[...byCid.values()];
+  }else{
+    clusters=_clusterOverlap(rawGroups,effK,mob,cx0,H);
   }
 
   clusters.sort((a,b)=>b.people.size-a.people.size);
