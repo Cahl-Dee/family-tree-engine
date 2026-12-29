@@ -1329,25 +1329,30 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
     let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-18)t=t.slice(0,-2)+'…';
     ctx.textAlign='center';ctx.fillText(t,cx,ay+4);return;
   }
-  let y;
+  ctx.font=`600 12.5px ${thm.sans}`;
+  const nLines=lines(c.name,2);
+  ctx.font=`500 11px ${thm.sans}`;
+  const rLines=c.role?lines(c.role,2):[];
+  const avH=c.imgUrl?40:0;
+  const txtH=nLines.length*14+(c.years?14:0)+rLines.length*13;
+  const totH=avH+txtH;
+  let y=c.y+Math.max(8,(c.h-totH)/2);
   if(c.imgUrl){
-    const ay=c.y+23,r=17,img=getPortrait(c.imgUrl,repaint);
+    const r=16,ay=y+r,img=getPortrait(c.imgUrl,repaint);
     if(img){
       ctx.save();ctx.beginPath();ctx.arc(cx,ay,r,0,Math.PI*2);ctx.clip();
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
       ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
     }else drawAvPh(ctx,cx,ay,r,thm);
-    y=c.y+54;
-  }else{
-    y=c.y+21;
+    y+=avH;
   }
+  y+=11;
   ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
-  const nLines=lines(c.name,2);
   for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
   ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
   if(c.years){ctx.fillText(c.years,cx,y);y+=14}
   ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
-  if(c.role)for(const l of lines(c.role,2)){ctx.fillText(l,cx,y);y+=13}
+  for(const l of rLines){ctx.fillText(l,cx,y);y+=13}
 }
 function storyTreeHtml(ch,viewer=storyMe()){
   if(!ch.tree)return '';
