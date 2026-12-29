@@ -468,7 +468,7 @@ function mapVisibleW(){
   }
   return W;
 }
-function mapCenterX(){return mapVisibleW()/2}
+function mapCenterX(){return (($('map-cv')||$('map')).clientWidth||innerWidth)/2}
 function mapMinK(){
   const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
   return Math.max(0.85,Math.min((W-36)/(360*KX),(H-130)/148));
@@ -938,6 +938,11 @@ function renderMapCanvas(){
   const nowMs=performance.now();
   const sx0=mapCenterX()-M.lon*KX*M.k,sy0=H/2+M.lat*M.k;
   const w2s=(lat,lon)=>[sx0+lon*KX*M.k,sy0-lat*M.k];
+  for(let i=0;i<pins.length;i++){
+    const p=pins[i];
+    p.x=sx0+(p.visLon!==undefined?p.visLon:p.lon)*KX*M.k;
+    p.y=sy0-(p.visLat!==undefined?p.visLat:p.lat)*M.k;
+  }
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle=thm.sea;
   ctx.fillRect(0,0,W,H);

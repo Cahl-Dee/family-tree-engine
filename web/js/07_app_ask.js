@@ -270,7 +270,7 @@ function render(){
   }
 
   if(p){
-    document.body.classList.remove('place-open');
+    document.body.classList.toggle('place-open',v==='places');
     activePlace=null;activeFlist=null;activeGap=null;activePt=qs.get('pt')||null;activePlf=qs.get('plf')||null;activePmf=qs.get('pmf')||null;
     panel(p,activePt,activePlf,activePmf);
   }else if(v==='places'&&qs.get('place')){
