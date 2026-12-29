@@ -70,7 +70,7 @@ Whenever you report new people, upgraded records, or research updates to the use
 - `find_photos.py` — Finds openly licensed photos on Wikimedia Commons and saves them to `documents/places/`. When writing or refreshing stories, add them (see "Photos of places and events" in the writing standard): in `stories.json` for written chapters, in `site_rules.json` `place_context` for generated ones.
 - `story_check.py` — Readability limits for written Family Story chapters (rules in [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md)).
 - `check_integrity.py` — Reference, reciprocity, privacy, URL-scheme, and monotonic `--base` anti-overwrite guard.
-- `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `query`, `path`, `batch`, `archive-media`, `person`, `sql`, `stats`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`, `verify`).
+- `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `query`, `path`, `batch`, `archive-media`, `person`, `sql`, `stats`, `handoff`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`, `verify`).
 - `tools/codemap.py`, `tools/fast_check.py` & `tools/prune_worktrees.py` — Compact symbol map (<800 tokens), parallel unit/syntax/integrity runner (~0.5s), and safe merged/clean worktree pruner + `git gc`. Always remove temporary worktrees after PR merge.
 - `sync.py` — Syncs `middleware.js` and `api/*.js` from the engine into a consumer data repo and rebuilds views.
 - `middleware.js` + `api/` — Optional Vercel Edge auth middleware (HMAC-SHA256 cookies, Resend 8-digit OTP) and streaming read-only AI Historian (`/api/ask`).
