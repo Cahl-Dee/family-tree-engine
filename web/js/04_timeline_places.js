@@ -957,7 +957,7 @@ function renderMapCanvas(){
       const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
       if(dist<24)continue;
       if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
-      const ak=clusterTitle(p1)+'>'+clusterTitle(p2);
+      const ak=p1.key+'>'+p2.key;
       curArcKeys.add(ak);
       if(tlActive&&!REDUCED()&&!prevArcKeys.has(ak)&&!arcAnimMap.has(ak)){
         arcAnimMap.set(ak,{t0:nowMs,dur:440});
@@ -1231,13 +1231,13 @@ function drawMap(moving=false,animPins=false){
     const incomingTargets=new Set();
     if(showArcs){
       for(let i=0;i<pinArcs.length;i++){
-        const a=pinArcs[i],ak=clusterTitle(pins[a.f])+'>'+clusterTitle(pins[a.t]);
+        const a=pinArcs[i],ak=pins[a.f].key+'>'+pins[a.t].key;
         if(!prevArcKeys.has(ak))incomingTargets.add(a.t);
       }
     }
-    const prevByLbl=new Map(prevPinsSnap.map(op=>[op.label,op]));
+    const prevByKey=new Map(prevPinsSnap.map(op=>[op.key,op]));
     for(let idx=0;idx<pins.length;idx++){
-      const p=pins[idx],lbl=clusterTitle(p),prev=prevByLbl.get(lbl);
+      const p=pins[idx],prev=prevByKey.get(p.key);
       if(!prev){
         const delay=incomingTargets.has(idx)?360:0;
         glideMap.set(p.key,{fromLat:p.lat,fromLon:p.lon,t0:nowMs+delay,dur:380,popIn:true});
@@ -1297,7 +1297,7 @@ function drawMap(moving=false,animPins=false){
   prevPlaceGeo=new Map();
   prevPinsSnap=pins.map(p=>{
     for(let j=0;j<p.places.length;j++)prevPlaceGeo.set(p.places[j].key,{lat:p.visLat,lon:p.visLon,size:p.places.length});
-    return {firstPlaceKey:p.places[0].key,label:clusterTitle(p),lat:p.visLat,lon:p.visLon,size:p.places.length,r:p.r,cnt:p.people.size};
+    return {key:p.key,firstPlaceKey:p.places[0].key,label:clusterTitle(p),lat:p.visLat,lon:p.visLon,size:p.places.length,r:p.r,cnt:p.people.size};
   });
 
   renderMapCanvas();
@@ -1386,7 +1386,7 @@ function playTimeLapse(){
     tlSaved=[mapMinYr,mapMaxYr];
     tlSavedArcs=showArcs;
     if(!showArcs)showArcs=true;
-    prevArcKeys=new Set();arcAnimMap.clear();popRipples=[];
+    prevArcKeys=new Set();arcAnimMap.clear();popRipples=[];prevClusterSig='';prevPinsSnap=[];glideMap.clear();
     tlActive=true;
     document.body.classList.add('tl-on');
     $('maptime').classList.add('on');
