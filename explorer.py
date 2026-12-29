@@ -7796,7 +7796,21 @@ function storyTreeModel(ch,viewer){
     const n=hit.length+wed,depth=Math.max(...hit.map(x=>a.get(x)));
     if(!best||n>best.n||(n===best.n&&depth<best.depth))best={id,n,depth};
   }
-  const root=best.id;
+  // If the way to the reader starts with a brother or sister of the end point, end at them instead:
+  // the family then sits in one row and the line carries straight on down
+  const tree=storyTreeAt(named,best.id,viewer);
+  const first_=tree.tail[0];
+  if(first_&&first_.op==='child'&&first_.from!==best.id&&N[first_.id].pa.some(([p])=>p&&N[best.id].pa.some(([q])=>q===p)))
+    return storyTreeAt(named,first_.id,viewer);
+  // Likewise higher up: a brother or sister of someone in the tree stands beside them, never underneath
+  const inTree=n=>[n,...n.pa.flatMap(inTree),...n.beside.flatMap(x=>inTree(x.node))];
+  if(first_&&first_.op==='child'&&first_.from!==best.id&&inTree(tree.root).some(n=>N[n.id].pa.some(([p])=>p===first_.from)))
+    return storyTreeAt([...named,first_.id],best.id,viewer);
+  return tree;
+}
+function storyTreeAt(named,root,viewer){
+  const isNamed=new Set(named);
+  const reach=id=>{const a=up(id);return named.filter(x=>a.has(x))};
   const at=new Map();
   const make=(id,g,slot,st)=>{const n={id,g,slot,st,pa:[],beside:[]};at.set(id,n);return n};
   const build=(id,g,slot,st)=>{
@@ -7881,7 +7895,7 @@ function pillWidth(name){
 function storyTreeDown(chId,model,wide){
   const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
   const cards=[],folds=[],edges=[],roles=model.roles;
-  const small=n=>!model.named.has(n.id)&&!roles[n.id];
+  const small=n=>!model.named.has(n.id)&&!roles[n.id]&&!n.beside.some(x=>x.kind==='sib');
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
       const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
@@ -7922,9 +7936,13 @@ function storyTreeDown(chId,model,wide){
     const item=card(node,fold);
     // Spouses stay next to their partner; brothers and sisters follow, oldest first
     const sorted=nd=>[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
-    const flat=nd=>sorted(nd).flatMap(x=>[x,...flat(x.node)]);
+    const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
     const wrap=!wide&&row===0&&!fold&&flat(node).length>2;
-    item.x=cx-(wrap?3*W+2*XG:item.w)/2;
+    // The bottom row is centred as a whole under the parents, not just its first card
+    const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
+    item.x=cx-(wrap?3*W+2*XG:across)/2;
+    // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
+    const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
     if(!fold&&key)item.closeKey=key;
     (fold?folds:cards).push(item);
     edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
@@ -7941,14 +7959,16 @@ function storyTreeDown(chId,model,wide){
     };
     if(wrap){
       const left=item.x;
-      flat(node).forEach(({node:o,kind},i)=>{
-        const it=card(o,false),at=i+1,r=Math.floor(at/3);
-        it.row=row-r;it.x=left+(at%3)*(W+XG);it.w=W;it.h=H;it.pill=false;
-        cards.push(it);own.push(it);
-        if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:item,b:it});
+      const placed=new Map([[node.id,item]]);
+      flat(node).forEach(({node:o,kind,of},i)=>{
+        const it=card(o,false),r=clear?Math.floor(i/2):Math.floor((i+1)/3),col=clear?1+i%2:(i+1)%3;
+        it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.h=H;it.pill=false;
+        cards.push(it);own.push(it);placed.set(o.id,it);
+        if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:placed.get(of),b:it});
         merged.set(it.row,[left,left+3*W+2*XG]);
       });
       ends.r=left+3*W+2*XG;
+      if(clear)item.clear=true;
     }else if(!fold)hang(node,item,first_?-1:1);
     merged.set(row,[ends.l,ends.r]);
     const all=[...own,...items.flatMap(c=>c.all)];
@@ -7965,7 +7985,7 @@ function storyTreeDown(chId,model,wide){
     model.tail.forEach((step,i)=>{
       const it=makeCard({id:step.id,g:0,slot:prev.slot||0,st:step.st,pa:[],beside:[]},false,prev.row,'',[]);
       const down=step.op==='child';
-      let row=down?prev.row-1:prev.row;
+      let row=down?(prev.clear?Math.min(...root.all.map(o=>o.row))-1:prev.row-1):prev.row;
       const near=down?[prev.x+(prev.w-it.w)/2]:[prev.x+prev.w+XG,prev.x-XG-it.w];
       const rowItems=root.all.filter(o=>o.row===row);
       if(rowItems.length)near.push(Math.max(...rowItems.map(o=>o.x+o.w))+XG,Math.min(...rowItems.map(o=>o.x))-XG-it.w);
@@ -8010,7 +8030,8 @@ function storyTreeDown(chId,model,wide){
     lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
   }
   for(const {a,b} of mates){
-    if(a.row!==b.row)continue;
+    // Only cards standing next to each other can be joined without crossing someone else
+    if(a.row!==b.row||Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w)>XG+1)continue;
     const [l,r]=a.x<b.x?[a,b]:[b,a],y=Math.max(a.y,b.y)+Math.min(a.h,b.h)/2;
     lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
   }
@@ -8022,6 +8043,9 @@ function storyTreeDown(chId,model,wide){
     }else if(op==='sib'&&!under){
       const ym=Math.min(a.y,b.y)-YG/2;
       lines.push({unsure,x0,y0:a.y,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+    }else if(op==='spouse'){
+      const ym=b.y-YG/2;
+      for(const d of [-2,2])lines.push({x0:x0+d,y0:a.y+a.h,x1:x0+d,y1:ym},{x0:x0+d,y0:ym,x1:x1+d,y1:ym},{x0:x1+d,y0:ym,x1:x1+d,y1:b.y});
     }else{
       const ym=b.y-YG/2;
       lines.push({unsure,x0,y0:a.y+a.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
