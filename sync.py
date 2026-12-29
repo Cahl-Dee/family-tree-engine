@@ -44,8 +44,14 @@ def main():
     print(f"Synced {len(SYNC_FILES)} runtime files from {ENGINE_ROOT.name} -> {out_dir}")
 
     if not args.no_build:
-        subprocess.check_call([sys.executable, str(ENGINE_ROOT / "build.py"), "--data", str(data_dir), "--out", str(out_dir)])
-        subprocess.check_call([sys.executable, str(ENGINE_ROOT / "explorer.py"), "--data", str(data_dir), "--out", str(out_dir)])
+        procs = [
+            subprocess.Popen([sys.executable, str(ENGINE_ROOT / script), "--data", str(data_dir), "--out", str(out_dir)])
+            for script in ("build.py", "explorer.py")
+        ]
+        for proc in procs:
+            rc = proc.wait()
+            if rc != 0:
+                raise subprocess.CalledProcessError(rc, proc.args)
 
 
 if __name__ == "__main__":

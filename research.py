@@ -27,16 +27,18 @@ from typing import Any
 from urllib.parse import quote_plus
 
 import research_index as ri
-from geocoder import Geocoder
-from migrations import (
-    DEFAULT_THRESHOLD_KM,
-    build_inference_patch,
-    detect_migration_gaps,
-    infer_migrations,
-    merge_migrations_list,
-    summarize_migrations,
-    validate_person_migrations,
-)
+
+DEFAULT_THRESHOLD_KM = 50.0
+
+
+def _mig():
+    import migrations
+    return migrations
+
+
+def _geocoder():
+    from geocoder import Geocoder
+    return Geocoder(ROOT, _RULES)
 
 from privacy_rules import (
     _MON_NAMES,
@@ -707,7 +709,7 @@ def cmd_stats(_args: argparse.Namespace) -> None:
     unref_doc = lf_counts.get("documents", 0)
     mat_new = con.execute("SELECT COUNT(*) FROM maternal_profiles WHERE in_people_json=0 AND gen IS NOT NULL").fetchone()[0]
     print(f"\nCareers & News coverage (excluding under13/is_child): {agg['has_car']}/{agg['eligible']} with structured careers, {agg['has_nw']}/{agg['eligible']} with news articles")
-    mig_sum = summarize_migrations(ROOT)
+    mig_sum = _mig().summarize_migrations(ROOT)
     print(
         f"Migrations: {mig_sum['total_migrations']} recorded across {mig_sum['people_with_migrations']} people "
         f"({mig_sum['confirmed']} confirmed, {mig_sum['probable']} probable, {mig_sum['inferred']} inferred) | "
@@ -1163,8 +1165,8 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                             else:
                                 existing.append(r)
                     elif k == "migrations":
-                        gc_apply = Geocoder(ROOT, _RULES)
-                        merged_migs, m_added, m_upg = merge_migrations_list(cur.get("migrations") or [], v, gc_apply)
+                        gc_apply = _geocoder()
+                        merged_migs, m_added, m_upg = _mig().merge_migrations_list(cur.get("migrations") or [], v, gc_apply)
                         cur["migrations"] = merged_migs
                         for m in v:
                             if isinstance(m, dict):
@@ -1283,7 +1285,7 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                 if p.get(forb):
                     errors.append(f"Privacy violation: under13 {pid} has forbidden field {forb}")
         errors.extend(validate_careers_news_person(p, sources, ROOT))
-        errors.extend(validate_person_migrations(p, sources, _RULES))
+        errors.extend(_mig().validate_person_migrations(p, sources, _RULES))
     if errors:
         sys.exit("ABORT (validation failed; 0 files modified):\n  - " + "\n  - ".join(errors))
 
@@ -1455,7 +1457,7 @@ def cmd_audit(_args: argparse.Namespace) -> None:
     for row in con.execute("SELECT raw_json FROM people").fetchall():
         p_obj = json.loads(row["raw_json"])
         if p_obj.get("migrations"):
-            priv.extend(validate_person_migrations(p_obj, sources_map, _RULES))
+            priv.extend(_mig().validate_person_migrations(p_obj, sources_map, _RULES))
     priv = list(dict.fromkeys(priv))
 
     if priv:
@@ -1490,7 +1492,7 @@ def cmd_audit(_args: argparse.Namespace) -> None:
         "COALESCE(SUM(CASE WHEN is_local=0 AND url LIKE 'http%' THEN 1 ELSE 0 END), 0) AS ext "
         "FROM sources"
     ).fetchone()
-    mig_sum = summarize_migrations(ROOT)
+    mig_sum = _mig().summarize_migrations(ROOT)
     print(
         f"[INFO] Migrations: {mig_sum['total_migrations']} recorded "
         f"({mig_sum['confirmed']} confirmed, {mig_sum['probable']} probable, {mig_sum['inferred']} inferred); "
@@ -1542,24 +1544,269 @@ def cmd_fix_links(args: argparse.Namespace) -> None:
 
 
 def cmd_verify(args: argparse.Namespace) -> None:
-    cmds = [
-        [sys.executable, "build.py"],
-        [sys.executable, "explorer.py"],
-        [sys.executable, "check_integrity.py"] + (["--base", args.base] if args.base else []),
+    """Run build.py & explorer.py in parallel, then check_integrity.py and story_check.py."""
+    t0 = time.perf_counter()
+    build_procs = [
+        subprocess.Popen([sys.executable, "build.py"], cwd=ROOT),
+        subprocess.Popen([sys.executable, "explorer.py"], cwd=ROOT),
     ]
-    for cmd in cmds:
-        print(f"$ {' '.join(cmd)}")
-        res = subprocess.run(cmd, cwd=ROOT)
-        if res.returncode != 0:
-            sys.exit(res.returncode)
+    for p in build_procs:
+        if p.wait() != 0:
+            sys.exit(p.returncode)
+    check_cmd = [sys.executable, "check_integrity.py"] + (["--base", args.base] if args.base else [])
+    checks = [subprocess.Popen(check_cmd, cwd=ROOT)]
+    story_check = ri.ENGINE_ROOT / "story_check.py"
+    if story_check.exists() and (ROOT / "stories.json").exists():
+        checks.append(subprocess.Popen([sys.executable, str(story_check), "--data", str(ROOT)], cwd=ROOT))
+    for p in checks:
+        if p.wait() != 0:
+            sys.exit(p.returncode)
     ri.ensure_index()
+    print(f"All verification checks passed in {(time.perf_counter() - t0) * 1000:.0f} ms.")
+
+
+def cmd_query(args: argparse.Namespace) -> None:
+    """Fast <1 ms structured projection & filtering over people/sources/relations (replaces ad-hoc python3 -c)."""
+    con, _, _ = ri.ensure_index()
+    table = args.table
+    allowed_tables = {
+        "people": "id,name,gen,living,under13,born,born_year,died,died_year,birthplace,birth_country,buried,is_direct,lineage,note_count,career_count,news_count,source_count",
+        "sources": "id,title,url,local_file,domain,shows_child",
+        "relations": "src_id,dst_id,rel_type,status,divorced",
+        "local_files": "path,area,filename,size_bytes",
+    }
+    cols = args.fields or allowed_tables[table]
+    if not re.fullmatch(r"[A-Za-z0-9_,\s]+", cols):
+        raise SystemExit("Invalid --fields list.")
+    clauses: list[str] = []
+    params: list[Any] = []
+    if args.where:
+        if _SQL_UNSAFE_RE.search(args.where):
+            raise SystemExit("Unsafe SQL in --where.")
+        clauses.append(f"({args.where})")
+    if table == "people":
+        if args.direct:
+            clauses.append("is_direct = 1")
+        if args.living:
+            clauses.append("living = 1")
+        if args.deceased:
+            clauses.append("living = 0")
+        if args.country:
+            clauses.append("LOWER(birth_country) = LOWER(?)")
+            params.append(args.country)
+        if args.gen is not None:
+            clauses.append("gen = ?")
+            params.append(args.gen)
+        if args.missing:
+            col_map = {
+                "born": "born = ''",
+                "died": "died = '' AND living = 0",
+                "buried": "buried = '' AND living = 0",
+                "birthplace": "birthplace = ''",
+                "career": "career_count = 0",
+                "news": "news_count = 0",
+                "sources": "source_count = 0",
+            }
+            clauses.append(col_map[args.missing])
+    where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    order_sql = f" ORDER BY {args.order}" if args.order and re.fullmatch(r"[A-Za-z0-9_,\s]+", args.order) else ""
+    sql = f"SELECT {cols} FROM {table}{where_sql}{order_sql} LIMIT ?"
+    params.append(args.limit)
+    rows = [dict(r) for r in con.execute(sql, params).fetchall()]
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False))
+        return
+    if not rows:
+        print("(0 rows)")
+        return
+    keys = list(rows[0].keys())
+    print("\t".join(keys))
+    for r in rows:
+        print("\t".join(str(r.get(k, "")) for k in keys))
+
+
+def _resolve_pid(con: sqlite3.Connection, token: str) -> str | None:
+    r = con.execute("SELECT id FROM people WHERE id = ?", (token,)).fetchone()
+    if r:
+        return r["id"]
+    toks = [t for t in ri.fold(token).split() if t]
+    if not toks:
+        return None
+    where = " AND ".join("name_fold LIKE ?" for _ in toks)
+    params = [f"%{t}%" for t in toks]
+    r = con.execute(f"SELECT id FROM people WHERE {where} ORDER BY is_direct DESC, gen ASC LIMIT 1", params).fetchone()
+    return r["id"] if r else None
+
+
+def _bfs_path(con: sqlite3.Connection, src_id: str, dst_id: str) -> list[tuple[str, str]] | None:
+    if src_id == dst_id:
+        return [(src_id, "self")]
+    adj: dict[str, list[tuple[str, str]]] = {}
+    for r in con.execute("SELECT src_id, rel_type, dst_id FROM relations").fetchall():
+        a, rt, b = r["src_id"], r["rel_type"], r["dst_id"]
+        if rt == "parent":
+            adj.setdefault(a, []).append((b, "parent"))
+            adj.setdefault(b, []).append((a, "child"))
+        elif rt == "spouse":
+            adj.setdefault(a, []).append((b, "spouse"))
+            adj.setdefault(b, []).append((a, "spouse"))
+        elif rt == "sibling":
+            adj.setdefault(a, []).append((b, "sibling"))
+            adj.setdefault(b, []).append((a, "sibling"))
+    from collections import deque
+    q = deque([(src_id, [(src_id, "start")])])
+    seen = {src_id}
+    while q:
+        cur, path = q.popleft()
+        for nxt, edge in adj.get(cur, ()):
+            if nxt in seen:
+                continue
+            npath = path + [(nxt, edge)]
+            if nxt == dst_id:
+                return npath
+            seen.add(nxt)
+            q.append((nxt, npath))
+    return None
+
+
+def cmd_path(args: argparse.Namespace) -> None:
+    """Instant <1 ms shortest relationship path between two people (for anchoring research findings)."""
+    con, _, _ = ri.ensure_index()
+    src = _resolve_pid(con, args.src)
+    dst = _resolve_pid(con, args.dst)
+    if not src or not dst:
+        raise SystemExit(f"Could not resolve person(s): src={args.src!r}->{src}, dst={args.dst!r}->{dst}")
+    path = _bfs_path(con, src, dst)
+    if not path:
+        print(f"No path between {src} and {dst}")
+        return
+    names = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM people").fetchall()}
+    ups = sum(1 for _, e in path[1:] if e == "parent")
+    downs = sum(1 for _, e in path[1:] if e == "child")
+    spouses = sum(1 for _, e in path[1:] if e == "spouse")
+    sibs = sum(1 for _, e in path[1:] if e == "sibling")
+    if downs == 0 and spouses == 0 and sibs == 0 and ups > 0:
+        if ups == 1:
+            summary = "parent (direct)"
+        elif ups == 2:
+            summary = "grandparent (direct)"
+        elif ups == 3:
+            summary = "great-grandparent (direct)"
+        else:
+            summary = f"{ups - 2}x great-grandparent (direct)"
+    elif spouses > 0:
+        summary = f"married-in / in-law ({ups} up, {downs} down, {spouses} spouse)"
+    elif sibs > 0 or (ups > 0 and downs > 0):
+        summary = f"collateral ({ups} up, {downs} down, {sibs} sibling)"
+    else:
+        summary = f"descendant ({downs} down)"
+    if args.json:
+        print(json.dumps({
+            "src": src, "dst": dst, "steps": len(path) - 1, "summary": summary,
+            "chain": [{"id": pid, "name": names.get(pid, pid), "edge": edge} for pid, edge in path],
+        }, ensure_ascii=False))
+        return
+    chain_str = " -> ".join(f"{names.get(pid, pid)} [{pid}]" + (f" ({e})" if e != "start" else "") for pid, e in path)
+    print(f"{summary} ({len(path) - 1} steps): {chain_str}")
+
+
+def cmd_batch(args: argparse.Namespace) -> None:
+    """Execute N queries in one SQLite session (stdin JSONL or --file): >500x faster than N CLI calls."""
+    con, _, _ = ri.ensure_index()
+    folded_groups = _load_folded_variants(con=con)
+    fh = open(args.file, "r", encoding="utf-8") if args.file and args.file != "-" else sys.stdin
+    results = []
+    for raw_line in fh:
+        line = raw_line.strip()
+        if not line:
+            continue
+        req = json.loads(line)
+        op = req.get("op")
+        if op == "search":
+            q = str(req.get("q", ""))
+            lim = int(req.get("limit", 10))
+            terms = [q] if req.get("exact") else expand_terms(q, folded_groups=folded_groups)
+            fq = ri.fts_query_for_terms(terms)
+            rows = [dict(r) for r in con.execute(
+                "SELECT entity_type, entity_id, title, body FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
+                (fq, lim),
+            ).fetchall()]
+            results.append({"op": op, "q": q, "hits": rows})
+        elif op == "sql":
+            sql = str(req.get("sql", "")).strip()
+            if not _SQL_READONLY_RE.match(sql) or _SQL_UNSAFE_RE.search(sql):
+                results.append({"op": op, "error": "read-only SELECT/WITH only"})
+            else:
+                rows = [dict(r) for r in con.execute(sql).fetchall()]
+                results.append({"op": op, "rows": rows})
+        elif op == "path":
+            s, d = _resolve_pid(con, str(req.get("src", ""))), _resolve_pid(con, str(req.get("dst", "")))
+            p = _bfs_path(con, s, d) if (s and d) else None
+            results.append({"op": op, "src": s, "dst": d, "path": p})
+        elif op == "person":
+            pid = _resolve_pid(con, str(req.get("id", "")))
+            row = dict(con.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()) if pid else None
+            results.append({"op": op, "id": pid, "person": row})
+        else:
+            results.append({"op": op, "error": f"unknown op {op!r}"})
+    print(json.dumps(results, ensure_ascii=False))
+
+
+def cmd_archive_media(args: argparse.Namespace) -> None:
+    """One-shot media archiver: decode base64/output.txt or copy file -> optimize JPEG -> generate 480px thumb."""
+    import base64 as _b64
+    import shutil as _shutil
+    import tempfile as _tf
+
+    rel_out = args.out.lstrip("/")
+    if ".." in pathlib.Path(rel_out).parts or not (rel_out.startswith("documents/") or rel_out.startswith("ancestry/media/")):
+        raise SystemExit("--out must be a clean relative path under documents/ or ancestry/media/")
+    dst = ROOT / rel_out
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    thumb_rel = "thumbs/" + re.sub(r"\.[^.]+$", ".jpg", rel_out)
+    thumb_dst = ROOT / thumb_rel
+    thumb_dst.parent.mkdir(parents=True, exist_ok=True)
+
+    with _tf.TemporaryDirectory() as td:
+        raw_path = pathlib.Path(td) / "raw.bin"
+        if args.from_output:
+            txt = pathlib.Path(args.from_output).read_text(encoding="utf-8", errors="replace")
+            m = re.search(r"data:image/[a-zA-Z0-9+.-]+;base64,([A-Za-z0-9+/=\s]+)", txt)
+            if m:
+                b64_data = re.sub(r"\s+", "", m.group(1))
+            else:
+                jm = re.search(r'"(?:b64|base64|data)"\s*:\s*"([A-Za-z0-9+/=]{100,})"', txt)
+                if not jm:
+                    raise SystemExit(f"No base64 image payload found in {args.from_output}")
+                b64_data = jm.group(1)
+            raw_path.write_bytes(_b64.b64decode(b64_data))
+        elif args.input:
+            _shutil.copy2(args.input, raw_path)
+        else:
+            raise SystemExit("Provide either --input <file> or --from-output <step_output.txt>")
+
+        sips = _shutil.which("sips")
+        if sips:
+            subprocess.run([sips, "-Z", str(args.max_px), "-s", "format", "jpeg", "-s", "formatOptions", str(args.quality), str(raw_path), "--out", str(dst)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([sips, "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "75", str(dst), "--out", str(thumb_dst)], check=True, stdout=subprocess.DEVNULL)
+        else:
+            _shutil.copy2(raw_path, dst)
+            _shutil.copy2(raw_path, thumb_dst)
+
+    print(json.dumps({
+        "local_file": rel_out,
+        "thumb": thumb_rel,
+        "bytes": dst.stat().st_size,
+        "thumb_bytes": thumb_dst.stat().st_size,
+    }, ensure_ascii=False))
 
 
 def cmd_migrations(args: argparse.Namespace) -> None:
     """Detect uncovered migration gaps and/or infer privacy-safe migrations."""
+    mig = _mig()
     people = json.loads((ROOT / "people.json").read_text(encoding="utf-8"))
     sources = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
-    gc = Geocoder(ROOT, _RULES)
+    gc = _geocoder()
 
     include_ids: set[str] | None = None
     if args.direct:
@@ -1570,15 +1817,15 @@ def cmd_migrations(args: argparse.Namespace) -> None:
     want_gaps = args.gaps or (not args.infer and not args.patch_out)
     want_infer = args.infer or bool(args.patch_out)
 
-    gaps = detect_migration_gaps(people, gc, _RULES, threshold_km=threshold, include_ids=include_ids) if want_gaps else []
+    gaps = mig.detect_migration_gaps(people, gc, _RULES, threshold_km=threshold, include_ids=include_ids) if want_gaps else []
     inferred = (
-        infer_migrations(people, gc, _RULES, sources=sources, threshold_km=threshold, include_ids=include_ids)
+        mig.infer_migrations(people, gc, _RULES, sources=sources, threshold_km=threshold, include_ids=include_ids)
         if want_infer
         else {}
     )
 
     if args.patch_out:
-        patch = build_inference_patch(inferred)
+        patch = mig.build_inference_patch(inferred)
         out_p = pathlib.Path(args.patch_out)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_text(json.dumps(patch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -1757,6 +2004,39 @@ def main() -> None:
     p_m.add_argument("--patch-out", help="Write inferred migrations to a patch JSON file for `research.py apply`")
     p_m.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     p_m.set_defaults(func=cmd_migrations)
+
+    p_q2 = sub.add_parser("query", help="Fast <1 ms structured filter & field projection over people/sources/relations")
+    p_q2.add_argument("--table", choices=["people", "sources", "relations", "local_files"], default="people")
+    p_q2.add_argument("--fields", help="Comma-separated columns to return")
+    p_q2.add_argument("--where", help="Optional SQL WHERE predicate")
+    p_q2.add_argument("--direct", action="store_true")
+    p_q2.add_argument("--living", action="store_true")
+    p_q2.add_argument("--deceased", action="store_true")
+    p_q2.add_argument("--country")
+    p_q2.add_argument("--gen", type=int)
+    p_q2.add_argument("--missing", choices=["born", "died", "buried", "birthplace", "career", "news", "sources"])
+    p_q2.add_argument("--order", help="Optional SQL ORDER BY columns")
+    p_q2.add_argument("--limit", type=int, default=50)
+    p_q2.add_argument("--json", action="store_true")
+    p_q2.set_defaults(func=cmd_query)
+
+    p_path = sub.add_parser("path", help="Instant <1 ms shortest relationship path between two people")
+    p_path.add_argument("src", help="Starting person ID or name (e.g. root family member)")
+    p_path.add_argument("dst", help="Target person ID or name")
+    p_path.add_argument("--json", action="store_true")
+    p_path.set_defaults(func=cmd_path)
+
+    p_batch = sub.add_parser("batch", help="Execute JSONL batch of search/sql/path/person queries in one process (>500x faster)")
+    p_batch.add_argument("--file", default="-", help="JSONL file or '-' for stdin")
+    p_batch.set_defaults(func=cmd_batch)
+
+    p_am = sub.add_parser("archive-media", help="Decode base64/output.txt or copy file -> optimize JPEG -> generate 480px thumb")
+    p_am.add_argument("--input", help="Source image file path")
+    p_am.add_argument("--from-output", help="Chrome DevTools offloaded output.txt containing base64 image")
+    p_am.add_argument("--out", required=True, help="Relative output path under documents/ or ancestry/media/")
+    p_am.add_argument("--max-px", type=int, default=2000)
+    p_am.add_argument("--quality", type=int, default=82)
+    p_am.set_defaults(func=cmd_archive_media)
 
     p_b = sub.add_parser("bench", help="Benchmark raw JSON scan vs SQLite+FTS5 indexed queries")
     p_b.set_defaults(func=cmd_bench)

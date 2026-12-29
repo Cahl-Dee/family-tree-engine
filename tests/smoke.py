@@ -1,17 +1,15 @@
 """Run after the Vercel build command: the deployed page must open cleanly and hold no child photos."""
 import argparse
-from collections import Counter
+import base64
 import functools
 import http.server
 import json
 import pathlib
 import re
 import socketserver
-import struct
 import sys
 import threading
 from urllib.parse import unquote
-import zlib
 from playwright.sync_api import sync_playwright
 
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -47,10 +45,7 @@ def _close_panel(page):
 
 def _close_lb(page):
     if page.evaluate("() => document.getElementById('lb').classList.contains('on')"):
-        if page.locator('#lb-sx').is_visible():
-            page.click('#lb-sx')
-        else:
-            page.click('#lb-x')
+        page.locator('#lb-sx:visible, #lb-x:visible').first.click()
         page.wait_for_function("!document.getElementById('lb').classList.contains('on')")
 
 
@@ -157,60 +152,6 @@ def _set_lang(page, code):
     page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
 
 
-def _decode_png_rgb(png_bytes):
-    """Decode an 8-bit non-interlaced RGB/RGBA PNG into (width, height, rows of (r,g,b))."""
-    if png_bytes[:8] != b'\x89PNG\r\n\x1a\n':
-        raise ValueError('not a PNG')
-    pos = 8
-    width = height = bit_depth = color_type = 0
-    idat = bytearray()
-    while pos < len(png_bytes):
-        length, ctype = struct.unpack('>I4s', png_bytes[pos:pos + 8])
-        data = png_bytes[pos + 8:pos + 8 + length]
-        pos += 12 + length
-        if ctype == b'IHDR':
-            width, height, bit_depth, color_type = struct.unpack('>IIBB', data[:10])
-        elif ctype == b'IDAT':
-            idat.extend(data)
-        elif ctype == b'IEND':
-            break
-    if bit_depth != 8 or color_type not in (2, 6):
-        raise ValueError(f'unsupported PNG format: bit_depth={bit_depth}, color_type={color_type}')
-    bpp = 3 if color_type == 2 else 4
-    stride = width * bpp
-    raw = zlib.decompress(bytes(idat))
-    prev = bytearray(stride)
-    rows = []
-    idx = 0
-    for _ in range(height):
-        ftype = raw[idx]
-        idx += 1
-        cur = bytearray(raw[idx:idx + stride])
-        idx += stride
-        if ftype == 1:
-            for i in range(bpp, stride):
-                cur[i] = (cur[i] + cur[i - bpp]) & 0xFF
-        elif ftype == 2:
-            for i in range(stride):
-                cur[i] = (cur[i] + prev[i]) & 0xFF
-        elif ftype == 3:
-            for i in range(stride):
-                a = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (cur[i] + ((a + prev[i]) >> 1)) & 0xFF
-        elif ftype == 4:
-            for i in range(stride):
-                a = cur[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                c = prev[i - bpp] if i >= bpp else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                cur[i] = (cur[i] + pr) & 0xFF
-        rows.append(cur)
-        prev = cur
-    return width, height, bpp, rows
-
-
 def _check_view_not_blank(page, label, width, vp_h, problems):
     """Fail if the central canvas area of a view renders as a blank single-color screen."""
     clip = {
@@ -220,17 +161,31 @@ def _check_view_not_blank(page, label, width, vp_h, problems):
         'height': round(vp_h * 0.50),
     }
     png_bytes = page.screenshot(clip=clip)
-    w, h, bpp, rows = _decode_png_rgb(png_bytes)
-    buckets = Counter()
-    total = 0
-    for y in range(0, h, 2):
-        row = rows[y]
-        for x in range(0, w, 2):
-            o = x * bpp
-            buckets[(row[o] >> 4, row[o + 1] >> 4, row[o + 2] >> 4)] += 1
-            total += 1
-    unique_colors = len(buckets)
-    dominant_share = (buckets.most_common(1)[0][1] / total) if total else 1.0
+    b64 = base64.b64encode(png_bytes).decode('ascii')
+    unique_colors, dominant_share = page.evaluate("""async (b64) => {
+        const res = await fetch('data:image/png;base64,' + b64);
+        const bmp = await createImageBitmap(await res.blob());
+        const c = document.createElement('canvas');
+        c.width = bmp.width; c.height = bmp.height;
+        const ctx = c.getContext('2d', {willReadFrequently: true});
+        ctx.drawImage(bmp, 0, 0);
+        const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+        const counts = new Map();
+        let total = 0, maxC = 0;
+        for (let y = 0; y < bmp.height; y += 2) {
+            const row = y * bmp.width * 4;
+            for (let x = 0; x < bmp.width; x += 2) {
+                const o = row + x * 4;
+                const k = ((d[o] >> 4) << 8) | ((d[o + 1] >> 4) << 4) | (d[o + 2] >> 4);
+                const c2 = (counts.get(k) || 0) + 1;
+                counts.set(k, c2);
+                if (c2 > maxC) maxC = c2;
+                total++;
+            }
+        }
+        bmp.close();
+        return [counts.size, total ? maxC / total : 1.0];
+    }""", b64)
     if unique_colors < 3 or dominant_share >= 0.99:
         problems.append(
             f'{label} rendered blank/uniform at {width}x{vp_h} '
@@ -268,7 +223,7 @@ def main():
         browser = p.chromium.launch()
         for width in (1280, 390):
             vp_h = 667 if width == 390 else 800
-            page = browser.new_page(viewport={'width': width, 'height': vp_h})
+            page = browser.new_page(viewport={'width': width, 'height': vp_h}, reduced_motion='reduce')
             page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
             url = (public / 'index.html').resolve().as_uri()
             page.goto(f'{url}#tree')
@@ -325,6 +280,8 @@ def main():
             if places_state['pinCount'] <= 0:
                 problems.append(f"places rendered 0 map pins at width {width}")
             _check_view_not_blank(page, 'places map', width, vp_h, problems)
+            page.emulate_media(reduced_motion='no-preference')
+            page.evaluate("() => { if (typeof renderArcFlows === 'function') renderArcFlows(false); }")
             zoom_info = page.evaluate("""() => {
                 const origM = {...M};
                 const origStroke = CanvasRenderingContext2D.prototype.stroke;
@@ -382,6 +339,7 @@ def main():
                 problems.append(
                     f"places journey flow animation missing (arcs={zoom_info['arcCount']}, flows={zoom_info['flowCount']}, anim={zoom_info['flowAnim']!r}) at width {width}"
                 )
+            page.emulate_media(reduced_motion='reduce')
             if places_state['visPin']:
                 page.mouse.click(places_state['visPin']['x'], places_state['visPin']['y'])
                 page.wait_for_selector('#panel.on')
@@ -854,7 +812,7 @@ def main():
         port = httpd.server_address[1]
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
-            ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
+            ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
             apage = ctx.new_page()
             apage.on('pageerror', lambda e: problems.append(f'http auth page error: {e}'))
             base_http = f'http://127.0.0.1:{port}/index.html'

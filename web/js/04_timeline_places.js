@@ -1,0 +1,1093 @@
+function renderTlRows(){
+  const seen=new Set(),dotCls=w=>w==='migrated'||w==='arrived'?'migrated':w;
+  const evLbl=w=>lang!=='es'?w:({born:'nació',married:'se casó',migrated:'migró',arrived:'migró',died:'falleció'}[w]||w);
+  const snip=notes=>{if(!notes||!notes.length)return '';const raw=notes[0].replace(/\[([^\]]+)\]\((?:https?:\/\/|documents\/|ancestry\/media\/)[^)]+\)/g,'$1').replace(/\s+/g,' ').trim();if(raw.length<=150)return raw;const cut=raw.slice(0,150).replace(/\s+\S*$/,'');return cut+'…'};
+  const slice=tlEv.slice(0,tlLim);
+  $('tlrows').innerHTML=slice.map(([y,i,what,t,loc,orig,meta],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
+    const ag=what!=='born'?fmtAge(calcAge(n,t,y)):'';
+    const migRoute=what==='migrated'?fmtMigration(orig,loc):'';
+    const mTag=what==='migrated'?migTag(meta):'';
+    const locPart=what==='migrated'?(migRoute?' · '+migRoute:''):(loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):''));
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body">${ppRow(i,{cls:'ev-row',sub:`<i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${mTag?' '+mTag:''}${rel(i)?' · '+esc(rel(i)):''}`})}${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public">${tr('public tree','árbol público')}</span>`:''}</div></div>`}).join('')+
+    (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
+  const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
+}
+let scrubTipT=0,scrubDragging=false;
+function renderTlScrub(){
+  const sc=$('tlscrub'),tk=$('ts-ticks');if(!sc||!tk)return;
+  if(tlEv.length<12){sc.classList.remove('ready');tk.innerHTML='';return}
+  sc.classList.add('ready');
+  const maxTicks=7,n=tlEv.length,used=new Set(),marks=[];
+  for(let k=0;k<maxTicks;k++){
+    const f=maxTicks===1?0:k/(maxTicks-1);
+    const ix=Math.round(f*(n-1)),yr=tlEv[ix][0];
+    const lbl=String(yr);
+    if(!used.has(lbl)){used.add(lbl);marks.push([f,lbl])}
+  }
+  tk.innerHTML=marks.map(([f,lbl])=>`<span style="top:${(f*100).toFixed(2)}%">${lbl}</span>`).join('');
+  syncTlScrub();
+}
+function setScrubPos(frac,yr,showTip){
+  const f=Math.max(0,Math.min(1,frac)),pct=(f*100).toFixed(2)+'%';
+  const th=$('ts-thumb'),tp=$('ts-tip'),sc=$('tlscrub');
+  if(th)th.style.top=pct;
+  if(tp){tp.style.top=pct;if(yr!==undefined)tp.textContent=String(yr)}
+  if(sc&&showTip){sc.classList.add('showtip');clearTimeout(scrubTipT);if(!scrubDragging)scrubTipT=setTimeout(()=>sc.classList.remove('showtip'),900)}
+}
+function syncTlScrub(showTip=false){
+  if(scrubDragging||!tlEv.length)return;
+  const v=$('v-timeline'),rows=$('tlrows');if(!v||!rows)return;
+  // Auto-load more rows smoothly as user scrolls near bottom
+  if(tlLim<tlEv.length&&v.scrollTop+v.clientHeight>=v.scrollHeight-600){
+    tlLim=Math.min(tlEv.length,tlLim+200);
+    renderTlRows();
+  }
+  const evs=rows.querySelectorAll('.ev');if(!evs.length)return;
+  const maxScroll=Math.max(1,v.scrollHeight-v.clientHeight);
+  const vr=v.getBoundingClientRect(),probeY=vr.top+Math.min(180,vr.height*0.3);
+  let lo=0,hi=evs.length-1,best=0;
+  while(lo<=hi){const mid=(lo+hi)>>1,top=evs[mid].getBoundingClientRect().top;if(top<=probeY){best=mid;lo=mid+1}else hi=mid-1}
+  const eix=evs[best]&&evs[best].dataset.eix!==undefined?+evs[best].dataset.eix:0;
+  const curYr=evs[best]&&evs[best].dataset.yr?+evs[best].dataset.yr:tlEv[eix][0];
+  let frac=tlEv.length>1?eix/(tlEv.length-1):0;
+  if(v.scrollTop<=4)frac=0;
+  else if(tlLim>=tlEv.length&&v.scrollTop>=maxScroll-4)frac=1;
+  setScrubPos(frac,curYr,showTip);
+}
+function jumpTlToFrac(frac,flash=false){
+  if(!tlEv.length)return;
+  const f=Math.max(0,Math.min(1,frac));
+  const ix=Math.min(tlEv.length-1,Math.max(0,Math.round(f*(tlEv.length-1))));
+  const yr=tlEv[ix][0];
+  setScrubPos(f,yr,true);
+  if(ix>=tlLim){tlLim=Math.min(tlEv.length,ix+60);renderTlRows()}
+  const el=$('tlrows')?.querySelector(`.ev[data-eix="${ix}"]`);
+  if(el){
+    el.scrollIntoView({behavior:'auto',block:'center'});
+    if(flash){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}
+  }
+}
+(()=>{
+  const sc=$('tlscrub'),v=$('v-timeline');if(!sc||!v)return;
+  const fracOf=e=>{const r=sc.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height)))};
+  let dragRaf=0,lastF=0;
+  sc.addEventListener('pointerdown',e=>{
+    e.preventDefault();scrubDragging=true;sc.classList.add('drag','showtip');
+    try{sc.setPointerCapture(e.pointerId)}catch{}
+    lastF=fracOf(e);jumpTlToFrac(lastF,false);
+  });
+  sc.addEventListener('pointermove',e=>{
+    const f=fracOf(e);
+    if(scrubDragging){
+      lastF=f;
+      if(tlEv.length)setScrubPos(f,tlEv[Math.round(f*(tlEv.length-1))][0],true);
+      if(!dragRaf)dragRaf=requestAnimationFrame(()=>{dragRaf=0;jumpTlToFrac(lastF,false)});
+    }else if(tlEv.length){
+      setScrubPos(f,tlEv[Math.round(f*(tlEv.length-1))][0],true);
+    }
+  });
+  const endDrag=()=>{if(!scrubDragging)return;scrubDragging=false;sc.classList.remove('drag');jumpTlToFrac(lastF,true);clearTimeout(scrubTipT);scrubTipT=setTimeout(()=>sc.classList.remove('showtip'),700)};
+  sc.addEventListener('pointerup',endDrag);sc.addEventListener('pointercancel',endDrag);
+  sc.addEventListener('pointerleave',()=>{if(!scrubDragging)syncTlScrub(false)});
+  let scrRaf=0;
+  v.addEventListener('scroll',()=>{if(view!=='timeline'||scrubDragging)return;if(!scrRaf)scrRaf=requestAnimationFrame(()=>{scrRaf=0;syncTlScrub(true)})},{passive:true});
+})();
+let tlView='events',tlStoryFilter='all';
+function renderTimelineStories(){
+  const items=(STORY&&STORY.timeline)||[];
+  const viewer=storyMe();
+  const vAnc=anc[viewer]||(anc[viewer]=up(viewer));
+  const {mine}=buildPersonalChapters(viewer);
+  const mineCh=new Set(mine.map(x=>x.ch.id));
+  const isMine=st=>Boolean((st.chapter&&mineCh.has(st.chapter))||(st.people||[]).some(pid=>vAnc.has(pid)));
+  const mineCount=items.filter(isMine).length;
+  const canFilter=mineCount>0&&mineCount<items.length;
+  if(!canFilter)tlStoryFilter='all';
+  const filtered=tlStoryFilter==='mine'?items.filter(isMine):items;
+  const sorted=[...filtered].sort((a,b)=>tdir==='desc'?b.year-a.year:a.year-b.year);
+  const linePill=canFilter?`<div class="pill"><button data-tlf="all" class="${tlStoryFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${items.length})</button><button data-tlf="mine" class="${tlStoryFilter==='mine'?'on':''}">${tr(`${esc(first(viewer))}'s line`,`Línea de ${esc(first(viewer))}`)} (${mineCount})</button></div>`:'';
+  const seg=`<div class="seg"><div class="pill"><button data-tlv="stories" class="on">${tr('Stories','Historias')} (${items.length})</button><button data-tlv="events">${tr('All events','Todos los eventos')}</button></div>${linePill}<div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>`;
+  const cards=sorted.map(st=>{
+    const imgHtml=st.image?`<img class="tl-st-img" src="${esc(th(st.image))}" alt="${esc(locTxt(st.title))}" data-lburl="${esc(st.image)}" loading="lazy" decoding="async">`:'';
+    const validPpl=(st.people||[]).filter(pid=>N[pid]);
+    const pplHtml=validPpl.length?`<div class="tl-st-ppl">${validPpl.map(pid=>ppChip(pid)).join('')}</div>`:'';
+    const chObj=st.chapter&&STORY&&STORY.chapters?STORY.chapters.find(c=>c.id===st.chapter):null;
+    const chBtn=st.chapter?`<button type="button" class="tl-st-ch" data-stch="${esc(st.chapter)}" title="${chObj?esc(locTxt(chObj.title)):''}">${tr('Read in Family Story','Leer en Historia Familiar')} &rarr;</button>`:'';
+    const lineBadge=canFilter&&isMine(st)?`<span class="st-badge" style="margin-bottom:6px;display:inline-block">${esc(tr(`${first(viewer)}'s line`,`Línea de ${first(viewer)}`))}</span>`:'';
+    return `<article class="tl-st"><div class="tl-st-yr">${esc(String(st.year))}</div><div class="tl-st-body">${lineBadge}<h3>${esc(locTxt(st.title))}</h3>${imgHtml}<p>${esc(locTxt(st.body))}</p>${pplHtml||chBtn?`<div class="tl-st-foot">${pplHtml}${chBtn}</div>`:''}</div></article>`;
+  }).join('');
+  $('timeline').innerHTML=seg+`<div class="tl-stories">${cards}</div>`;
+  if($('tlscrub'))$('tlscrub').classList.remove('on');
+  $('v-timeline').scrollTop=0;
+  requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)));
+}
+function timeline(){
+  const hasSt=Boolean(STORY&&STORY.timeline&&STORY.timeline.length);
+  if(hasSt&&tlView==='stories')return renderTimelineStories();
+  if($('tlscrub')&&view==='timeline')$('tlscrub').classList.add('on');
+  const allEv=[];
+  let allowed=null;
+  if(tlLine&&N[tlLine]){
+    if(tlConfOnly){
+      const s=new Set([tlLine]),q=[tlLine];
+      for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(st==='confirmed'&&!s.has(p)){s.add(p);q.push(p)}
+      s.delete(tlLine);allowed=s;
+    }else{
+      const u=anc[tlLine]||(anc[tlLine]=up(tlLine));
+      allowed=new Set([...u.keys()].filter(k=>k!==tlLine));
+    }
+  }
+  const meAnc=tmode==='anc'?(anc[me]||(anc[me]=up(me))):null;
+  ids.forEach(i=>{const n=N[i];
+    if(allowed&&!allowed.has(i))return;
+    if(tlConfOnly&&!documented(i))return;
+    if(tmode==='anc'&&!meAnc.has(i))return;
+    if(n.b)allEv.push([n.b,i,'born',n.bd||n.bt,n.bp,'']);
+    if(!n.lv&&n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,,,,meta])=>{if(y&&(ft==='Marriage'||ft==='Migration'||ft==='Arrival'))allEv.push([y,i,(ft==='Migration'||ft==='Arrival')?'migrated':'married',dt||String(y),loc,orig||'',meta||null])});
+    if(n.d)allEv.push([n.d,i,'died',n.dd||n.dt,'',''])});
+  if(tkind==='arrived')tkind='migrated';
+  tlEv=allEv.filter(e=>(tkind==='all'||e[2]===tkind)&&(!tlMaxYr||e[0]<=tlMaxYr));
+  tlEv.sort((a,b)=>tdir==='desc'?b[0]-a[0]:a[0]-b[0]);tlLim=tlEv.length<=800?tlEv.length:250;
+  const c={};tlEv.forEach(e=>{const k=Math.floor(e[0]/100)*100;c[k]=(c[k]||0)+1});const ks=Object.keys(c).map(Number).sort((a,b)=>tdir==='desc'?b-a:a-b),max=Math.max(1,...Object.values(c));
+  const minCent=ks.length?Math.min(...ks):9999;
+  const fBtn=(k,l)=>`<button class="act${tkind===k?' on':''}" aria-pressed="${tkind===k}" data-tk="${k}">${l}</button>`;
+  const fParts=[];
+  if(tlLine&&N[tlLine])fParts.push(tr(`${first(tlLine)}'s line`,`Línea de ${first(tlLine)}`));
+  if(tlMaxYr)fParts.push(tr(`Before ${tlMaxYr+1}`,`Antes de ${tlMaxYr+1}`));
+  if(tlConfOnly)fParts.push(tr('Verified only','Solo confirmados'));
+  const hasTlSt=Boolean(STORY&&STORY.timeline&&STORY.timeline.length);
+  $('timeline').innerHTML=`<div class="seg">${hasTlSt?`<div class="pill"><button data-tlv="stories">${tr('Stories','Historias')} (${STORY.timeline.length})</button><button data-tlv="events" class="on">${tr('All events','Todos los eventos')}</button></div>`:''}<div class="pill"><button data-tm="anc" class="${tmode==='anc'?'on':''}">${tr(`${esc(first(me))}'s ancestors`,`Ancestros de ${esc(first(me))}`)}</button><button data-tm="all" class="${tmode==='all'?'on':''}">${tr('Everyone','Todos')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>
+  ${fParts.length?`<div class="row" style="justify-content:center;margin:0 0 10px"><button class="act on" id="tl-clr">${esc(fParts.join(' · '))} &times;</button></div>`:''}
+  <div class="row" style="justify-content:center;margin:0 0 12px">${fBtn('all',tr('All','Todo'))}${fBtn('born',tr('Births','Nacimientos'))}${fBtn('married',tr('Marriages','Matrimonios'))}${fBtn('migrated',tr('Migrations','Migraciones'))}${fBtn('died',tr('Deaths','Fallecimientos'))}</div>
+  <div class="sm mut">${lang==='es'?`${tlEv.length.toLocaleString()} evento${tlEv.length===1?'':'s'} en ${ks.length} siglo${ks.length===1?'':'s'}. Toca una barra o usa la barra lateral para saltar.`:`${tlEv.length.toLocaleString()} event${tlEv.length===1?'':'s'} across ${ks.length} centur${ks.length===1?'y':'ies'}. Tap a bar or drag the side scrubber to jump.`}</div><div class="hist">${ks.map((k,ix)=>`<button data-jump="${k}" aria-label="${k}s: ${c[k]} ${tr('events','eventos')}">${c[k]}<i style="height:${Math.max(3,c[k]/max*80)}px;--d:${Math.min(ix*28,280)}ms"></i>${k}s</button>`).join('')}</div>`+
+  (minCent<1550?`<p class="sm mut">${tr('Entries before 1550 are unverified public-tree material.','Los registros anteriores a 1550 provienen de árboles públicos sin verificar.')}</p>`:'')+`<div id="tlrows"></div>`;
+  renderTlRows();renderTlScrub();$('v-timeline').scrollTop=0;requestAnimationFrame(()=>$('timeline').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)))}
+
+/* ---------- places ---------- */
+const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-58,84]};
+const REG_LBL=C.regionLabels||{NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']};
+let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapEndpoints=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
+let showArcs=true,showHeat=true,showPhotoPins=true;
+const TL_SPEEDS=[0.5,1,1.5,2];
+let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null,tlSpeed=1;
+try{const sp=+localStorage.getItem('ft_tlspeed');if(TL_SPEEDS.includes(sp))tlSpeed=sp}catch{}
+const KX=Math.cos(44*Math.PI/180); // one projection for every region
+function mapMinK(){
+  const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
+  return Math.max(0.85,Math.min((W-36)/(360*KX),(H-130)/148));
+}
+function clampMap(t){
+  const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
+  const k=Math.max(mapMinK(),Math.min(6000,t.k));
+  const halfLon=(W/2)/(KX*k),halfLat=(H/2)/k;
+  let lon=t.lon,lat=t.lat;
+  if(halfLon>=175)lon=Math.max(-18,Math.min(18,lon));
+  else{const lim=180-halfLon*0.62;lon=Math.max(-lim,Math.min(lim,lon))}
+  if(halfLat>=70)lat=Math.max(-5,Math.min(28,lat));
+  else{const maxLat=85-halfLat*0.5,minLat=-62+halfLat*0.5;lat=Math.max(Math.min(minLat,maxLat),Math.min(Math.max(minLat,maxLat),lat))}
+  return {lon,lat,k};
+}
+function renderRegions(){
+  const avail=Object.keys(REG).filter(r=>{const [a,b,c,d]=REG[r];return ids.some(i=>{const l=N[i].ll;return l&&l[1]>a&&l[1]<b&&l[0]>c&&l[0]<d})});
+  if(avail.length&&!avail.includes(curReg))curReg=avail[0];
+  $('regions').innerHTML=avail.map(r=>`<button data-reg="${r}" class="${curReg===r?'on':''}">${esc(tr(...(REG_LBL[r]||[r,r])))}</button>`).join('');
+}
+function toggleMapOpts(on){
+  const el=$('mapopts'),btn=$('moptbtn');
+  const next=on===undefined?!el.classList.contains('on'):!!on;
+  el.classList.toggle('on',next);
+  btn.setAttribute('aria-expanded',String(next));
+  btn.classList.toggle('on',next);
+}
+function mapBranches(){
+  const bs=[['all',tr('Everyone','Todos')]];
+  if(me!==ROOT&&N[me]&&N[me].pa.length)bs.push([me,first(me)]);
+  if(N[ROOT])N[ROOT].pa.forEach(([p])=>N[p].pa.forEach(([g])=>{if(!bs.some(([k])=>k===g))bs.push([g,first(g)])}));
+  if(mapBranch==='one'&&onlyId&&N[onlyId]&&!bs.some(([k])=>k===onlyId))bs.push(['one',first(onlyId)+' '+last(onlyId)]);
+  return bs;
+}
+function mapSet(){
+  if(mapBranch==='all')return null;
+  const id=mapBranch==='one'?onlyId:mapBranch;
+  if(!id||!N[id])return null;
+  if(!anc[id])anc[id]=up(id);
+  return anc[id];
+}
+function mapYearBounds(){
+  const set=mapSet();
+  let minB=Infinity,maxB=-Infinity;
+  ids.forEach(i=>{
+    const n=N[i];
+    if(!n.ll||!n.b)return;
+    if(set&&!set.has(i))return;
+    if(n.b<minB)minB=n.b;
+    if(n.b>maxB)maxB=n.b;
+  });
+  if(!isFinite(minB))return {lo:1500,hi:2000,start:1550,step:10};
+  const spanRaw=Math.max(1,maxB-minB);
+  const step=spanRaw<=25?1:spanRaw<=80?5:10;
+  const lo=Math.floor(minB/step)*step;
+  const hi=Math.max(lo+step,Math.ceil(maxB/step)*step);
+  const start=Math.min(hi,Math.ceil(minB/step)*step);
+  return {lo,hi,start,step};
+}
+function clampMapYears(){
+  const {lo,hi,start}=mapYearBounds();
+  if(tlActive){
+    stopTimeLapse(false);
+    mapMinYr=null;
+    mapMaxYr=mapMaxYr===null?start:Math.max(start,Math.min(hi,mapMaxYr));
+    return;
+  }
+  if(mapMinYr!==null&&(mapMinYr<=lo||mapMinYr>hi))mapMinYr=null;
+  if(mapMaxYr!==null&&(mapMaxYr>=hi||mapMaxYr<lo))mapMaxYr=null;
+  if(mapMinYr!==null&&mapMaxYr!==null&&mapMinYr>mapMaxYr){mapMinYr=null;mapMaxYr=null}
+}
+function syncMapDock(){
+  if($('mjourbtn')){$('mjourbtn').classList.toggle('on',showArcs);$('mjourbtn').setAttribute('aria-pressed',String(showArcs))}
+  if($('mplaybtn')){$('mplaybtn').classList.toggle('on',tlActive);$('mplaybtn').setAttribute('aria-pressed',String(tlActive))}
+}
+function renderMapOpts(shownCount){
+  const bs=mapBranches(),{lo,hi,step}=mapYearBounds();
+  const effMin=mapMinYr===null?lo:Math.max(lo,Math.min(hi,mapMinYr));
+  const effMax=mapMaxYr===null?hi:Math.max(lo,Math.min(hi,mapMaxYr));
+  $('m-branch').innerHTML=bs.map(([k,l])=>`<button data-mb="${esc(k)}" class="${mapBranch===k?'on':''}">${esc(l)}</button>`).join('');
+  $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=step;$('yrmin').value=effMin;
+  $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=step;$('yrmax').value=effMax;
+  const span=Math.max(1,hi-lo);
+  const p0=(effMin-lo)/span*100,p1=(effMax-lo)/span*100;
+  $('dr-fill').style.left=p0+'%';$('dr-fill').style.width=Math.max(0,p1-p0)+'%';
+  if($('m-yrscale'))$('m-yrscale').innerHTML=`<span>${lo}</span><span>${Math.round((lo+hi)/2)}</span><span>${hi}</span>`;
+  const set=mapSet(),nb=12,bSpan=Math.max(1,Math.ceil((hi-lo)/nb));
+  const buckets=[];for(let k=0;k<nb;k++){const y0=lo+k*bSpan,y1=Math.min(hi,y0+bSpan-1);if(y0<=hi)buckets.push([y0,y1,0])}
+  ids.forEach(i=>{const n=N[i];if(!n.ll||(set&&!set.has(i)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-lo)/bSpan)));buckets[idx][2]++});
+  const peak=Math.max(1,...buckets.map(b=>b[2]));
+  const yrFiltered=mapMinYr!==null||mapMaxYr!==null;
+  $('m-spark').innerHTML=buckets.map(([y0,y1,c])=>`<i class="${!yrFiltered||(y1>=effMin&&y0<=effMax)?'on':''}" style="height:${c?Math.max(14,Math.round(Math.sqrt(c/peak)*100)):6}%" title="${y0}–${y1}: ${c} ${tr('births','nacimientos')}"></i>`).join('');
+  const yrTxt=!yrFiltered?tr('All years','Todos los años'):effMin===effMax?String(effMin):`${effMin} – ${effMax}`;
+  $('m-yrval').textContent=yrTxt+(shownCount!==undefined?` · ${shownCount} ${tr('people','personas')}`:'');
+  const active=mapBranch!=='all'||yrFiltered||mapEndpoints;
+  if($('m-front'))$('m-front').innerHTML=`<button data-mf="0" class="${!mapEndpoints?'on':''}">${tr('All moves','Todos los viajes')}</button><button data-mf="1" class="${mapEndpoints?'on':''}">${tr('Birth & final place','Origen y destino')}</button>`;
+  if($('m-layers'))$('m-layers').innerHTML=`<button data-ml="photos" class="${showPhotoPins?'on':''}">${tr('Photo pins','Fotos')}</button><button data-ml="heat" class="${showHeat?'on':''}">${tr('Heatmap','Calor')}</button><button data-ml="arcs" class="${showArcs?'on':''}">${tr('Journeys','Rutas')}</button>`;
+  $('m-rst-wrap').hidden=!active;
+  $('moptbtn').classList.toggle('active',active);
+  syncMapDock();
+  const parts=[];
+  if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)parts.push(nm)}
+  if(yrFiltered)parts.push(`${effMin}–${effMax}`);
+  if(mapEndpoints)parts.push(tr('Birth & final','Origen y destino'));
+  $('moptlbl').textContent=parts.length?parts.join(' · '):tr('Filters','Filtros');
+}
+let mapAnimRaf=0;
+function stopMapAnim(){if(mapAnimRaf){cancelAnimationFrame(mapAnimRaf);mapAnimRaf=0}}
+function animateMapTo(target,dur=420,onDone){
+  stopMapAnim();
+  const dst=clampMap(target);
+  if(REDUCED()||dur<=0){M=dst;drawMap(false,false);schedUrlSync();if(onDone)onDone();return}
+  const lon0=M.lon,lat0=M.lat,k0=M.k,lon1=dst.lon,lat1=dst.lat,k1=dst.k,t0=performance.now();
+  const step=now=>{
+    const p=Math.min(1,(now-t0)/dur),e=easeOut(p);
+    M.lon=lon0+(lon1-lon0)*e;M.lat=lat0+(lat1-lat0)*e;M.k=k0*Math.pow(k1/k0,e);
+    drawMap(true,false);
+    if(p<1)mapAnimRaf=requestAnimationFrame(step);else{mapAnimRaf=0;renderArcFlows(false);schedUrlSync();if(onDone)onDone()}
+  };
+  mapAnimRaf=requestAnimationFrame(step);
+}
+function region(name,animate=true){if(!REG[name])name=Object.keys(REG)[0];curReg=name;const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
+  const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min(W/((b-a)*KX),(H-200)/(d-c))});
+  document.querySelectorAll('#regions button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));
+  requestAnimationFrame(()=>syncSlider($('regions'),!animate));
+  if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}}
+const sx=o=>($('map').clientWidth||innerWidth)/2+(o-M.lon)*KX*M.k, sy=l=>($('map').clientHeight||innerHeight)/2-(l-M.lat)*M.k;
+let pins=[],pinArcs=[],hoverPin=-1,_landPath=null,_admin1Buckets=null,_gratPath=null,_mapCacheKey='',_mapCacheData=null,_arcFlowTimer=0;
+function buildMapPaths(){
+  if(_landPath)return;
+  const decodePts=item=>{
+    const pts=[];
+    if(typeof item==='string'){
+      let idx=0,len=item.length,x=0,y=0;
+      while(idx<len){
+        let b,sh=0,res=0;
+        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+        x+=(res&1)?~(res>>1):(res>>1);
+        sh=0;res=0;
+        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+        y+=(res&1)?~(res>>1):(res>>1);
+        pts.push((x*0.01)*KX,-(y*0.01));
+      }
+    }else if(Array.isArray(item)){
+      for(let j=0;j<item.length;j++)pts.push(item[j][0]*KX,-item[j][1]);
+    }
+    return pts;
+  };
+  _landPath=new Path2D();
+  const rings=D.R||[];
+  for(let ri=0;ri<rings.length;ri++){
+    const pts=decodePts(rings[ri]);
+    if(pts.length<4)continue;
+    _landPath.moveTo(pts[0],pts[1]);
+    for(let j=2;j<pts.length;j+=2)_landPath.lineTo(pts[j],pts[j+1]);
+    _landPath.closePath();
+  }
+  _admin1Buckets=[];
+  if(D.B&&D.B.length){
+    const bmap=new Map();
+    for(let ri=0;ri<D.B.length;ri++){
+      const pts=decodePts(D.B[ri]);
+      if(pts.length<4)continue;
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(let j=0;j<pts.length;j+=2){
+        const px=pts[j],py=pts[j+1];
+        if(px<x0)x0=px;if(px>x1)x1=px;
+        if(py<y0)y0=py;if(py>y1)y1=py;
+      }
+      const key=`${Math.floor(((x0+x1)*0.5)/(30*KX))},${Math.floor(((y0+y1)*0.5)/30)}`;
+      let b=bmap.get(key);
+      if(!b){b={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity,path:new Path2D()};bmap.set(key,b)}
+      if(x0<b.x0)b.x0=x0;if(x1>b.x1)b.x1=x1;
+      if(y0<b.y0)b.y0=y0;if(y1>b.y1)b.y1=y1;
+      b.path.moveTo(pts[0],pts[1]);
+      for(let j=2;j<pts.length;j+=2)b.path.lineTo(pts[j],pts[j+1]);
+    }
+    _admin1Buckets=[...bmap.values()];
+  }
+  _gratPath=new Path2D();
+  for(let lon=-150;lon<=150;lon+=30){const x=lon*KX;_gratPath.moveTo(x,-85);_gratPath.lineTo(x,62)}
+  for(let lat=-60;lat<=60;lat+=30){const y=-lat;_gratPath.moveTo(-180*KX,y);_gratPath.lineTo(180*KX,y)}
+}
+function getMapGroups(){
+  const key=`${mapBranch}|${onlyId||''}|${mapMinYr??''}|${mapMaxYr??''}|${mapEndpoints?1:0}`;
+  if(_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
+  const set=mapSet(),yrFiltered=mapMinYr!==null||mapMaxYr!==null;
+  const shown=[];
+  const by=Object.create(null);
+  const mappedPeople=new Set();
+  let placeCount=0;
+  const ensureGrp=(ll,name)=>{
+    const k=ll[0]+','+ll[1];
+    let g=by[k];
+    if(!g){g=by[k]={ll,name,ids:[],photos:[],people:new Set()};placeCount++}
+    return g;
+  };
+  const finalStopOf=n=>{
+    if(!n.lv&&n.dll&&n.dpl)return [n.dll,n.dpl];
+    if(!n.lv&&n.bll&&n.bpl)return [n.bll,n.bpl];
+    if(n.ev&&n.ev.length){
+      for(let ei=n.ev.length-1;ei>=0;ei--){
+        const e=n.ev[ei];
+        if(e[5]&&e[6])return [e[5],e[6]];
+      }
+    }
+    return null;
+  };
+  for(let idx=0;idx<ids.length;idx++){
+    const i=ids[idx],n=N[i];
+    if(set&&!set.has(i))continue;
+    if(yrFiltered){const y=n.b;if(!y||(mapMinYr!==null&&y<mapMinYr)||(mapMaxYr!==null&&y>mapMaxYr))continue}
+    shown.push(i);
+    if(n.ll){
+      const g=ensureGrp(n.ll,n.pl);
+      g.ids.push(i);g.people.add(i);mappedPeople.add(i);
+      if(n.img&&!n.lv)g.photos.push(i);
+    }
+    if(mapEndpoints){
+      const fin=finalStopOf(n);
+      if(fin){const g=ensureGrp(fin[0],fin[1]);g.people.add(i);mappedPeople.add(i)}
+    }else{
+      if(n.ev){
+        for(let ei=0;ei<n.ev.length;ei++){
+          const e=n.ev[ei],ell=e[5],epl=e[6],fll=e[7],fpl=e[8];
+          if(ell&&epl){const g=ensureGrp(ell,epl);g.people.add(i);mappedPeople.add(i)}
+          if(fll&&fpl){const g=ensureGrp(fll,fpl);g.people.add(i);mappedPeople.add(i)}
+        }
+      }
+      if(!n.lv&&n.dll&&n.dpl){
+        const g=ensureGrp(n.dll,n.dpl);g.people.add(i);mappedPeople.add(i);
+      }else if(!n.lv&&n.bll&&n.bpl){
+        const g=ensureGrp(n.bll,n.bpl);g.people.add(i);mappedPeople.add(i);
+      }
+    }
+  }
+  const mapped=mappedPeople.size;
+  const rawGroups=Object.values(by).sort((a,b)=>(b.ids.length||b.people.size)-(a.ids.length||a.people.size));
+  const idToGrp=new Map(),llToGrp=new Map();
+  for(let gi=0;gi<rawGroups.length;gi++){
+    const g=rawGroups[gi];
+    llToGrp.set(g.ll[0]+','+g.ll[1],gi);
+    if(g.photos.length>1)g.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
+    for(let ii=0;ii<g.ids.length;ii++)idToGrp.set(g.ids[ii],gi);
+  }
+  // Precompute unique place-to-place migration edges once per filter (not per pan/zoom frame!)
+  const rawEdgeMap=new Map();
+  const addEdge=(fromG,toG,fll,tll)=>{
+    if(fromG===undefined||toG===undefined||fromG===toG)return;
+    if(fll&&tll&&haversineKm(fll,tll)<40)return;
+    const ek=fromG+'>'+toG;
+    let cur=rawEdgeMap.get(ek);
+    if(!cur){cur={fg:fromG,fll:null,tg:toG,cnt:0};rawEdgeMap.set(ek,cur)}
+    cur.cnt++;
+  };
+  for(let si=0;si<shown.length;si++){
+    const cid=shown[si],cn=N[cid],toG=idToGrp.get(cid);
+    // 1. Intergenerational parent -> child birthplace edges
+    if(toG!==undefined){
+      const cll=cn.ll,pa=cn.pa;
+      for(let pi=0;pi<pa.length;pi++){
+        const pid=pa[pi][0],pn=N[pid];if(!pn||!pn.ll)continue;
+        if(set&&!set.has(pid))continue;
+        const fromG=idToGrp.get(pid);
+        if(fromG===toG)continue;
+        if(haversineKm(pn.ll,cll)<40)continue;
+        const ek=fromG!==undefined?(fromG+'>'+toG):('L'+pn.ll[0]+','+pn.ll[1]+'>'+toG);
+        let cur=rawEdgeMap.get(ek);
+        if(!cur){cur={fg:fromG,fll:fromG===undefined?pn.ll:null,tg:toG,cnt:0};rawEdgeMap.set(ek,cur)}
+        cur.cnt++;
+      }
+    }
+    // 2. Person-level life journey edges (all moves vs birth -> final/death place only)
+    const stops=[];
+    const pushStop=(ll)=>{
+      if(!ll)return;
+      const gi=llToGrp.get(ll[0]+','+ll[1]);
+      if(gi===undefined)return;
+      if(stops.length){const prev=stops[stops.length-1];if(prev.gi===gi||haversineKm(prev.ll,ll)<40)return}
+      stops.push({gi,ll});
+    };
+    if(mapEndpoints){
+      if(cn.ll)pushStop(cn.ll);
+      else if(cn.ev&&cn.ev.length&&cn.ev[0][7])pushStop(cn.ev[0][7]);
+      const fin=finalStopOf(cn);
+      if(fin)pushStop(fin[0]);
+    }else{
+      if(cn.ll)pushStop(cn.ll);
+      if(cn.ev){
+        for(let ei=0;ei<cn.ev.length;ei++){
+          const e=cn.ev[ei],ell=e[5],fll=e[7];
+          if(fll)pushStop(fll);
+          if(ell)pushStop(ell);
+        }
+      }
+      if(!cn.lv&&cn.dll)pushStop(cn.dll);
+      else if(!cn.lv&&cn.bll)pushStop(cn.bll);
+    }
+    for(let k=0;k<stops.length-1;k++)addEdge(stops[k].gi,stops[k+1].gi,stops[k].ll,stops[k+1].ll);
+  }
+  const rawEdges=[...rawEdgeMap.values()];
+  _mapCacheKey=key;
+  return _mapCacheData={shown,rawGroups,rawEdges,mapped,placeCount};
+}
+function syncArcFlowHover(){
+  const svg=$('map');if(!svg)return;
+  const paths=svg.querySelectorAll('.arc-flow');
+  if(!paths.length){svg.classList.remove('arc-focus');return}
+  let hasFocus=false;
+  if(hoverPin>=0){
+    for(let i=0;i<paths.length;i++){
+      if(+paths[i].dataset.af===hoverPin||+paths[i].dataset.at===hoverPin){hasFocus=true;break}
+    }
+  }
+  svg.classList.toggle('arc-focus',hasFocus);
+  for(let i=0;i<paths.length;i++){
+    const el=paths[i];
+    el.classList.toggle('hi',hasFocus&&(+el.dataset.af===hoverPin||+el.dataset.at===hoverPin));
+  }
+}
+function renderArcFlows(moving=false){
+  clearTimeout(_arcFlowTimer);_arcFlowTimer=0;
+  const svg=$('map');if(!svg)return;
+  if(!showArcs||!pinArcs.length||REDUCED()){
+    if(svg.firstChild)svg.innerHTML='';
+    svg.classList.remove('arc-focus');
+    return;
+  }
+  if(moving){
+    if(svg.firstChild)svg.innerHTML='';
+    _arcFlowTimer=setTimeout(()=>renderArcFlows(false),110);
+    return;
+  }
+  const W=($('map-cv')||svg).clientWidth||innerWidth,H=($('map-cv')||svg).clientHeight||innerHeight;
+  let out='';
+  for(let i=0;i<pinArcs.length;i++){
+    const a=pinArcs[i],p1=pins[a.f],p2=pins[a.t];
+    if(!p1||!p2)continue;
+    const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+    if(dist<20)continue;
+    if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
+    const lift=Math.min(130,dist*0.24);
+    const cx=(p1.x+p2.x)/2+(p1.y-p2.y)*0.1,cy=(p1.y+p2.y)/2-lift;
+    // Trim both ends by pin radius so animated dashes emerge cleanly from pin rims without crossing faces
+    const t0=Math.min(0.28,(p1.r+2)/dist),t1=1-Math.min(0.28,(p2.r+2)/dist);
+    if(t1<=t0)continue;
+    const u0=1-t0,u1=1-t1;
+    const x0=u0*u0*p1.x+2*u0*t0*cx+t0*t0*p2.x,y0=u0*u0*p1.y+2*u0*t0*cy+t0*t0*p2.y;
+    const x1=u1*u1*p1.x+2*u1*t1*cx+t1*t1*p2.x,y1=u1*u1*p1.y+2*u1*t1*cy+t1*t1*p2.y;
+    const ncx=u0*u1*p1.x+(u0*t1+t0*u1)*cx+t0*t1*p2.x,ncy=u0*u1*p1.y+(u0*t1+t0*u1)*cy+t0*t1*p2.y;
+    const sw=Math.max(1.2,(Math.min(4,1.25+Math.sqrt(a.cnt)*0.68))*0.72);
+    out+=`<path class="arc arc-flow" data-af="${a.f}" data-at="${a.t}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}Q${ncx.toFixed(1)} ${ncy.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${sw.toFixed(2)}"/>`;
+  }
+  svg.innerHTML=out;
+  syncArcFlowHover();
+}
+function hideMapHover(){
+  const prev=hoverPin;
+  hoverPin=-1;
+  const mh=$('maphover');if(mh)mh.classList.remove('on');
+  if(prev>=0&&showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
+}
+function showMapHover(k){
+  if(k===hoverPin)return;
+  hoverPin=k;
+  const p=pins[k],mh=$('maphover'),m=$('map-cv')||$('map');
+  if(!p||!mh)return;
+  if(showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
+  const allIds=p.people?[...p.people]:p.ids;
+  const cnt=allIds.length;
+  const yrs=allIds.map(i=>N[i].b).filter(Boolean);
+  const span=yrs.length?(Math.min(...yrs)===Math.max(...yrs)?String(Math.min(...yrs)):`${Math.min(...yrs)}–${Math.max(...yrs)}`):'';
+  const co=allIds[0]?originOf(N[allIds[0]]):'';
+  const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
+  const faces=p.photos.slice(0,4).map(i=>`<img src="${esc(th(N[i].img))}" alt="" decoding="async">`).join('');
+  const sample=[...allIds].sort((a,b)=>!!N[a].pub-!!N[b].pub||(N[a].g-N[b].g)).slice(0,2).map(i=>dispName(i)).join(', ');
+  const one=cnt===1&&N[allIds[0]]?allIds[0]:null;
+  mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(p.places.length>1?p.name+tr(' & nearby',' y alrededores'):p.name)}</span></div>`+
+    (one?`<div class="mh-card">${ppCardInner(one)}</div>`:`<div class="mh-m">${cnt} ${lang==='es'?(cnt===1?'persona':'personas'):(cnt===1?'person':'people')}${span?` · ${span}`:''}</div>`+
+    (faces?`<div class="mh-faces">${faces}</div>`:'')+
+    (sample?`<div class="mh-names">${esc(sample)}${cnt>2?` +${cnt-2}`:''}</div>`:''));
+  const rect=m.getBoundingClientRect();
+  const px=Math.max(145,Math.min(innerWidth-145,rect.left+p.x));
+  const py=Math.max(125,rect.top+p.y-p.r);
+  mh.style.left=px+'px';mh.style.top=py+'px';
+  mh.classList.add('on');
+}
+function renderMapCanvas(){
+  const cv=$('map-cv');if(!cv)return;
+  buildMapPaths();
+  const {W,H,dpr}=syncCanvas(cv);
+  const ctx=cv.getContext('2d');
+  const thm=getTheme();
+  const sx0=W/2-M.lon*KX*M.k,sy0=H/2+M.lat*M.k;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle=thm.sea;
+  ctx.fillRect(0,0,W,H);
+
+  // 1. World graticule & landmass (single Path2D draw!)
+  ctx.save();
+  ctx.translate(sx0,sy0);
+  ctx.scale(M.k,M.k);
+  const wx=-180*KX,ww=360*KX;
+  ctx.beginPath();ctx.rect(wx,-85,ww,147);ctx.clip();
+  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.08)':'rgba(31,33,29,0.08)';
+  ctx.lineWidth=0.7/M.k;
+  ctx.stroke(_gratPath);
+  ctx.fillStyle=thm.land;
+  ctx.fill(_landPath);
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  if(_admin1Buckets&&_admin1Buckets.length&&M.k>=10){
+    const a1=Math.min(1,(M.k-10)/14);
+    const vx0=(-sx0)/M.k,vx1=(W-sx0)/M.k,vy0=(-sy0)/M.k,vy1=(H-sy0)/M.k;
+    ctx.save();
+    ctx.strokeStyle=thm.dark?`rgba(236,235,228,${(0.18*a1).toFixed(3)})`:`rgba(31,33,29,${(0.16*a1).toFixed(3)})`;
+    ctx.lineWidth=0.75/M.k;
+    ctx.setLineDash([4/M.k,3/M.k]);
+    for(let i=0;i<_admin1Buckets.length;i++){
+      const b=_admin1Buckets[i];
+      if(b.x1<vx0||b.x0>vx1||b.y1<vy0||b.y0>vy1)continue;
+      ctx.stroke(b.path);
+    }
+    ctx.restore();
+  }
+  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.28)':'rgba(31,33,29,0.25)';
+  ctx.lineWidth=1.15/M.k;
+  ctx.stroke(_landPath);
+  ctx.strokeStyle=thm.line;
+  ctx.lineWidth=1/M.k;
+  ctx.strokeRect(wx,-85,ww,147);
+  ctx.restore();
+
+  const {rawGroups}=getMapGroups();
+  // 2. Heatmap glow layer
+  if(showHeat){
+    for(let i=0;i<rawGroups.length;i++){
+      const g=rawGroups[i];
+      const x=sx0+g.ll[1]*KX*M.k,y=sy0-g.ll[0]*M.k;
+      if(x<-160||y<-160||x>W+160||y>H+160)continue;
+      const hr=Math.min(130,26+Math.log2(g.ids.length+1)*16+Math.min(28,Math.sqrt(M.k)*1.2));
+      const grad=ctx.createRadialGradient(x,y,0,x,y,hr);
+      grad.addColorStop(0,thm.dark?'rgba(169,207,198,0.34)':'rgba(46,74,70,0.34)');
+      grad.addColorStop(0.48,thm.dark?'rgba(169,207,198,0.12)':'rgba(46,74,70,0.12)');
+      grad.addColorStop(1,'rgba(46,74,70,0)');
+      ctx.fillStyle=grad;
+      ctx.beginPath();ctx.arc(x,y,hr,0,Math.PI*2);ctx.fill();
+    }
+  }
+
+  // 3. Migration arcs
+  if(showArcs&&pinArcs.length){
+    let hasFocusArc=false;
+    if(hoverPin>=0){
+      for(let i=0;i<pinArcs.length;i++){if(pinArcs[i].f===hoverPin||pinArcs[i].t===hoverPin){hasFocusArc=true;break}}
+    }
+    ctx.save();
+    for(let i=0;i<pinArcs.length;i++){
+      const a=pinArcs[i],p1=pins[a.f],p2=pins[a.t];
+      const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+      if(dist<20)continue;
+      if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
+      const lift=Math.min(130,dist*0.24);
+      const cx=(p1.x+p2.x)/2+(p1.y-p2.y)*0.1,cy=(p1.y+p2.y)/2-lift;
+      const sw=Math.min(4,1.25+Math.sqrt(a.cnt)*0.68);
+      const isHi=hoverPin>=0&&(a.f===hoverPin||a.t===hoverPin);
+      ctx.globalAlpha=hasFocusArc?(isHi?0.92:0.12):0.45;
+      ctx.strokeStyle=thm.ac;
+      ctx.lineWidth=isHi?sw+0.9:sw;
+      ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo(cx,cy,p2.x,p2.y);ctx.stroke();
+      const t=0.82,u=1-t;
+      const dx=u*u*p1.x+2*u*t*cx+t*t*p2.x,dy=u*u*p1.y+2*u*t*cy+t*t*p2.y;
+      ctx.fillStyle=thm.ac;
+      ctx.beginPath();ctx.arc(dx,dy,Math.min(3.5,1.8+Math.sqrt(a.cnt)*0.3),0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 4. Pins + collision-free labels via Spatial Grid
+  const LCELL=80,lGrid=new Map();
+  const labelFree=(px,ly,half,selfPin)=>{
+    const gx0=Math.floor((px-half)/LCELL),gx1=Math.floor((px+half)/LCELL),gy=Math.floor(ly/LCELL);
+    for(let gx=gx0;gx<=gx1;gx++)for(let dy=-1;dy<=1;dy++){
+      const b=lGrid.get(gx+','+(gy+dy));
+      if(b)for(let j=0;j<b.length;j++){const [x,y,h]=b[j];if(Math.abs(x-px)<h+half&&Math.abs(y-ly)<16)return false}
+    }
+    for(let j=0;j<pins.length;j++){
+      const q=pins[j];
+      if(q!==selfPin&&Math.abs(q.x-px)<half+q.r&&Math.abs(q.y-ly)<q.r+8)return false;
+    }
+    const item=[px,ly,half];
+    for(let gx=gx0;gx<=gx1;gx++){const k=gx+','+gy;let b=lGrid.get(k);if(!b){b=[];lGrid.set(k,b)}b.push(item)}
+    return true;
+  };
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let k=0;k<pins.length;k++){
+    const p=pins[k];
+    if(p.x<-45||p.y<-45||p.x>W+45||p.y>H+45)continue;
+    const r=p.r,hasPic=showPhotoPins&&p.photos.length>0,isHov=k===hoverPin;
+    const img=hasPic?getPortrait(N[p.photos[0]].img,()=>renderMapCanvas()):null;
+    if(hasPic&&img){
+      const ir=r-2.2;
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+      ctx.fillStyle=thm.card;ctx.fill();
+      ctx.strokeStyle=isHov?thm.ink:thm.ac;ctx.lineWidth=isHov?2.8:2.2;ctx.stroke();
+      ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,ir,0,Math.PI*2);ctx.clip();
+      const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max((ir*2)/iw,(ir*2)/ih);
+      ctx.drawImage(img,p.x-iw*sc/2,p.y-ir,iw*sc,ih*sc);
+      ctx.restore();
+      const cntStr=String(p.people?p.people.size:p.ids.length),bw=Math.max(18,cntStr.length*6.8+8);
+      const bx=p.x+r*0.72,by=p.y-r*0.72;
+      rrect(ctx,bx-bw/2,by-9,bw,18,9);
+      ctx.fillStyle=thm.ac;ctx.fill();
+      ctx.strokeStyle=thm.card;ctx.lineWidth=1.5;ctx.stroke();
+      ctx.font=`700 10.5px ${thm.sans}`;ctx.fillStyle=thm.aci;
+      ctx.fillText(cntStr,bx,by+0.5);
+    }else{
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+      ctx.fillStyle=thm.ac;ctx.fill();
+      ctx.strokeStyle=isHov?thm.ink:thm.card;ctx.lineWidth=isHov?2.5:1.8;ctx.stroke();
+      ctx.font=`600 11.5px ${thm.sans}`;ctx.fillStyle=thm.aci;
+      ctx.fillText(String(p.people?p.people.size:p.ids.length),p.x,p.y+0.5);
+    }
+    const text=p.name+(p.places.length>1?' +':''),half=text.length*3.9+5,ly=p.y+r+13;
+    if(labelFree(p.x,ly,half,p)){
+      ctx.font=`600 11.5px ${thm.sans}`;
+      ctx.lineWidth=3;ctx.strokeStyle=thm.sea;ctx.strokeText(text,p.x,ly);
+      ctx.fillStyle=thm.ink;ctx.fillText(text,p.x,ly);
+    }
+  }
+}
+function hitMapPin(clientX,clientY){
+  const cv=$('map-cv');if(!cv)return -1;
+  const r=cv.getBoundingClientRect(),x=clientX-r.left,y=clientY-r.top;
+  for(let k=pins.length-1;k>=0;k--){
+    const p=pins[k],dx=x-p.x,dy=y-p.y,rr=p.r+5;
+    if(dx*dx+dy*dy<=rr*rr)return k;
+  }
+  return -1;
+}
+function drawMap(moving=false,animPins=false){
+  if(!mapReady){buildMapPaths();mapReady=true}
+  if(moving)hideMapHover();
+  const {rawGroups,rawEdges,mapped,placeCount}=getMapGroups();
+  const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
+
+  // O(P) Spatial Grid Pin Clustering
+  pins=[];
+  const grpToPin=new Int32Array(rawGroups.length);
+  const PCELL=64,pGrid=new Map();
+  const radOf=n=>Math.min(27,12+Math.sqrt(n));
+  for(let gi=0;gi<rawGroups.length;gi++){
+    const g=rawGroups[gi];
+    const x=W/2+(g.ll[1]-M.lon)*KX*M.k,y=H/2-(g.ll[0]-M.lat)*M.k;
+    const gr=radOf(g.people?g.people.size:g.ids.length);
+    const gx=Math.floor(x/PCELL),gy=Math.floor(y/PCELL);
+    let hitIdx=-1;
+    outer:for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const b=pGrid.get((gx+dx)+','+(gy+dy));
+      if(!b)continue;
+      for(let bi=0;bi<b.length;bi++){
+        const idx=b[bi],p=pins[idx];
+        if(Math.hypot(p.x-x,p.y-y)<radOf(p.people?p.people.size:p.ids.length)+gr+6){hitIdx=idx;break outer}
+      }
+    }
+    if(hitIdx>=0){
+      const p=pins[hitIdx];
+      p.ids.push(...g.ids);p.places.push(g);
+      if(g.people)g.people.forEach(pid=>p.people.add(pid));
+      if(g.photos.length)p.photos.push(...g.photos);
+    }else{
+      hitIdx=pins.length;
+      pins.push({x,y,name:g.name,ids:[...g.ids],people:new Set(g.people||g.ids),places:[g],photos:g.photos.length?[...g.photos]:[],r:14});
+      const ck=gx+','+gy;let b=pGrid.get(ck);if(!b){b=[];pGrid.set(ck,b)}b.push(hitIdx);
+    }
+    grpToPin[gi]=hitIdx;
+  }
+  for(let k=0;k<pins.length;k++){
+    const p=pins[k],pcnt=p.people?p.people.size:p.ids.length;
+    if(p.places.length>1&&p.photos.length>1)p.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
+    p.r=(showPhotoPins&&p.photos.length)?Math.min(28,16+Math.sqrt(pcnt)*1.1):Math.min(26,11+Math.sqrt(pcnt));
+  }
+
+  // Migration arcs (O(unique place edges) instead of O(N) per pan/zoom frame!)
+  pinArcs=[];
+  if(showArcs&&rawEdges.length){
+    const edgeMap=new Map();
+    for(let ei=0;ei<rawEdges.length;ei++){
+      const re=rawEdges[ei],toIdx=grpToPin[re.tg];
+      let fromIdx=re.fg!==undefined?grpToPin[re.fg]:-1;
+      if(fromIdx<0&&re.fll){
+        const px=W/2+(re.fll[1]-M.lon)*KX*M.k,py=H/2-(re.fll[0]-M.lat)*M.k;
+        const gx=Math.floor(px/PCELL),gy=Math.floor(py/PCELL);
+        findNear:for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+          const b=pGrid.get((gx+dx)+','+(gy+dy));
+          if(!b)continue;
+          for(let bi=0;bi<b.length;bi++){const q=pins[b[bi]];if(Math.hypot(q.x-px,q.y-py)<26){fromIdx=b[bi];break findNear}}
+        }
+      }
+      if(fromIdx<0||fromIdx===toIdx)continue;
+      const key=fromIdx+'>'+toIdx;
+      let cur=edgeMap.get(key);
+      if(!cur){cur={f:fromIdx,t:toIdx,cnt:0};edgeMap.set(key,cur)}
+      cur.cnt+=re.cnt;
+    }
+    pinArcs=[...edgeMap.values()].sort((a,b)=>a.cnt-b.cnt);
+  }
+
+  renderMapCanvas();
+  renderArcFlows(moving);
+  const uiKey=`${_mapCacheKey}|${lang}|${showPhotoPins?1:0}${showHeat?1:0}${showArcs?1:0}${tlActive?1:0}`;
+  if(!moving||drawMap._uiKey!==uiKey){
+    drawMap._uiKey=uiKey;
+    renderMapOpts(mapped);
+    if(tlActive){
+      const {hi,start,step}=mapYearBounds();
+      const cur=mapMaxYr===null?hi:Math.max(start,Math.min(hi,mapMaxYr));
+      $('mt-scrub').min=String(start);
+      $('mt-scrub').max=String(hi);
+      $('mt-scrub').step=String(step);
+      $('mt-yr').textContent=String(cur);
+      $('mt-scrub').value=String(cur);
+      $('mt-cnt').textContent=`${mapped.toLocaleString()} ${tr('people','personas')}`;
+    }
+    syncPlacePanel();
+    $('mapnote').innerHTML=`<div class="leg-h">${mapEndpoints?tr('Birth & final places','Origen y destino'):tr('Places & journeys','Lugares y viajes')}</div><span style="color:var(--ink)">${mapped.toLocaleString()} ${tr('people','personas')} ${tr('in','en')} ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}</span>${mapBranch==='one'&&onlyId?`<span>${tr(`Showing ${esc(dispName(onlyId))} and ancestors`,`Mostrando a ${esc(dispName(onlyId))} y antepasados`)}</span>`:''}<div class="leg-tip">${showArcs?tr('Hover pins to trace journeys · Tap to explore','Pasa sobre un punto para ver rutas · Toca para explorar'):tr('Tap any pin to see births & events','Toca cualquier punto para ver nacimientos y eventos')}</div>`;
+  }
+}
+const mappedIds=ids.filter(i=>N[i].ll);
+let mapRaf=0;
+function schedMap(){if(!mapRaf)mapRaf=requestAnimationFrame(()=>{mapRaf=0;drawMap(true,false);schedUrlSync()})}
+function zoomMap(f,cx=innerWidth/2,cy=innerHeight/2,animate=false){
+  const m=$('map-cv')||$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
+  const k=Math.max(mapMinK(),Math.min(6000,M.k*f));
+  const lon=M.lon+(cx-W/2)/(KX*M.k),lat=M.lat-(cy-H/2)/M.k;
+  const target=clampMap({k,lon:lon-(cx-W/2)/(KX*k),lat:lat+(cy-H/2)/k});
+  if(animate)animateMapTo(target,220);else{stopMapAnim();M=target;schedMap()}
+}
+gestures($('map-cv'),(dx,dy)=>{M=clampMap({lon:M.lon-dx/(KX*M.k),lat:M.lat+dy/M.k,k:M.k});schedMap()},(f,cx,cy)=>zoomMap(f,cx,cy,false),()=>{stopMapAnim();hideMapHover()},e=>{
+  const k=hitMapPin(e.clientX,e.clientY);
+  if(k>=0)pinList(k);
+});
+$('map-cv').addEventListener('dblclick',e=>{if(hitMapPin(e.clientX,e.clientY)>=0)return;zoomMap(2.1,e.clientX,e.clientY,true)});
+$('map-cv').addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||$('map-cv').classList.contains('panning'))return;
+  const k=hitMapPin(e.clientX,e.clientY);
+  $('map-cv').classList.toggle('hover',k>=0);
+  if(k>=0)showMapHover(k);else hideMapHover();
+});
+$('map-cv').addEventListener('pointerleave',()=>{$('map-cv').classList.remove('hover');hideMapHover()});
+
+function stopTimeLapse(restore=false){
+  if(tlTimer){clearInterval(tlTimer);tlTimer=0}
+  tlPlaying=false;
+  if($('mt-play'))$('mt-play').innerHTML='&#9654;';
+  if(restore){
+    tlActive=false;
+    $('maptime').classList.remove('on');
+    if(tlSaved){mapMinYr=tlSaved[0];mapMaxYr=tlSaved[1];tlSaved=null}
+    syncMapDock();
+    if(view==='places')drawMap(false,true);
+  }
+}
+function tlIntervalMs(hi,start,step){
+  const ticks=Math.max(1,Math.ceil((hi-start)/step));
+  const baseMs=Math.min(20000,Math.max(4000,ticks*320));
+  return Math.max(40,Math.round(baseMs/ticks/tlSpeed));
+}
+function syncTlSpeed(){
+  if($('mt-spd')){$('mt-spd').textContent=tlSpeed+'×';$('mt-spd').title=tr('Playback speed','Velocidad de reproducción')+' ('+tlSpeed+'×)'}
+}
+function startTlTimer(){
+  const {hi,start,step}=mapYearBounds();
+  if(tlTimer)clearInterval(tlTimer);
+  tlTimer=setInterval(()=>{
+    if(view!=='places'){stopTimeLapse(false);return}
+    const b=mapYearBounds();
+    if(mapMaxYr===null||mapMaxYr>=b.hi){stopTimeLapse(false);return}
+    mapMaxYr=Math.min(b.hi,mapMaxYr+b.step);
+    drawMap(false,false);
+  },tlIntervalMs(hi,start,step));
+}
+function playTimeLapse(){
+  const {hi,start}=mapYearBounds();
+  if(!tlActive){
+    tlSaved=[mapMinYr,mapMaxYr];
+    tlActive=true;
+    $('maptime').classList.add('on');
+    mapMinYr=null;
+    if(mapMaxYr===null||mapMaxYr>=hi||mapMaxYr<start)mapMaxYr=start;
+  }
+  if(mapMaxYr===null||mapMaxYr>=hi)mapMaxYr=start;
+  tlPlaying=true;
+  $('mt-play').innerHTML='&#9646;&#9646;';
+  syncTlSpeed();
+  syncMapDock();
+  drawMap(false,false);
+  startTlTimer();
+}
+function flyToPlace(lat,lon,name){
+  $('panel').classList.remove('on');
+  animateMapTo({lat,lon,k:Math.max(M.k,35)},460,()=>{
+    drawMap(false,false);
+    const px=pins.findIndex(p=>p.name===name||p.places.some(g=>g.name===name));
+    if(px>=0)pinList(px);
+  });
+}
+let placeTab='people',placeQ='',placeK=-1,placeMed=[],placePin=null,placeFilters='';
+// An open place panel follows the map filters: re-read its pin, or close if nothing is left there
+function syncPlacePanel(){
+  const el=$('panel');
+  if(!placePin||placeFilters===_mapCacheKey||!el.classList.contains('on')||!$('pl-body'))return;
+  let k=-1;
+  for(const g of [placePin,...placePin.places]){k=pins.findIndex(p=>p.places.some(x=>x.name===g.name));if(k>=0)break}
+  if(k<0){el.classList.remove('on');placePin=null;syncUrl();return}
+  const top=el.scrollTop;
+  placeK=k;renderPinList(k);
+  el.scrollTop=top;
+}
+function _placeEvents(p){
+  const names=new Set([p.name,...(p.places||[]).map(g=>g.name)]),pSet=new Set(p.ids),evs=[];
+  // Match on the pin the map placed it at, not on words: "United States" is in most US addresses
+  const here=label=>Boolean(label)&&names.has(label);
+  ids.forEach(i=>{
+    const n=N[i];if(!n)return;
+    if(pSet.has(i)&&(n.b||n.bp))evs.push({y:n.b||9999,dt:n.bd||n.bt||'',kind:tr('Born','Nacimiento'),i,detail:n.bp||p.name});
+    if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,epl,,fpl,meta])=>{
+      if(n.lv&&ft!=='Migration')return;
+      if(here(epl)||here(fpl)){
+        const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?tr('Migrated','Migración'):ft==='Naturalization'?tr('Naturalized','Naturalización'):ft==='Residence'?tr('Residence','Residencia'):ft==='Military'?tr('Military','Militar'):ft;
+        evs.push({y:y||9999,dt:dt||(y?String(y):''),kind:lbl,i,detail:[orig,loc].filter(Boolean).join(' → '),meta:meta||null});
+      }
+    });
+    if(!n.lv&&n.dp&&here(n.dpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
+    if(!n.lv&&n.bur&&here(n.bpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Buried','Sepultura'),i,detail:n.bur});
+  });
+  evs.sort((a,b)=>a.y-b.y);
+  return evs;
+}
+function renderPinBody(p,l,evs){
+  const q=fold(placeQ).trim();
+  const box=$('pl-body');if(!box)return;
+  if(placeTab==='events'){
+    const f=q?evs.filter(e=>fold(dispName(e.i)+' '+e.kind+' '+e.dt+' '+e.detail).includes(q)):evs;
+    box.innerHTML=f.length?f.slice(0,180).map(e=>ppRow(e.i,{cls:'pl-ev',sub:esc(e.detail)+(e.meta?(' '+migTag(e.meta)):''),right:`${esc(e.kind)} <b>${esc(e.dt|| (e.y<9999?String(e.y):'—'))}</b>`})).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
+  }else{
+    const f=q?l.filter(i=>fold(dispName(i)+' '+(N[i].bt||'')+' '+(N[i].bp||'')).includes(q)):l;
+    box.innerHTML=f.length?f.slice(0,150).map(i=>per(i)).join('')+(f.length>150?`<p class="mut">${tr(`${f.length-150} more. Narrow with the filter above.`,`${f.length-150} más. Filtra arriba para reducir.`)}</p>`:''):`<p class="mut sm">${tr('No matching people.','No hay personas que coincidan.')}</p>`;
+  }
+}
+function hideMapToast(){const mt=$('map-toast');if(mt)mt.hidden=true}
+function showMapToast(msg){const mt=$('map-toast');if(!mt)return;mt.innerHTML=`<span>${esc(msg)}</span><button type="button" id="map-toast-x" aria-label="${tr('Dismiss','Cerrar')}">&times;</button>`;mt.hidden=false}
+function renderPinList(k,p=pins[k]){
+  hideMapHover();hideMapToast();
+  if(!p)return;
+  placePin=p;placeFilters=_mapCacheKey;
+  const byBirth=(a,b)=>(N[a].b||9999)-(N[b].b||9999),born=[...p.ids].sort(byBirth),l=[...(p.people||p.ids)].sort(byBirth),el=$('panel');
+  // With a map filter on, events come from the same people the pin counts
+  const filtered=mapBranch!=='all'||mapMinYr!==null||mapMaxYr!==null||mapEndpoints;
+  const evs=filtered?_placeEvents(p).filter(e=>l.includes(e.i)):_placeEvents(p);
+  if(k!==placeK){placeK=k;placeQ='';placeTab=(l.length===0&&evs.length>0)?'events':'people'}
+  sel=null;
+  const wasOpen=el.classList.contains('on');
+  const allYrs=[...born.map(i=>N[i].b),...evs.map(e=>e.y<9999?e.y:0)].filter(Boolean);
+  const span=allYrs.length?(Math.min(...allYrs)===Math.max(...allYrs)?String(Math.min(...allYrs)):`${Math.min(...allYrs)}–${Math.max(...allYrs)}`):'';
+  // The flag is the place's country, never the birth country of whoever passed through
+  let co=countryOfPlace(p.name);
+  if(co==='unk')co=born[0]?originOf(N[born[0]]):countryOfPlace(evs[0]?evs[0].detail.split(' → ').pop():'');
+  const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
+  const title=p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name;
+  const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(th(N[i].img))}" alt="${esc(dispName(i))}" loading="lazy" decoding="async"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
+
+  // Local archive scans & documents tied to people at this place
+  const seenU=new Set();placeMed=[];
+  born.forEach(i=>{(N[i].med||[]).forEach(m=>{if(m.k!=='photo'&&!seenU.has(m.u)&&placeMed.length<12){seenU.add(m.u);placeMed.push({...m,i})}})});
+  const docsHtml=placeMed.length?`<h3 style="margin-top:12px">${tr('Archive records from here','Registros de archivo')} (${placeMed.length})</h3><div class="mstrip">`+placeMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="pl:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>':'';
+
+  // Build migration connections (arrived from / moved to)
+  const pSet=new Set(p.ids),fromMap=new Map(),toMap=new Map();
+  const childOf=new Map();
+  ids.forEach(i=>N[i].pa.forEach(([pa])=>{if(pSet.has(pa))(childOf.get(pa)||childOf.set(pa,[]).get(pa)).push(i)}));
+  p.ids.forEach(i=>{
+    const ll=N[i].ll;if(!ll)return;
+    N[i].pa.forEach(([pa])=>{
+      const pn=N[pa];if(!pn||!pn.ll||pSet.has(pa)||haversineKm(pn.ll,ll)<40)return;
+      const c=fromMap.get(pn.pl)||{name:pn.pl,ll:pn.ll,cnt:0};c.cnt++;fromMap.set(pn.pl,c);
+    });
+    (childOf.get(i)||[]).forEach(ch=>{
+      const cn=N[ch];if(!cn||!cn.ll||pSet.has(ch)||haversineKm(ll,cn.ll)<40)return;
+      const c=toMap.get(cn.pl)||{name:cn.pl,ll:cn.ll,cnt:0};c.cnt++;toMap.set(cn.pl,c);
+    });
+  });
+  const topFrom=[...fromMap.values()].sort((a,b)=>b.cnt-a.cnt).slice(0,5);
+  const topTo=[...toMap.values()].sort((a,b)=>b.cnt-a.cnt).slice(0,5);
+  let connHtml='';
+  if(topFrom.length||topTo.length){
+    connHtml='<div class="pconn">';
+    if(topFrom.length)connHtml+=`<div class="pconn-h">${tr('Parents arrived from','Padres llegaron desde')}</div><div>${topFrom.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8592; ${esc(c.name)} (${c.cnt})</button>`).join('')}</div>`;
+    if(topTo.length)connHtml+=`<div class="pconn-h" style="${topFrom.length?'margin-top:8px':''}">${tr('Children moved to','Hijos se mudaron a')}</div><div>${topTo.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8594; ${esc(c.name)} (${c.cnt})</button>`).join('')}</div>`;
+    connHtml+='</div>';
+  }
+  const subHtml=p.places.length>1?`<div style="margin:6px 0 4px">${p.places.slice(0,10).map(g=>`<button class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(g.name)} (${g.people.size})</button>`).join('')}${p.places.length>10?`<span class="sm mut"> +${p.places.length-10}</span>`:''}</div><div class="row"><button class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
+  const pinStories=_pinStoryChapters(p);
+  const stHtml=pinStories.length?`<h3 style="margin-top:12px">${tr('Stories set here','Historias de este lugar')} (${pinStories.length})</h3><div class="pstory-list">`+pinStories.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>':'';
+
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${born.length} ${tr('born here','nacidos aquí')} · ${evs.length} ${tr('events','eventos')}${span?` · ${span}`:''}</div>`+
+  facesHtml+stHtml+docsHtml+connHtml+subHtml+
+  `<div class="pl-tabs"><button type="button" data-plt="people" class="${placeTab==='people'?'on':''}">${tr('People','Personas')} (${l.length})</button><button type="button" data-plt="events" class="${placeTab==='events'?'on':''}">${tr('Events','Eventos')} (${evs.length})</button></div>`+
+  `<input class="pl-filter" id="pl-q" value="${esc(placeQ)}" placeholder="${tr('Filter by name, year, or event…','Filtrar por nombre, año o evento…')}" autocomplete="off"><div id="pl-body"></div></div>`;
+  renderPinBody(p,l,evs);
+  const inp=$('pl-q');
+  if(inp)inp.addEventListener('input',()=>{placeQ=inp.value;renderPinBody(p,l,evs)});
+  el.classList.add('on');el.scrollTop=0;el.setAttribute('aria-label',title);
+}
+function pinList(k){
+  const p=pins[k];if(!p)return;
+  go('places',null,{place:p.name});
+}
+
+/* ---------- personalized fun facts ---------- */
+let ffIdx=0,ffAll=false,ffList=[];
+const BROAD_PL=new Set(['Italy','Switzerland','Germany','United States','New York','Venezuela','Netherlands','France','England','United Kingdom','Scotland','Ireland','Spain','Canada','Mexico','Portugal','Poland','Prussia','Bavaria','Hesse','Saxony','California','Texas','Florida','Illinois','New Jersey','Massachusetts',...(C.broadPlaces||[])]);
+function haversineKm(a,b){
+  const R=6371,toR=x=>x*Math.PI/180,dLat=toR(b[0]-a[0]),dLon=toR(b[1]-a[1]);
+  const s=Math.sin(dLat/2)**2+Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+const HIST_MARKS=[
+  [1769,'the steam engine','la máquina de vapor'],
+  [1844,'the telegraph','el telégrafo'],
+  [1876,'the telephone','el teléfono'],
+  [1879,'the electric lightbulb','la bombilla eléctrica'],
+  [1903,'the first airplane flight','el primer vuelo en avión'],
+  [1920,'commercial radio','la radio comercial'],
+  [1928,'penicillin','la penicilina'],
+  [1939,'television','la televisión'],
+  [1961,'human spaceflight','los vuelos espaciales'],
+  [1969,'the Moon landing','la llegada a la Luna'],
+  [1991,'the World Wide Web','la Web'],
+  [2007,'the smartphone era','la era del teléfono inteligente']
+];
+const MON_EN=['','January','February','March','April','May','June','July','August','September','October','November','December'];
+const MON_ES=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function histSpan(b,d){
+  if(!b||!d||d-b<40)return '';
+  const firstAfter=HIST_MARKS.find(([y])=>y>b&&y<d-10);
+  const lastBefore=[...HIST_MARKS].reverse().find(([y])=>y<d&&y>b+15);
+  if(!firstAfter||!lastBefore||firstAfter[0]>=lastBefore[0])return '';
+  return lang==='es'
+    ?`nació antes de ${firstAfter[2]} (${firstAfter[0]}) y vivió hasta después de ${lastBefore[2]} (${lastBefore[0]})`
+    :`born before ${firstAfter[1]} (${firstAfter[0]}) and lived past ${lastBefore[1]} (${lastBefore[0]})`;
+}
+function _analyzeLine(anchorId,ancMap){
+  const allIds=[...ancMap.keys()];
+  const ancList=[...ancMap.entries()].filter(([,d])=>d>0);
+  const nonPub=allIds.filter(k=>N[k]&&!N[k].pub);
+  const confWalk=new Set([anchorId]),confQ=[anchorId];
+  for(let h=0;h<confQ.length;h++)for(const [p,st] of N[confQ[h]].pa||[])if(st==='confirmed'&&!confWalk.has(p)){confWalk.add(p);confQ.push(p)}
+
+  // Longest-lived deceased ancestor
+  const longLived=allIds.map(i=>[i,calcAge(N[i],N[i].dd||N[i].dt,N[i].d)])
+    .filter(([i,a])=>i!==anchorId&&N[i]&&!N[i].lv&&!N[i].pub&&a&&a.y>=65&&a.y<=112)
+    .sort((a,b)=>b[1].y-a[1].y||(b[1].exact-a[1].exact))[0]||null;
+
+  // Name chameleon (3+ recorded aliases)
+  const chameleon=ancList.map(([i])=>i)
+    .filter(i=>N[i]&&!N[i].lv&&!N[i].pub&&N[i].on&&N[i].on.length>=3)
+    .sort((a,b)=>N[b].on.length-N[a].on.length||((ancMap.get(a)||99)-(ancMap.get(b)||99)))[0]||null;
+
+  // Documented migrations & arrivals (deceased ancestors; exclude inferred from exact-age claims)
+  const journeys=[];
+  const seenJ=new Set();
+  for(const i of allIds){
+    const n=N[i];
+    if(!n||n.lv||!n.ev)continue;
+    for(const [y,ft,dt,loc,orig,,,,,meta] of n.ev){
+      if(!y||(ft!=='Migration'&&ft!=='Arrival'))continue;
+      if(meta&&meta.st==='inferred')continue;
+      const key=`${i}|${y}|${ft}`;
+      if(seenJ.has(key))continue;
+      seenJ.add(key);
+      journeys.push([y,i,dt||'',loc||'',orig||'',ft]);
+    }
+  }
+  journeys.sort((a,b)=>a[0]-b[0]);
+  const youngMigs=journeys.map(([y,i,dt,loc,orig])=>{
+    const a=calcAge(N[i],dt||String(y),y);
+    return a&&a.y>=5&&a.y<=25?[a.y,a.exact,y,i,loc,orig]:null;
+  }).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
+
+  // Largest documented family (6+ children)
+  const bigFams=allIds.map(i=>[i,(kids[i]||[]).length])
+    .filter(([i,c])=>N[i]&&!N[i].lv&&!N[i].pub&&c>=6)
+    .sort((a,b)=>b[1]-a[1]||((ancMap.get(a[0])||99)-(ancMap.get(b[0])||99)));
+
+  // Unbroken hometown dynasty (consecutive non-public generations in same town)
+  const stMemo=new Map();
+  const townStreak=(id,tw)=>{
+    const k=id+'|'+tw;if(stMemo.has(k))return stMemo.get(k);
+    let best=1;
+    for(const [p] of N[id].pa||[])if(N[p]&&!N[p].pub&&N[p].pl===tw)best=Math.max(best,1+townStreak(p,tw));
+    stMemo.set(k,best);return best;
+  };
+  let bestDyn={len:0,town:'',id:null};
+  for(const i of allIds){
+    const n=N[i];if(!n||n.pub||!n.pl||BROAD_PL.has(n.pl))continue;
+    const s=townStreak(i,n.pl);
+    if(s>bestDyn.len||(s===bestDyn.len&&bestDyn.id&&(ancMap.get(i)||99)<(ancMap.get(bestDyn.id)||99)))bestDyn={len:s,town:n.pl,id:i};
+  }
+
+  // Careers, military, news, and earliest confirmed ancestor
+  const carAnc=allIds.filter(i=>N[i]&&careerProfile(N[i]).roles.length);
+  const milAnc=carAnc.filter(i=>(N[i].cr||[]).some(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`)));
+  const newsAnc=allIds.filter(i=>N[i]&&N[i].nw&&N[i].nw.length);
+  const oldestConf=confQ.filter(i=>i!==anchorId&&N[i]&&!N[i].pub&&!N[i].lv&&N[i].b&&N[i].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0]||null;
+
+  return {allIds,ancList,nonPub,confWalk,confQ,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn,carAnc,milAnc,newsAnc,oldestConf};
+}
+const _stLookupCache=new Map();

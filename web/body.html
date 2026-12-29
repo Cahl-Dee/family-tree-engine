@@ -1,0 +1,99 @@
+<header>
+ <div class="pill h-l"><button id="home">Family Tree</button><button id="mebtn" aria-expanded="false" aria-controls="mepop" title="View as &amp; language settings"><span id="melbl">As: …</span> <span class="chev">&#9662;</span></button></div>
+ <nav><div class="pill" id="tabs"></div></nav>
+ <div class="h-r">
+  <div class="pill"><button id="open" aria-expanded="false" aria-controls="find" aria-label="Search"><svg class="ico" style="width:16px;height:16px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg><span class="s-lbl" id="srchlbl">Search</span><kbd class="kbd">/</kbd></button><button id="askbtn" aria-expanded="false" aria-controls="askpanel" title="Ask questions about the family tree"><span class="sp">&#10022;</span><span class="ask-lbl" id="asklbl">Ask</span></button><button id="ffbtn" aria-expanded="false" aria-controls="ffpop" aria-label="Fun facts" title="Fun facts"><svg class="ico" style="width:15px;height:15px" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11.2c-.3-1.2-1.8-2.2-1.8-4.4a4.3 4.3 0 1 1 8.6 0c0 2.2-1.5 3.2-1.8 4.4"/><path d="M6 11.5h4M6.5 13.8h3"/></svg><span class="ff-lbl" id="ffbtn-lbl">Facts</span></button></div>
+ </div>
+</header>
+<div id="mepop" role="dialog" aria-label="View relationships as">
+ <div class="og-l" id="me-t">View relationships as</div>
+ <div class="sm mut" id="me-sub" style="margin-top:-4px">Pick yourself or any relative to see how everyone connects to you.</div>
+ <div class="fwrap"><input id="meq" placeholder="Search any name…" autocomplete="off" style="padding:8px 28px 8px 11px;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%"><button class="fclr" id="meqx" hidden aria-label="Clear">&times;</button></div>
+ <div id="mehits"></div>
+ <div id="me-rst-wrap" hidden><button class="chip" id="me-rst-btn" data-me="__ROOT__" style="margin:0">Reset</button></div>
+ <div class="og" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px"><div class="og-l" id="l-lang">Language</div><div class="seg-row" id="opt-lang"><button data-lang="en">English</button><button data-lang="es">Español</button></div></div>
+ <div class="me-sep"><button class="me-row" id="me-story" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h4.2a1.8 1.8 0 0 1 1.3.6 1.8 1.8 0 0 1 1.3-.6h4.2v9H9.3a1.8 1.8 0 0 0-1.3.6 1.8 1.8 0 0 0-1.3-.6H2.5z"/></svg><span id="me-story-lbl">Family Story</span><span class="me-chev" aria-hidden="true">&#8250;</span></button><button class="me-row" data-welcome="1" id="me-welc" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.2v3.6M8 4.8h.01"/></svg><span id="me-welc-lbl">Welcome guide</span><span class="me-chev" aria-hidden="true">&#8250;</span></button><button class="me-row" data-privacy="1" id="me-priv"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span id="me-priv-lbl">Data privacy</span><span class="me-chev" aria-hidden="true">&#8250;</span></button></div>
+ <div id="me-auth" hidden style="border-top:1px solid var(--line);padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="me-email" class="sm mut" style="overflow:hidden;text-overflow:ellipsis"></span><button class="chip" id="signout" style="margin:0;flex-shrink:0">Sign out</button></div>
+</div>
+<main>
+<section class="view" id="v-tree"><canvas class="stage-cv" id="fan-cv" role="img" aria-label="Ancestor chart"></canvas><svg class="stage" id="fan" aria-hidden="true"><g id="fang"></g></svg><div id="tree-tip" aria-hidden="true"></div><div class="legend" id="legend"></div>
+ <div id="opts" role="dialog" aria-label="Display options">
+  <div class="og">
+   <div class="og-h"><span class="og-l" id="l-gens">Generations</span><span class="og-val" id="gen-val"></span></div>
+   <div class="gspark" id="gspark" aria-hidden="true"></div>
+   <input type="range" id="genslider" min="1" max="20" value="10" aria-label="Generations shown">
+   <div class="gscale" id="gscale"><span id="gen-min">1 gen</span><span id="gen-max"></span></div>
+  </div>
+  <div class="og"><div class="og-l" id="l-gaps">Research gaps</div><div class="seg-row" id="opt-gaps"></div></div>
+  <div class="og" id="opt-br-wrap" hidden><div class="og-l" id="l-ext">Extended family</div><div class="seg-row" id="opt-fam"></div></div>
+ </div>
+ <div class="dock">
+  <div class="pill" id="whodock" role="group" aria-label="Whose tree"></div>
+  <div class="pill" id="layout" role="group" aria-label="Chart layout"><button data-ly="radial" class="on"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 12A6 6 0 0 1 14 12"/><path d="M4.5 12A3.5 3.5 0 0 1 11.5 12"/><path d="M8 6v2.5M4.2 7.6l1.7 1.7M11.8 7.6l-1.7 1.7"/><circle cx="8" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg><span id="ly-fan">Fan</span></button><button data-ly="tree"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.2" y="6.2" width="4.2" height="3.6" rx="1"/><rect x="10.6" y="2.2" width="4.2" height="3.6" rx="1"/><rect x="10.6" y="10.2" width="4.2" height="3.6" rx="1"/><path d="M5.4 8h2.6M8 4v8M8 4h2.6M8 12h2.6"/></svg><span id="ly-tree">Classic</span></button></div>
+  <div class="pill"><button id="optbtn" aria-expanded="false" aria-controls="opts"><span class="dot"></span><span id="optlbl">Display</span> <span class="chev">&#9662;</span></button></div>
+ </div>
+ <div class="zoombar"><div class="pill"><button data-z="fan:0.8" aria-label="Zoom out">&minus;</button><button id="fit">Fit</button><button data-z="fan:1.25" aria-label="Zoom in">+</button></div></div>
+</section>
+<section class="view scroll" id="v-records"><div class="col" id="records"></div></section>
+<section class="view scroll" id="v-timeline"><div class="col" id="timeline"></div></section>
+<section class="view" id="v-places"><canvas class="stage-cv" id="map-cv" role="img" aria-label="Map of birthplaces"></canvas><svg class="stage" id="map" aria-hidden="true"></svg>
+ <div id="maphover" aria-hidden="true"></div>
+ <div id="maptime" role="region" aria-label="Time-lapse playback">
+  <button class="mt-btn" id="mt-play" aria-label="Play or pause">&#9646;&#9646;</button>
+  <span class="mt-yr" id="mt-yr">1850</span>
+  <input type="range" id="mt-scrub" min="1550" max="2000" step="10" value="2000" aria-label="Time-lapse year">
+  <span class="mt-cnt" id="mt-cnt"></span>
+  <button class="mt-spd" id="mt-spd" aria-label="Playback speed" title="Playback speed">1&times;</button>
+  <button class="mt-x" id="mt-x" aria-label="Exit time-lapse">&times;</button>
+ </div>
+ <div class="legend" id="mapnote"></div>
+ <div id="map-toast" hidden></div>
+ <div id="mapopts" role="dialog" aria-label="Map filters">
+  <div class="og"><div class="og-l" id="l-mbr">Family branch</div><div class="seg-row wrap" id="m-branch"></div><div class="fwrap"><input id="mq" placeholder="Or search any person's line…" autocomplete="off" style="width:100%;padding:7px 28px 7px 11px;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--bg)"><button class="fclr" id="mqx" hidden aria-label="Clear">&times;</button></div><div id="m-hits" hidden></div></div>
+  <div class="og">
+   <div class="og-h"><span class="og-l" id="l-mborn">Born between</span><span class="og-val" id="m-yrval"></span></div>
+   <div class="gspark" id="m-spark" aria-hidden="true"></div>
+   <div class="drange"><div class="dr-track"></div><div class="dr-fill" id="dr-fill"></div><input type="range" id="yrmin" min="1500" max="2000" step="25" value="1500" aria-label="Born from year"><input type="range" id="yrmax" min="1500" max="2000" step="25" value="2000" aria-label="Born to year"></div>
+   <div class="gscale" id="m-yrscale"><span>1500</span><span>1750</span><span>2000</span></div>
+  </div>
+  <div class="og"><div class="og-l" id="l-msh">Places shown</div><div class="seg-row" id="m-front"></div></div>
+  <div class="og"><div class="og-l" id="l-mlay">Map layers</div><div class="seg-row wrap" id="m-layers"></div></div>
+  <div class="og" id="m-rst-wrap" hidden><div class="seg-row"><button id="m-rst">Reset filters</button></div></div>
+ </div>
+ <div class="dock">
+  <div class="pill" id="regions" role="group" aria-label="Map region"></div>
+  <div class="pill">
+   <button id="mjourbtn" aria-pressed="true" title="Show family migration journeys"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 11.5Q8 2.5 13.5 9.5"/><circle cx="2.5" cy="11.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="13.5" cy="9.5" r="1.4" fill="currentColor" stroke="none"/></svg><span id="mjourlbl">Journeys</span></button>
+   <button id="mplaybtn" aria-pressed="false" title="Play through time"><svg class="ico" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3.2v9.6l8-4.8z"/></svg><span id="mplaylbl">Play</span></button>
+   <button id="moptbtn" aria-expanded="false" aria-controls="mapopts"><span class="dot"></span><span id="moptlbl">Filters</span> <span class="chev">&#9662;</span></button>
+  </div>
+ </div>
+ <div class="zoombar"><div class="pill"><button data-z="map:0.7" aria-label="Zoom out">&minus;</button><button id="mfit">Fit</button><button data-z="map:1.4" aria-label="Zoom in">+</button></div></div></section>
+<section class="view scroll" id="v-overview"><div class="col" id="overview"></div></section>
+</main>
+<aside id="panel" aria-label="Person details"></aside>
+<div id="tlscrub" role="slider" aria-label="Jump to year" tabindex="0"><div class="ts-rail"></div><div id="ts-ticks"></div><div id="ts-thumb"></div><div id="ts-tip"></div></div>
+<aside id="askpanel" role="dialog" aria-label="Ask the Family Tree">
+ <div class="ask-hd">
+  <div><h2><span style="color:var(--ac)">&#10022;</span> <span id="ask-t">Ask the Tree</span></h2><div class="ask-sub" id="ask-sub"></div></div>
+  <div style="display:flex;gap:6px;align-items:center"><button class="chip" id="ask-clr" style="margin:0" hidden>Clear</button><button class="ib" id="ask-x" aria-label="Close">&times;</button></div>
+ </div>
+ <div class="ask-log" id="ask-log"></div>
+ <div class="ask-quote" id="ask-quote" hidden></div>
+<form class="ask-ft" id="ask-form">
+  <textarea id="ask-in" rows="1" placeholder="Ask anything about the family…"></textarea>
+  <button class="ask-send" id="ask-send" type="submit" aria-label="Send">&#8593;</button>
+ </form>
+</aside>
+<aside id="ffpop" role="dialog" aria-label="Fun facts"></aside>
+<aside id="find" role="dialog" aria-label="Search">
+ <div class="ask-hd">
+  <div><h2><svg class="ico" style="width:18px;height:18px;color:var(--ac)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg> <span id="find-t">Search</span></h2><div class="ask-sub" id="find-sub">Names, towns, years, or jobs</div></div>
+  <button class="ib" id="find-x" aria-label="Close">&times;</button>
+ </div>
+ <div class="find-bar"><input id="q" placeholder="Search a name, town, or year" autocomplete="off"></div>
+ <div id="hits"></div>
+</aside>
+<div id="priv" role="dialog" aria-modal="true" aria-labelledby="priv-t"><div id="priv-box"></div></div>
+<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-t"><div id="welcome-box"></div></div>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Image viewer"><div class="lb-top"><span id="lb-cnt" class="sm" style="opacity:.75"></span><div class="lb-z"><button class="lb-btn" id="lb-zo" aria-label="Zoom out">&minus;</button><button class="lb-btn" id="lb-zr" aria-label="Reset zoom">100%</button><button class="lb-btn" id="lb-zi" aria-label="Zoom in">+</button></div><button class="lb-btn" id="lb-x" aria-label="Close">&times; Close</button></div><div id="lb-body"><div id="lb-stage"><button class="lb-nav" id="lb-prev" aria-label="Previous">&lsaquo;</button><div id="lb-wrap"><img id="lb-img" alt="" draggable="false"><div id="lb-box" hidden></div></div><button class="lb-nav" id="lb-next" aria-label="Next">&rsaquo;</button></div><aside id="lb-side" hidden aria-label="Document inspector"></aside></div><div class="lb-cap"><div id="lb-title" style="font-size:15px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="lb-btn" id="lb-who" hidden></button><a class="lb-btn" id="lb-open" target="_blank" rel="noopener noreferrer">Open original &#8599;</a><a class="lb-btn" id="lb-ext" target="_blank" rel="noopener noreferrer" hidden>Original archive &#8599;</a></div></div></div>

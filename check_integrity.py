@@ -57,8 +57,23 @@ def _fold_text(s: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", s or "") if unicodedata.category(ch) != "Mn").lower()
 
 
+def _read_explorer_bundle() -> str:
+    parts = [(ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")]
+    web_dir = ENGINE_ROOT / "web"
+    if web_dir.is_dir():
+        for name in ("styles.css", "body.html"):
+            p = web_dir / name
+            if p.is_file():
+                parts.append(p.read_text(encoding="utf-8"))
+        js_dir = web_dir / "js"
+        if js_dir.is_dir():
+            for p in sorted(js_dir.glob("*.js")):
+                parts.append(p.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def _load_explorer_career_classifier():
-    src = (ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")
+    src = _read_explorer_bundle()
     m = re.search(r"const CAREER_CATS=\[(.*?)\n\];", src, re.S)
     if not m:
         return None
@@ -409,7 +424,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
     errors.extend(audit_birthplaces(data_dir, rules))
 
     # Guard key engine features against accidental reversion
-    explorer_src = (ENGINE_ROOT / "explorer.py").read_text(encoding="utf-8")
+    explorer_src = _read_explorer_bundle()
     for needle, desc in [
         ("Also recorded as", "explorer.py alias-name ('Also recorded as') display"),
         ("Career &amp; Work", "explorer.py Career & Work display"),
