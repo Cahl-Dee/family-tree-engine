@@ -1177,7 +1177,7 @@ function storyTreeDown(chId,model,wide,room){
     const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
         // The bottom row is centred as a whole under the parents, not just its first card
     const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
-    const wrap=row===0&&!fold&&flat(node).length>2&&across>room;
+    const wrap=row===0&&!fold&&flat(node).length>(wide?3:2)&&across>room;
     item.x=cx-(wrap?3*W+2*XG:across)/2;
     // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
     const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
