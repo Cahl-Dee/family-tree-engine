@@ -276,7 +276,7 @@ function _normRegion(r){
   const f=fold(r);
   return REG_SYNONYMS[f]||r;
 }
-const US_ST_ABBR=new Set(['al','ak','az','ar','ca','co','ct','de','fl','ga','hi','id','il','in','ia','ks','ky','la','me','md','ma','mi','mn','ms','mo','mt','ne','nv','nh','nj','nm','ny','nc','nd','oh','ok','or','pa','ri','sc','sd','tn','tx','ut','vt','va','wa','wv','wi','wy','dc']);
+const US_ST_ABBR={al:'Alabama',ak:'Alaska',az:'Arizona',ar:'Arkansas',ca:'California',co:'Colorado',ct:'Connecticut',de:'Delaware',fl:'Florida',ga:'Georgia',hi:'Hawaii',id:'Idaho',il:'Illinois',in:'Indiana',ia:'Iowa',ks:'Kansas',ky:'Kentucky',la:'Louisiana',me:'Maine',md:'Maryland',ma:'Massachusetts',mi:'Michigan',mn:'Minnesota',ms:'Mississippi',mo:'Missouri',mt:'Montana',ne:'Nebraska',nv:'Nevada',nh:'New Hampshire',nj:'New Jersey',nm:'New Mexico',ny:'New York',nc:'North Carolina',nd:'North Dakota',oh:'Ohio',ok:'Oklahoma',or:'Oregon',pa:'Pennsylvania',ri:'Rhode Island',sc:'South Carolina',sd:'South Dakota',tn:'Tennessee',tx:'Texas',ut:'Utah',vt:'Vermont',va:'Virginia',wa:'Washington',wv:'West Virginia',wi:'Wisconsin',wy:'Wyoming',dc:'District of Columbia'};
 function _placeGeoInfo(name,raw,ll){
   const ck=name+'|'+(raw||'');
   let hit=_geoInfoCache.get(ck);
@@ -284,7 +284,8 @@ function _placeGeoInfo(name,raw,ll){
   let co=countryOfPlace(raw||name);
   const parts=String(raw||'').split(',').map(s=>s.trim()).filter(Boolean);
   const lastPart=parts.length?parts[parts.length-1]:'';
-  if(co==='unk'&&lastPart&&US_ST_ABBR.has(fold(lastPart)))co='us';
+  const lastF=fold(lastPart);
+  if(co==='unk'&&lastF&&(US_ST_ABBR[lastF]||US_SUB_MAP[lastF]))co='us';
   const coMeta=co&&co!=='unk'&&COUNTRIES[co]?COUNTRIES[co]:null;
   const fallbackCo=!coMeta&&parts.length===1&&name.length>=3&&name.length<=24&&!/\b(near|area|region|frontier|where)\b/i.test(name)?name:'';
   const countryEn=coMeta?coMeta[1]:fallbackCo;
@@ -293,24 +294,29 @@ function _placeGeoInfo(name,raw,ll){
   if(countryEn&&(nf===fold(countryEn)||(coMeta&&nf===fold(coMeta[2]))||nf==='usa'||nf==='u.s.'||nf==='uk')){
     kind='country';
   }else{
-    // Extract Admin-1 / state / region cleanly from raw place parts
-    if(parts.length>=3){
+    // For US places, scan right-to-left for an actual state name/abbreviation so county names never override states
+    if(co==='us'){
+      for(let i=parts.length-1;i>=0;i--){
+        const pf=fold(parts[i]);
+        if(US_SUB_MAP[pf]){region=parts[i];break}
+        if(US_ST_ABBR[pf]){region=US_ST_ABBR[pf];break}
+      }
+      if(!region&&/\b(brooklyn|queens|manhattan|bronx|staten island|long island|new york|richmond hill|jamaica hospital)\b/.test(fold(raw||name)))region='New York';
+      if(region&&fold(region)===nf)kind='region';
+    }else if(parts.length>=3){
       const cand=_normRegion(parts[parts.length-2]);
       region=cand;
       if(fold(cand)===nf||fold(parts[parts.length-2])===nf)kind='region';
     }else if(parts.length===2){
       const p0=_normRegion(parts[0]),p1=parts[1];
       if(countryEn&&(fold(p1)===fold(countryEn)||fold(p1)==='usa'||fold(p1)==='u.s.')){
-        if(BROAD_PL.has(parts[0])||BROAD_PL.has(p0)||US_SUB_MAP[fold(p0)]){region=p0;kind='region'}
+        if(BROAD_PL.has(parts[0])||BROAD_PL.has(p0)){region=p0;kind='region'}
         else region=p0;
       }else{
         region=_normRegion(p1);
       }
-    }else if(BROAD_PL.has(name)||US_SUB_MAP[nf]){
+    }else if(BROAD_PL.has(name)){
       region=_normRegion(name);kind='region';
-    }
-    if(co==='us'&&!region){
-      if(/\b(brooklyn|queens|manhattan|bronx|staten island|long island|new york)\b/.test(nf))region='New York';
     }
   }
   const sub=co==='us'&&region?(US_SUB_MAP[fold(region)]||''):'';
@@ -365,12 +371,6 @@ function getStableAnchors(){
 }
 function clusterTitle(p){
   if(!p||!p.places||!p.places.length)return '';
-  if(p.tier==='country'){
-    const ctrs=new Set(p.places.map(g=>g.geo.country).filter(Boolean));
-    if(ctrs.size===1)return _locGeoName([...ctrs][0]);
-    const conts=new Set(p.places.map(g=>g.geo.cont).filter(Boolean));
-    return _multiCountryTitle(p,conts);
-  }
   if(p.places.length===1){
     const g=p.places[0],gi=g.geo;
     if(gi.kind==='country'&&gi.country){
@@ -1123,80 +1123,32 @@ function drawMap(moving=false,animPins=false){
   const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
   const cx0=mapCenterX(),mob=innerWidth<=860;
   const effK=animTargetK!==null?animTargetK:M.k;
-  const countryZoom=effK<(mob?7.5:17);
-  const regionZoom=!countryZoom&&effK<(mob?24:52);
-  const anchors=getStableAnchors();
-
   const makePin=g=>{
     const c={
       key:g.key,name:g.name,lat:g.ll[0],lon:g.ll[1],
       x:cx0+(g.ll[1]-M.lon)*KX*M.k,y:H/2-(g.ll[0]-M.lat)*M.k,
-      weight:g.people.size,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],tier:'local',r:14
+      weight:g.people.size,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],r:14
     };
     c.r=_pinRad(c,mob);
     return c;
   };
-  const groupBy=keyFn=>{
-    const mp=new Map();
-    for(let gi=0;gi<rawGroups.length;gi++){
-      const g=rawGroups[gi],k=keyFn(g),c=makePin(g);
-      if(!mp.has(k))mp.set(k,c);else _mergePin(mp.get(k),c,mob,cx0,H);
-    }
-    return [...mp.values()];
-  };
 
-  let clusters;
-  if(countryZoom){
-    clusters=groupBy(g=>g.geo.country||g.name);
+  // Pure screen-space visual overlap clustering (closest overlapping pair first)
+  const clusters=rawGroups.map(makePin);
+  const pad=mob?8:10;
+  for(;;){
+    let bi=-1,bj=-1,bestD=Infinity;
     for(let i=0;i<clusters.length;i++){
-      const c=clusters[i];
-      c.tier='country';c.r=_pinRad(c,mob);
-      const anc=c.places[0].geo.country&&anchors.get('C:'+c.places[0].geo.country);
-      if(anc){c.lat=anc[0];c.lon=anc[1];c.x=cx0+(c.lon-M.lon)*KX*M.k;c.y=H/2-(c.lat-M.lat)*M.k}
-    }
-  }else if(regionZoom){
-    clusters=groupBy(g=>g.geo.region?(g.geo.country+'|'+g.geo.region):('solo|'+g.name));
-    for(let i=0;i<clusters.length;i++){
-      const c=clusters[i],g0=c.places[0].geo;
-      c.tier='region';
-      const anc=g0.country&&g0.region&&anchors.get('R:'+g0.country+'|'+g0.region);
-      if(anc){c.lat=anc[0];c.lon=anc[1];c.x=cx0+(c.lon-M.lon)*KX*M.k;c.y=H/2-(c.lat-M.lat)*M.k}
-    }
-  }else{
-    clusters=rawGroups.map(makePin);
-  }
-
-  // 2-pass pixel-overlap merge evaluated at effK + complete sub-region pull-in
-  let merged=true;
-  while(merged){
-    merged=false;
-    for(let i=0;i<clusters.length;i++){
+      const a=clusters[i];
       for(let j=i+1;j<clusters.length;j++){
-        const a=clusters[i],b=clusters[j];
+        const b=clusters[j];
         const dPx=Math.hypot((a.lon-b.lon)*KX*effK,(a.lat-b.lat)*effK);
-        if(dPx<a.r+b.r+(mob?8:10)){
-          _mergePin(a,b,mob,cx0,H);clusters.splice(j,1);merged=true;break;
-        }
-      }
-      if(merged)break;
-    }
-    if(!merged&&!countryZoom){
-      for(let i=0;i<clusters.length;i++){
-        const a=clusters[i];
-        if(a.places.length<2)continue;
-        const subs=new Set(a.places.map(g=>g.geo.sub).filter(Boolean));
-        if(subs.size===1&&a.places.every(g=>g.geo.sub)){
-          const sName=[...subs][0];
-          for(let j=clusters.length-1;j>=0;j--){
-            if(j===i)continue;
-            if(clusters[j].places.every(g=>g.geo.sub===sName)){
-              _mergePin(a,clusters[j],mob,cx0,H);clusters.splice(j,1);merged=true;break;
-            }
-          }
-        }
-        if(merged)break;
+        if(dPx<a.r+b.r+pad&&dPx<bestD){bestD=dPx;bi=i;bj=j}
       }
     }
+    if(bi<0)break;
+    _mergePin(clusters[bi],clusters[bj],mob,cx0,H);
+    clusters.splice(bj,1);
   }
 
   clusters.sort((a,b)=>b.people.size-a.people.size);
