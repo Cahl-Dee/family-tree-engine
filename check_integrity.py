@@ -20,6 +20,7 @@ if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
 from geocoder import audit_birthplaces
+from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
     MONTH_RE,
@@ -290,7 +291,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
         if p.get("living") and born and MONTH_RE.search(born):
             errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({born!r})")
         if p.get("under13"):
-            for forbidden in ("born", "birthplace", "died", "buried", "careers", "education", "news"):
+            for forbidden in ("born", "birthplace", "died", "buried", "careers", "education", "news", "migrations"):
                 if p.get(forbidden):
                     errors.append(f"Privacy violation: under13 person {pid} has forbidden field {forbidden}={p[forbidden]!r}")
         ch = is_child_person(p)
@@ -350,6 +351,7 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
                             val_s = str(val)
                             for msg in check_living_pii_text(val_s, f"{pid}.education[{idx}].{fld}", rules):
                                 errors.append(f"Privacy violation: living {msg} ({val_s!r})")
+        errors.extend(validate_person_migrations(p, sources, rules))
         if news:
             for idx, nw in enumerate(news):
                 if not isinstance(nw, dict) or not str(nw.get("title") or "").strip():
@@ -623,6 +625,13 @@ def check_against_base(data_dir: pathlib.Path, base_ref: str, people: list, sour
         cur_on = cp.get("other_names") or []
         if base_on and not cur_on:
             errors.append(f"{pid}: all {len(base_on)} other_names (aliases) were wiped compared to {base_ref}")
+
+        base_migs = bp.get("migrations") or []
+        cur_migs = cp.get("migrations") or []
+        if base_migs and len(cur_migs) < len(base_migs):
+            errors.append(
+                f"{pid}: migrations dropped from {len(base_migs)} to {len(cur_migs)} compared to {base_ref}"
+            )
 
         base_confirmed = {r["id"] for r in bp.get("parents", []) if r.get("status") == "confirmed"}
         cur_parents = {r["id"] for r in cp.get("parents", [])}
