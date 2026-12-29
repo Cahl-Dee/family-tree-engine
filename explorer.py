@@ -1528,7 +1528,7 @@ def _compile_research_status():
             if len(_rn) >= 7 and ' ' in _rn:
                 living_names.add(_rn)
 
-    def _clean_prose(txt, pid, max_len=200):
+    def _clean_prose(txt, pid, max_len=1200):
         s = re.sub(r'\s+', ' ', str(txt or '')).strip()
         if not s or 'private_archive' in s.lower():
             return ''
@@ -1650,7 +1650,7 @@ def _compile_research_status():
         best_sum = latest['sum'] or next((x['sum'] for x in reversed(use) if x['sum']), '')
         best_next = latest['next'] or next((x['next'] for x in reversed(use) if x['next']), '')
         if cnt > 1 and best_sum:
-            best_sum = _clean_prose(f'{cnt} archive sweeps exhausted — latest: {best_sum}', pid, 210)
+            best_sum = _clean_prose(f'{cnt} archive sweeps exhausted — latest: {best_sum}', pid, 1200)
         rq[pid] = {'st': 'exh', 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
     return rq
 
