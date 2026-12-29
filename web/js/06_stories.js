@@ -1257,17 +1257,24 @@ function storyTreeDown(chId,model,wide,room){
     if(o.pill)o.y=o.top+(rows.get(o.row)-o.h)/2;else{o.y=o.top;o.h=rows.get(o.row)}
   }
   const lines=[],tags=[];
-  const wed=(a,b)=>(N[a.id]?.sp||[]).some(x=>x[0]===b.id&&x[2]!=='divorced'&&x[2]!=='partner');
+  const spRel=(a,b)=>(N[a.id]?.sp||[]).find(x=>x[0]===b.id);
   const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
   const coupleMid=new Map();
   people.forEach((l,i)=>{
     const r=people[i+1];
-    if(!r||r.row!==l.row||r.x-(l.x+l.w)>Math.max(XG+1,64)||!wed(l,r))return;
-    const low=l.h<r.h?l:r,y=low.y+low.h/2;
-    lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
-    const mx=(l.x+l.w+r.x)/2;
-    coupleMid.set(l,{x:mx,y:y+2,partner:r});
-    coupleMid.set(r,{x:mx,y:y+2,partner:l});
+    const rel=r&&r.row===l.row&&r.x-(l.x+l.w)<=Math.max(XG+1,64)?spRel(l,r):null;
+    if(!rel)return;
+    const low=l.h<r.h?l:r,y=low.y+low.h/2,mx=(l.x+l.w+r.x)/2;
+    const isAlt=rel[2]==='divorced'||rel[2]==='partner';
+    if(isAlt){
+      lines.push({dash:true,x0:l.x+l.w,y0:y,x1:r.x,y1:y});
+      coupleMid.set(l,{x:mx,y,partner:r});
+      coupleMid.set(r,{x:mx,y,partner:l});
+    }else{
+      lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
+      coupleMid.set(l,{x:mx,y:y+2,partner:r});
+      coupleMid.set(r,{x:mx,y:y+2,partner:l});
+    }
   });
   const byFrom=new Map();
   for(const e of edges){if(!byFrom.has(e.from))byFrom.set(e.from,[]);byFrom.get(e.from).push(e)}
@@ -1461,9 +1468,9 @@ function paintStoryTree(cv){
   ctx.setTransform(dpr*k,0,0,dpr*k,dpr*PAD,dpr*PAD);
   ctx.strokeStyle=thm.edge;ctx.globalAlpha=.42;ctx.lineWidth=1.5;
   // Solid lines go last, so a stretch shared with an unproven link still reads as proven
-  for(const unsure of [true,false]){
-    ctx.setLineDash(unsure?[4,4]:[]);ctx.beginPath();
-    for(const e of L.edges)if(!!e.unsure===unsure){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
+  for(const dashed of [true,false]){
+    ctx.setLineDash(dashed?[4,4]:[]);ctx.beginPath();
+    for(const e of L.edges)if(Boolean(e.unsure||e.dash)===dashed){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
     ctx.stroke();
   }
   ctx.globalAlpha=1;
