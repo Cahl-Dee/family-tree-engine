@@ -19,7 +19,7 @@ does not have to.
 7. **End on a line that lands**, ideally one that reaches someone the family remembers.
 8. **Swap, don't stack.** A new finding goes to the person's profile. It enters a story
    only if it beats something already there, and that older detail comes out.
-9. English and Spanish say the same thing, with the same links and footnotes.
+9. When Spanish is enabled (`"languages": ["en", "es"]` in `site.json`), English and Spanish say the same thing, with the same links and footnotes. Otherwise write English (`en`) only.
 10. Living people: birth year and state or country only. No town, no exact date.
     Living relatives may appear in historical context or childhood memories only when
     no current town/residence or exact birth date is exposed. Children under 13 get no story.

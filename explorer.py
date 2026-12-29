@@ -13,7 +13,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 from geocoder import DEFAULT_GEO, Geocoder, collect_effective_birthplaces
-from privacy_rules import US_ST, check_living_pii_text, is_private_site_source as _is_private_src, living_place, load_site_and_rules
+from privacy_rules import US_ST, check_living_pii_text, is_private_site_source as _is_private_src, living_place, load_site_and_rules, site_languages, spanish_enabled
 
 args = sys.argv[1:]
 DATA = pathlib.Path('.')
@@ -1189,6 +1189,8 @@ if _more_re:
     for n in N.values():
         if n.get('no'): n['no'] = [_more_re.sub(_last_year, x) for x in n['no']]
 
+_langs = site_languages(SITE)
+_es_on = spanish_enabled(SITE)
 _admin_name = SITE.get('admin_name') or 'the site administrator'
 _admin_name_es = SITE.get('admin_name_es') or SITE.get('admin_name') or 'el administrador del sitio'
 if (DATA / 'privacy.json').exists():
@@ -1200,6 +1202,7 @@ else:
     PRIV = {
         k: _subst_admin(v, _admin_name_es if k == 'es' else _admin_name, es=(k == 'es'))
         for k, v in _priv_raw.items()
+        if k == 'en' or _es_on
     }
 
 _site_title = SITE.get('title') or 'Family Tree'
@@ -1210,7 +1213,14 @@ _WELCOME_DEFAULT = {
         'title': 'Welcome to {title}',
         'intro': "A private, growing archive of our family's photos, records, and stories across generations.",
         'items': [
-            {'label': 'Make it personal', 'text': 'Open the As: menu to pick yourself and see how everyone connects—or switch languages.'},
+            {
+                'label': 'Make it personal',
+                'text': (
+                    'Open the As: menu to pick yourself and see how everyone connects—or switch languages.'
+                    if _es_on
+                    else 'Open the As: menu to pick yourself and see how everyone connects.'
+                ),
+            },
             {'label': 'Tree, Map & Timeline', 'text': 'Tap anyone in Fan or Classic view, explore Places, or browse the Timeline.'},
             {'label': '✦ Ask the Tree', 'text': 'Tap Ask to chat with the AI historian about relatives, places, or records.'},
             {'label': 'Help grow it', 'text': 'Spot a fix or have photos to share? Reach out to {admin_name} anytime.'},
@@ -1243,18 +1253,19 @@ else:
         '{admin_name}': _admin_name,
         '{admin_name_es}': _admin_name_es,
     }
+    _w_langs = ('en', 'es') if _es_on else ('en',)
     _w = {
         'v': str((_welcome_cfg.get('version') if isinstance(_welcome_cfg, dict) else None) or _WELCOME_DEFAULT['v']),
-        'en': dict(_WELCOME_DEFAULT['en']),
-        'es': dict(_WELCOME_DEFAULT['es']),
+        **{_lk: dict(_WELCOME_DEFAULT[_lk]) for _lk in _w_langs},
     }
     if isinstance(_welcome_cfg, dict):
-        for _lk in ('en', 'es'):
+        for _lk in _w_langs:
             if isinstance(_welcome_cfg.get(_lk), dict):
                 _w[_lk].update(_welcome_cfg[_lk])
     WELCOME = _subst_vars(_w, _w_vars)
 
 SITE_JS = {
+    'es': _es_on,
     'title': _site_title,
     'titleEs': _site_title_es,
     'admin': _admin_name,
@@ -1691,6 +1702,7 @@ if _login_tmpl.exists():
         _lt.replace('__TITLE_EN__', _html.escape(SITE_JS['title']))
         .replace('__TITLE_EN_JSON__', _js_json(SITE_JS['title']))
         .replace('__TITLE_ES_JSON__', _js_json(SITE_JS['titleEs']))
+        .replace('__HAS_ES__', 'true' if _es_on else 'false')
     )
     (OUT / 'login.html').write_text(_lt, encoding='utf-8')
 
@@ -1716,6 +1728,7 @@ if api_dir.exists():
         api_tree_payload['RQ'] = RESEARCH_STATUS
     (api_dir / '_tree_data.json').write_text(json.dumps(api_tree_payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     api_cfg = {
+        'languages': _langs,
         'title': SITE_JS['title'],
         'title_es': SITE_JS['titleEs'],
         'family_name': SITE.get('family_name') or SITE_JS['title'],
