@@ -16,6 +16,9 @@ This repository is the **open-source engine** for building, validating, and host
    - Children under 13 (`"under13": true` or born within 13 years): name and family relationships only; photos omitted from `explorer.html` and deleted from `public/` via `child_photos.txt`.
    - Fail closed unless `SESSION_SECRET` and `ALLOWED_EMAILS` are both set (or `PUBLIC_SITE=true` is set on purpose); always verify session email against `ALLOWED_EMAILS` on every request.
    - Validate all URLs (`http://`, `https://`, `documents/`, `ancestry/media/`) and local paths (no `..`, strictly contained inside `--data`).
+4. **Always animate segmented `.pill` tab sliders:**
+   - Every segmented `.pill` control must glide its `.pill-bg` slider smoothly between tabs on click (`syncSlider(pill)` — never pass `instant=true` on user-triggered tab/mode/filter switches; reserve `instant=true` strictly for initial off-screen layout or window resize).
+   - `syncSlider()` caches the previous `{x, w}` rect in `_pillPos` keyed by `data-pk` / `id` / button `data-*` names so even views re-rendered via `innerHTML` animate seamlessly from the previous active tab.
 
 ## Fast Validation Workflow
 
