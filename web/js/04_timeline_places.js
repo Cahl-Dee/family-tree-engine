@@ -364,7 +364,11 @@ function _multiCountryTitle(p,conts){
     const hasSolo=pins.some(q=>q!==p&&q.places.every(x=>x.geo.country===dom));
     if(!hasSolo)return _locGeoName(dom);
   }
-  if(list.length===2)return `${_locGeoName(list[0][0])} & ${_locGeoName(list[1][0])}`;
+  if(list.length===2){
+    const c0=list[0][0],c1=list[1][0];
+    const dup=pins.some(q=>q!==p&&q.places.some(x=>x.geo.country===c0||x.geo.country===c1));
+    if(!dup)return `${_locGeoName(c0)} & ${_locGeoName(c1)}`;
+  }
   if(conts.size===1){
     const ct=[...conts][0];
     const sibCont=pins.some(q=>q!==p&&q.places.some(x=>x.geo.cont===ct));
@@ -500,8 +504,8 @@ function toggleMapOpts(on){
 }
 function mapBranches(){
   const bs=[['all',tr('Everyone','Todos')]];
-  if(me!==ROOT&&N[me]&&N[me].pa.length)bs.push([me,first(me)]);
-  if(N[ROOT])N[ROOT].pa.forEach(([p])=>N[p].pa.forEach(([g])=>{if(!bs.some(([k])=>k===g))bs.push([g,first(g)])}));
+  if(N[me])bs.push([me,`${tr('Mine','Mía')} (${first(me)})`]);
+  if(N[me]&&N[me].pa)N[me].pa.forEach(([p])=>{if(N[p]&&!bs.some(([k])=>k===p))bs.push([p,first(p)])});
   if(mapBranch==='one'&&onlyId&&N[onlyId]&&!bs.some(([k])=>k===onlyId))bs.push(['one',first(onlyId)+' '+last(onlyId)]);
   return bs;
 }
@@ -555,8 +559,8 @@ function renderMapOpts(shownCount){
     brEl.innerHTML=bs.slice(0,5).map(([k,l])=>`<button type="button" data-mb="${esc(k)}" class="${mapBranch===k?'on':''}">${esc(l)}</button>`).join('');
     requestAnimationFrame(()=>syncSlider(brEl));
   }
-  $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=step;$('yrmin').value=effMin;
-  $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=step;$('yrmax').value=effMax;
+  $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=1;$('yrmin').value=effMin;
+  $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=1;$('yrmax').value=effMax;
   const span=Math.max(1,hi-lo);
   const p0=(effMin-lo)/span*100,p1=(effMax-lo)/span*100;
   $('dr-fill').style.left=p0+'%';$('dr-fill').style.width=Math.max(0,p1-p0)+'%';
@@ -846,7 +850,7 @@ function syncArcFlowHover(){
 function renderArcFlows(moving=false){
   clearTimeout(_arcFlowTimer);_arcFlowTimer=0;
   const svg=$('map');if(!svg)return;
-  if(!showArcs||!pinArcs.length||REDUCED()||tlActive){
+  if(!showArcs||!pinArcs.length||REDUCED()){
     if(svg.firstChild)svg.innerHTML='';
     svg.classList.remove('arc-focus');
     return;
@@ -861,6 +865,7 @@ function renderArcFlows(moving=false){
   for(let i=0;i<pinArcs.length;i++){
     const a=pinArcs[i],p1=pins[a.f],p2=pins[a.t];
     if(!p1||!p2)continue;
+    if(arcAnimMap.has(p1.key+'>'+p2.key))continue;
     const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
     if(dist<20)continue;
     if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
@@ -1368,7 +1373,7 @@ function drawMap(moving=false,animPins=false){
     renderMapOpts(mapped);
     const {hi,start,step}=mapYearBounds();
     const cur=tlActive&&mapMaxYr!==null?Math.max(start,Math.min(hi,mapMaxYr)):hi;
-    if($('mt-scrub')){$('mt-scrub').min=String(start);$('mt-scrub').max=String(hi);$('mt-scrub').step=String(step);$('mt-scrub').value=String(cur)}
+    if($('mt-scrub')){$('mt-scrub').min=String(start);$('mt-scrub').max=String(hi);$('mt-scrub').step='1';$('mt-scrub').value=String(cur)}
     if($('mt-yr'))$('mt-yr').textContent=String(cur);
     if($('mt-x'))$('mt-x').hidden=!tlActive;
     _renderTlTicks(start,hi);
