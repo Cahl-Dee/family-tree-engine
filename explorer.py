@@ -2830,7 +2830,18 @@ function fmtAge(a){
   const pre=a.exact?'':'~';
   return lang==='es'?`${pre}${a.y} ${a.y===1?'año':'años'}`:`age ${pre}${a.y}`;
 }
+const byBirthId=(a,b)=>{
+  const pa=parseDate(N[a]?.bd||N[a]?.bt,N[a]?.b),pb=parseDate(N[b]?.bd||N[b]?.bt,N[b]?.b);
+  const ya=(pa&&pa.y)||9999,yb=(pb&&pb.y)||9999;
+  if(ya!==yb)return ya-yb;
+  const ma=(pa&&pa.m)||13,mb=(pb&&pb.m)||13;
+  if(ma!==mb)return ma-mb;
+  const da=(pa&&pa.d)||32,db=(pb&&pb.d)||32;
+  if(da!==db)return da-db;
+  return (N[a]?.n||'').localeCompare(N[b]?.n||'');
+};
 const kids={};ids.forEach(i=>N[i].pa.forEach(([p,st])=>(kids[p]=kids[p]||[]).push([i,st])));
+Object.values(kids).forEach(arr=>arr.sort((a,b)=>byBirthId(a[0],b[0])));
 
 /* ---------- relationships ---------- */
 function up(i){const d=new Map([[i,0]]),q=[i];for(let h=0;h<q.length;h++){const k=q[h];for(const [p] of N[k].pa)if(!d.has(p)){d.set(p,d.get(k)+1);q.push(p)}}return d}
@@ -3888,13 +3899,7 @@ function pedigree(anim=true,prevKeys=null){
   attachActiveSpouses(root);
   lastPedIds=new Set(pedIds);
 
-  const byAge=(a,b)=>{
-    const ba=N[a]?.b||9999,bb=N[b]?.b||9999;
-    if(ba!==bb)return ba-bb;
-    const da=N[a]?.bd?Date.parse(N[a].bd):NaN,db=N[b]?.bd?Date.parse(N[b].bd):NaN;
-    if(!Number.isNaN(da)&&!Number.isNaN(db)&&da!==db)return da-db;
-    return 0;
-  };
+  const byAge=byBirthId;
   // Fallback explicit-sibling tracking ONLY for parentless nodes with manual sb links
   const orphanSibs=new Map();
   const collectOrphanSibs=(node)=>{
@@ -4881,7 +4886,7 @@ function renderLbSide(it){
           return `<button type="button" class="lb-co${on}" data-co="${esc(cid)}" data-cobox="${c.box?c.box.join(','):''}"><b><span>${esc(locTxt(c.label))}</span><span style="opacity:.6;font-size:11px">&#8981;</span></b>${c.detail?`<small>${esc(locTxt(c.detail))}</small>`:''}</button>`;
         }).join('')+'</div>';
     }
-    const ppl=peopleInDoc(it.u,it.i);
+    const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
     if(ppl.length){
       body+=`<div class="lb-sh">${tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
         ppl.map(pid=>{
@@ -4991,7 +4996,7 @@ $('lb').onclick=e=>{if(e.target===$('lb'))closeLb()};
 /* ---------- person panel ---------- */
 const sub=i=>[rel(i),life(N[i])].filter(Boolean).join(' · ');
 const subHtml=i=>[rel(i)?esc(rel(i)):'',lifeFlagHtml(N[i])].filter(Boolean).join(' · ');
-const sibs=i=>ids.filter(k=>k!==i&&((N[i].sb||[]).includes(k)||N[k].pa.some(([p])=>N[i].pa.some(([q])=>q===p))));
+const sibs=i=>ids.filter(k=>k!==i&&((N[i].sb||[]).includes(k)||N[k].pa.some(([p])=>N[i].pa.some(([q])=>q===p)))).sort(byBirthId);
 function kin(){}
 const per=(i,st,of,extra)=>ppRow(i,{cls:'per',right:lifeHtml(N[i]),sub:[[esc(rel(i)),extra?esc(extra):''].filter(Boolean).join(' · '),of&&dispName(of)===dispName(i)?tr('Same name as their child. A different person.','Mismo nombre que su hijo/a. Es otra persona.'):'',st?tag(st):''].filter(Boolean).join('<br>')});
 const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
@@ -5281,19 +5286,9 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   const showLife=lifeRows.length>=2||lifeRows.some(e=>e.k!=='born'&&e.k!=='died');
 
   // --- Family data sorted by birth order (oldest first; used in Overview & Family tab) ---
-  const byBirthId=(a,b)=>{
-    const pa=parseDate(N[a]?.bd||N[a]?.bt,N[a]?.b),pb=parseDate(N[b]?.bd||N[b]?.bt,N[b]?.b);
-    const ya=(pa&&pa.y)||9999,yb=(pb&&pb.y)||9999;
-    if(ya!==yb)return ya-yb;
-    const ma=(pa&&pa.m)||13,mb=(pb&&pb.m)||13;
-    if(ma!==mb)return ma-mb;
-    const da=(pa&&pa.d)||32,db=(pb&&pb.d)||32;
-    if(da!==db)return da-db;
-    return (dispName(a)||'').localeCompare(dispName(b)||'');
-  };
   const paList=[...n.pa].sort((a,b)=>byBirthId(a[0],b[0]));
-  const sib=[...sibs(i)].sort(byBirthId);
-  const kidList=[...(kids[i]||[])].sort((a,b)=>byBirthId(a[0],b[0]));
+  const sib=sibs(i);
+  const kidList=kids[i]||[];
   const famCnt=paList.length+n.sp.length+sib.length+kidList.length;
 
   // --- Tab 1: Overview ---
@@ -5528,7 +5523,7 @@ const mark=()=>{if(view==='tree')schedPlace()};
 
 /* ---------- records & photo gallery ---------- */
 let rmode='gal',gkind='all',curGal=[],galLim=60,srcWho=null,galLine=null;
-function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&(srcWho[k]=srcWho[k]||[]).push(i)))}
+function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&(srcWho[k]=srcWho[k]||[]).push(i)));Object.values(srcWho).forEach(arr=>arr.sort(byBirthId))}
   const who=srcWho,srcCount=Object.keys(who).length;galLim=60;
   const lineSet=galLine&&N[galLine]?(anc[galLine]||(anc[galLine]=up(galLine))):null;
   const baseGal=lineSet?GAL.filter(x=>x.i&&lineSet.has(x.i)):GAL;
@@ -7979,12 +7974,13 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
 function _closeFamilyChapter(viewerId){
   const vn=N[viewerId];if(!vn)return null;
   const isU13=Boolean(vn.u13);
-  const parents=(vn.pa||[]).map(([p])=>p).filter(p=>N[p]);
+  const parents=(vn.pa||[]).map(([p])=>p).filter(p=>N[p]).sort(byBirthId);
   const spouses=(vn.sp||[]).map(([p])=>p).filter(p=>N[p]);
   const siblings=sibs(viewerId).filter(p=>N[p]);
   const children=(kids[viewerId]||[]).map(([c])=>c).filter(c=>N[c]);
   const grandkids=[];
   children.forEach(c=>(kids[c]||[]).forEach(([g])=>{if(N[g]&&!grandkids.includes(g))grandkids.push(g)}));
+  grandkids.sort(byBirthId);
   const vAnc=anc[viewerId]||(anc[viewerId]=up(viewerId));
   const cos=[];
   const coSeen=new Set();
