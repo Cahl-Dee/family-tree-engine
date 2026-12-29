@@ -1119,31 +1119,36 @@ function chipName(id){
   return nick&&nick[0]===f[0]&&nick.length<=f.length-2?nick:f;
 }
 let _pillCtx=null;
-// A name pill is only as wide as its face and name, like the site's chips
-function pillWidth(name){
+// A name pill is only as wide as its face (when present) and name, like the site's chips
+function pillWidth(name,hasImg=true){
   _pillCtx=_pillCtx||document.createElement('canvas').getContext('2d');
   _pillCtx.font=`600 12px ${getTheme().sans}`;
-  return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+4+24+8+13));
+  return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+(hasImg?49:24)));
 }
 function storyTreeDown(chId,model,wide,room){
-  const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
+  const W=wide?232:(room>=520?176:136),H=wide?84:114,PW=120,PH=30,XG=wide?12:(room>=520?10:6),YG=22;
   const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
   const small=n=>(!model.named.has(n.id)||n.id===model.quiet)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
-      const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
+      const pill=isFold||small(nd);
+      const n2=isFold?null:N[nd.id],role=isFold?null:roles[nd.id],hasImg=Boolean(n2&&n2.img);
+      const cardH=wide?(hasImg?(role?86:58):(role?76:52)):(hasImg?(role?114:84):(role?80:54));
+      const w=pill?PW:W,h=pill?PH:cardH;
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
-      const n2=N[nd.id],role=roles[nd.id];
       it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
-      it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
+      const bf=birthFlag(n2),dc=n2.dp?countryOfPlace(n2.dp):'unk',df=(dc!=='unk'&&COUNTRIES[dc]&&COUNTRIES[dc][0])?COUNTRIES[dc][0]:'';
+      let yrs='';
+      if(!n2.lv&&[n2.b,n2.d].some(Boolean)){
+        const bPart=`${bf?bf.flag+' ':''}${n2.b||'?'}`;
+        const dPart=`${df&&(df!==(bf&&bf.flag)||!bf)?df+' ':''}${n2.d||'?'}`;
+        yrs=`${bPart} – ${dPart}`;
+      }
+      it.years=(wide&&yrs&&n2.pl)?`${yrs} · ${n2.pl}`:yrs;
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
-      if(pill)it.w=pillWidth(it.name);
-      if(wide&&!pill){
-        const col=Math.min(3,nd.slot);
-        Object.assign(it,{gap:false,col,fill:cellFill(nd.id,nd.st,col,nd.g<2),...pedCardText(nd.id,undefined,26)});
-      }
+      if(pill)it.w=pillWidth(it.name,hasImg);
       return it;
     };
   // Each subtree keeps its left and right edge per row, so shorter branches tuck in beside taller ones
@@ -1164,45 +1169,52 @@ function storyTreeDown(chId,model,wide,room){
       for(const [r,[l,h]] of sub.span){const m=merged.get(r);merged.set(r,m?[Math.min(m[0],l+dx),Math.max(m[1],h+dx)]:[l+dx,h+dx])}
       sub.cx+=dx;items.push(sub);
     }
-    const cx=items.length?(items[0].cx+items[items.length-1].cx)/2:W/2;
+    const cx=items.length===2&&items[0].item.row===items[1].item.row
+      ?(items[0].item.x+items[0].item.w+items[1].item.x)/2
+      :(items.length?(items[0].cx+items[items.length-1].cx)/2:W/2);
     const card=(nd,isFold)=>makeCard(nd,isFold,row,key,run);
     const item=card(node,fold);
     // Spouses stay next to their partner; brothers and sisters follow, oldest first
     const sorted=nd=>[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
     const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
-        // The bottom row is centred as a whole under the parents, not just its first card
-    const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
-    const wrap=!wide&&row===0&&!fold&&flat(node).length>2&&across>room;
-    item.x=cx-(wrap?3*W+2*XG:across)/2;
-    // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
-    const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
+        const flatList=!fold?flat(node):[];
+    const hasSibs=flatList.some(x=>x.kind==='sib');
+    // Only center the bottom row as a whole when siblings share the parents; for an only child + spouse, keep the child directly under its parents
+    const across=!fold&&row===0&&hasSibs?flatList.reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
+    item.x=cx-across/2;
     if(!fold&&key)item.closeKey=key;
     (fold?folds:cards).push(item);
     edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
-    // Brothers and sisters go on the outer side of a couple, spouses on the other
+    // Brothers and sisters stay contiguous under their parents; spouses sit on the opposite outer side
     const own=[item],ends={l:item.x,r:item.x+item.w};
+    const sibItems=[];
     const hang=(nd,anchorItem,side)=>{
-      for(const {node:o,kind} of sorted(nd)){
-        const it=card(o,false);
-        if(side<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
+      const kidsB=sorted(nd),hasBoth=kidsB.some(x=>x.kind==='sib')&&kidsB.some(x=>x.kind!=='sib');
+      for(const {node:o,kind} of kidsB){
+        const it=card(o,false),s=hasBoth&&kind!=='sib'?-side:side;
+        if(s<0){it.x=ends.l-XG-it.w;ends.l=it.x}else{it.x=ends.r+XG;ends.r=it.x+it.w}
         cards.push(it);own.push(it);
-        if(kind==='sib')sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:anchorItem,b:it});
-        hang(o,it,side);
+        if(kind==='sib'){sibItems.push(it);sibs.push({a:anchorItem,b:it,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')})}else mates.push({a:anchorItem,b:it});
+        hang(o,it,s);
       }
     };
-    if(wrap){
-      const left=item.x;
-      const placed=new Map([[node.id,item]]);
-      flat(node).forEach(({node:o,kind,of},i)=>{
-        const it=card(o,false),r=clear?Math.floor(i/2):Math.floor((i+1)/3),col=clear?1+i%2:(i+1)%3;
-        it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.h=H;it.pill=false;
-        cards.push(it);own.push(it);placed.set(o.id,it);
-        if(kind==='sib')sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')});else mates.push({a:placed.get(of),b:it});
-        merged.set(it.row,[left,left+3*W+2*XG]);
-      });
-      ends.r=left+3*W+2*XG;
-      if(clear)item.clear=true;
-    }else if(!fold)hang(node,item,first_?-1:1);
+    if(!fold){
+      hang(node,item,first_?-1:1);
+      if(row===0&&hasSibs){
+        const dx=cx-(ends.l+ends.r)/2;
+        if(Math.abs(dx)>.5){own.forEach(o=>o.x+=dx);ends.l+=dx;ends.r+=dx}
+      }
+    }
+    // Center a single parent subtree over its children when siblings sit beside the anchor child
+    if(items.length===1&&sibItems.length){
+      const cxs=[item.x+item.w/2,...sibItems.filter(s=>s.row===row).map(s=>s.x+s.w/2)];
+      const mid=(Math.min(...cxs)+Math.max(...cxs))/2;
+      const pdx=mid-(items[0].item.x+items[0].item.w/2);
+      if(Math.abs(pdx)>.5){
+        items[0].shift(pdx);
+        for(const [r,[l,h]] of merged)if(r>row)merged.set(r,[l+pdx,h+pdx]);
+      }
+    }
     merged.set(row,[ends.l,ends.r]);
     const all=[...own,...items.flatMap(c=>c.all)];
     return {item,cx,span:merged,all,shift:dx=>all.forEach(o=>o.x+=dx)};
@@ -1220,13 +1232,15 @@ function storyTreeDown(chId,model,wide,room){
       const down=step.op==='child';
       let row=down?(prev.clear?Math.min(...root.all.map(o=>o.row))-1:prev.row-1):prev.row;
       const gap=step.op==='sib'?SG:XG;
-      const near=down?[prev.x+(prev.w-it.w)/2]:[prev.x+prev.w+gap,prev.x-gap-it.w];
+      const mate=down?root.all.find(o=>o!==prev&&o.row===prev.row&&(N[step.id]?.pa||[]).some(([p])=>p===o.id)&&(N[prev.id]?.sp||[]).some(s=>s[0]===o.id)&&Math.abs(o.x<prev.x?prev.x-(o.x+o.w):o.x-(prev.x+prev.w))<=Math.max(XG+1,64)):null;
+      const dropX=mate?(mate.x<prev.x?(mate.x+mate.w+prev.x)/2:(prev.x+prev.w+mate.x)/2):prev.x+prev.w/2;
+      const near=down?[dropX-it.w/2]:[prev.x+prev.w+gap,prev.x-gap-it.w];
       const rowItems=root.all.filter(o=>o.row===row);
       if(rowItems.length&&down)near.push(Math.max(...rowItems.map(o=>o.x+o.w))+XG,Math.min(...rowItems.map(o=>o.x))-XG-it.w);
       const fits=v=>free(row,v,it.w)&&Math.max(hi,v+it.w)-Math.min(lo,v)<=Math.max(room,hi-lo)+1;
       const next=model.tail[i+1];
       // Room has to be left for a brother or sister who comes next, or the line to them reads as a child
-      const also=step.op==='spouse'&&next&&next.op==='sib'?SG+pillWidth(chipName(next.id)):0;
+      const also=step.op==='spouse'&&next&&next.op==='sib'?SG+pillWidth(chipName(next.id),Boolean(N[next.id]&&N[next.id].img)):0;
       let x=near.find(v=>fits(v)&&(!also||fits(v<prev.x?v-also:v+also)));
       // A wrapped row of brothers and sisters may have a gap for one more
       if(x===undefined&&down){
@@ -1252,16 +1266,69 @@ function storyTreeDown(chId,model,wide,room){
     if(o.pill)o.y=o.top+(rows.get(o.row)-o.h)/2;else{o.y=o.top;o.h=rows.get(o.row)}
   }
   const lines=[],tags=[];
-  for(const {from,to,unsure} of edges){
-    const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.top-YG/2;
-    lines.push({unsure,x0,y0:to.y+to.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+  const spRel=(a,b)=>(N[a.id]?.sp||[]).find(x=>x[0]===b.id);
+  const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
+  const coupleMid=new Map();
+  people.forEach((l,i)=>{
+    const r=people[i+1];
+    const rel=r&&r.row===l.row?spRel(l,r):null;
+    if(!rel)return;
+    const low=l.h<r.h?l:r,y=low.y+low.h/2,mx=(l.x+l.w+r.x)/2;
+    const isAlt=rel[2]==='divorced'||rel[2]==='partner';
+    if(isAlt){
+      lines.push({dash:true,x0:l.x+l.w,y0:y,x1:r.x,y1:y});
+      coupleMid.set(l,{x:mx,y,partner:r});
+      coupleMid.set(r,{x:mx,y,partner:l});
+    }else{
+      lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
+      coupleMid.set(l,{x:mx,y:y+2,partner:r});
+      coupleMid.set(r,{x:mx,y:y+2,partner:l});
+    }
+  });
+  const byFrom=new Map();
+  for(const e of edges){if(!byFrom.has(e.from))byFrom.set(e.from,[]);byFrom.get(e.from).push(e)}
+  // Collect sibling x-positions per anchor child so a multi-child bar never forms a straight-through + with a parent stem
+  const sibsOf=new Map();
+  for(const s of sibs){if(!s.trunk){if(!sibsOf.has(s.a))sibsOf.set(s.a,[]);sibsOf.get(s.a).push(s.b.x+s.b.w/2)}}
+  const childStemX=new Map();
+  for(const [from,list] of byFrom){
+    const ym=from.top-YG/2,sibXs=sibsOf.get(from)||[];
+    const parentXs=[];
+    const done=new Set();
+    const pairs=[];
+    for(const e of list){
+      if(done.has(e))continue;
+      const cm=coupleMid.get(e.to);
+      const mate=cm&&list.find(o=>o!==e&&!done.has(o)&&o.to===cm.partner);
+      if(mate){
+        done.add(e);done.add(mate);
+        parentXs.push(cm.x);
+        pairs.push({x0:cm.x,y0:cm.y,unsure:e.unsure||mate.unsure});
+      }else{
+        done.add(e);
+        const x0=e.to.x+e.to.w/2;
+        parentXs.push(x0);
+        pairs.push({x0,y0:e.to.y+e.to.h,unsure:e.unsure});
+      }
+    }
+    let x1=from.x+from.w/2;
+    if(sibXs.length&&parentXs.some(px=>Math.abs(x1-px)<14)){
+      const avgSib=sibXs.reduce((a,b)=>a+b,0)/sibXs.length;
+      const dir=avgSib<x1?1:-1;
+      x1=Math.max(from.x+20,Math.min(from.x+from.w-20,x1+dir*20));
+    }
+    childStemX.set(from,x1);
+    for(const {x0,y0,unsure} of pairs){
+      lines.push({unsure,x0,y0,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
+    }
   }
   for(const {a,b,trunk,unsure} of sibs){
-    const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
+    const x0=childStemX.has(a)?childStemX.get(a):a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
     // A proven child is joined to the parents by a solid line, even where the one beside them is not
     if(!unsure&&!trunk)for(const {from,to,unsure:u} of edges)if(u&&from===a){
-      const px=to.x+to.w/2;
-      lines.push({x0:px,y0:to.y+to.h,x1:px,y1:ym},{x0:px,y0:ym,x1,y1:ym});
+      const cm=coupleMid.get(to);
+      const px=cm?cm.x:to.x+to.w/2,py=cm?cm.y:to.y+to.h;
+      lines.push({x0:px,y0:py,x1:px,y1:ym},{x0:px,y0:ym,x1,y1:ym});
     }
     if(trunk){
       // A wrapped row hangs from a line run down between the second and third columns
@@ -1271,14 +1338,6 @@ function storyTreeDown(chId,model,wide,room){
     }
     lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
   }
-  const wed=(a,b)=>(N[a.id]?.sp||[]).some(x=>x[0]===b.id&&x[2]!=='divorced'&&x[2]!=='partner');
-  const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
-  people.forEach((l,i)=>{
-    const r=people[i+1];
-    if(!r||r.row!==l.row||r.x-(l.x+l.w)>XG+1||!wed(l,r))return;
-    const low=l.h<r.h?l:r,y=low.y+low.h/2;
-    lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
-  });
   for(const {a,b,op,under,unsure,tag} of onward){
     const x0=a.x+a.w/2,x1=b.x+b.w/2;
     if(op==='spouse'&&!under)continue;
@@ -1291,7 +1350,10 @@ function storyTreeDown(chId,model,wide,room){
       for(const d of [-2,2])lines.push({x0:x0+d,y0:a.y+a.h,x1:x0+d,y1:ym},{x0:x0+d,y0:ym,x1:x1+d,y1:ym},{x0:x1+d,y0:ym,x1:x1+d,y1:b.y});
     }else{
       const ym=b.top-YG/2;
-      lines.push({unsure,x0,y0:a.y+a.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+      const cm=coupleMid.get(a);
+      const joint=cm&&(N[b.id]?.pa||[]).some(([p])=>p===cm.partner.id);
+      const sx=joint?cm.x:x0,sy=joint?cm.y:a.y+a.h;
+      lines.push({unsure,x0:sx,y0:sy,x1:sx,y1:ym},{unsure,x0:sx,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
     }
   }
   for(const c of cards)if(c.closeKey&&stOpen.has(c.closeKey))folds.push({key:c.closeKey,x:c.x+c.w/2-34,y:c.y+c.h-10,w:68,h:20,open:true,label:tr('− fold','− plegar'),title:tr('Fold these generations','Plegar estas generaciones')});
@@ -1312,29 +1374,80 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   };
   ctx.textAlign='center';ctx.textBaseline='alphabetic';
   if(c.pill){
-    const ax=c.x+16,ay=c.y+c.h/2,r=12,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
+    const ay=c.y+c.h/2,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
+    ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;
+    if(c.imgUrl){
+      const ax=c.x+15,r=11;
+      if(img){
+        ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
+        const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+        ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+      }else drawAvPh(ctx,ax,ay,r,thm);
+      let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-44)t=t.slice(0,-2)+'…';
+      ctx.textAlign='left';ctx.fillText(t,ax+r+7,ay+4);return;
+    }
+    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-18)t=t.slice(0,-2)+'…';
+    ctx.textAlign='center';ctx.fillText(t,cx,ay+4);return;
+  }
+  const sideAv=Boolean(c.imgUrl&&c.w>=210);
+  const fitW=(t,mw)=>{while(t.length>1&&ctx.measureText(t).width>mw)t=t.slice(0,-2)+'…';return t};
+  const linesW=(t,max,mw)=>{
+    const out=[''];
+    for(const w of String(t).split(/\s+/)){
+      const i=out.length-1,next=out[i]?out[i]+' '+w:w;
+      if(!out[i]||ctx.measureText(next).width<=mw)out[i]=next;else if(out.length<max)out.push(w);else out[i]=next;
+    }
+    return out.map(s=>fitW(s,mw));
+  };
+  ctx.font=`500 11px ${thm.sans}`;
+  const rLines=c.role?lines(c.role,2):[];
+  const roleBoxH=rLines.length?(rLines.length*13+10):0;
+  const topH=c.h-roleBoxH;
+  if(sideAv){
+    const r=17,ax=c.x+27,ay=c.y+topH/2,tx=c.x+52,mw=c.w-62;
+    const img=getPortrait(c.imgUrl,repaint);
     if(img){
       ctx.save();ctx.beginPath();ctx.arc(ax,ay,r,0,Math.PI*2);ctx.clip();
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
       ctx.drawImage(img,ax-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
     }else drawAvPh(ctx,ax,ay,r,thm);
-    ctx.font=`600 12px ${thm.sans}`;ctx.fillStyle=thm.ink;
-    let t=c.name;while(t.length>1&&ctx.measureText(t).width>c.w-48)t=t.slice(0,-2)+'…';
-    ctx.textAlign='left';ctx.fillText(t,ax+r+8,ay+4);return;
+    ctx.font=`600 12.5px ${thm.sans}`;
+    const nLines=linesW(c.name,2,mw);
+    const idH=nLines.length*14+(c.years?14:0);
+    let y=c.y+Math.max(6,(topH-idH)/2)+11;
+    ctx.textAlign='left';ctx.fillStyle=thm.ink;
+    for(const l of nLines){ctx.fillText(l,tx,y);y+=14}
+    ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
+    if(c.years){ctx.fillText(fitW(c.years,mw),tx,y)}
+    ctx.textAlign='center';
+  }else{
+    ctx.font=`600 12.5px ${thm.sans}`;
+    const nLines=lines(c.name,2);
+    const avH=c.imgUrl?38:0;
+    const idH=avH+nLines.length*14+(c.years?14:0);
+    let y=c.y+Math.max(6,(topH-idH)/2);
+    if(c.imgUrl){
+      const r=16,ay=y+r,img=getPortrait(c.imgUrl,repaint);
+      if(img){
+        ctx.save();ctx.beginPath();ctx.arc(cx,ay,r,0,Math.PI*2);ctx.clip();
+        const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(r*2/iw,r*2/ih);
+        ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
+      }else drawAvPh(ctx,cx,ay,r,thm);
+      y+=avH;
+    }
+    y+=11;
+    ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
+    for(const l of nLines){ctx.fillText(l,cx,y);y+=14}
+    ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
+    if(c.years){ctx.fillText(fit(c.years),cx,y)}
   }
-  const ay=c.y+28,img=c.imgUrl?getPortrait(c.imgUrl,repaint):null;
-  if(img){
-    ctx.save();ctx.beginPath();ctx.arc(cx,ay,20,0,Math.PI*2);ctx.clip();
-    const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max(40/iw,40/ih);
-    ctx.drawImage(img,cx-iw*sc/2,ay-ih*sc/2,iw*sc,ih*sc);ctx.restore();
-  }else drawAvPh(ctx,cx,ay,20,thm);
-  let y=c.y+63;
-  ctx.font=`600 12.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
-  for(const l of lines(c.name,2)){ctx.fillText(l,cx,y);y+=14}
-  ctx.font=`400 10.8px ${thm.sans}`;ctx.fillStyle=thm.mut;
-  if(c.years){ctx.fillText(c.years,cx,y);y+=15}
-  ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
-  if(c.role)for(const l of lines(c.role,2)){ctx.fillText(l,cx,y);y+=13}
+  if(rLines.length){
+    const divY=c.y+topH;
+    ctx.beginPath();ctx.moveTo(c.x+12,divY);ctx.lineTo(c.x+c.w-12,divY);ctx.strokeStyle=thm.line;ctx.lineWidth=1;ctx.stroke();
+    ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
+    let ry=divY+Math.max(13,(roleBoxH-rLines.length*13)/2+10);
+    for(const l of rLines){ctx.fillText(l,cx,ry);ry+=13}
+  }
 }
 function storyTreeHtml(ch,viewer=storyMe()){
   if(!ch.tree)return '';
@@ -1364,9 +1477,9 @@ function paintStoryTree(cv){
   ctx.setTransform(dpr*k,0,0,dpr*k,dpr*PAD,dpr*PAD);
   ctx.strokeStyle=thm.edge;ctx.globalAlpha=.42;ctx.lineWidth=1.5;
   // Solid lines go last, so a stretch shared with an unproven link still reads as proven
-  for(const unsure of [true,false]){
-    ctx.setLineDash(unsure?[4,4]:[]);ctx.beginPath();
-    for(const e of L.edges)if(!!e.unsure===unsure){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
+  for(const dashed of [true,false]){
+    ctx.setLineDash(dashed?[4,4]:[]);ctx.beginPath();
+    for(const e of L.edges)if(Boolean(e.unsure||e.dash)===dashed){ctx.moveTo(e.x0,e.y0);ctx.lineTo(e.x1,e.y1)}
     ctx.stroke();
   }
   ctx.globalAlpha=1;
@@ -1374,7 +1487,7 @@ function paintStoryTree(cv){
   ctx.setLineDash([]);ctx.fillStyle=thm.mut;ctx.font=`500 10px ${thm.sans}`;ctx.textAlign='center';
   for(const g of L.tags)ctx.fillText(g.text,g.x,g.y);
   const again=cv._again||(cv._again=()=>{if(!cv._due)cv._due=requestAnimationFrame(()=>{cv._due=0;paintStoryTree(cv)})});
-  for(const c of L.cards)if(c.pill||!L.wide)paintStoryCard(ctx,c,thm,again,t.hover===c);else paintPedCard(ctx,c,thm,1,false,t.hover===c,again);
+  for(const c of L.cards)paintStoryCard(ctx,c,thm,again,t.hover===c);
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const f of L.folds){
     rrect(ctx,f.x,f.y,f.w,f.h,f.h/2);

@@ -663,7 +663,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-badge{font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ac) 12%,var(--card));color:var(--ac)}
 .st-div{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600;padding:8px 0 4px;border-top:2px solid var(--line);margin-top:4px}
 .st-fam{margin:16px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:2px 16px}
-.st-fgrp{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:baseline;padding:11px 0}
+.st-fgrp{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;padding:11px 0}
 .st-fgrp+.st-fgrp{border-top:1px solid var(--line)}
 .st-fgrp h4{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
 .st-fgrp .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -790,6 +790,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-book .st-rec,.st-book .st-recs,.st-book .st-fn{max-width:600px;width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box}
 .st-book .st-ch:not(.st-close) .st-p:first-of-type::first-letter{font-family:"Iowan Old Style",Palatino,Georgia,serif;float:left;font-size:3.1em;line-height:.86;padding:4px 8px 0 0;color:var(--ac);font-weight:600}
 .st-book .st-quote{max-width:600px;margin:20px auto;box-sizing:border-box}
+.st-book .st-tree{margin:18px calc(-1 * clamp(20px,6vw,64px)) 22px;border-left:none;border-right:none;border-radius:0}
 .st-book .st-line{text-align:center;margin:0 auto 20px}
 .st-book .st-acts{justify-content:center;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 .st-bhint{text-align:center;margin-top:10px;font-size:11.5px;color:var(--mut);opacity:.72;letter-spacing:.02em}
@@ -810,6 +811,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
   .story-mode .seg .pill button{padding:5px 10px;font-size:12.5px}
   .st-book{margin-top:10px}
   .st-page{padding:22px 16px;border-radius:14px}
+  .st-book .st-tree{margin-left:-16px;margin-right:-16px}
   .st-book .st-p{font-size:16.5px;line-height:1.75}
   .st-toc-btn,.st-ctoc-row,.st-btoc .st-nav,.st-bnav button{min-height:44px}
   .st-bnav{gap:8px}
