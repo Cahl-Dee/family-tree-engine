@@ -1181,10 +1181,7 @@ function storyTreeDown(chId,model,wide,room){
     const hasSibs=flatList.some(x=>x.kind==='sib');
     // Only center the bottom row as a whole when siblings share the parents; for an only child + spouse, keep the child directly under its parents
     const across=!fold&&row===0&&hasSibs?flatList.reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
-    const wrap=row===0&&!fold&&flatList.length>(wide?3:2)&&across>room;
-    item.x=cx-(wrap?3*W+2*XG:across)/2;
-    // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
-    const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
+    item.x=cx-across/2;
     if(!fold&&key)item.closeKey=key;
     (fold?folds:cards).push(item);
     edges.push(...items.map(c=>({from:item,to:c.item,unsure:c.item.st!=='confirmed'})));
@@ -1201,19 +1198,7 @@ function storyTreeDown(chId,model,wide,room){
         hang(o,it,s);
       }
     };
-    if(wrap){
-      const left=item.x;
-      const placed=new Map([[node.id,item]]);
-      flatList.forEach(({node:o,kind,of},i)=>{
-        const it=card(o,false),r=clear?Math.floor(i/2):Math.floor((i+1)/3),col=clear?1+i%2:(i+1)%3;
-        it.row=row-r;it.x=left+col*(W+XG);it.w=W;it.pill=false;
-        cards.push(it);own.push(it);placed.set(o.id,it);
-        if(kind==='sib'){sibItems.push(it);sibs.push({a:item,b:it,trunk:r?2*W+XG*1.5:0,unsure:N[o.id].pa.some(([,x])=>x!=='confirmed')})}else mates.push({a:placed.get(of),b:it});
-        merged.set(it.row,[left,left+3*W+2*XG]);
-      });
-      ends.r=left+3*W+2*XG;
-      if(clear)item.clear=true;
-    }else if(!fold){
+    if(!fold){
       hang(node,item,first_?-1:1);
       if(row===0&&hasSibs){
         const dx=cx-(ends.l+ends.r)/2;
