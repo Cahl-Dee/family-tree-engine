@@ -3607,7 +3607,7 @@ function pedCardText(id,subtitle,maxCh=19){
     rawMeta=bf?(n2.b?`${bf.flag} ${yrs}`:(yrs?`${yrs} · ${tr('born','n.')} ${bf.flag}`:`${tr('born','n.')} ${bf.flag}`)):yrs;
   }
   const maxMeta=bf?maxCh+4:maxCh+5;
-  const meta=rawMeta.length>maxMeta?rawMeta.slice(0,maxMeta-1)+'…':rawMeta;
+  const meta=rawMeta.length>maxMeta?rawMeta.slice(0,maxMeta-1).replace(/[\uD800-\uDBFF]$/,'').replace(/\s*·\s*born[^·]*$/,'')+'…':rawMeta;
   const title=`${dispName(id)}${rel(id)?' ('+rel(id)+')':''}${bf?' · '+tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`):''}`;
   return {lines:ls,meta,imgUrl:n2.img||'',title};
 }
@@ -7885,6 +7885,10 @@ function storyTail(at,rootId,viewer){
   return [];
 }
 /* Top-to-bottom story tree: oldest generation first, the reader at the bottom, the way the story is told */
+function chipName(id){
+  const f=first(id),nick=(N[id].n.match(/["“]([^"”]+)["”]/)||[])[1];
+  return nick&&nick[0]===f[0]&&nick.length<=f.length-2?nick:f;
+}
 let _pillCtx=null;
 // A name pill is only as wide as its face and name, like the site's chips
 function pillWidth(name){
@@ -7892,17 +7896,17 @@ function pillWidth(name){
   _pillCtx.font=`600 12px ${getTheme().sans}`;
   return Math.ceil(Math.min(180,_pillCtx.measureText(name).width+4+24+8+13));
 }
-function storyTreeDown(chId,model,wide){
+function storyTreeDown(chId,model,wide,room){
   const W=wide?240:128,H=wide?62:132,PW=120,PH=32,XG=wide?16:6,YG=26;
-  const cards=[],folds=[],edges=[],roles=model.roles;
-  const small=n=>!model.named.has(n.id)&&!roles[n.id]&&!n.beside.some(x=>x.kind==='sib');
+  const cards=[],folds=[],edges=[],roles=model.roles,SG=50;
+  const small=n=>!model.named.has(n.id)&&!roles[n.id];
   const passing=n=>n.pa.length===1&&n.g>0&&small(n)&&!n.beside.length;
   const makeCard=(nd,isFold,row,key,run)=>{
       const pill=isFold||small(nd),w=pill?PW:W,h=pill?PH:H+(wide&&roles[nd.id]?ROLE_H:0);
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
       const n2=N[nd.id],role=roles[nd.id];
-      it.name=pill?(nd.id===(me||ROOT)?tr('You','Tú'):first(nd.id)):shortName(nd.id);
+      it.name=pill?(nd.id===(me||ROOT)?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
       it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
@@ -7937,9 +7941,9 @@ function storyTreeDown(chId,model,wide){
     // Spouses stay next to their partner; brothers and sisters follow, oldest first
     const sorted=nd=>[...nd.beside].sort((a,b)=>(a.kind==='sib')-(b.kind==='sib')||(N[a.node.id].b||9999)-(N[b.node.id].b||9999));
     const flat=nd=>sorted(nd).flatMap(x=>[{...x,of:nd.id},...flat(x.node)]);
-    const wrap=!wide&&row===0&&!fold&&flat(node).length>2;
-    // The bottom row is centred as a whole under the parents, not just its first card
+        // The bottom row is centred as a whole under the parents, not just its first card
     const across=!fold&&row===0?flat(node).reduce((t,x)=>t+XG+card(x.node,false).w,item.w):item.w;
+    const wrap=!wide&&row===0&&!fold&&flat(node).length>2&&across>room;
     item.x=cx-(wrap?3*W+2*XG:across)/2;
     // When the reader's line carries on below a wrapped row, the column under it stays empty for that line
     const clear=wrap&&model.tail.length&&model.tail[0].op==='child'&&model.tail[0].from===node.id;
@@ -7986,11 +7990,15 @@ function storyTreeDown(chId,model,wide){
       const it=makeCard({id:step.id,g:0,slot:prev.slot||0,st:step.st,pa:[],beside:[]},false,prev.row,'',[]);
       const down=step.op==='child';
       let row=down?(prev.clear?Math.min(...root.all.map(o=>o.row))-1:prev.row-1):prev.row;
-      const near=down?[prev.x+(prev.w-it.w)/2]:[prev.x+prev.w+XG,prev.x-XG-it.w];
+      const gap=step.op==='sib'?SG:XG;
+      const near=down?[prev.x+(prev.w-it.w)/2]:[prev.x+prev.w+gap,prev.x-gap-it.w];
       const rowItems=root.all.filter(o=>o.row===row);
-      if(rowItems.length)near.push(Math.max(...rowItems.map(o=>o.x+o.w))+XG,Math.min(...rowItems.map(o=>o.x))-XG-it.w);
-      const fits=v=>free(row,v,it.w)&&(wide||(v>=lo-1&&v+it.w<=hi+1));
-      let x=near.find(fits);
+      if(rowItems.length&&down)near.push(Math.max(...rowItems.map(o=>o.x+o.w))+XG,Math.min(...rowItems.map(o=>o.x))-XG-it.w);
+      const fits=v=>free(row,v,it.w)&&Math.max(hi,v+it.w)-Math.min(lo,v)<=Math.max(room,hi-lo)+1;
+      const next=model.tail[i+1];
+      // Room has to be left for a brother or sister who comes next, or the line to them reads as a child
+      const also=step.op==='spouse'&&next&&next.op==='sib'?SG+pillWidth(chipName(next.id)):0;
+      let x=near.find(v=>fits(v)&&(!also||fits(v<prev.x?v-also:v+also)));
       // A wrapped row of brothers and sisters may have a gap for one more
       if(x===undefined&&down){
         const low=Math.min(...root.all.map(o=>o.row));
@@ -7999,7 +8007,9 @@ function storyTreeDown(chId,model,wide){
       // A phone has no room to the side: start a row underneath instead
       if(x===undefined){row=Math.min(...root.all.map(o=>o.row))-1;x=prev.x+(prev.w-it.w)/2}
       it.row=row;it.x=x;root.all.push(it);cards.push(it);
-      onward.push({a:prev,b:it,op:step.op,under:row<prev.row,unsure:step.st!=='confirmed'});
+      // Say what a line across means: these two are brothers or sisters, not parent and child
+      const tag=step.op==='sib'?(N[step.id].x==='f'?tr('sister','hermana'):N[step.id].x==='m'?tr('brother','hermano'):''):'';
+      onward.push({a:prev,b:it,op:step.op,under:row<prev.row,unsure:step.st!=='confirmed',tag});
       prev=it;
     });
   }
@@ -8008,14 +8018,17 @@ function storyTreeDown(chId,model,wide){
   let y=0;const top=new Map();
   for(const r of [...rows.keys()].sort((a,b)=>b-a)){top.set(r,y);y+=rows.get(r)+YG}
   const minX=Math.min(...root.all.map(o=>o.x));
-  for(const o of root.all){o.x-=minX;o.y=top.get(o.row)+(rows.get(o.row)-o.h)}
-  const lines=[];
+  for(const o of root.all){
+    o.x-=minX;o.top=top.get(o.row);
+    if(o.pill)o.y=o.top+(rows.get(o.row)-o.h)/2;else{o.y=o.top;o.h=rows.get(o.row)}
+  }
+  const lines=[],tags=[];
   for(const {from,to,unsure} of edges){
-    const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.y-YG/2;
+    const x0=to.x+to.w/2,x1=from.x+from.w/2,ym=from.top-YG/2;
     lines.push({unsure,x0,y0:to.y+to.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:from.y});
   }
   for(const {a,b,trunk,unsure} of sibs){
-    const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.y-YG/2;
+    const x0=a.x+a.w/2,x1=b.x+b.w/2,ym=a.top-YG/2;
     // A proven child is joined to the parents by a solid line, even where the one beside them is not
     if(!unsure&&!trunk)for(const {from,to,unsure:u} of edges)if(u&&from===a){
       const px=to.x+to.w/2;
@@ -8023,36 +8036,37 @@ function storyTreeDown(chId,model,wide){
     }
     if(trunk){
       // A wrapped row hangs from a line run down between the second and third columns
-      const tx=a.x+trunk,yb=b.y-YG/2;
+      const tx=a.x+trunk,yb=b.top-YG/2;
       lines.push({unsure,x0,y0:ym,x1:tx,y1:ym},{unsure,x0:tx,y0:ym,x1:tx,y1:yb},{unsure,x0:tx,y0:yb,x1,y1:yb},{unsure,x0:x1,y0:yb,x1,y1:b.y});
       continue;
     }
     lines.push({unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
   }
-  for(const {a,b} of mates){
-    // Only cards standing next to each other can be joined without crossing someone else
-    if(a.row!==b.row||Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w)>XG+1)continue;
-    const [l,r]=a.x<b.x?[a,b]:[b,a],y=Math.max(a.y,b.y)+Math.min(a.h,b.h)/2;
+  const wed=(a,b)=>(N[a.id]?.sp||[]).some(x=>x[0]===b.id&&x[2]!=='divorced'&&x[2]!=='partner');
+  const people=cards.filter(c=>!c.fold).sort((a,b)=>a.row-b.row||a.x-b.x);
+  people.forEach((l,i)=>{
+    const r=people[i+1];
+    if(!r||r.row!==l.row||r.x-(l.x+l.w)>XG+1||!wed(l,r))return;
+    const low=l.h<r.h?l:r,y=low.y+low.h/2;
     lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
-  }
-  for(const {a,b,op,under,unsure} of onward){
+  });
+  for(const {a,b,op,under,unsure,tag} of onward){
     const x0=a.x+a.w/2,x1=b.x+b.w/2;
-    if(op==='spouse'&&!under){
-      const [l,r]=a.x<b.x?[a,b]:[b,a],y=Math.max(a.y,b.y)+Math.min(a.h,b.h)/2;
-      lines.push({x0:l.x+l.w,y0:y-2,x1:r.x,y1:y-2},{x0:l.x+l.w,y0:y+2,x1:r.x,y1:y+2});
-    }else if(op==='sib'&&!under){
-      const ym=Math.min(a.y,b.y)-YG/2;
-      lines.push({unsure,x0,y0:a.y,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
+    if(op==='spouse'&&!under)continue;
+    else if(op==='sib'&&!under){
+      const [l,r]=a.x<b.x?[a,b]:[b,a],low=a.h<b.h?a:b,y=low.y+low.h/2;
+      lines.push({unsure,x0:l.x+l.w,y0:y,x1:r.x,y1:y});
+      if(tag)tags.push({text:tag,x:(l.x+l.w+r.x)/2,y:y-5});
     }else if(op==='spouse'){
-      const ym=b.y-YG/2;
+      const ym=b.top-YG/2;
       for(const d of [-2,2])lines.push({x0:x0+d,y0:a.y+a.h,x1:x0+d,y1:ym},{x0:x0+d,y0:ym,x1:x1+d,y1:ym},{x0:x1+d,y0:ym,x1:x1+d,y1:b.y});
     }else{
-      const ym=b.y-YG/2;
+      const ym=b.top-YG/2;
       lines.push({unsure,x0,y0:a.y+a.h,x1:x0,y1:ym},{unsure,x0,y0:ym,x1,y1:ym},{unsure,x0:x1,y0:ym,x1,y1:b.y});
     }
   }
   for(const c of cards)if(c.closeKey&&stOpen.has(c.closeKey))folds.push({key:c.closeKey,x:c.x+c.w/2-34,y:c.y+c.h-10,w:68,h:20,open:true,label:tr('− fold','− plegar'),title:tr('Fold these generations','Plegar estas generaciones')});
-  return {cards,folds,edges:lines,wide,w:Math.max(...root.all.map(o=>o.x+o.w)),h:y-YG};
+  return {cards,folds,tags,edges:lines,wide,w:Math.max(...root.all.map(o=>o.x+o.w)),h:y-YG};
 }
 function paintStoryCard(ctx,c,thm,repaint,isHov){
   rrect(ctx,c.x,c.y,c.w,c.h,c.pill?c.h/2:12);
@@ -8108,8 +8122,9 @@ function paintStoryTree(cv){
   if(!t||!box.clientWidth)return;
   const PAD=box.clientWidth<420?4:10,key=cv.dataset.sttree;
   // Classic cards when there is room for them, compact upright ones on narrow screens
-  let L=storyTreeDown(key,t.model,true);
-  if(L.w*.9>box.clientWidth-PAD*2)L=storyTreeDown(key,t.model,false);
+  const room=(box.clientWidth-PAD*2)/.8,narrow=(box.clientWidth-PAD*2)/.62;
+  let L=storyTreeDown(key,t.model,true,room);
+  if(L.w*.9>box.clientWidth-PAD*2)L=storyTreeDown(key,t.model,false,box.clientWidth<600?narrow:room);
   t.layout=L;
   // Shrink to fit down to a readable size, then scroll sideways
   const k=t.k=Math.max(.62,Math.min(1,(box.clientWidth-PAD*2)/L.w));
@@ -8126,6 +8141,8 @@ function paintStoryTree(cv){
   }
   ctx.globalAlpha=1;
   cv.closest('figure').classList.toggle('unsure',L.edges.some(e=>e.unsure));
+  ctx.setLineDash([]);ctx.fillStyle=thm.mut;ctx.font=`500 10px ${thm.sans}`;ctx.textAlign='center';
+  for(const g of L.tags)ctx.fillText(g.text,g.x,g.y);
   const again=()=>requestAnimationFrame(()=>paintStoryTree(cv));
   for(const c of L.cards)if(c.pill||!L.wide)paintStoryCard(ctx,c,thm,again,t.hover===c);else paintPedCard(ctx,c,thm,1,false,t.hover===c,again);
   ctx.textAlign='center';ctx.textBaseline='middle';
