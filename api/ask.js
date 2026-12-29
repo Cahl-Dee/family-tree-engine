@@ -6,19 +6,35 @@ try {
   SITE = require('./_config.json');
 } catch {}
 
-const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
-const DEFAULT_MODEL = 'google/gemini-4-neon';
+const THE_GRID_URL = 'https://api.thegrid.ai/v1/chat/completions';
+const DEFAULT_MODEL = 'text-prime';
 // "low" keeps answers inside the function's time limit; thinking time is what ran past it.
-const REASONING_EFFORT = process.env.AI_GATEWAY_REASONING_EFFORT || 'low';
+const REASONING_EFFORT = process.env.AI_REASONING_EFFORT || 'low';
 // Matches the function's maxDuration in vercel.json (explorer.py copies it into _config.json).
 const MAX_SECONDS = Math.min(300, Math.max(30, Number(SITE.ask_max_seconds) || 60));
 const MAX_QUOTE_CHARS = 6000;
-const PROVIDER_OPTIONS = Object.freeze({
-  gateway: Object.freeze({
-    zeroDataRetention: true,
-    disallowPromptTraining: true,
-  }),
-});
+
+function resolveProviderConfig() {
+  const gridKey = (process.env.THE_GRID_AI_API_KEY || '').trim();
+  if (gridKey) {
+    return {
+      url: THE_GRID_URL,
+      token: gridKey,
+      model: (process.env.THE_GRID_AI_MODEL || '').trim() || DEFAULT_MODEL,
+    };
+  }
+  const customBase = (process.env.AI_BASE_URL || '').trim();
+  const customKey = (process.env.AI_API_KEY || '').trim();
+  const customModel = (process.env.AI_MODEL || '').trim();
+  if (customBase && customKey && customModel && /^https?:\/\//i.test(customBase)) {
+    const normalized = customBase.replace(/\/+$/, '');
+    const url = normalized.endsWith('/chat/completions')
+      ? normalized
+      : `${normalized}/chat/completions`;
+    return { url, token: customKey, model: customModel };
+  }
+  return null;
+}
 
 const PRIVACY_TEXT = {};
 for (const langKey of Object.keys(PRIVACY)) {
@@ -255,7 +271,7 @@ function toolSummary(name, res, lang) {
 
 // timeoutMs is how long to wait for the model to start writing; once text is flowing it gets until writeMs,
 // so a long answer is not chopped off halfway.
-async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs = 45000, stopSignal = null, writeMs = timeoutMs) {
+async function streamCompletionCall(url, token, payload, onThinking, onDelta, timeoutMs = 45000, stopSignal = null, writeMs = timeoutMs) {
   const ctrl = new AbortController();
   const onStop = () => ctrl.abort();
   if (stopSignal?.aborted) onStop();
@@ -270,7 +286,7 @@ async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs 
     timer = setTimeout(() => ctrl.abort(), Math.max(1000, writeMs - (Date.now() - startedAt)));
   };
   try {
-    const resp = await fetch(GATEWAY_URL, {
+    const resp = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -282,7 +298,7 @@ async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs 
 
     if (!resp.ok) {
       const data = await resp.json().catch(() => ({}));
-      throw new Error(data?.error?.message || data?.message || `AI Gateway error (${resp.status})`);
+      throw new Error(data?.error?.message || data?.message || `AI provider error (${resp.status})`);
     }
 
     const ct = resp.headers.get('content-type') || '';
@@ -324,7 +340,7 @@ async function streamGatewayCall(token, payload, onThinking, onDelta, timeoutMs 
         return;
       }
       if (obj?.error) {
-        streamError = obj.error.message || (typeof obj.error === 'string' ? obj.error : 'AI Gateway stream error');
+        streamError = obj.error.message || (typeof obj.error === 'string' ? obj.error : 'AI provider stream error');
         return;
       }
       const choice = obj?.choices?.[0];
@@ -434,12 +450,8 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  const token =
-    process.env.AI_GATEWAY_API_KEY ||
-    (process.env.VERCEL ? req.headers['x-vercel-oidc-token'] : null) ||
-    process.env.VERCEL_OIDC_TOKEN;
-
-  if (!token) {
+  const provider = resolveProviderConfig();
+  if (!provider) {
     res.status(503).json({
       error:
         'AI assistant is not configured yet.',
@@ -531,7 +543,7 @@ module.exports = async function handler(req, res) {
     }),
   ];
 
-  const model = process.env.AI_GATEWAY_MODEL || process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const { url: endpointUrl, token, model } = provider;
 
   try {
     let anyText = false;
@@ -559,7 +571,6 @@ module.exports = async function handler(req, res) {
         temperature: 0.3,
         max_tokens: maxTokens,
         reasoning_effort: REASONING_EFFORT,
-        providerOptions: PROVIDER_OPTIONS,
       };
       if (allowTools) {
         p.tools = TOOLS;
@@ -599,7 +610,8 @@ module.exports = async function handler(req, res) {
       let stepDeltaSent = false;
       let resCall;
       try {
-        resCall = await streamGatewayCall(
+        resCall = await streamCompletionCall(
+          endpointUrl,
           token,
           buildPayload(messages, !isFinal),
           (t) => send({ type: 'thinking', text: t }),
@@ -696,9 +708,9 @@ module.exports = async function handler(req, res) {
           temperature: 0.3,
           max_tokens: 12288,
           reasoning_effort: REASONING_EFFORT,
-          providerOptions: PROVIDER_OPTIONS,
         };
-        const { text, finishReason } = await streamGatewayCall(
+        const { text, finishReason } = await streamCompletionCall(
+          endpointUrl,
           token,
           plainPayload,
           (t) => send({ type: 'thinking', text: t }),
