@@ -21,7 +21,8 @@ does not have to.
    only if it beats something already there, and that older detail comes out.
 9. English and Spanish say the same thing, with the same links and footnotes.
 10. Living people: birth year and state or country only. No town, no exact date.
-    Children under 13 get no story.
+    Living relatives may appear in historical context or childhood memories only when
+    no current town/residence or exact birth date is exposed. Children under 13 get no story.
 11. A quotation is words someone actually set down. A summary of a record is not one.
 12. Check the newest `origin/main` before rewriting; research sessions correct facts often.
 13. Say how each person is related to someone the reader already knows. A name alone
@@ -64,9 +65,25 @@ A family photo from `documents/family_photos/` can also illustrate a chapter. It
 needs a credit but no source link. Never use one that shows a child who is under
 13 today. An old childhood picture of someone now 13 or older is fine.
 
-## Reading order
+## Reading order & chapter blocks
 
-A branch with a long past can take more than one written chapter. Chapters follow the reader's family branches; to make one read just ahead of another, give it `"before": "<chapter id>"`.
+A branch with a long past can take more than one written chapter. Chapters follow the reader's family branches; to make one read just ahead of another, give it `"before": "<chapter id>"` (checked for missing targets and cycles).
+
+- **Chapter mini-trees (`tree: true` + `tree_roles`):** When a chapter sets `"tree": true`, include a `tree_roles` entry (`{"en": "...", "es": "..."}`) for every non-under-13 person linked with `[[id|Label]]` in the chapter so the mini-tree can caption each person's role.
+- **Document crops (`crop`):** `{"type": "crop", "url": "documents/...", "box": [x, y, w, h], "caption": {"en": "...", "es": "..."}}` (captions 1–80 chars).
+- **Attached scans (`scans`):** `{"type": "scans", "items": [{"u": "documents/...", "t": "...", "k": "doc"}]}`.
+- **Route maps (`map`):** `{"type": "map", "title": {"en": "...", "es": "..."}, "points": [{"label": "...", "lat": ..., "lon": ...}, ...]}` (at least 2 points).
+
+## Story timeline (`timeline`)
+
+Top-level `timeline` cards highlight pivotal dates across written chapters:
+
+```json
+{"year": 1897, "title": {"en": "...", "es": "..."}, "body": {"en": "...", "es": "..."},
+ "people": ["id1"], "image": "documents/...", "chapter": "chapter-id"}
+```
+
+Every `people` ID must exist in `people.json` and never be under 13; `chapter` (when set) must match a chapter ID, and `image` (when set) must exist on disk.
 
 ## Photos of places and events
 

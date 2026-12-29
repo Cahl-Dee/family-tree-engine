@@ -1066,7 +1066,7 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'x':None,'no':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
+    if i in N: N[i].update({'u13':1,'x':None,'no':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
@@ -1293,7 +1293,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
+    for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -2208,6 +2208,11 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-tree-also{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
 .st-tree-also .chip{margin:0}
 .st-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.st-stepnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
+.st-step{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--mut);max-width:48%;text-align:left}
+.st-step.next{margin-left:auto;text-align:right;color:var(--ac);font-weight:600}
+.st-step:hover{color:var(--ac);text-decoration:underline}
+.st-step span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:860px){
   .st-wrap{grid-template-columns:minmax(0,1fr);gap:14px}
   .st-rail{position:static;max-height:none;max-width:100%;overflow-y:visible;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:0 0 10px;gap:6px}
@@ -2387,7 +2392,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
  <div id="mehits"></div>
  <div id="me-rst-wrap" hidden><button class="chip" id="me-rst-btn" data-me="__ROOT__" style="margin:0">Reset</button></div>
  <div class="og" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px"><div class="og-l" id="l-lang">Language</div><div class="seg-row" id="opt-lang"><button data-lang="en">English</button><button data-lang="es">Español</button></div></div>
- <div class="me-sep"><button class="me-row" data-welcome="1" id="me-welc" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.2v3.6M8 4.8h.01"/></svg><span id="me-welc-lbl">Welcome guide</span><span class="me-chev" aria-hidden="true">&#8250;</span></button><button class="me-row" data-privacy="1" id="me-priv"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span id="me-priv-lbl">Data privacy</span><span class="me-chev" aria-hidden="true">&#8250;</span></button></div>
+ <div class="me-sep"><button class="me-row" id="me-story" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h4.2a1.8 1.8 0 0 1 1.3.6 1.8 1.8 0 0 1 1.3-.6h4.2v9H9.3a1.8 1.8 0 0 0-1.3.6 1.8 1.8 0 0 0-1.3-.6H2.5z"/></svg><span id="me-story-lbl">Family Story</span><span class="me-chev" aria-hidden="true">&#8250;</span></button><button class="me-row" data-welcome="1" id="me-welc" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.2v3.6M8 4.8h.01"/></svg><span id="me-welc-lbl">Welcome guide</span><span class="me-chev" aria-hidden="true">&#8250;</span></button><button class="me-row" data-privacy="1" id="me-priv"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span id="me-priv-lbl">Data privacy</span><span class="me-chev" aria-hidden="true">&#8250;</span></button></div>
  <div id="me-auth" hidden style="border-top:1px solid var(--line);padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="me-email" class="sm mut" style="overflow:hidden;text-overflow:ellipsis"></span><button class="chip" id="signout" style="margin:0;flex-shrink:0">Sign out</button></div>
 </div>
 <main>
@@ -2852,10 +2857,19 @@ function kinWord(a,b){
   }
   if(a===1&&b===1)return 'sibling';if(b===1)return (a>2?'great-'.repeat(a-2):'')+'aunt or uncle';if(a===1)return (b>2?'great-'.repeat(b-2):'')+'niece or nephew';
   const deg=Math.min(a,b)-1,rem=Math.abs(a-b);return (['','first','second','third'][deg]||deg+'th')+' cousin'+(rem?`, ${rem} removed`:'')}
-let me=ROOT,authPid=null;
+let me=ROOT,authPid=null,hasExplicitMe=false,hasSavedMe=false;
 const defaultMe=()=>(authPid&&N[authPid])?authPid:ROOT;
+const storyDefaultMe=()=>(authPid&&N[authPid]&&!N[authPid].u13)?authPid:((C.rootIds||[]).find(id=>N[id]&&!N[id].u13)||(N[ROOT]&&N[ROOT].pa.map(x=>x[0]).find(id=>N[id]&&!N[id].u13))||ids.find(id=>N[id]&&!N[id].u13)||ROOT);
+const storyMe=()=>(me&&N[me]&&!N[me].u13)?me:storyDefaultMe();
 const homeFocus=()=>(N[me]&&N[me].pa.length)?me:defaultMe();
-try{const qp=new URLSearchParams(location.search).get('me');if(qp&&N[qp]){me=qp;localStorage.setItem('ft_me',me)}else{const sm=localStorage.getItem('ft_me');if(sm&&N[sm])me=sm}}catch{}
+try{
+  const qp=new URLSearchParams(location.search).get('me');
+  const hq=(location.hash||'').split('?')[1]||'';
+  const hp=hq?new URLSearchParams(hq).get('me'):null;
+  const pick=(qp&&N[qp])?qp:((hp&&N[hp])?hp:null);
+  if(pick){me=pick;hasExplicitMe=true}
+  else{const sm=localStorage.getItem('ft_me');if(sm&&N[sm]){me=sm;hasSavedMe=true}}
+}catch{}
 const relCache={};
 /* A connection path climbs to a parent and comes back down to reach a sibling. Read that
    pair as one step. Half-siblings need two recorded parents each with only one in common. */
@@ -2959,6 +2973,12 @@ function renderMeBtn(){
   const dm=defaultMe();
   $('me-rst-wrap').hidden=me===dm;
   $('me-rst-btn').textContent=(authPid&&N[authPid])?tr('Reset to ','Volver a ')+first(authPid):tr('Reset to default','Restablecer');
+  const sm=storyMe(),ms=$('me-story'),msl=$('me-story-lbl');
+  if(ms&&msl){
+    const showMs=Boolean(ids.length&&N[sm]&&!N[sm].u13);
+    ms.hidden=!showMs;
+    if(showMs)msl.textContent=tr(`${first(sm)}'s Family Story`,`Historia familiar de ${first(sm)}`);
+  }
 }
 function meHits(){
   const raw=$('meq').value,words=fold(raw.trim()).split(/\s+/).filter(Boolean);
@@ -2972,10 +2992,17 @@ function meHits(){
   }
   $('mehits').innerHTML=l.length?l.map(i=>ppRow(i,{attr:`data-me="${esc(i)}"`,right:lifeHtml(N[i])})).join(''):`<div class="sm mut" style="padding:4px">${tr('No match','Sin resultados')}</div>`;
 }
-function setMe(id){
+function setMe(id,persist=true){
   if(id==='__ROOT__')id=defaultMe();
   if(!N[id])return;
-  me=id;try{localStorage.setItem('ft_me',me)}catch{}
+  me=id;ffTarget=null;
+  if(persist){
+    try{
+      if(authPid&&id===authPid)localStorage.removeItem('ft_me');
+      else localStorage.setItem('ft_me',me);
+    }catch{}
+    hasSavedMe=Boolean(me!==authPid);
+  }
   toggleMePop(false);renderMeBtn();
   ffIdx=0;ffAll=false;renderFfBtn();if($('ffpop').classList.contains('on'))renderFfPop();
   if($('askpanel').classList.contains('on'))renderAsk();
@@ -2987,6 +3014,33 @@ function setMe(id){
   else if(view==='places'){drawMap()}
   if($('find').classList.contains('on'))hits();
   if(sel&&$('panel').classList.contains('on'))panel(sel,activePt,activePlf,activePmf);
+  else if(activeFlist&&$('panel').classList.contains('on')){const [k,t]=activeFlist.split(':');if(k==='careers')renderCareersDrawer(t,false);else renderFactListPanel(k,t)}
+  if($('lb').classList.contains('on'))showLb(0);
+  syncUrl();
+}
+function applyAuthMe(pid){
+  if(!pid||!N[pid])return;
+  authPid=pid;
+  if(hasExplicitMe||hasSavedMe||me===pid){renderMeBtn();return}
+  const {qs}=parseHash();
+  const keepFocus=Boolean(qs.get('focus')||sel);
+  const keepCh=qs.get('ch')||activeStoryCh||pendingStoryCh||null;
+  me=pid;ffTarget=null;
+  renderMeBtn();
+  ffIdx=0;ffAll=false;renderFfBtn();if($('ffpop').classList.contains('on'))renderFfPop();
+  if($('askpanel').classList.contains('on'))renderAsk();
+  built.t=0;built.o=0;
+  const moveFocus=!keepFocus&&N[pid].pa.length&&focus===ROOT;
+  if(moveFocus){focus=pid;treeExp=null;renderOpts()}
+  if(view==='tree'){drawChart(moveFocus);if(moveFocus)fit();mark()}
+  else if(view==='timeline'){const sv=$('v-timeline').scrollTop;timeline();built.t=1;$('v-timeline').scrollTop=sv}
+  else if(view==='overview'){
+    if(ovMode==='story'){renderStoryReader(keepCh);built.o=1}
+    else{const sv=$('v-overview').scrollTop;overview();built.o=1;$('v-overview').scrollTop=sv}
+  }
+  else if(view==='places'){drawMap(false,false)}
+  if($('find').classList.contains('on'))hits();
+  if(sel&&$('panel').classList.contains('on')){const st=$('panel').scrollTop;panel(sel,activePt,activePlf,activePmf);$('panel').scrollTop=st}
   else if(activeFlist&&$('panel').classList.contains('on')){const [k,t]=activeFlist.split(':');if(k==='careers')renderCareersDrawer(t,false);else renderFactListPanel(k,t)}
   if($('lb').classList.contains('on'))showLb(0);
   syncUrl();
@@ -5349,9 +5403,15 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const prevMed=hasMediaTab?curMed.slice(0,6):curMed;
     oH+=`<div class="psec-hd"><h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
-  const storyHits=(typeof STORY!=='undefined'&&STORY&&STORY.chapters)?STORY.chapters.filter(ch=>ch.branch_person===i||_chapterPids(ch).includes(i)).slice(0,4):[];
-  if(storyHits.length){
-    oH+=`<h3>${tr('Featured in Family Stories','En Historias Familiares')}</h3><div class="pstory-list">`+storyHits.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>';
+  if(!n.u13){
+    const {ordered}=_storyChapterLookup(storyMe());
+    let storyHits=ordered.filter(x=>!x.auto&&!x.isClose&&(x.ch.branch_person===i||_chapterPids(x.ch).includes(i))).map(x=>x.ch).slice(0,4);
+    if(!storyHits.length){
+      storyHits=ordered.filter(x=>x.auto&&!x.isClose&&(x.ch.branch_person===i||_chapterPids(x.ch).includes(i)||(x.ch.branch_person&&(anc[x.ch.branch_person]||(anc[x.ch.branch_person]=up(x.ch.branch_person))).has(i)))).map(x=>x.ch).slice(0,2);
+    }
+    if(storyHits.length){
+      oH+=`<h3>${tr('Featured in Family Stories','En Historias Familiares')}</h3><div class="pstory-list">`+storyHits.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>';
+    }
   }
 
   // --- Tab 2: Life (dedicated tab with native animated sliding .pill sub-nav) ---
@@ -5527,6 +5587,12 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
       });
       renderGal();return;
     }
+    const storyBySrc=new Map();
+    if(STORY&&STORY.chapters){
+      for(const ch of STORY.chapters){
+        for(const sid of ch.sources||[]){if(!storyBySrc.has(sid))storyBySrc.set(sid,ch)}
+      }
+    }
     let tot=0;
     const html=ORDER.map(g=>{let l=Object.keys(who).filter(k=>{
       if(kind(k)!==g)return false;
@@ -5535,7 +5601,7 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
       return S[k]._f.includes(v);
     });
       if(!l.length)return '';tot+=l.length;const cap=60;
-      return `<details${g.startsWith('Public')&&!v?'':' open'}><summary>${esc(kindLbl(g))} <span class="mut">${l.length}</span></summary>`+l.slice(0,cap).map(k=>`<div class="rec">${link(k)}<div>${who[k].slice(0,12).map(i=>ppChip(i)).join('')}</div></div>`).join('')+(l.length>cap?`<p class="mut">${tr(`${l.length-cap} more. Type a name to narrow.`,`${l.length-cap} más. Escribe un nombre para filtrar.`)}</p>`:'')+'</details>'}).join('');
+      return `<details${g.startsWith('Public')&&!v?'':' open'}><summary>${esc(kindLbl(g))} <span class="mut">${l.length}</span></summary>`+l.slice(0,cap).map(k=>{const chHit=storyBySrc.get(k);const chChip=chHit?`<button type="button" class="chip" style="border-color:color-mix(in srgb,var(--ac) 45%,var(--line));color:var(--ac)" data-stch="${esc(chHit.id)}">${tr('Story','Historia')}: ${esc(locTxt(chHit.title))} &rarr;</button>`:'';return `<div class="rec">${link(k)}<div>${who[k].slice(0,12).map(i=>ppChip(i)).join('')}${chChip}</div></div>`}).join('')+(l.length>cap?`<p class="mut">${tr(`${l.length-cap} more. Type a name to narrow.`,`${l.length-cap} más. Escribe un nombre para filtrar.`)}</p>`:'')+'</details>'}).join('');
     $('rcnt').textContent=`${tot} ${lang==='es'?(tot===1?'fuente':'fuentes'):(tot===1?'source':'sources')}`;
     $('rlist').innerHTML=html||`<p class="mut">${tr('Nothing matches.','Sin resultados.')}</p>`};
   let rqt;
@@ -5638,18 +5704,29 @@ function jumpTlToFrac(frac,flash=false){
   let scrRaf=0;
   v.addEventListener('scroll',()=>{if(view!=='timeline'||scrubDragging)return;if(!scrRaf)scrRaf=requestAnimationFrame(()=>{scrRaf=0;syncTlScrub(true)})},{passive:true});
 })();
-let tlView='events';
+let tlView='events',tlStoryFilter='all';
 function renderTimelineStories(){
   const items=(STORY&&STORY.timeline)||[];
-  const sorted=[...items].sort((a,b)=>tdir==='desc'?b.year-a.year:a.year-b.year);
-  const seg=`<div class="seg"><div class="pill"><button data-tlv="stories" class="on">${tr('Stories','Historias')} (${items.length})</button><button data-tlv="events">${tr('All events','Todos los eventos')}</button></div><div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>`;
+  const viewer=storyMe();
+  const vAnc=anc[viewer]||(anc[viewer]=up(viewer));
+  const {mine}=buildPersonalChapters(viewer);
+  const mineCh=new Set(mine.map(x=>x.ch.id));
+  const isMine=st=>Boolean((st.chapter&&mineCh.has(st.chapter))||(st.people||[]).some(pid=>vAnc.has(pid)));
+  const mineCount=items.filter(isMine).length;
+  const canFilter=mineCount>0&&mineCount<items.length;
+  if(!canFilter)tlStoryFilter='all';
+  const filtered=tlStoryFilter==='mine'?items.filter(isMine):items;
+  const sorted=[...filtered].sort((a,b)=>tdir==='desc'?b.year-a.year:a.year-b.year);
+  const linePill=canFilter?`<div class="pill"><button data-tlf="all" class="${tlStoryFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${items.length})</button><button data-tlf="mine" class="${tlStoryFilter==='mine'?'on':''}">${tr(`${esc(first(viewer))}'s line`,`Línea de ${esc(first(viewer))}`)} (${mineCount})</button></div>`:'';
+  const seg=`<div class="seg"><div class="pill"><button data-tlv="stories" class="on">${tr('Stories','Historias')} (${items.length})</button><button data-tlv="events">${tr('All events','Todos los eventos')}</button></div>${linePill}<div class="pill"><button data-tdir="asc" class="${tdir==='asc'?'on':''}">${tr('Oldest','Antiguos')} &uarr;</button><button data-tdir="desc" class="${tdir==='desc'?'on':''}">${tr('Newest','Recientes')} &darr;</button></div></div>`;
   const cards=sorted.map(st=>{
     const imgHtml=st.image?`<img class="tl-st-img" src="${esc(th(st.image))}" alt="${esc(locTxt(st.title))}" data-lburl="${esc(st.image)}" loading="lazy" decoding="async">`:'';
     const validPpl=(st.people||[]).filter(pid=>N[pid]);
     const pplHtml=validPpl.length?`<div class="tl-st-ppl">${validPpl.map(pid=>ppChip(pid)).join('')}</div>`:'';
     const chObj=st.chapter&&STORY&&STORY.chapters?STORY.chapters.find(c=>c.id===st.chapter):null;
     const chBtn=st.chapter?`<button type="button" class="tl-st-ch" data-stch="${esc(st.chapter)}" title="${chObj?esc(locTxt(chObj.title)):''}">${tr('Read in Family Story','Leer en Historia Familiar')} &rarr;</button>`:'';
-    return `<article class="tl-st"><div class="tl-st-yr">${esc(String(st.year))}</div><div class="tl-st-body"><h3>${esc(locTxt(st.title))}</h3>${imgHtml}<p>${esc(locTxt(st.body))}</p>${pplHtml||chBtn?`<div class="tl-st-foot">${pplHtml}${chBtn}</div>`:''}</div></article>`;
+    const lineBadge=canFilter&&isMine(st)?`<span class="st-badge" style="margin-bottom:6px;display:inline-block">${esc(tr(`${first(viewer)}'s line`,`Línea de ${first(viewer)}`))}</span>`:'';
+    return `<article class="tl-st"><div class="tl-st-yr">${esc(String(st.year))}</div><div class="tl-st-body">${lineBadge}<h3>${esc(locTxt(st.title))}</h3>${imgHtml}<p>${esc(locTxt(st.body))}</p>${pplHtml||chBtn?`<div class="tl-st-foot">${pplHtml}${chBtn}</div>`:''}</div></article>`;
   }).join('');
   $('timeline').innerHTML=seg+`<div class="tl-stories">${cards}</div>`;
   if($('tlscrub'))$('tlscrub').classList.remove('on');
@@ -6509,9 +6586,11 @@ function renderPinList(k,p=pins[k]){
     connHtml+='</div>';
   }
   const subHtml=p.places.length>1?`<div style="margin:6px 0 4px">${p.places.slice(0,10).map(g=>`<button class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(g.name)} (${g.people.size})</button>`).join('')}${p.places.length>10?`<span class="sm mut"> +${p.places.length-10}</span>`:''}</div><div class="row"><button class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
+  const pinStories=_pinStoryChapters(p);
+  const stHtml=pinStories.length?`<h3 style="margin-top:12px">${tr('Stories set here','Historias de este lugar')} (${pinStories.length})</h3><div class="pstory-list">`+pinStories.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>':'';
 
   el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${born.length} ${tr('born here','nacidos aquí')} · ${evs.length} ${tr('events','eventos')}${span?` · ${span}`:''}</div>`+
-  facesHtml+docsHtml+connHtml+subHtml+
+  facesHtml+stHtml+docsHtml+connHtml+subHtml+
   `<div class="pl-tabs"><button type="button" data-plt="people" class="${placeTab==='people'?'on':''}">${tr('People','Personas')} (${l.length})</button><button type="button" data-plt="events" class="${placeTab==='events'?'on':''}">${tr('Events','Eventos')} (${evs.length})</button></div>`+
   `<input class="pl-filter" id="pl-q" value="${esc(placeQ)}" placeholder="${tr('Filter by name, year, or event…','Filtrar por nombre, año o evento…')}" autocomplete="off"><div id="pl-body"></div></div>`;
   renderPinBody(p,l,evs);
@@ -6622,10 +6701,90 @@ function _analyzeLine(anchorId,ancMap){
 
   return {allIds,ancList,nonPub,confWalk,confQ,longLived,chameleon,journeys,youngMigs,bigFams,bestDyn,carAnc,milAnc,newsAnc,oldestConf};
 }
-function _storyChapterFor(pid){
-  if(!pid||!STORY||!STORY.chapters)return null;
-  const hit=STORY.chapters.find(ch=>ch.branch_person===pid||_chapterPids(ch).includes(pid));
-  return hit?hit.id:null;
+const _stLookupCache=new Map();
+function _storyChapterLookup(baseId){
+  const viewer=(baseId&&N[baseId]&&!N[baseId].u13)?baseId:storyMe();
+  const key=`${lang}:${viewer}`;
+  if(_stLookupCache.has(key))return _stLookupCache.get(key);
+  const {mine,ext}=buildPersonalChapters(viewer);
+  const ordered=[
+    ...mine.filter(x=>!x.auto&&!x.isClose),
+    ...ext.filter(x=>!x.auto&&!x.isClose),
+    ...mine.filter(x=>x.auto),
+    ...ext.filter(x=>x.auto),
+  ];
+  const byPid=new Map(),chText=new Map(),chTowns=new Map();
+  for(const item of ordered){
+    const ch=item.ch;
+    const pids=new Set(_chapterPids(ch));
+    for(const pid of pids){if(!byPid.has(pid))byPid.set(pid,ch.id)}
+    if(item.auto&&ch.branch_person&&N[ch.branch_person]){
+      const u=anc[ch.branch_person]||(anc[ch.branch_person]=up(ch.branch_person));
+      for(const pid of u.keys()){if(!byPid.has(pid))byPid.set(pid,ch.id)}
+    }
+    const tParts=[locTxt(ch.title),locTxt(ch.subtitle)];
+    const towns=new Set();
+    for(const pid of pids){const pl=N[pid]&&N[pid].pl;if(pl&&!BROAD_PL.has(pl))towns.add(fold(pl.split(',')[0].trim()))}
+    for(const b of ch.blocks||[]){
+      if(b.type==='p'||b.type==='quote')tParts.push(locTxt(b));
+      else if(b.type==='map')for(const pt of b.points||[]){if(pt.label){tParts.push(pt.label);towns.add(fold(String(pt.label).split(',')[0].trim()))}}
+      else if(b.type==='scene'&&b.caption)tParts.push(locTxt(b.caption));
+    }
+    chText.set(ch.id,fold(tParts.join(' ')));
+    chTowns.set(ch.id,towns);
+  }
+  const res={ordered,byPid,chText,chTowns};
+  _stLookupCache.set(key,res);
+  return res;
+}
+function _storyChapterFor(pids,baseId){
+  const list=Array.isArray(pids)?pids:[pids];
+  if(!list.length)return null;
+  const {byPid}=_storyChapterLookup(baseId);
+  for(const pid of list){
+    if(pid&&byPid.has(pid))return byPid.get(pid);
+  }
+  return null;
+}
+function _storyChapterForTown(townName,baseId){
+  const raw=String(townName||'').split(',')[0].trim();
+  const tk=fold(raw);
+  if(!tk||tk.length<3||BROAD_PL.has(raw))return null;
+  const rx=new RegExp(`(?:^|[^a-z0-9])${tk.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?:$|[^a-z0-9])`);
+  const {ordered,chText,chTowns}=_storyChapterLookup(baseId);
+  for(const item of ordered){
+    if(item.auto)continue;
+    const cid=item.ch.id;
+    if((chTowns.get(cid)&&chTowns.get(cid).has(tk))||rx.test(chText.get(cid)||''))return cid;
+  }
+  for(const item of ordered){
+    if(!item.auto)continue;
+    const cid=item.ch.id;
+    if((chTowns.get(cid)&&chTowns.get(cid).has(tk))||rx.test(chText.get(cid)||''))return cid;
+  }
+  return null;
+}
+function _pinStoryChapters(p){
+  if(!p||!STORY||!STORY.chapters)return [];
+  const {ordered,chText}=_storyChapterLookup(storyMe());
+  const written=ordered.filter(x=>!x.auto&&!x.isClose);
+  const tokens=new Set();
+  const addTok=s=>{const raw=String(s||'').split(',')[0].trim(),f=fold(raw);if(f&&f.length>=3&&!BROAD_PL.has(raw))tokens.add(f)};
+  addTok(p.name);
+  (p.places||[]).forEach(g=>addTok(g.name));
+  const pinPeople=new Set(p.ids||[]);
+  const rxs=[...tokens].map(tk=>new RegExp(`(?:^|[^a-z0-9])${tk.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?:$|[^a-z0-9])`));
+  const out=[],seen=new Set();
+  for(const item of written){
+    const ch=item.ch;
+    if(seen.has(ch.id))continue;
+    const txt=chText.get(ch.id)||'';
+    const mapHit=(ch.blocks||[]).some(b=>b.type==='map'&&(b.points||[]).some(pt=>tokens.has(fold(String(pt.label||'').split(',')[0].trim()))));
+    const txtHit=rxs.some(rx=>rx.test(txt));
+    const pplHit=_chapterPids(ch).filter(pid=>pinPeople.has(pid)).length>=2;
+    if(mapHit||txtHit||pplHit){seen.add(ch.id);out.push(ch);if(out.length>=4)break}
+  }
+  return out;
 }
 function buildFacts(baseId){
   const base=baseId||me||ROOT;
@@ -6648,7 +6807,7 @@ function buildFacts(baseId){
     const [lid,la]=longLived,n=N[lid],rTxt=rel(lid),pre=la.exact?'':'~';
     const span=histSpan(n.b,n.d);
     out.push({
-      k:'longevity',ico:'🎂',tag:tr('Longevity record','Récord de longevidad'),img:n.img||'',stch:_storyChapterFor(lid),
+      k:'longevity',ico:'🎂',tag:tr('Longevity record','Récord de longevidad'),img:n.img||'',stch:_storyChapterFor(lid,target),
       h:tr(`Longest documented life: ${pre}${la.y} years`,`Vida más larga documentada: ${pre}${la.y} años`),
       p:span
         ?tr(`${dispName(lid)}${rTxt?` (${rTxt})`:''} lived from ${n.b} to ${n.d} — ${span}.`,`${dispName(lid)}${rTxt?` (${rTxt})`:''} vivió de ${n.b} a ${n.d}: ${span}.`)
@@ -6663,7 +6822,7 @@ function buildFacts(baseId){
     const sample=n.on.map(o=>o.name).filter(Boolean).slice(0,3);
     const more=cnt-sample.length;
     out.push({
-      k:'aliases',ico:'🎭',tag:tr('Name chameleon','Camaleón de nombres'),img:n.img||'',stch:_storyChapterFor(chameleon),
+      k:'aliases',ico:'🎭',tag:tr('Name chameleon','Camaleón de nombres'),img:n.img||'',stch:_storyChapterFor(chameleon,target),
       h:tr(`${dispName(chameleon)} went by ${cnt} names in records`,`${dispName(chameleon)} apareció con ${cnt} nombres`),
       p:tr(`Clerks recorded ${first(chameleon)}${rTxt?` (${rTxt})`:''} as “${sample.join('”, “')}”${more>0?` and ${more} more`:''}.`,`En los registros, ${first(chameleon)}${rTxt?` (${rTxt})`:''} figura como «${sample.join('», «')}»${more>0?` y ${more} más`:''}.`),
       act:tr(`View ${first(chameleon)}`,`Ver a ${first(chameleon)}`),attr:`data-go="${esc(chameleon)}"`
@@ -6676,7 +6835,7 @@ function buildFacts(baseId){
   if(ancYoungMigs.length){
     const [ageY,exact,yr,yid,loc,orig]=ancYoungMigs[0],rTxt=rel(yid),rt=fmtMigration(orig,loc,true),pre=exact?'':'~';
     out.push({
-      k:'young_migrant',ico:'🎒',tag:tr('Boldest leap','Salto más valiente'),img:N[yid].img||'',stch:_storyChapterFor(yid),
+      k:'young_migrant',ico:'🎒',tag:tr('Boldest leap','Salto más valiente'),img:N[yid].img||'',stch:_storyChapterFor(yid,target),
       h:tr(`Migrated at just age ${pre}${ageY}`,`Emigró con solo ${pre}${ageY} años`),
       p:tr(`${dispName(yid)}${rTxt?` (${rTxt})`:''} made the move in ${yr}${rt?` — ${rt}`:''}.`,`${dispName(yid)}${rTxt?` (${rTxt})`:''} emprendió el viaje en ${yr}${rt?` — ${rt}`:''}.`),
       act:tr(`View ${first(yid)}`,`Ver a ${first(yid)}`),attr:`data-go="${esc(yid)}"`
@@ -6700,7 +6859,7 @@ function buildFacts(baseId){
     const rTxt=spPair?'':rel(topId);
     const tieTxt=tiedOthers.length?tr(` — tied with ${tiedOthers.length} other ${tiedOthers.length===1?'family':'families'} in ${posEn} line`,` — empatado con ${tiedOthers.length} ${tiedOthers.length===1?'otra familia':'otras familias'} en la línea ${posEs}`):tr(` — the largest recorded family in ${posEn} line`,` — la familia más numerosa registrada en la línea ${posEs}`);
     out.push({
-      k:'big_family',ico:'🏡',tag:tr('Full house','Casa llena'),img:N[topId].img||(spPair&&N[spPair].img)||'',stch:_storyChapterFor(topId),
+      k:'big_family',ico:'🏡',tag:tr('Full house','Casa llena'),img:N[topId].img||(spPair&&N[spPair].img)||'',stch:_storyChapterFor([topId,spPair].filter(Boolean),target),
       h:tr(`${topC} children under one roof`,`${topC} hijos bajo un mismo techo`),
       p:tr(`${whoLbl}${rTxt?` (${rTxt})`:''} raised ${topC} children${tieTxt}.`,`${whoLbl}${rTxt?` (${rTxt})`:''} criaron ${topC} hijos${tieTxt}.`),
       act:tr(`View ${first(topId)}`,`Ver a ${first(topId)}`),attr:`data-go="${esc(topId)}"`
@@ -6729,7 +6888,7 @@ function buildFacts(baseId){
     const namesEs=g.slice(0,3).map(([i,y])=>`${dispName(i)} (${y})`).join(g.length===2?' y ':', ');
     const leadId=g[g.length-1][0];
     out.push({
-      k:'bday_twins',ico:'🎉',tag:tr('Birthday twins','Cumpleaños compartido'),img:N[leadId].img||N[g[0][0]].img||'',
+      k:'bday_twins',ico:'🎉',tag:tr('Birthday twins','Cumpleaños compartido'),img:N[leadId].img||N[g[0][0]].img||'',stch:_storyChapterFor(g.map(([i])=>i),target),
       h:span>=10
         ?tr(`Same birthday, ${span} years apart: ${dateEn}`,`Mismo cumpleaños, ${span} años aparte: ${dateEs}`)
         :tr(`${g.length} ancestors share a ${dateEn} birthday`,`${g.length} antepasados nacieron un ${dateEs}`),
@@ -6742,7 +6901,7 @@ function buildFacts(baseId){
   if(bestDyn.len>=4&&bestDyn.id&&bestDyn.id!==target){
     const rTxt=rel(bestDyn.id);
     out.push({
-      k:'town_streak',ico:'🏛️',tag:tr('Hometown dynasty','Dinastía local'),img:N[bestDyn.id].img||'',stch:_storyChapterFor(bestDyn.id),
+      k:'town_streak',ico:'🏛️',tag:tr('Hometown dynasty','Dinastía local'),img:N[bestDyn.id].img||'',stch:_storyChapterFor(bestDyn.id,target)||_storyChapterForTown(bestDyn.town,target),
       h:tr(`${bestDyn.len} straight generations in ${bestDyn.town}`,`${bestDyn.len} generaciones seguidas en ${bestDyn.town}`),
       p:tr(`From ${dispName(bestDyn.id)}${rTxt?` (${rTxt})`:''} back through ${bestDyn.len-1} more documented generations, this branch stayed rooted in ${bestDyn.town}.`,`Desde ${dispName(bestDyn.id)}${rTxt?` (${rTxt})`:''} hasta ${bestDyn.len-1} generaciones atrás, esta rama permaneció en ${bestDyn.town}.`),
       act:tr(`See ${bestDyn.town} on map`,`Ver ${bestDyn.town} en el mapa`),attr:`data-map-place="${esc(target)}|${esc(bestDyn.town)}"`
@@ -6755,7 +6914,7 @@ function buildFacts(baseId){
   if(milAnc.length){
     const topMil=milAnc.slice(0,2).map(i=>{const mc=N[i].cr.find(c=>MIL_CAREER_RX.test(`${c.role||''} ${c.org||''}`))||N[i].cr[0];return `${dispName(i)} (${mc.role})`}).join(tr(' and ',' y '));
     out.push({
-      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',stch:_storyChapterFor(milAnc[0]),
+      k:'military',ico:'🎖️',tag:tr('Military service','Servicio militar'),img:N[milAnc[0]].img||'',stch:_storyChapterFor(milAnc,target),
       h:tr(`${milAnc.length} ancestor${milAnc.length===1?'':'s'} served in the military`,`${milAnc.length} antepasado${milAnc.length===1?'':'s'} sirvieron en las fuerzas armadas`),
       p:tr(`Documented service includes ${topMil}${milAnc.length>2?` and ${milAnc.length-2} more`:''}.`,`El servicio documentado incluye a ${topMil}${milAnc.length>2?` y ${milAnc.length-2} más`:''}.`),
       act:milAnc.length>1?tr(`See all ${milAnc.length} veterans`,`Ver los ${milAnc.length} veteranos`):tr(`View ${first(milAnc[0])}`,`Ver a ${first(milAnc[0])}`),
@@ -6772,7 +6931,7 @@ function buildFacts(baseId){
     const spot=allClips[0];
     const pubMeta=[spot.w.publication,spot.w.date].filter(Boolean).join(', ');
     out.push({
-      k:'news',ico:'📰',tag:tr('In the news','En las noticias'),img:N[spot.i].img||'',
+      k:'news',ico:'📰',tag:tr('In the news','En las noticias'),img:N[spot.i].img||'',stch:_storyChapterFor([spot.i,...newsAnc],target),
       h:tr(`${newsAnc.length} ancestor${newsAnc.length===1?'':'s'} in newspapers & historical press`,`${newsAnc.length} antepasado${newsAnc.length===1?'':'s'} en prensa y registros históricos`),
       p:spot.w.title
         ?tr(`Including “${spot.w.title}”${pubMeta?` (${pubMeta})`:''} about ${dispName(spot.i)} — ${totNews} press clip${totNews===1?'':'s'} in total.`,`Incluyendo «${spot.w.title}»${pubMeta?` (${pubMeta})`:''} sobre ${dispName(spot.i)} — ${totNews} recorte${totNews===1?'':'s'} en total.`)
@@ -6787,7 +6946,7 @@ function buildFacts(baseId){
   if(oldestCar){
     const n=N[oldestCar],c0=careerProfile(n).roles[0]||n.cr[0],rTxt=rel(oldestCar);
     out.push({
-      k:'oldest_career',ico:'⚒️',tag:tr('Earliest documented trade','Oficio más antiguo'),img:n.img||'',
+      k:'oldest_career',ico:'⚒️',tag:tr('Earliest documented trade','Oficio más antiguo'),img:n.img||'',stch:_storyChapterFor(oldestCar,target),
       h:tr(`Earliest known occupation: born ${n.bt}`,`Oficio más antiguo documentado: n. ${n.bt}`),
       p:tr(`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} worked as ${c0.role}${c0.years?` (${c0.years})`:''} — the earliest recorded trade in ${posEn} line.`,`${dispName(oldestCar)}${rTxt?` (${rTxt})`:''} trabajó como ${c0.role}${c0.years?` (${c0.years})`:''}, el oficio más antiguo registrado en la línea ${posEs}.`),
       act:tr(`View ${first(oldestCar)}`,`Ver a ${first(oldestCar)}`),attr:`data-go="${esc(oldestCar)}"`
@@ -6804,7 +6963,7 @@ function buildFacts(baseId){
     const sampleRoles=[];
     for(const i of carAnc){const r=careerProfile(N[i]).roles[0]?.role;if(r&&!sampleRoles.includes(r)&&sampleRoles.length<3)sampleRoles.push(r)}
     out.push({
-      k:'careers',ico:'💼',tag:tr('Family trades','Oficios y carreras'),
+      k:'careers',ico:'💼',tag:tr('Family trades','Oficios y carreras'),stch:_storyChapterFor(carAnc,target),
       h:tr(`${carAnc.length} ancestors have documented careers`,`${carAnc.length} antepasados tienen oficios o carreras documentados`),
       p:counts.length
         ?tr(`Led by ${topTxt} — explore by category, era, or directly on the tree.`,`Liderado por ${topTxtEs} — explora por categoría, época o directamente en el árbol.`)
@@ -6818,7 +6977,7 @@ function buildFacts(baseId){
   if(topDoc){
     const [did,sc,mc]=topDoc,rTxt=rel(did);
     out.push({
-      k:'most_documented',ico:'📚',tag:tr('Star of the archive','Estrella del archivo'),img:N[did].img||'',
+      k:'most_documented',ico:'📚',tag:tr('Star of the archive','Estrella del archivo'),img:N[did].img||'',stch:_storyChapterFor(did,target),
       h:tr(`${sc} cited records for one ancestor`,`${sc} registros históricos de un solo antepasado`),
       p:tr(`${dispName(did)}${rTxt?` (${rTxt})`:''} is the most documented person in ${posEn} line${mc>=2?`, with ${mc} preserved photos & scans`:''}.`,`${dispName(did)}${rTxt?` (${rTxt})`:''} es la persona mejor documentada en la línea ${posEs}${mc>=2?`, con ${mc} fotos y actas conservadas`:''}.`),
       act:tr(`View ${first(did)}`,`Ver a ${first(did)}`),attr:`data-go="${esc(did)}"`
@@ -6830,7 +6989,7 @@ function buildFacts(baseId){
     const n=N[oldestConf],yrs=new Date().getFullYear()-n.b,d=u.get(oldestConf);
     const rTxt=rel(oldestConf)||(lang==='es'?`${d} generaciones arriba`:`${d} generations up`);
     out.push({
-      k:'time',ico:'⏳',tag:tr('Time machine','Máquina del tiempo'),img:n.img||'',stch:_storyChapterFor(oldestConf),
+      k:'time',ico:'⏳',tag:tr('Time machine','Máquina del tiempo'),img:n.img||'',stch:_storyChapterFor(oldestConf,target),
       h:tr(`${posEn} deepest verified roots go back ${yrs} years`,`Las raíces confirmadas ${posEs} llegan ${yrs} años atrás`),
       p:tr(`${dispName(oldestConf)} (${rTxt}) was born in ${n.bt}${n.pl?` in ${n.pl}`:''} — confirmed by historical records.`,`${dispName(oldestConf)} (${rTxt}) nació en ${n.bt}${n.pl?` en ${n.pl}`:''}, confirmado con registros históricos.`),
       act:tr(`View ${first(oldestConf)}`,`Ver a ${first(oldestConf)}`),attr:`data-go="${esc(oldestConf)}"`
@@ -6842,7 +7001,7 @@ function buildFacts(baseId){
   if(oldestPic){
     const n=N[oldestPic],rTxt=rel(oldestPic);
     out.push({
-      k:'photo',ico:'📷',tag:tr('Oldest portrait','Retrato más antiguo'),img:n.img,
+      k:'photo',ico:'📷',tag:tr('Oldest portrait','Retrato más antiguo'),img:n.img,stch:_storyChapterFor(oldestPic,target),
       h:tr(`The earliest face you can see: born ${n.bt}`,`El rostro más antiguo que puedes ver: n. ${n.bt}`),
       p:tr(`${dispName(oldestPic)}${rTxt?` (${rTxt})`:''} is the earliest ancestor in ${posEn} line with an archived photograph.`,`${dispName(oldestPic)}${rTxt?` (${rTxt})`:''} es el antepasado más antiguo en la línea ${posEs} con fotografía archivada.`),
       act:tr(`View ${first(oldestPic)}`,`Ver a ${first(oldestPic)}`),attr:`data-go="${esc(oldestPic)}"`
@@ -6854,7 +7013,7 @@ function buildFacts(baseId){
     arrivals.sort((a,b)=>a[0]-b[0]);
     const [yr,aid,dt,loc,orig]=arrivals[0],rTxt=rel(aid),ag=fmtAge(calcAge(N[aid],dt||String(yr),yr)),rt=fmtMigration(orig,loc,true);
     out.push({
-      k:'arrival',ico:'🚢',tag:tr('Ocean crossers','Viajes migratorios'),img:N[aid].img||'',
+      k:'arrival',ico:'🚢',tag:tr('Ocean crossers','Viajes migratorios'),img:N[aid].img||'',stch:_storyChapterFor(arrivals.map(([,i])=>i),target),
       h:tr(`${arrivals.length} documented immigrant journey${arrivals.length===1?'':'s'}`,`${arrivals.length} viaje${arrivals.length===1?'':'s'} migratorio${arrivals.length===1?'':'s'} documentado${arrivals.length===1?'':'s'}`),
       p:tr(`The earliest recorded migration in ${posEn} line was ${dispName(aid)}${rTxt?` (${rTxt})`:''} in ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`,`La migración más antigua registrada en la línea ${posEs} fue la de ${dispName(aid)}${rTxt?` (${rTxt})`:''} en ${yr}${ag?` (${ag})`:''}${rt?` — ${rt}`:''}.`),
       act:arrivals.length>1?tr(`See all ${arrivals.length} migrations`,`Ver las ${arrivals.length} migraciones`):tr(`View ${first(aid)}`,`Ver a ${first(aid)}`),
@@ -6869,8 +7028,9 @@ function buildFacts(baseId){
     const sorted=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]);
     const flags=sorted.map(([c])=>COUNTRIES[c][0]).filter(Boolean).join(' ');
     const [topC,topN]=sorted[0],topNm=tr(COUNTRIES[topC][1],COUNTRIES[topC][2]);
+    const topCoPids=ancList.map(([i])=>i).filter(i=>originOf(N[i])===topC);
     out.push({
-      k:'countries',ico:'🌍',tag:tr('Global passport','Pasaporte ancestral'),
+      k:'countries',ico:'🌍',tag:tr('Global passport','Pasaporte ancestral'),stch:_storyChapterFor(topCoPids,target),
       h:tr(`${posEn} roots span ${coCnt.size} countries`,`Las raíces ${posEs} abarcan ${coCnt.size} países`),
       p:tr(`${flags} — led by ${topNm} (${topN} ancestors in the tree).`,`${flags} — liderado por ${topNm} (${topN} antepasados en el árbol).`),
       act:tr('Explore on map','Explorar en el mapa'),attr:`data-map="${esc(target)}"`
@@ -6888,7 +7048,7 @@ function buildFacts(baseId){
   if(pair&&bestD>400){
     const distTxt=lang==='es'?`${Math.round(bestD).toLocaleString()} km`:`${Math.round(bestD*0.621371).toLocaleString()} miles`;
     out.push({
-      k:'distance',ico:'🧭',tag:tr('Across the map','A través del mapa'),
+      k:'distance',ico:'🧭',tag:tr('Across the map','A través del mapa'),stch:_storyChapterForTown(pair[0],target)||_storyChapterForTown(pair[1],target),
       h:tr(`${distTxt} separate ${posEn} furthest roots`,`${distTxt} separan las raíces más lejanas ${posEs}`),
       p:tr(`From ${pair[0]} to ${pair[1]}, ${posEn} family story spans oceans and continents.`,`Desde ${pair[0]} hasta ${pair[1]}, la historia familiar ${posEs} cruza océanos y continentes.`),
       act:tr('Open map','Abrir mapa'),attr:`data-map="${esc(target)}"`
@@ -6900,8 +7060,9 @@ function buildFacts(baseId){
   ancList.forEach(([i])=>{const pl=N[i].pl;if(pl&&!BROAD_PL.has(pl))plCnt.set(pl,(plCnt.get(pl)||0)+1)});
   const topPl=[...plCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
   if(topPl&&topPl[1]>=3){
+    const topPlPids=ancList.map(([i])=>i).filter(i=>N[i].pl===topPl[0]);
     out.push({
-      k:'town',ico:'📍',tag:tr('Ancestral hometown','Pueblo ancestral'),
+      k:'town',ico:'📍',tag:tr('Ancestral hometown','Pueblo ancestral'),stch:_storyChapterForTown(topPl[0],target)||_storyChapterFor(topPlPids,target),
       h:tr(`${topPl[0]} appears ${topPl[1]} times in ${posEn} tree`,`${topPl[0]} aparece ${topPl[1]} veces en el árbol ${posEs}`),
       p:tr(`More of ${posEn} ancestors were born in or near ${topPl[0]} than any other single town.`,`Más antepasados ${posEs} nacieron en ${topPl[0]} o sus alrededores que en cualquier otro pueblo.`),
       act:tr(`See ${topPl[0]} on map`,`Ver ${topPl[0]} en el mapa`),attr:`data-map-place="${esc(target)}|${esc(topPl[0])}"`
@@ -6914,8 +7075,9 @@ function buildFacts(baseId){
   ancList.forEach(([i])=>{const fn=first(i);if(fn&&fn.length>1&&!skipFn.has(fn.toLowerCase()))fnCnt.set(fn,(fnCnt.get(fn)||0)+1)});
   const topFn=[...fnCnt.entries()].sort((a,b)=>b[1]-a[1])[0];
   if(topFn&&topFn[1]>=3){
+    const topFnPids=ancList.map(([i])=>i).filter(i=>first(i)===topFn[0]);
     out.push({
-      k:'topname',ico:'✨',tag:tr('Name tradition','Tradición de nombres'),
+      k:'topname',ico:'✨',tag:tr('Name tradition','Tradición de nombres'),stch:_storyChapterFor(topFnPids,target),
       h:tr(`“${topFn[0]}” is the #1 name in ${posEn} ancestry`,`«${topFn[0]}» es el nombre más común en el árbol ${posEs}`),
       p:tr(`It repeats ${topFn[1]} times across ${posEn} ancestors — passed down across generations.`,`Se repite ${topFn[1]} veces entre los antepasados ${posEs}, pasando de generación en generación.`),
       act:tr(`See all ${topFn[1]} “${topFn[0]}”`,`Ver los ${topFn[1]} «${topFn[0]}»`),attr:`data-fsearch="${esc(target)}|${esc(topFn[0])}"`
@@ -6928,7 +7090,7 @@ function buildFacts(baseId){
   if(sameName.length){
     const ea=sameName[0],rTxt=rel(ea);
     out.push({
-      k:'namesake',ico:'🪞',tag:tr('Family namesake','Tocayo familiar'),img:N[ea].img||'',
+      k:'namesake',ico:'🪞',tag:tr('Family namesake','Tocayo familiar'),img:N[ea].img||'',stch:_storyChapterFor(sameName,target),
       h:tr(`${name} shares a first name with ${sameName.length} ancestor${sameName.length===1?'':'s'}`,`${name} comparte nombre con ${sameName.length} antepasado${sameName.length===1?'':'s'}`),
       p:tr(`The earliest namesake in the tree is ${dispName(ea)}${rTxt?` (${rTxt})`:''}${N[ea].bt?`, born ${N[ea].bt}`:''}.`,`El más antiguo en el árbol es ${dispName(ea)}${rTxt?` (${rTxt})`:''}${N[ea].bt?`, n. ${N[ea].bt}`:''}.`),
       act:sameName.length>1?tr(`See all ${sameName.length}`,`Ver los ${sameName.length}`):tr(`View ${first(ea)}`,`Ver a ${first(ea)}`),
@@ -6940,7 +7102,7 @@ function buildFacts(baseId){
   const pre1776=confQ.filter(i=>i!==target&&!N[i].pub&&N[i].b&&N[i].b<1776);
   if(pre1776.length>=2){
     out.push({
-      k:'era',ico:'📜',tag:tr('Before 1776','Antes de 1776'),
+      k:'era',ico:'📜',tag:tr('Before 1776','Antes de 1776'),stch:_storyChapterFor(pre1776,target),
       h:tr(`${pre1776.length} of ${posEn} verified ancestors were born before 1776`,`${pre1776.length} antepasados confirmados ${posEs} nacieron antes de 1776`),
       p:tr(`Before 1776, ${posEn} family was already recorded in parish and civil books.`,`Antes de 1776, la familia ${posEs} ya figuraba en libros parroquiales y civiles.`),
       act:tr(`See all ${pre1776.length} on timeline`,`Ver los ${pre1776.length} en cronología`),attr:`data-tl-filter="${esc(target)}|born|1775|conf"`
@@ -6952,8 +7114,9 @@ function buildFacts(baseId){
   for(const [,d] of u)if(d>maxG)maxG=d;
   const galCnt=GAL.filter(x=>x.i&&u.has(x.i)).length;
   if(galCnt>=3){
+    const galPids=GAL.filter(x=>x.i&&u.has(x.i)).map(x=>x.i);
     out.push({
-      k:'archive',ico:'🗂️',tag:tr('Preserved archive','Archivo familiar'),
+      k:'archive',ico:'🗂️',tag:tr('Preserved archive','Archivo familiar'),stch:_storyChapterFor(galPids,target),
       h:tr(`${galCnt} original photos & scans in ${posEn} line`,`${galCnt} fotos y documentos originales en la línea ${posEs}`),
       p:tr(`Original certificates, parish records, and family portraits preserved across ${maxG} generations.`,`Partidas originales, registros parroquiales y retratos familiares conservados a lo largo de ${maxG} generaciones.`),
       act:tr(`Browse ${galCnt} items`,`Ver los ${galCnt} elementos`),attr:`data-gal-line="${esc(target)}"`
@@ -7093,10 +7256,11 @@ function renderFactListPanel(kind,tid){
 function factListPanel(kind,tid){
   go(view||'tree',null,{flist:`${kind}:${tid||me||ROOT}`});
 }
+let ffTarget=null;
 function ffCardHtml(f,idx,total,compact){
   const vis=f.img?`<img class="ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="ff-ico" aria-hidden="true">${f.ico}</div>`;
   const nav=total>1?`<div class="ff-nav"><button data-ff="-1" aria-label="${tr('Previous fact','Dato anterior')}">&lsaquo;</button><button data-ff="1" aria-label="${tr('Next fact','Siguiente dato')}">&rsaquo;</button><button data-ff="rand" title="${tr('Surprise me','Sorpréndeme')}">&#8635; ${compact?'':tr('Shuffle','Otro')}</button></div>`:'';
-  const stBtn=!compact&&f.stch?`<button class="chip" style="margin:0" data-stch="${esc(f.stch)}">${tr('Read in Story','Leer historia')} &rarr;</button>`:'';
+  const stBtn=f.stch?`<button class="chip" style="margin:0" data-stch="${esc(f.stch)}">${tr('Read in Story','Leer historia')} &rarr;</button>`:'';
   return `<div class="ff-card">
     <div class="ff-top"><span class="ff-tag">${f.ico} ${esc(f.tag)}</span>${total>1?`<span class="ff-cnt">${idx+1} / ${total}</span>`:''}</div>
     <div class="ff-body">${vis}<div><div class="ff-h">${esc(f.h)}</div><div class="ff-p">${esc(f.p)}</div></div></div>
@@ -7112,18 +7276,21 @@ function syncDrawer(){
   const open=['find','askpanel','ffpop'].some(id=>$(id)&&$(id).classList.contains('on'));
   document.body.classList.toggle('ask-open',open);
 }
-function renderFfPop(){
-  ffList=buildFacts(me);
+function renderFfPop(forId){
+  if(forId!==undefined)ffTarget=forId&&N[forId]?forId:null;
+  const target=ffTarget&&N[ffTarget]?ffTarget:me;
+  ffList=buildFacts(target);
   const ico=`<svg class="ico" style="width:18px;height:18px;color:var(--ac)" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11.2c-.3-1.2-1.8-2.2-1.8-4.4a4.3 4.3 0 1 1 8.6 0c0 2.2-1.5 3.2-1.8 4.4"/><path d="M6 11.5h4M6.5 13.8h3"/></svg>`;
-  const sub=ffList.length?tr(`For ${first(me)} · ${ffList.length} facts`,`Para ${first(me)} · ${ffList.length} datos`):tr(`For ${first(me)}`,`Para ${first(me)}`);
+  const sub=ffList.length?tr(`For ${first(target)} · ${ffList.length} facts`,`Para ${first(target)} · ${ffList.length} datos`):tr(`For ${first(target)}`,`Para ${first(target)}`);
   const hd=`<div class="ask-hd"><div><h2>${ico} <span>${esc(tr('Fun facts','Datos curiosos'))}</span></h2><div class="ask-sub">${esc(sub)}</div></div><div style="display:flex;gap:6px;align-items:center"><button class="chip" id="ff-sw" style="margin:0;padding:4px 10px;font-size:12.5px">${tr('Switch person','Cambiar')}</button><button class="ib" id="ff-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div></div>`;
   const body=ffList.length?ffList.map((f,i)=>ffCardHtml(f,i,1,true)).join(''):`<div class="sm mut">${tr('No facts available for this person yet.','Aún no hay datos disponibles para esta persona.')}</div>`;
   $('ffpop').innerHTML=hd+`<div class="ff-list">${body}</div>`;
 }
-function toggleFfPop(on){
+function toggleFfPop(on,forId=null){
   const el=$('ffpop'),btn=$('ffbtn');if(!el||!btn)return;
   const next=on===undefined?!el.classList.contains('on'):!!on;
-  if(next){toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);toggleAsk(false);search(false);if(innerWidth<1060&&$('panel').classList.contains('on'))go(view);renderFfPop()}
+  if(next){toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);toggleAsk(false);search(false);if(innerWidth<1060&&$('panel').classList.contains('on'))go(view);renderFfPop(forId)}
+  else if(forId===null)ffTarget=null;
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
   syncDrawer();
 }
@@ -7145,7 +7312,7 @@ function renderOvFacts(){
 
 /* ---------- overview ---------- */
 let featGal=[];
-let ovMode='dash',storyScrollBound=false,storyFilter='mine',pendingStoryCh=null,storyMed=[];
+let ovMode='dash',storyScrollBound=false,storyFilter='mine',pendingStoryCh=null,activeStoryCh=null,storyMed=[];
 function _storyMapSvg(blk){
   const pts=blk.points||[];if(pts.length<2)return '';
   const lons=pts.map(p=>p.lon),lats=pts.map(p=>p.lat);
@@ -7947,7 +8114,7 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
   };
 }
 function _closeFamilyChapter(viewerId){
-  const vn=N[viewerId];if(!vn)return null;
+  const vn=N[viewerId];if(!vn||vn.u13)return null;
   const isU13=Boolean(vn.u13);
   const parents=(vn.pa||[]).map(([p])=>p).filter(p=>N[p]);
   const spouses=(vn.sp||[]).map(([p])=>p).filter(p=>N[p]);
@@ -8049,11 +8216,19 @@ function buildPersonalChapters(viewerId){
     }
   });
 
-  // Pass 2b: Auto-generate chapters for remaining roots — pairing shallow married couples and skipping shallow roots already told in an editorial chapter
+  // Pass 2b: Auto-generate chapters for remaining roots — pairing shallow married couples and skipping roots already told in an editorial chapter
+  const edCoversBr=(ch,brId,brAnc)=>{
+    if(edMatchesBr(ch,brAnc))return true;
+    const pids=_chapterPids(ch);
+    const hitCnt=pids.filter(pid=>brAnc.has(pid)&&pid!==viewerId).length;
+    if(hitCnt>=2)return true;
+    if(pids.includes(brId)&&(brAnc.size<=3||(ch.branch_person&&(N[brId].sp||[]).some(([s])=>s===ch.branch_person))))return true;
+    return false;
+  };
   const pairedSkip=new Set();
   unmatchedRoots.forEach(({brId,brAnc})=>{
     if(pairedSkip.has(brId))return;
-    const alreadyCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&(edMatchesBr(ch,brAnc)||(brAnc.size<=3&&_chapterPids(ch).includes(brId))));
+    const alreadyCovered=allEditorial.some(ch=>usedEditorial.has(ch.id)&&edCoversBr(ch,brId,brAnc));
     if(alreadyCovered)return;
     // Check if another unmatched shallow root is this root's spouse -> pair them into one couple chapter!
     let partner=null,mergedAnc=brAnc;
@@ -8124,6 +8299,7 @@ function buildPersonalChapters(viewerId){
     if(!roots.length&&pPa.length)roots.push(pid);
     roots.forEach(brId=>{
       const brAnc=up(brId);
+      if([...mine,...ext].some(({ch,auto,isClose})=>!auto&&!isClose&&edCoversBr(ch,brId,brAnc)))return;
       if(ext.some(({ch})=>(ch.branch_person&&brAnc.has(ch.branch_person))||_chapterPids(ch).includes(brId)))return;
       const fresh=[...brAnc.keys()].filter(k=>!extCovered.has(k)&&!N[k].pub);
       if(fresh.length<6)return;
@@ -8271,7 +8447,7 @@ function storyTreeDown(chId,model,wide,room){
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
       const n2=N[nd.id],role=roles[nd.id];
-      it.name=pill?(nd.id===(me||ROOT)?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
+      it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
       it.years=n2.lv?'':([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'');
       it.role=role?locTxt(role):'';
       it.imgUrl=n2.img||'';
@@ -8472,11 +8648,12 @@ function paintStoryCard(ctx,c,thm,repaint,isHov){
   ctx.font=`500 11px ${thm.sans}`;ctx.fillStyle=thm.ac;
   if(c.role)for(const l of lines(c.role,2)){ctx.fillText(l,cx,y);y+=13}
 }
-function storyTreeHtml(ch){
+function storyTreeHtml(ch,viewer=storyMe()){
   if(!ch.tree)return '';
-  const model=storyTreeModel(ch,me||ROOT);
+  const model=storyTreeModel(ch,viewer);
   if(!model||model.size<2)return '';
   model.roles=ch.tree_roles||{};
+  model.viewer=viewer;
   stTrees.set(ch.id,{model});
   const people=[...model.named].map(id=>`<button type="button" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('');
   const rest=model.others.length?`<div class="st-tree-also"><span>${tr('Also in this story','También en esta historia')}</span>${model.others.map(id=>ppChip(id)).join('')}</div>`:'';
@@ -8647,13 +8824,14 @@ if(matchMedia('(hover:hover)').matches){
   for(const ev of ['scroll','click','input','keydown'])document.addEventListener(ev,hidePeek,true);
 }
 function renderStoryReader(scrollCh=null){
-  const {mine,ext}=buildPersonalChapters(me);
+  const viewer=storyMe();
+  const {mine,ext}=buildPersonalChapters(viewer);
   const canFilter=mine.length>0&&ext.length>0;
   if(!canFilter)storyFilter='all';
   if(scrollCh&&storyFilter==='mine'&&!mine.some(x=>x.ch.id===scrollCh)&&ext.some(x=>x.ch.id===scrollCh))storyFilter='all';
   const ordered=storyFilter==='mine'?mine:[...mine,...ext];
   storyMed=[];
-  const seg=`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash">${tr('Overview','Resumen')}</button><button data-ovm="story" class="on">${tr('Family Story','Historia Familiar')}</button></div>${canFilter?`<div class="pill"><button data-stf="mine" class="${storyFilter==='mine'?'on':''}">${tr(`${esc(first(me))}'s Story`,`Historia de ${esc(first(me))}`)} (${mine.length})</button><button data-stf="all" class="${storyFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${mine.length+ext.length})</button></div>`:''}</div>`;
+  const seg=`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash">${tr('Overview','Resumen')}</button><button data-ovm="story" class="on">${tr('Family Story','Historia Familiar')}</button></div>${canFilter?`<div class="pill"><button data-stf="mine" class="${storyFilter==='mine'?'on':''}">${tr(`${esc(first(viewer))}'s Story`,`Historia de ${esc(first(viewer))}`)} (${mine.length})</button><button data-stf="all" class="${storyFilter==='all'?'on':''}">${tr('All Stories','Todas')} (${mine.length+ext.length})</button></div>`:''}</div>`;
   const rail=`<nav class="st-rail" aria-label="${tr('Chapters','Capítulos')}"><div class="st-rail-h">${tr('Chapters','Capítulos')}</div>`+
     ordered.map(({ch,isClose},ix)=>`<button type="button" class="st-nav${ix===0?' on':''}" data-stjump="${esc(ch.id)}">${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${ix} · ${esc(locTxt(ch.title))}`}<small>${esc(ch.years||(isClose?tr('Close family','Familia cercana'):''))}</small></button>`).join('')+
     `<div class="st-prog"><i id="st-prog-bar"></i></div></nav>`;
@@ -8700,19 +8878,23 @@ function renderStoryReader(scrollCh=null){
       if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u||''))return `<li id="${fnId}"><a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a></li>`;
       return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></details>':'';
-    const tree=isClose?'':storyTreeHtml(ch);
-    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
+    const tree=isClose?'':storyTreeHtml(ch,viewer);
+    const bpFacts=(ch.branch_person&&N[ch.branch_person]&&buildFacts(ch.branch_person).length>=2)?ch.branch_person:(buildFacts(viewer).length?viewer:null);
+    const ffBtn=bpFacts?`<button type="button" class="act" data-stff="${esc(bpFacts)}">&#10022; ${tr('Fun facts','Datos curiosos')}</button>`:'';
+    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ffBtn}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
+    const prevCh=ix>0?ordered[ix-1].ch:null,nextCh=ix<ordered.length-1?ordered[ix+1].ch:null;
+    const stepNav=ordered.length>1?`<div class="st-stepnav">${prevCh?`<button type="button" class="st-step" data-stjump="${esc(prevCh.id)}">&larr; <span>${esc(locTxt(prevCh.title))}</span></button>`:'<span></span>'}${nextCh?`<button type="button" class="st-step next" data-stjump="${esc(nextCh.id)}"><span>${tr('Next','Siguiente')}: ${esc(locTxt(nextCh.title))}</span> &rarr;</button>`:''}</div>`:'';
     const line=isClose?'':_storyLine(ch),bp=ch.branch_person;
-    const kin=bp&&N[me]&&[me,...N[me].sp.map(x=>x[0])].some(b=>b===bp||(N[b]&&blood(bp,b)));
+    const kin=bp&&N[viewer]&&[viewer,...N[viewer].sp.map(x=>x[0])].some(b=>b===bp||(N[b]&&blood(bp,b)));
     const badge=bpRel&&!line&&!isClose&&(kin||!tree)?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const kicker=isClose?tr('Your Close Family','Tu Familia Cercana'):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
-    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${acts}</article>`;
+    return `${div}<article class="st-ch" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${acts}${stepNav}</article>`;
   }).join('');
-  const stTitle=storyFilter==='mine'?tr(`${first(me)}'s Family Story`,`Historia Familiar de ${first(me)}`):tr('The Complete Family Story','La Historia Familiar Completa');
+  const stTitle=storyFilter==='mine'?tr(`${first(viewer)}'s Family Story`,`Historia Familiar de ${first(viewer)}`):tr('The Complete Family Story','La Historia Familiar Completa');
   const stSub=storyFilter==='mine'
-    ?tr(`Personalized for ${first(me)} — tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(me)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
-    :tr(`Exploring ${first(me)}'s direct lines alongside extended and in-law branches across the tree.`,`Explorando las líneas directas de ${first(me)} junto con las ramas políticas y extendidas del árbol.`);
+    ?tr(`Personalized for ${first(viewer)} — tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(viewer)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
+    :tr(`Exploring ${first(viewer)}'s direct lines alongside extended and in-law branches across the tree.`,`Explorando las líneas directas de ${first(viewer)} junto con las ramas políticas y extendidas del árbol.`);
   $('overview').classList.add('story-mode');
   $('overview').innerHTML=seg+`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
   requestAnimationFrame(()=>$('overview').querySelectorAll('.seg .pill').forEach(p=>syncSlider(p,true)));
@@ -8741,18 +8923,19 @@ function renderStoryReader(scrollCh=null){
       });
     },{passive:true});
   }
-  if(scrollCh){setTimeout(()=>{const el=$('ch-'+scrollCh);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+  if(scrollCh){setTimeout(()=>{const el=$('ch-'+scrollCh);if(el)el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'start'})},60)}
 }
 function overview(){
   const hasStory=Boolean(ids.length);
   if(hasStory&&ovMode==='story')return renderStoryReader();
   $('overview').classList.remove('story-mode');
   const walk=(s,ok)=>{const seen=new Set([s]),q=[s];for(let h=0;h<q.length;h++)for(const [p,st] of N[q[h]].pa)if(!seen.has(p)&&(!ok||ok.includes(st))){seen.add(p);q.push(p)}return q};
+  const sm=storyMe();
   const card=(i,c,ix)=>{const all=walk(i),conf=walk(i,['confirmed']),pl={};all.forEach(k=>{if(N[k].pl)pl[N[k].pl]=(pl[N[k].pl]||0)+1});
     const early=l=>l.filter(k=>N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];const e=early(conf),top=Object.entries(pl).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
-    const hasM=all.some(k=>N[k].ll);
+    const hasM=all.some(k=>N[k].ll),brCh=_storyChapterFor(i,sm);
     return `<div class="rec bcard stagger" style="border-top-color:var(--c${c});--d:${80+ix*45}ms"><div class="per-l">${avaHtml(N[i],'pp-av','',' loading="lazy" decoding="async"')}<div><h3><button data-center="${esc(i)}">${esc(dispName(i))}</button></h3><div class="sm mut">${[esc(rel(i)),lifeHtml(N[i],true)].filter(Boolean).join('<br>')}</div></div></div>
-    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: ${ppChip(e)}</div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}</div></div>`};
+    <div class="sm" style="margin-top:6px">${all.length>1?tr(`${all.length-1} ancestors in the tree (${conf.length-1} verified by records).`,`${all.length-1} antepasados en el árbol (${conf.length-1} confirmados con registros).`):tr('No parents found yet.','Aún no se han encontrado padres.')}</div>${e&&e!==i&&N[e].b?`<div class="sm">${tr('Earliest verified','Más antiguo confirmado')}: ${ppChip(e)}</div>`:''}${top.length?`<div class="sm mut" style="margin-top:4px">${tr('Roots in','Raíces en')}: ${top.map(esc).join(', ')}</div>`:''}<div class="row" style="margin-top:8px"><button class="chip" data-center="${esc(i)}">${tr('View branch','Ver rama')}</button>${hasM?`<button class="chip" data-map="${esc(i)}">${tr('See on map','Ver en mapa')}</button>`:''}${brCh?`<button class="chip" data-stch="${esc(brCh)}">${tr('Read story','Leer historia')} &rarr;</button>`:''}</div></div>`};
   const base=me||ROOT;
   let ovRoot=base;
   if(!anc[ovRoot])anc[ovRoot]=up(ovRoot);
@@ -8802,8 +8985,8 @@ function overview(){
       ovSubEs=`Explora la historia familiar y los registros de ${esc(first(base))}.`;
     }
   }
-  const stSeg=hasStory?`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash" class="on">${tr('Overview','Resumen')}</button><button data-ovm="story">${tr(`${esc(first(me))}'s Story`,`Historia de ${esc(first(me))}`)}</button></div></div>`:'';
-  const stBanner=hasStory?`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(me))}'s Family Story`,`Lee la Historia Familiar de ${esc(first(me))}`)}</h3><p>${tr(`A personalized illustrated book tracing ${esc(first(me))}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado personalizado que recorre la familia cercana y cada rama ancestral directa de ${esc(first(me))}, con mapas y actas originales.`)}</p></div><button type="button" class="act on" data-ovm="story">${tr('Read your story','Leer tu historia')} &rarr;</button></div>`:'';
+  const stSeg=hasStory?`<div class="seg" style="margin-bottom:14px"><div class="pill"><button data-ovm="dash" class="on">${tr('Overview','Resumen')}</button><button data-ovm="story">${tr(`${esc(first(sm))}'s Story`,`Historia de ${esc(first(sm))}`)}</button></div></div>`:'';
+  const stBanner=hasStory?`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(sm))}'s Family Story`,`Lee la Historia Familiar de ${esc(first(sm))}`)}</h3><p>${tr(`A personalized illustrated book tracing ${esc(first(sm))}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado personalizado que recorre la familia cercana y cada rama ancestral directa de ${esc(first(sm))}, con mapas y actas originales.`)}</p></div><button type="button" class="act on" data-ovm="story">${tr('Read your story','Leer tu historia')} &rarr;</button></div>`:'';
   $('overview').innerHTML=`${stSeg}<h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p>
   <div class="stats">
    <button class="stat stagger" style="--d:0ms" data-tab="tree"><b data-cnt="${ids.length}">${ids.length.toLocaleString()}</b><span>${tr('People in the tree','Personas en el árbol')}</span></button>
@@ -8930,7 +9113,7 @@ function buildHash(v,p,drawer){
     if(tlMaxYr)qs.set('max',String(tlMaxYr));
     if(tlConfOnly)qs.set('conf','1');
   }else if(v==='overview'){
-    if(ovMode==='story')qs.set('st','1');
+    if(ovMode==='story'){qs.set('st','1');if(activeStoryCh)qs.set('ch',activeStoryCh)}
   }
   if($('lb')&&$('lb').classList.contains('on')&&lbList[lbIdx]&&lbList[lbIdx].u){
     qs.set('doc',lbList[lbIdx].u);
@@ -9016,6 +9199,8 @@ function render(){
   }else if(v==='overview'){
     const nOv=qs.get('st')==='1'?'story':'dash';
     const qCh=qs.get('ch')||pendingStoryCh;
+    if(nOv==='dash')activeStoryCh=null;
+    else if(qCh)activeStoryCh=qCh;
     if(nOv!==ovMode||qCh){ovMode=nOv;built.o=0}
     if(!built.o){
       if(ovMode==='story'){renderStoryReader(qCh);pendingStoryCh=null}
@@ -9165,13 +9350,16 @@ document.addEventListener('click',e=>{
   if(d.co!==undefined){const bx=d.cobox?d.cobox.split(',').map(Number):null;if(bx&&bx.length===4)focusLbBox(bx,d.co);return}
   if(d.lbcmp){openLbUrl(d.lbcmp,null,true);return}
   if(d.mptog){const ml=$('mp-list');if(ml)ml.hidden=!ml.hidden;return}
-  if(d.ovm){ovMode=d.ovm;overview();syncUrl();return}
+  if(d.ovm){ovMode=d.ovm;if(ovMode==='dash')activeStoryCh=null;overview();syncUrl();return}
   if(d.stf){storyFilter=d.stf;renderStoryReader();return}
-  if(d.stjump){const el=$('ch-'+d.stjump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(d.stjump){const el=$('ch-'+d.stjump);if(el)el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'start'});return}
   if(d.fn){const el=$(d.fn);if(el){const dt=el.closest('details');if(dt)dt.open=true;el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
-  if(d.stch){ovMode='story';pendingStoryCh=d.stch;built.o=0;go('overview');return}
+  if(d.stch){toggleFfPop(false);toggleAsk(false);toggleMePop(false);search(false);ovMode='story';pendingStoryCh=d.stch;activeStoryCh=d.stch;built.o=0;go('overview');return}
+  if(d.stff){toggleFfPop(true,d.stff);return}
   if(d.stask){askChapter(d.stask,d.stq);return}
   if(d.tlv){tlView=d.tlv;timeline();syncUrl();return}
+  if(d.tlf){tlStoryFilter=d.tlf;renderTimelineStories();return}
+  if(t.id==='me-story'){toggleMePop(false);ovMode='story';activeStoryCh=null;pendingStoryCh=null;built.o=0;return go('overview')}
   if(d.plt){placeTab=d.plt;if(placePin)renderPinList(placeK,placePin);return}
   if(t.id==='x')return go(view);if(t.id==='bk')return depth>0?(depth--,history.back()):go(view);
   if(d.tab){toggleOpts(false);toggleLegMenu(false);if(d.rm){rmode=d.rm;built.r=0}return go(d.tab)}if(t.id==='home'){toggleOpts(false);toggleLegMenu(false);setFocus(homeFocus());go('tree');return}if(t.id==='open'){toggleOpts(false);toggleLegMenu(false);return search()}if(t.id==='fit')return fit(true);
@@ -9367,7 +9555,7 @@ if(location.protocol.startsWith('http')){
   fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(d=>{
     if(d&&d.email){
       $('me-auth').hidden=false;$('me-email').textContent=d.email;
-      if(d.pid&&N[d.pid]){authPid=d.pid;let saved=null;try{saved=localStorage.getItem('ft_me')}catch{}if(!saved)setMe(d.pid);else renderMeBtn()}
+      if(d.pid&&N[d.pid])applyAuthMe(d.pid);
     }
     maybeShowWelcome();
   }).catch(()=>{maybeShowWelcome()});
@@ -9706,7 +9894,7 @@ selBtn.onclick=e=>{
   askQuoting({text:pick.text,label:pick.label});
 };
 
-$('signout').onclick=()=>{fetch('/api/auth/logout',{method:'POST'}).finally(()=>location.replace('/login.html'))};
+$('signout').onclick=()=>{try{localStorage.removeItem('ft_me')}catch{}fetch('/api/auth/logout',{method:'POST'}).finally(()=>location.replace('/login.html'))};
 applyLang();
 render();
 </script></body></html>'''
