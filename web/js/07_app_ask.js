@@ -1138,22 +1138,28 @@ function renderRichCards(cards){
       const pids=(Array.isArray(c.ids)?c.ids:[]).filter(id=>id&&N[id]&&!N[id].u13);
       const photos=[];
       const seenU=new Set();
+      const yrSpan=n=>n?(n.lv?(n.b?`${tr('b.','n.')} ${n.b}`:''):[n.b||'',n.d||''].filter(Boolean).join('–')):'';
+      // Pass 1: primary portrait for every mentioned person so nobody gets crowded out
       for(const id of pids){
         const n=N[id];
-        if(n.img&&!seenU.has(n.img)){
+        if(n.img&&!seenU.has(n.img)&&photos.length<6){
           seenU.add(n.img);
-          photos.push({u:n.img,id,name:dispName(id),sub:span(id)});
+          photos.push({u:n.img,id,name:dispName(id),sub:yrSpan(n)});
         }
-        for(const m of (n.med||[])){
-          if(m&&m.k==='photo'&&m.u&&!seenU.has(m.u)&&photos.length<6){
-            seenU.add(m.u);
-            photos.push({u:m.u,id,name:dispName(id),sub:m.t?medTitle(m.t):span(id)});
+      }
+      // Pass 2: fill remaining slots with archived family photos (round-robin per person)
+      for(let round=0;round<2&&photos.length<6;round++){
+        for(const id of pids){
+          const n=N[id];
+          const fams=(n.med||[]).filter(m=>m&&m.k==='photo'&&m.u&&!seenU.has(m.u));
+          if(fams[0]&&photos.length<6){
+            seenU.add(fams[0].u);
+            photos.push({u:fams[0].u,id,name:dispName(id),sub:fams[0].t?medTitle(fams[0].t):yrSpan(n)});
           }
         }
-        if(photos.length>=6)break;
       }
       if(!photos.length)return '';
-      return `<div class="rich-photos-grid${photos.length===1?' single':''}">${photos.map(ph=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(ph.u)}" aria-label="${esc(ph.name)}"><img src="${esc(th(ph.u))}" alt="${esc(ph.name)}" loading="lazy" decoding="async"></button><figcaption class="rich-photo-cap"><button type="button" class="rich-photo-name" data-go="${esc(ph.id)}">${esc(ph.name)}</button>${ph.sub?`<span>${esc(ph.sub)}</span>`:''}</figcaption></figure>`).join('')}</div>`;
+      return `<div class="rich-photos-grid${photos.length===1?' single':''}">${photos.map(ph=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(ph.u)}" aria-label="${esc(ph.name)}"><img src="${esc(th(ph.u))}" alt="${esc(ph.name)}" decoding="async"></button><figcaption class="rich-photo-cap"><button type="button" class="rich-photo-name" data-go="${esc(ph.id)}">${esc(ph.name)}</button>${ph.sub?`<span>${esc(ph.sub)}</span>`:''}</figcaption></figure>`).join('')}</div>`;
     }
     if(c.type==='map'){
       const m0=Array.isArray(c.migrations)&&c.migrations[0]?c.migrations[0]:c;
@@ -1518,7 +1524,8 @@ function renderAskMentions(){
   box.hidden=false;
   box.innerHTML=`<div class="ask-mentions-h">${tr('Tag a person','Etiquetar a una persona')}</div>`+askMentionList.map((pid,idx)=>{
     const n=N[pid],ava=n.img?`<img class="am-ava" src="${esc(th(n.img))}" alt="">`:`<span class="am-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
-    const sub=[span(pid),rel(pid)].filter(Boolean).join(' · ');
+    const yr=n.lv?(n.b?`${tr('b.','n.')} ${n.b}`:''):[n.b||'',n.d||''].filter(Boolean).join('–');
+    const sub=[yr,rel(pid)].filter(Boolean).join(' · ');
     return `<button type="button" class="am-item${idx===askMentionIdx?' on':''}" role="option" aria-selected="${idx===askMentionIdx}" data-am-id="${esc(pid)}">${ava}<span class="am-meta"><span class="am-name">${esc(dispName(pid))}</span>${sub?`<span class="am-sub">${esc(sub)}</span>`:''}</span></button>`;
   }).join('');
   const active=box.querySelector('.am-item.on');
