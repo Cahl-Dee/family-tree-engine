@@ -241,13 +241,235 @@ function timeline(){
 
 /* ---------- places ---------- */
 const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14],Europe:[-11,35,35,65],MiddleEast:[26,62,12,42],Africa:[-20,52,-36,36],Asia:[60,148,-10,56],Oceania:[110,180,-48,0],World:[-168,180,-58,84]};
-const REG_LBL=C.regionLabels||{NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']};
-let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapEndpoints=false,curReg=(C.defaultRegion&&REG[C.defaultRegion])?C.defaultRegion:Object.keys(REG)[0];
-let showArcs=true,showHeat=true,showPhotoPins=true;
+const REG_LBL=Object.assign({NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],CentralAmerica:['Central America','Centroamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']},C.regionLabels||{});
+let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapEndpoints=false,curReg='World';
+let showArcs=false,showHeat=false,showPhotoPins=true;
 const TL_SPEEDS=[0.5,1,1.5,2];
-let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null,tlSpeed=1;
+let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null,tlSavedArcs=null,tlSpeed=1;
 try{const sp=+localStorage.getItem('ft_tlspeed');if(TL_SPEEDS.includes(sp))tlSpeed=sp}catch{}
 const KX=Math.cos(44*Math.PI/180); // one projection for every region
+
+// Data-agnostic US macro-regions so Northeast/Midwest/South/West group cleanly without stealing "United States"
+const US_SUB_MAP={
+  'new york':'Northeast US','new jersey':'Northeast US','connecticut':'Northeast US','massachusetts':'Northeast US','pennsylvania':'Northeast US','rhode island':'Northeast US','vermont':'Northeast US','new hampshire':'Northeast US','maine':'Northeast US','delaware':'Northeast US','maryland':'Northeast US',
+  'illinois':'Midwest US','ohio':'Midwest US','michigan':'Midwest US','indiana':'Midwest US','wisconsin':'Midwest US','minnesota':'Midwest US','iowa':'Midwest US','missouri':'Midwest US','kansas':'Midwest US','nebraska':'Midwest US','north dakota':'Midwest US','south dakota':'Midwest US',
+  'texas':'South US','florida':'South US','georgia':'South US','virginia':'South US','north carolina':'South US','south carolina':'South US','tennessee':'South US','kentucky':'South US','alabama':'South US','louisiana':'South US','mississippi':'South US','arkansas':'South US','oklahoma':'South US','west virginia':'South US',
+  'california':'West US','washington':'West US','oregon':'West US','colorado':'West US','arizona':'West US','nevada':'West US','utah':'West US','new mexico':'West US','idaho':'West US','montana':'West US','wyoming':'West US','alaska':'West US','hawaii':'West US'
+};
+const SUB_ES={'Northeast US':'Noreste de EE. UU.','Midwest US':'Medio Oeste de EE. UU.','South US':'Sur de EE. UU.','West US':'Oeste de EE. UU.'};
+const _geoInfoCache=new Map();
+function _contOfLL(ll){
+  if(!ll)return '';
+  for(const [rk,[a,b,c,d]] of Object.entries(REG)){
+    if(rk==='World')continue;
+    if(ll[1]>=a&&ll[1]<=b&&ll[0]>=c&&ll[0]<=d)return rk;
+  }
+  return ll[1]<-25?(ll[0]<14?'SouthAmerica':'NorthAmerica'):(ll[0]>34&&ll[1]<40?'Europe':'');
+}
+const REG_SYNONYMS={
+  'sicilia':'Sicily','lombardia':'Lombardy','toscana':'Tuscany','piemonte':'Piedmont','sardegna':'Sardinia',
+  'bayern':'Bavaria','sachsen':'Saxony','hessen':'Hesse','pfalz':'Palatinate','rheinland':'Rhineland','thuringen':'Thuringia','niedersachsen':'Lower Saxony',
+  'bourgogne':'Burgundy','normandie':'Normandy','bretagne':'Brittany','catalunya':'Catalonia','andalucia':'Andalusia'
+};
+function _normRegion(r){
+  if(!r)return '';
+  if(r.length>26||/\b(where|which|clans|frontier|near|region|influence|hospital)\b/i.test(r))return '';
+  const f=fold(r);
+  return REG_SYNONYMS[f]||r;
+}
+const US_ST_ABBR={al:'Alabama',ak:'Alaska',az:'Arizona',ar:'Arkansas',ca:'California',co:'Colorado',ct:'Connecticut',de:'Delaware',fl:'Florida',ga:'Georgia',hi:'Hawaii',id:'Idaho',il:'Illinois',in:'Indiana',ia:'Iowa',ks:'Kansas',ky:'Kentucky',la:'Louisiana',me:'Maine',md:'Maryland',ma:'Massachusetts',mi:'Michigan',mn:'Minnesota',ms:'Mississippi',mo:'Missouri',mt:'Montana',ne:'Nebraska',nv:'Nevada',nh:'New Hampshire',nj:'New Jersey',nm:'New Mexico',ny:'New York',nc:'North Carolina',nd:'North Dakota',oh:'Ohio',ok:'Oklahoma',or:'Oregon',pa:'Pennsylvania',ri:'Rhode Island',sc:'South Carolina',sd:'South Dakota',tn:'Tennessee',tx:'Texas',ut:'Utah',vt:'Vermont',va:'Virginia',wa:'Washington',wv:'West Virginia',wi:'Wisconsin',wy:'Wyoming',dc:'District of Columbia'};
+function _placeGeoInfo(name,raw,ll){
+  const ck=name+'|'+(raw||'');
+  let hit=_geoInfoCache.get(ck);
+  if(hit)return hit;
+  let co=countryOfPlace(raw||name);
+  const parts=String(raw||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const lastPart=parts.length?parts[parts.length-1]:'';
+  const lastF=fold(lastPart);
+  if(co==='unk'&&lastF&&(US_ST_ABBR[lastF]||US_SUB_MAP[lastF]))co='us';
+  const coMeta=co&&co!=='unk'&&COUNTRIES[co]?COUNTRIES[co]:null;
+  const fallbackCo=!coMeta&&parts.length===1&&name.length>=3&&name.length<=24&&!/\b(near|area|region|frontier|where)\b/i.test(name)?name:'';
+  const countryEn=coMeta?coMeta[1]:fallbackCo;
+  const nf=fold(name);
+  let kind='city',region='';
+  if(countryEn&&(nf===fold(countryEn)||(coMeta&&nf===fold(coMeta[2]))||nf==='usa'||nf==='u.s.'||nf==='uk')){
+    kind='country';
+  }else{
+    // For US places, scan right-to-left for an actual state name/abbreviation so county names never override states
+    if(co==='us'){
+      for(let i=parts.length-1;i>=0;i--){
+        const pf=fold(parts[i]);
+        if(US_SUB_MAP[pf]){region=parts[i];break}
+        if(US_ST_ABBR[pf]){region=US_ST_ABBR[pf];break}
+      }
+      if(!region&&/\b(brooklyn|queens|manhattan|bronx|staten island|long island|new york|richmond hill|jamaica hospital)\b/.test(fold(raw||name)))region='New York';
+      if(region&&fold(region)===nf)kind='region';
+    }else if(parts.length>=3){
+      const cand=_normRegion(parts[parts.length-2]);
+      region=cand;
+      if(fold(cand)===nf||fold(parts[parts.length-2])===nf)kind='region';
+    }else if(parts.length===2){
+      const p0=_normRegion(parts[0]),p1=parts[1];
+      if(countryEn&&(fold(p1)===fold(countryEn)||fold(p1)==='usa'||fold(p1)==='u.s.')){
+        if(BROAD_PL.has(parts[0])||BROAD_PL.has(p0)){region=p0;kind='region'}
+        else region=p0;
+      }else{
+        region=_normRegion(p1);
+      }
+    }else if(BROAD_PL.has(name)){
+      region=_normRegion(name);kind='region';
+    }
+  }
+  const sub=co==='us'&&region?(US_SUB_MAP[fold(region)]||''):'';
+  const cont=_contOfLL(ll);
+  hit={co,country:countryEn,region,sub,cont,kind};
+  _geoInfoCache.set(ck,hit);
+  return hit;
+}
+function _locGeoName(name){
+  if(lang!=='es')return name;
+  if(SUB_ES[name])return SUB_ES[name];
+  for(const c of Object.values(COUNTRIES))if(c[1]===name)return c[2];
+  if(REG_LBL[name])return REG_LBL[name][1];
+  return name;
+}
+function _contLabel(rk){
+  const l=REG_LBL[rk];
+  return l?tr(l[0],l[1]):String(rk||'').replace(/([a-z])([A-Z])/g,'$1 $2');
+}
+const _DIR_LBL={
+  N:['Northern','Norte de'],S:['Southern','Sur de'],E:['Eastern','Este de'],W:['Western','Oeste de'],C:['Central','Centro de']
+};
+function _dirGeoName(dir,name){
+  const loc=_locGeoName(name);
+  const d=_DIR_LBL[dir]||_DIR_LBL.C;
+  return lang==='es'?`${d[1]} ${loc}`:`${d[0]} ${loc}`;
+}
+function _topBy(places,keyFn){
+  const m=new Map();
+  let total=0;
+  for(const g of places){
+    const k=keyFn(g);if(!k)continue;
+    const w=Math.max(1,g.people?g.people.size:(g.ids?g.ids.length:1));
+    m.set(k,(m.get(k)||0)+w);total+=w;
+  }
+  return {list:[...m.entries()].sort((a,b)=>b[1]-a[1]),total};
+}
+const _and=()=>tr(' & ',' y ');
+function _multiCountryTitle(p,conts){
+  const {list,total}=_topBy(p.places,g=>g.geo.country);
+  if(list.length===1)return _locGeoName(list[0][0]);
+  // If one country accounts for >=92% of the cluster (e.g. border towns tucked in) and isn't a separate country pin, name it by that country
+  if(list.length>=2&&total>0&&list[0][1]/total>=0.92){
+    const dom=list[0][0];
+    const hasSolo=pins.some(q=>q!==p&&q.places.every(x=>x.geo.country===dom));
+    if(!hasSolo)return _locGeoName(dom);
+  }
+  if(list.length===2){
+    const c0=list[0][0],c1=list[1][0];
+    const dup=pins.some(q=>q!==p&&q.places.some(x=>x.geo.country===c0||x.geo.country===c1));
+    if(!dup)return `${_locGeoName(c0)}${_and()}${_locGeoName(c1)}`;
+  }
+  if(conts.size===1){
+    const ct=[...conts][0];
+    const sibCont=pins.some(q=>q!==p&&q.places.some(x=>x.geo.cont===ct));
+    if(!sibCont)return _contLabel(ct);
+    const box=REG[ct];
+    if(box){
+      const midLon=(box[0]+box[1])/2,midLat=(box[2]+box[3])/2;
+      const dLat=p.lat-midLat,dLon=p.lon-midLon;
+      const dir=Math.abs(dLat)<3.5&&Math.abs(dLon)<3.5?'C':(Math.abs(dLat)>Math.abs(dLon)*0.7?(dLat>0?'N':'S'):(dLon>0?'E':'W'));
+      return _dirGeoName(dir,_contLabel(ct));
+    }
+  }
+  if(list.length>=2)return `${_locGeoName(list[0][0])}, ${_locGeoName(list[1][0])} & ${tr('more','más')}`;
+  return _locGeoName(p.name);
+}
+function clusterTitle(p){
+  if(!p||!p.places||!p.places.length)return '';
+  if(p.places.length===1){
+    const g=p.places[0],gi=g.geo;
+    if(gi.kind==='country'&&gi.country){
+      const hasSib=pins.some(q=>q!==p&&q.places.some(x=>x.geo.country===gi.country));
+      if(hasSib)return `${_locGeoName(gi.country)} (${tr('other','otros')})`;
+      return _locGeoName(gi.country);
+    }
+    if(gi.kind==='region'&&gi.region){
+      const hasSib=pins.some(q=>q!==p&&q.places.some(x=>x.geo.region===gi.region&&x.geo.country===gi.country));
+      if(hasSib)return `${_locGeoName(gi.region)} (${tr('other','otros')})`;
+    }
+    return _locGeoName(g.name);
+  }
+  const geos=p.places.map(g=>g.geo);
+  const regs=new Set(geos.map(x=>x.region).filter(Boolean));
+  const subs=new Set(geos.map(x=>x.sub).filter(Boolean));
+  const ctrs=new Set(geos.map(x=>x.country).filter(Boolean));
+  const conts=new Set(geos.map(x=>x.cont).filter(Boolean));
+  if(regs.size===1&&geos.every(x=>x.region)){
+    const rName=[...regs][0],cName=geos[0].country;
+    const sibReg=pins.some(q=>q!==p&&q.places.some(x=>x.geo.region===rName&&x.geo.country===cName));
+    if(!sibReg)return _locGeoName(rName);
+    const cities=p.places.filter(g=>g.geo.kind==='city').map(g=>_locGeoName(g.name));
+    if(cities.length===1)return `${cities[0]}${_and()}${_locGeoName(rName)}`;
+    if(cities.length===2)return `${cities[0]}${_and()}${cities[1]}`;
+  }
+  if(ctrs.size===1){
+    const cName=[...ctrs][0];
+    const sibSolo=pins.filter(q=>q!==p&&q.places.some(x=>x.geo.country===cName));
+    if(!sibSolo.length)return _locGeoName(cName);
+    // If this cluster holds >=90% of all visible people in cName and no other pin is exclusively cName, use cName directly
+    const otherCtrPeople=sibSolo.reduce((s,q)=>s+q.places.reduce((ps,g)=>ps+(g.geo.country===cName?(g.people?g.people.size:1):0),0),0);
+    const hasExclusiveSib=sibSolo.some(q=>q.places.every(x=>x.geo.country===cName));
+    if(!hasExclusiveSib&&p.people.size/(p.people.size+otherCtrPeople)>=0.9)return _locGeoName(cName);
+    // Dominant US macro-region (e.g. Northeast US even if 1-2 Virginia/MD border pins overlap)
+    const subTop=_topBy(p.places,g=>g.geo.sub);
+    if(subTop.list.length&&(subTop.list.length===1||subTop.list[0][1]/Math.max(1,subTop.total)>=0.9)){
+      const sName=subTop.list[0][0];
+      const sibSub=pins.some(q=>q!==p&&q.places.some(x=>x.geo.sub===sName));
+      if(!sibSub)return _locGeoName(sName);
+    }
+    const cities=p.places.filter(g=>g.geo.kind==='city').map(g=>_locGeoName(g.name));
+    if(cities.length===1&&geos.some(x=>x.kind==='country'))return `${cities[0]}${_and()}${_locGeoName(cName)}`;
+    const regTop=_topBy(p.places,g=>g.geo.region).list.map(x=>x[0]);
+    if(regTop.length===2)return `${_locGeoName(regTop[0])}${_and()}${_locGeoName(regTop[1])}`;
+    if(regTop.length>=3){
+      // Directional country label (e.g. Southern Italy, Central Germany) when distinct among country siblings
+      const sibPts=sibSolo.filter(q=>q.places.every(x=>x.geo.country===cName));
+      const allPts=[p,...sibPts];
+      const avgLat=allPts.reduce((s,q)=>s+q.lat,0)/allPts.length;
+      const avgLon=allPts.reduce((s,q)=>s+q.lon,0)/allPts.length;
+      const dirOf=q=>{
+        const dLa=q.lat-avgLat,dLo=q.lon-avgLon;
+        if(Math.abs(dLa)<0.9&&Math.abs(dLo)<1.2)return 'C';
+        return Math.abs(dLa)>=Math.abs(dLo)*0.7?(dLa>0?'N':'S'):(dLo>0?'E':'W');
+      };
+      const myDir=dirOf(p);
+      if(!sibPts.some(q=>q.places.length>1&&dirOf(q)===myDir))return _dirGeoName(myDir,cName);
+      return `${_locGeoName(regTop[0])}${_and()}${_locGeoName(regTop[1])}`;
+    }
+    if(cities.length===2)return `${cities[0]}${_and()}${cities[1]}`;
+    return `${_locGeoName(p.places[0].name)} (${tr('area','zona')})`;
+  }
+  if(ctrs.size>1)return _multiCountryTitle(p,conts);
+  if(conts.size===1)return _contLabel([...conts][0]);
+  return _locGeoName(p.name);
+}
+function clusterFlag(p){
+  if(!p||!p.places||!p.places.length)return '';
+  const cos=new Set(p.places.map(g=>g.geo.co).filter(c=>c&&c!=='unk'));
+  if(cos.size===1){const co=[...cos][0];return (COUNTRIES[co]&&COUNTRIES[co][0])||''}
+  return '';
+}
+
+function mapVisibleW(){
+  const m=$('map-cv')||$('map'),W=m.clientWidth||innerWidth;
+  if(innerWidth>860&&document.body.classList.contains('place-open')){
+    const pw=$('panel')?$('panel').getBoundingClientRect().width:0;
+    return Math.max(300,W-(pw||460)-22);
+  }
+  return W;
+}
+function mapCenterX(){return (($('map-cv')||$('map')).clientWidth||innerWidth)/2}
 function mapMinK(){
   const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
   return Math.max(0.85,Math.min((W-36)/(360*KX),(H-130)/148));
@@ -264,9 +486,11 @@ function clampMap(t){
   return {lon,lat,k};
 }
 function renderRegions(){
-  const avail=Object.keys(REG).filter(r=>{const [a,b,c,d]=REG[r];return ids.some(i=>{const l=N[i].ll;return l&&l[1]>a&&l[1]<b&&l[0]>c&&l[0]<d})});
-  if(avail.length&&!avail.includes(curReg))curReg=avail[0];
-  $('regions').innerHTML=avail.map(r=>`<button data-reg="${r}" class="${curReg===r?'on':''}">${esc(tr(...(REG_LBL[r]||[r,r])))}</button>`).join('');
+  const avail=Object.keys(REG).filter(r=>{if(r==='World')return true;const [a,b,c,d]=REG[r];return ids.some(i=>{const l=N[i].ll;return l&&l[1]>a&&l[1]<b&&l[0]>c&&l[0]<d})});
+  if(avail.length&&!avail.includes(curReg))curReg=avail.includes('World')?'World':avail[0];
+  if($('regions')){$('regions').innerHTML=avail.map(r=>`<button data-reg="${r}" class="${curReg===r?'on':''}">${esc(tr(...(REG_LBL[r]||[r,r])))}</button>`).join('');requestAnimationFrame(()=>syncSlider($('regions'),true))}
+  if($('reg-dd-lbl'))$('reg-dd-lbl').textContent=tr(...(REG_LBL[curReg]||[curReg,curReg]));
+  if($('reg-pop'))$('reg-pop').innerHTML=avail.map(r=>`<button type="button" role="menuitem" data-reg="${r}" class="${curReg===r?'on':''}"><span>${esc(tr(...(REG_LBL[r]||[r,r])))}</span>${curReg===r?'<span>&#10003;</span>':''}</button>`).join('');
 }
 function toggleMapOpts(on){
   const el=$('mapopts'),btn=$('moptbtn');
@@ -274,11 +498,15 @@ function toggleMapOpts(on){
   el.classList.toggle('on',next);
   btn.setAttribute('aria-expanded',String(next));
   btn.classList.toggle('on',next);
+  if($('map-scrim'))$('map-scrim').classList.toggle('on',next&&innerWidth<=860);
+  if(next){
+    requestAnimationFrame(()=>{syncSlider($('m-branch'),true);syncSlider($('m-front'),true)});
+  }
 }
 function mapBranches(){
   const bs=[['all',tr('Everyone','Todos')]];
-  if(me!==ROOT&&N[me]&&N[me].pa.length)bs.push([me,first(me)]);
-  if(N[ROOT])N[ROOT].pa.forEach(([p])=>N[p].pa.forEach(([g])=>{if(!bs.some(([k])=>k===g))bs.push([g,first(g)])}));
+  if(N[me])bs.push([me,`${tr('Mine','Mía')} (${first(me)})`]);
+  if(N[me]&&N[me].pa)N[me].pa.forEach(([p])=>{if(N[p]&&!bs.some(([k])=>k===p))bs.push([p,first(p)])});
   if(mapBranch==='one'&&onlyId&&N[onlyId]&&!bs.some(([k])=>k===onlyId))bs.push(['one',first(onlyId)+' '+last(onlyId)]);
   return bs;
 }
@@ -289,21 +517,21 @@ function mapSet(){
   if(!anc[id])anc[id]=up(id);
   return anc[id];
 }
+const MAP_TODAY_YR=new Date().getFullYear();
 function mapYearBounds(){
   const set=mapSet();
-  let minB=Infinity,maxB=-Infinity;
+  let minB=Infinity;
   ids.forEach(i=>{
     const n=N[i];
-    if(!n.ll||!n.b)return;
+    if(!n||n.u13||!n.ll||!n.b)return;
     if(set&&!set.has(i))return;
     if(n.b<minB)minB=n.b;
-    if(n.b>maxB)maxB=n.b;
   });
-  if(!isFinite(minB))return {lo:1500,hi:2000,start:1550,step:10};
-  const spanRaw=Math.max(1,maxB-minB);
+  if(!isFinite(minB))return {lo:1500,hi:MAP_TODAY_YR,start:1550,step:10};
+  const hi=MAP_TODAY_YR;
+  const spanRaw=Math.max(1,hi-minB);
   const step=spanRaw<=25?1:spanRaw<=80?5:10;
   const lo=Math.floor(minB/step)*step;
-  const hi=Math.max(lo+step,Math.ceil(maxB/step)*step);
   const start=Math.min(hi,Math.ceil(minB/step)*step);
   return {lo,hi,start,step};
 }
@@ -327,54 +555,98 @@ function renderMapOpts(shownCount){
   const bs=mapBranches(),{lo,hi,step}=mapYearBounds();
   const effMin=mapMinYr===null?lo:Math.max(lo,Math.min(hi,mapMinYr));
   const effMax=mapMaxYr===null?hi:Math.max(lo,Math.min(hi,mapMaxYr));
-  $('m-branch').innerHTML=bs.map(([k,l])=>`<button data-mb="${esc(k)}" class="${mapBranch===k?'on':''}">${esc(l)}</button>`).join('');
-  $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=step;$('yrmin').value=effMin;
-  $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=step;$('yrmax').value=effMax;
+  const brEl=$('m-branch');
+  const brKey=bs.slice(0,5).map(([k,l])=>k+':'+l).join('|')+'|'+mapBranch;
+  if(brEl&&brEl._k!==brKey){
+    brEl._k=brKey;
+    brEl.innerHTML=bs.slice(0,5).map(([k,l])=>`<button type="button" data-mb="${esc(k)}" class="${mapBranch===k?'on':''}">${esc(l)}</button>`).join('');
+    requestAnimationFrame(()=>syncSlider(brEl));
+  }
+  $('yrmin').min=lo;$('yrmin').max=hi;$('yrmin').step=1;$('yrmin').value=effMin;
+  $('yrmin').style.zIndex=effMin>(lo+hi)/2?'3':'1';
+  $('yrmax').min=lo;$('yrmax').max=hi;$('yrmax').step=1;$('yrmax').value=effMax;
   const span=Math.max(1,hi-lo);
   const p0=(effMin-lo)/span*100,p1=(effMax-lo)/span*100;
   $('dr-fill').style.left=p0+'%';$('dr-fill').style.width=Math.max(0,p1-p0)+'%';
   if($('m-yrscale'))$('m-yrscale').innerHTML=`<span>${lo}</span><span>${Math.round((lo+hi)/2)}</span><span>${hi}</span>`;
   const set=mapSet(),nb=12,bSpan=Math.max(1,Math.ceil((hi-lo)/nb));
   const buckets=[];for(let k=0;k<nb;k++){const y0=lo+k*bSpan,y1=Math.min(hi,y0+bSpan-1);if(y0<=hi)buckets.push([y0,y1,0])}
-  ids.forEach(i=>{const n=N[i];if(!n.ll||(set&&!set.has(i)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-lo)/bSpan)));buckets[idx][2]++});
+  ids.forEach(i=>{const n=N[i];if(!n||n.u13||!n.ll||(set&&!set.has(i)))return;const y=n.b;if(!y)return;const idx=Math.max(0,Math.min(buckets.length-1,Math.floor((y-lo)/bSpan)));buckets[idx][2]++});
   const peak=Math.max(1,...buckets.map(b=>b[2]));
-  const yrFiltered=mapMinYr!==null||mapMaxYr!==null;
+  const yrFiltered=!tlActive&&(mapMinYr!==null||mapMaxYr!==null);
   $('m-spark').innerHTML=buckets.map(([y0,y1,c])=>`<i class="${!yrFiltered||(y1>=effMin&&y0<=effMax)?'on':''}" style="height:${c?Math.max(14,Math.round(Math.sqrt(c/peak)*100)):6}%" title="${y0}–${y1}: ${c} ${tr('births','nacimientos')}"></i>`).join('');
   const yrTxt=!yrFiltered?tr('All years','Todos los años'):effMin===effMax?String(effMin):`${effMin} – ${effMax}`;
   $('m-yrval').textContent=yrTxt+(shownCount!==undefined?` · ${shownCount} ${tr('people','personas')}`:'');
   const active=mapBranch!=='all'||yrFiltered||mapEndpoints;
-  if($('m-front'))$('m-front').innerHTML=`<button data-mf="0" class="${!mapEndpoints?'on':''}">${tr('All moves','Todos los viajes')}</button><button data-mf="1" class="${mapEndpoints?'on':''}">${tr('Birth & final place','Origen y destino')}</button>`;
-  if($('m-layers'))$('m-layers').innerHTML=`<button data-ml="photos" class="${showPhotoPins?'on':''}">${tr('Photo pins','Fotos')}</button><button data-ml="heat" class="${showHeat?'on':''}">${tr('Heatmap','Calor')}</button><button data-ml="arcs" class="${showArcs?'on':''}">${tr('Journeys','Rutas')}</button>`;
-  $('m-rst-wrap').hidden=!active;
+  const frEl=$('m-front');
+  const frKey=`${mapEndpoints?1:0}|${lang}`;
+  if(frEl&&frEl._k!==frKey){
+    frEl._k=frKey;
+    frEl.innerHTML=`<button type="button" data-mf="0" class="${!mapEndpoints?'on':''}">${tr('All moves','Todos los viajes')}</button><button type="button" data-mf="1" class="${mapEndpoints?'on':''}">${tr('Birth & final place','Origen y destino')}</button>`;
+    requestAnimationFrame(()=>syncSlider(frEl));
+  }
+  if($('m-layers')){
+    $('m-layers').innerHTML=`<button type="button" role="switch" class="sw-row" data-ml="heat" aria-checked="${showHeat}"><span class="sw-copy"><b>${tr('Heatmap','Mapa de calor')}</b><small>${tr('Soft glow where more relatives lived','Halo donde vivieron más familiares')}</small></span><span class="sw-tog" aria-hidden="true"></span></button>`;
+  }
+  if($('m-rst'))$('m-rst').disabled=!active;
   $('moptbtn').classList.toggle('active',active);
   syncMapDock();
-  const parts=[];
-  if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)parts.push(nm)}
-  if(yrFiltered)parts.push(`${effMin}–${effMax}`);
-  if(mapEndpoints)parts.push(tr('Birth & final','Origen y destino'));
-  $('moptlbl').textContent=parts.length?parts.join(' · '):tr('Filters','Filtros');
+  $('moptlbl').textContent=tr('Filters','Filtros');
+  const chips=[];
+  if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)chips.push(`<button type="button" class="fchip" data-mclr="branch">${esc(nm)} <span class="fx" aria-hidden="true">&times;</span></button>`)}
+  if(yrFiltered)chips.push(`<button type="button" class="fchip" data-mclr="yr">${effMin}&ndash;${effMax} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(mapEndpoints)chips.push(`<button type="button" class="fchip" data-mclr="ep">${tr('Birth & final','Origen y destino')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(showHeat)chips.push(`<button type="button" class="fchip" data-mclr="heat">${tr('Heatmap','Calor')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if($('map-chips'))$('map-chips').innerHTML=chips.join('');
+  $('moptbtn').setAttribute('aria-label',tr('Filters','Filtros'));
 }
-let mapAnimRaf=0;
-function stopMapAnim(){if(mapAnimRaf){cancelAnimationFrame(mapAnimRaf);mapAnimRaf=0}}
+
+let mapAnimRaf=0,clusterAnimRaf=0,arcFlowRaf=0,animTargetK=null;
+let prevClusterSig='',prevPlaceGeo=new Map(),prevPinsSnap=[];
+const glideMap=new Map(),arcAnimMap=new Map();
+let mergeGhosts=[],popRipples=[],prevArcKeys=new Set();
+
+function stopMapAnim(){if(mapAnimRaf){cancelAnimationFrame(mapAnimRaf);mapAnimRaf=0}animTargetK=null}
 function animateMapTo(target,dur=420,onDone){
   stopMapAnim();
   const dst=clampMap(target);
   if(REDUCED()||dur<=0){M=dst;drawMap(false,false);schedUrlSync();if(onDone)onDone();return}
+  animTargetK=dst.k;
   const lon0=M.lon,lat0=M.lat,k0=M.k,lon1=dst.lon,lat1=dst.lat,k1=dst.k,t0=performance.now();
   const step=now=>{
-    const p=Math.min(1,(now-t0)/dur),e=easeOut(p);
+    const p=Math.min(1,(now-t0)/dur);
+    const e=p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
     M.lon=lon0+(lon1-lon0)*e;M.lat=lat0+(lat1-lat0)*e;M.k=k0*Math.pow(k1/k0,e);
     drawMap(true,false);
-    if(p<1)mapAnimRaf=requestAnimationFrame(step);else{mapAnimRaf=0;renderArcFlows(false);schedUrlSync();if(onDone)onDone()}
+    if(p<1)mapAnimRaf=requestAnimationFrame(step);
+    else{mapAnimRaf=0;animTargetK=null;drawMap(false,false);renderArcFlows(false);schedUrlSync();if(onDone)onDone()}
   };
   mapAnimRaf=requestAnimationFrame(step);
 }
-function region(name,animate=true){if(!REG[name])name=Object.keys(REG)[0];curReg=name;const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight,[a,b,c,d]=REG[name];
-  const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min(W/((b-a)*KX),(H-200)/(d-c))});
-  document.querySelectorAll('#regions button').forEach(x=>x.classList.toggle('on',x.dataset.reg===name));
-  requestAnimationFrame(()=>syncSlider($('regions'),!animate));
-  if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}}
-const sx=o=>($('map').clientWidth||innerWidth)/2+(o-M.lon)*KX*M.k, sy=l=>($('map').clientHeight||innerHeight)/2-(l-M.lat)*M.k;
+function region(name,animate=true){
+  if(!REG[name])name=REG.World?'World':Object.keys(REG)[0];
+  curReg=name;
+  renderRegions();
+  if(name==='World'&&typeof fitMapPins==='function'){fitMapPins(animate);return}
+  const m=$('map'),W=mapVisibleW(),H=m.clientHeight||innerHeight;
+  let [a,b,c,d]=REG[name];
+  // Auto-expand country/continent presets so all visible points in that country/region stay inside the frame
+  const matchCo=name==='US'?'us':(name==='Venezuela'?'ve':null);
+  const {rawGroups}=getMapGroups();
+  const inReg=rawGroups.filter(g=>matchCo?g.geo.co===matchCo:(name==='Europe'?g.geo.cont==='Europe':(g.ll[1]>=a&&g.ll[1]<=b&&g.ll[0]>=c&&g.ll[0]<=d)));
+  if(inReg.length){
+    let minLo=Infinity,maxLo=-Infinity,minLa=Infinity,maxLa=-Infinity;
+    for(const g of inReg){
+      if(g.ll[1]<minLo)minLo=g.ll[1];if(g.ll[1]>maxLo)maxLo=g.ll[1];
+      if(g.ll[0]<minLa)minLa=g.ll[0];if(g.ll[0]>maxLa)maxLa=g.ll[0];
+    }
+    const padLo=Math.max(2,(maxLo-minLo)*0.12),padLa=Math.max(1.5,(maxLa-minLa)*0.14);
+    a=minLo-padLo;b=maxLo+padLo;c=minLa-padLa;d=maxLa+padLa;
+  }
+  const target=clampMap({lon:(a+b)/2,lat:(c+d)/2,k:Math.min((W-60)/((b-a)*KX),(H-200)/(d-c))});
+  if(animate&&mapReady)animateMapTo(target,440);else{stopMapAnim();M=target;drawMap(false,true);schedUrlSync()}
+}
+const sx=o=>mapCenterX()+(o-M.lon)*KX*M.k, sy=l=>($('map').clientHeight||innerHeight)/2-(l-M.lat)*M.k;
 let pins=[],pinArcs=[],hoverPin=-1,_landPath=null,_admin1Buckets=null,_gratPath=null,_mapCacheKey='',_mapCacheData=null,_arcFlowTimer=0;
 function buildMapPaths(){
   if(_landPath)return;
@@ -431,61 +703,87 @@ function buildMapPaths(){
   for(let lon=-150;lon<=150;lon+=30){const x=lon*KX;_gratPath.moveTo(x,-85);_gratPath.lineTo(x,62)}
   for(let lat=-60;lat<=60;lat+=30){const y=-lat;_gratPath.moveTo(-180*KX,y);_gratPath.lineTo(180*KX,y)}
 }
-function getMapGroups(){
-  const key=`${mapBranch}|${onlyId||''}|${mapMinYr??''}|${mapMaxYr??''}|${mapEndpoints?1:0}`;
-  if(_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
-  const set=mapSet(),yrFiltered=mapMinYr!==null||mapMaxYr!==null;
+function getMapGroups(ignoreYear=false){
+  const effTl=ignoreYear?false:tlActive;
+  const effMin=ignoreYear?null:mapMinYr;
+  const effMax=ignoreYear?null:mapMaxYr;
+  const key=`${mapBranch}|${onlyId||''}|${effMin??''}|${effMax??''}|${mapEndpoints?1:0}|${effTl?1:0}`;
+  if(!ignoreYear&&_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
+  const set=mapSet(),yrCut=effTl?effMax:null,yrFiltered=!effTl&&(effMin!==null||effMax!==null);
   const shown=[];
   const by=Object.create(null);
   const mappedPeople=new Set();
   let placeCount=0;
-  const ensureGrp=(ll,name)=>{
+  const ensureGrp=(ll,name,raw='')=>{
     const k=ll[0]+','+ll[1];
     let g=by[k];
-    if(!g){g=by[k]={ll,name,ids:[],photos:[],people:new Set()};placeCount++}
+    if(!g){g=by[k]={key:k,ll,name,raw,geo:_placeGeoInfo(name,raw,ll),ids:[],photos:[],people:new Set()};placeCount++}
+    else if(raw&&!g.raw){g.raw=raw;g.geo=_placeGeoInfo(name,raw,ll)}
     return g;
   };
+  const addPersonToGrp=(g,i,isBirth)=>{
+    if(isBirth)g.ids.push(i);
+    g.people.add(i);mappedPeople.add(i);
+    const n=N[i];
+    if(n&&n.img&&!n.lv&&!g.photos.includes(i))g.photos.push(i);
+  };
   const finalStopOf=n=>{
-    if(!n.lv&&n.dll&&n.dpl)return [n.dll,n.dpl];
-    if(!n.lv&&n.bll&&n.bpl)return [n.bll,n.bpl];
+    if(!n.lv&&n.dll&&n.dpl&&(yrCut===null||!n.d||n.d<=yrCut))return [n.dll,n.dpl,n.dp||''];
+    if(!n.lv&&n.bll&&n.bpl&&(yrCut===null||!n.d||n.d<=yrCut))return [n.bll,n.bpl,n.bur||''];
     if(n.ev&&n.ev.length){
       for(let ei=n.ev.length-1;ei>=0;ei--){
         const e=n.ev[ei];
-        if(e[5]&&e[6])return [e[5],e[6]];
+        if(yrCut!==null&&e[0]&&e[0]>yrCut)continue;
+        if(e[5]&&e[6])return [e[5],e[6],e[3]||''];
       }
     }
     return null;
   };
   for(let idx=0;idx<ids.length;idx++){
     const i=ids[idx],n=N[i];
+    if(!n||n.u13)continue;
     if(set&&!set.has(i))continue;
-    if(yrFiltered){const y=n.b;if(!y||(mapMinYr!==null&&y<mapMinYr)||(mapMaxYr!==null&&y>mapMaxYr))continue}
-    shown.push(i);
-    if(n.ll){
-      const g=ensureGrp(n.ll,n.pl);
-      g.ids.push(i);g.people.add(i);mappedPeople.add(i);
-      if(n.img&&!n.lv)g.photos.push(i);
+    if(yrFiltered){
+      const y0=effMin??-Infinity,y1=effMax??MAP_TODAY_YR;
+      let match=false;
+      if(n.b){
+        const endY=n.lv?MAP_TODAY_YR:(n.d||Math.min(MAP_TODAY_YR,n.b+75));
+        if(n.b<=y1&&endY>=y0)match=true;
+      }else if(n.lv&&y1>=MAP_TODAY_YR-100){
+        match=true;
+      }
+      if(!match&&n.ev){
+        for(let ei=0;ei<n.ev.length;ei++){const ey=n.ev[ei][0];if(ey&&ey>=y0&&ey<=y1){match=true;break}}
+      }
+      if(!match)continue;
     }
+    if(yrCut!==null){
+      if(n.b){if(n.b>yrCut)continue}
+      else if(!n.lv||yrCut<MAP_TODAY_YR-15)continue;
+    }
+    shown.push(i);
+    if(n.ll)addPersonToGrp(ensureGrp(n.ll,n.pl,n.bp),i,true);
     if(mapEndpoints){
       const fin=finalStopOf(n);
-      if(fin){const g=ensureGrp(fin[0],fin[1]);g.people.add(i);mappedPeople.add(i)}
+      if(fin)addPersonToGrp(ensureGrp(fin[0],fin[1],fin[2]),i,false);
     }else{
       if(n.ev){
         for(let ei=0;ei<n.ev.length;ei++){
-          const e=n.ev[ei],ell=e[5],epl=e[6],fll=e[7],fpl=e[8];
-          if(ell&&epl){const g=ensureGrp(ell,epl);g.people.add(i);mappedPeople.add(i)}
-          if(fll&&fpl){const g=ensureGrp(fll,fpl);g.people.add(i);mappedPeople.add(i)}
+          const e=n.ev[ei],ey=e[0],ell=e[5],epl=e[6],fll=e[7],fpl=e[8];
+          if(yrCut!==null&&ey&&ey>yrCut)continue;
+          if(ell&&epl)addPersonToGrp(ensureGrp(ell,epl,e[3]||''),i,false);
+          if(fll&&fpl)addPersonToGrp(ensureGrp(fll,fpl,e[4]||''),i,false);
         }
       }
-      if(!n.lv&&n.dll&&n.dpl){
-        const g=ensureGrp(n.dll,n.dpl);g.people.add(i);mappedPeople.add(i);
-      }else if(!n.lv&&n.bll&&n.bpl){
-        const g=ensureGrp(n.bll,n.bpl);g.people.add(i);mappedPeople.add(i);
+      if(!n.lv&&n.dll&&n.dpl&&(yrCut===null||!n.d||n.d<=yrCut)){
+        addPersonToGrp(ensureGrp(n.dll,n.dpl,n.dp||''),i,false);
+      }else if(!n.lv&&n.bll&&n.bpl&&(yrCut===null||!n.d||n.d<=yrCut)){
+        addPersonToGrp(ensureGrp(n.bll,n.bpl,n.bur||''),i,false);
       }
     }
   }
   const mapped=mappedPeople.size;
-  const rawGroups=Object.values(by).sort((a,b)=>(b.ids.length||b.people.size)-(a.ids.length||a.people.size));
+  const rawGroups=Object.values(by).sort((a,b)=>(b.people.size||b.ids.length)-(a.people.size||a.ids.length));
   const idToGrp=new Map(),llToGrp=new Map();
   for(let gi=0;gi<rawGroups.length;gi++){
     const g=rawGroups[gi];
@@ -493,7 +791,6 @@ function getMapGroups(){
     if(g.photos.length>1)g.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
     for(let ii=0;ii<g.ids.length;ii++)idToGrp.set(g.ids[ii],gi);
   }
-  // Precompute unique place-to-place migration edges once per filter (not per pan/zoom frame!)
   const rawEdgeMap=new Map();
   const addEdge=(fromG,toG,fll,tll)=>{
     if(fromG===undefined||toG===undefined||fromG===toG)return;
@@ -505,12 +802,12 @@ function getMapGroups(){
   };
   for(let si=0;si<shown.length;si++){
     const cid=shown[si],cn=N[cid],toG=idToGrp.get(cid);
-    // 1. Intergenerational parent -> child birthplace edges
     if(toG!==undefined){
       const cll=cn.ll,pa=cn.pa;
       for(let pi=0;pi<pa.length;pi++){
         const pid=pa[pi][0],pn=N[pid];if(!pn||!pn.ll)continue;
         if(set&&!set.has(pid))continue;
+        if(yrCut!==null&&(!pn.b||pn.b>yrCut))continue;
         const fromG=idToGrp.get(pid);
         if(fromG===toG)continue;
         if(haversineKm(pn.ll,cll)<40)continue;
@@ -520,7 +817,6 @@ function getMapGroups(){
         cur.cnt++;
       }
     }
-    // 2. Person-level life journey edges (all moves vs birth -> final/death place only)
     const stops=[];
     const pushStop=(ll)=>{
       if(!ll)return;
@@ -531,26 +827,27 @@ function getMapGroups(){
     };
     if(mapEndpoints){
       if(cn.ll)pushStop(cn.ll);
-      else if(cn.ev&&cn.ev.length&&cn.ev[0][7])pushStop(cn.ev[0][7]);
       const fin=finalStopOf(cn);
       if(fin)pushStop(fin[0]);
     }else{
       if(cn.ll)pushStop(cn.ll);
       if(cn.ev){
         for(let ei=0;ei<cn.ev.length;ei++){
-          const e=cn.ev[ei],ell=e[5],fll=e[7];
+          const e=cn.ev[ei],ey=e[0],ell=e[5],fll=e[7];
+          if(yrCut!==null&&ey&&ey>yrCut)continue;
           if(fll)pushStop(fll);
           if(ell)pushStop(ell);
         }
       }
-      if(!cn.lv&&cn.dll)pushStop(cn.dll);
-      else if(!cn.lv&&cn.bll)pushStop(cn.bll);
+      if(!cn.lv&&cn.dll&&(yrCut===null||!cn.d||cn.d<=yrCut))pushStop(cn.dll);
+      else if(!cn.lv&&cn.bll&&(yrCut===null||!cn.d||cn.d<=yrCut))pushStop(cn.bll);
     }
     for(let k=0;k<stops.length-1;k++)addEdge(stops[k].gi,stops[k+1].gi,stops[k].ll,stops[k+1].ll);
   }
   const rawEdges=[...rawEdgeMap.values()];
-  _mapCacheKey=key;
-  return _mapCacheData={shown,rawGroups,rawEdges,mapped,placeCount};
+  const res={shown,rawGroups,rawEdges,mapped,placeCount};
+  if(!ignoreYear){_mapCacheKey=key;_mapCacheData=res}
+  return res;
 }
 function syncArcFlowHover(){
   const svg=$('map');if(!svg)return;
@@ -586,19 +883,19 @@ function renderArcFlows(moving=false){
   for(let i=0;i<pinArcs.length;i++){
     const a=pinArcs[i],p1=pins[a.f],p2=pins[a.t];
     if(!p1||!p2)continue;
+    if(arcAnimMap.has(p1.key+'>'+p2.key))continue;
     const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
     if(dist<20)continue;
     if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
-    const lift=Math.min(130,dist*0.24);
-    const cx=(p1.x+p2.x)/2+(p1.y-p2.y)*0.1,cy=(p1.y+p2.y)/2-lift;
-    // Trim both ends by pin radius so animated dashes emerge cleanly from pin rims without crossing faces
+    const lift=Math.min(110,dist*0.22);
+    const cx=(p1.x+p2.x)/2,cy=(p1.y+p2.y)/2-lift;
     const t0=Math.min(0.28,(p1.r+2)/dist),t1=1-Math.min(0.28,(p2.r+2)/dist);
     if(t1<=t0)continue;
     const u0=1-t0,u1=1-t1;
     const x0=u0*u0*p1.x+2*u0*t0*cx+t0*t0*p2.x,y0=u0*u0*p1.y+2*u0*t0*cy+t0*t0*p2.y;
     const x1=u1*u1*p1.x+2*u1*t1*cx+t1*t1*p2.x,y1=u1*u1*p1.y+2*u1*t1*cy+t1*t1*p2.y;
     const ncx=u0*u1*p1.x+(u0*t1+t0*u1)*cx+t0*t1*p2.x,ncy=u0*u1*p1.y+(u0*t1+t0*u1)*cy+t0*t1*p2.y;
-    const sw=Math.max(1.2,(Math.min(4,1.25+Math.sqrt(a.cnt)*0.68))*0.72);
+    const sw=Math.max(1.2,(Math.min(3.2,1.25+Math.sqrt(a.cnt)*0.45))*0.72);
     out+=`<path class="arc arc-flow" data-af="${a.f}" data-at="${a.t}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}Q${ncx.toFixed(1)} ${ncy.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${sw.toFixed(2)}"/>`;
   }
   svg.innerHTML=out;
@@ -608,32 +905,45 @@ function hideMapHover(){
   const prev=hoverPin;
   hoverPin=-1;
   const mh=$('maphover');if(mh)mh.classList.remove('on');
-  if(prev>=0&&showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
+  if(prev>=0&&view==='places'){renderMapCanvas();syncArcFlowHover()}
 }
 function showMapHover(k){
-  if(k===hoverPin)return;
+  if(k===hoverPin||innerWidth<=860)return;
   hoverPin=k;
   const p=pins[k],mh=$('maphover'),m=$('map-cv')||$('map');
   if(!p||!mh)return;
-  if(showArcs&&view==='places'){renderMapCanvas();syncArcFlowHover()}
+  if(view==='places'){renderMapCanvas();syncArcFlowHover()}
   const allIds=p.people?[...p.people]:p.ids;
   const cnt=allIds.length;
-  const yrs=allIds.map(i=>N[i].b).filter(Boolean);
+  const yrs=[];
+  allIds.forEach(i=>{const n=N[i];if(!n)return;if(n.b)yrs.push(n.b);if(!n.lv&&n.d)yrs.push(n.d)});
   const span=yrs.length?(Math.min(...yrs)===Math.max(...yrs)?String(Math.min(...yrs)):`${Math.min(...yrs)}–${Math.max(...yrs)}`):'';
-  const co=allIds[0]?originOf(N[allIds[0]]):'';
-  const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
-  const faces=p.photos.slice(0,4).map(i=>`<img src="${esc(th(N[i].img))}" alt="" decoding="async">`).join('');
-  const sample=[...allIds].sort((a,b)=>!!N[a].pub-!!N[b].pub||(N[a].g-N[b].g)).slice(0,2).map(i=>dispName(i)).join(', ');
+  const flag=clusterFlag(p);
+  const title=clusterTitle(p);
+  const subPlaces=p.places.length>1?p.places.slice(0,3).map(g=>_locGeoName(g.name)).join(', ')+(p.places.length>3?` +${p.places.length-3}`:''):'';
+  const shownFaces=p.photos.slice(0,6);
+  const extraCount=Math.max(0,cnt-shownFaces.length);
+  const faces=shownFaces.map(i=>`<img src="${esc(th(N[i].img))}" alt="" decoding="async">`).join('')+(shownFaces.length&&extraCount?`<span class="mh-more">+${extraCount}</span>`:'');
+  const sortedNames=[...allIds].sort((a,b)=>(!!N[a].lv-!!N[b].lv)||(!!N[a].pub-!!N[b].pub)||(N[a].g-N[b].g));
+  const sample=sortedNames.slice(0,4).map(i=>dispName(i)).join(', ');
   const one=cnt===1&&N[allIds[0]]?allIds[0]:null;
-  mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(p.places.length>1?p.name+tr(' & nearby',' y alrededores'):p.name)}</span></div>`+
+  mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(title)}</span></div>`+
+    (subPlaces?`<div class="mh-sub">${esc(subPlaces)}</div>`:'')+
     (one?`<div class="mh-card">${ppCardInner(one)}</div>`:`<div class="mh-m">${cnt} ${lang==='es'?(cnt===1?'persona':'personas'):(cnt===1?'person':'people')}${span?` · ${span}`:''}</div>`+
     (faces?`<div class="mh-faces">${faces}</div>`:'')+
-    (sample?`<div class="mh-names">${esc(sample)}${cnt>2?` +${cnt-2}`:''}</div>`:''));
-  const rect=m.getBoundingClientRect();
-  const px=Math.max(145,Math.min(innerWidth-145,rect.left+p.x));
-  const py=Math.max(125,rect.top+p.y-p.r);
-  mh.style.left=px+'px';mh.style.top=py+'px';
+    (sample?`<div class="mh-names">${esc(sample)}${cnt>4?` +${cnt-4}`:''}</div>`:''));
   mh.classList.add('on');
+  const rect=m.getBoundingClientRect(),mhr=mh.getBoundingClientRect(),vw=mapVisibleW();
+  let left,top;
+  if(p.x>vw*0.65){
+    left=Math.max(12,rect.left+p.x-mhr.width-p.r-16);
+    top=Math.max(66,Math.min(innerHeight-mhr.height-76,rect.top+p.y+p.r-2));
+  }else{
+    left=Math.max(12,Math.min(vw-mhr.width-12,rect.left+p.x-mhr.width/2));
+    top=rect.top+p.y-p.r-mhr.height-12;
+    if(top<66)top=Math.min(innerHeight-mhr.height-76,rect.top+p.y+p.r+14);
+  }
+  mh.style.left=left+'px';mh.style.top=top+'px';
 }
 function renderMapCanvas(){
   const cv=$('map-cv');if(!cv)return;
@@ -641,18 +951,25 @@ function renderMapCanvas(){
   const {W,H,dpr}=syncCanvas(cv);
   const ctx=cv.getContext('2d');
   const thm=getTheme();
-  const sx0=W/2-M.lon*KX*M.k,sy0=H/2+M.lat*M.k;
+  const nowMs=performance.now();
+  const sx0=mapCenterX()-M.lon*KX*M.k,sy0=H/2+M.lat*M.k;
+  const w2s=(lat,lon)=>[sx0+lon*KX*M.k,sy0-lat*M.k];
+  for(let i=0;i<pins.length;i++){
+    const p=pins[i];
+    p.x=sx0+(p.visLon!==undefined?p.visLon:p.lon)*KX*M.k;
+    p.y=sy0-(p.visLat!==undefined?p.visLat:p.lat)*M.k;
+  }
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle=thm.sea;
   ctx.fillRect(0,0,W,H);
 
-  // 1. World graticule & landmass (single Path2D draw!)
+  // 1. World graticule & landmass
   ctx.save();
   ctx.translate(sx0,sy0);
   ctx.scale(M.k,M.k);
   const wx=-180*KX,ww=360*KX;
   ctx.beginPath();ctx.rect(wx,-85,ww,147);ctx.clip();
-  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.08)':'rgba(31,33,29,0.08)';
+  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.06)':'rgba(31,33,29,0.06)';
   ctx.lineWidth=0.7/M.k;
   ctx.stroke(_gratPath);
   ctx.fillStyle=thm.land;
@@ -663,7 +980,7 @@ function renderMapCanvas(){
     const a1=Math.min(1,(M.k-10)/14);
     const vx0=(-sx0)/M.k,vx1=(W-sx0)/M.k,vy0=(-sy0)/M.k,vy1=(H-sy0)/M.k;
     ctx.save();
-    ctx.strokeStyle=thm.dark?`rgba(236,235,228,${(0.18*a1).toFixed(3)})`:`rgba(31,33,29,${(0.16*a1).toFixed(3)})`;
+    ctx.strokeStyle=thm.dark?`rgba(236,235,228,${(0.16*a1).toFixed(3)})`:`rgba(31,33,29,${(0.14*a1).toFixed(3)})`;
     ctx.lineWidth=0.75/M.k;
     ctx.setLineDash([4/M.k,3/M.k]);
     for(let i=0;i<_admin1Buckets.length;i++){
@@ -673,8 +990,8 @@ function renderMapCanvas(){
     }
     ctx.restore();
   }
-  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.28)':'rgba(31,33,29,0.25)';
-  ctx.lineWidth=1.15/M.k;
+  ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.24)':'rgba(31,33,29,0.22)';
+  ctx.lineWidth=1.1/M.k;
   ctx.stroke(_landPath);
   ctx.strokeStyle=thm.line;
   ctx.lineWidth=1/M.k;
@@ -682,172 +999,315 @@ function renderMapCanvas(){
   ctx.restore();
 
   const {rawGroups}=getMapGroups();
-  // 2. Heatmap glow layer
+  // 2. Opt-in heatmap glow layer (OFF by default)
   if(showHeat){
     for(let i=0;i<rawGroups.length;i++){
       const g=rawGroups[i];
       const x=sx0+g.ll[1]*KX*M.k,y=sy0-g.ll[0]*M.k;
       if(x<-160||y<-160||x>W+160||y>H+160)continue;
-      const hr=Math.min(130,26+Math.log2(g.ids.length+1)*16+Math.min(28,Math.sqrt(M.k)*1.2));
+      const hr=Math.min(120,24+Math.log2(g.people.size+1)*16+Math.min(24,Math.sqrt(M.k)*1.1));
       const grad=ctx.createRadialGradient(x,y,0,x,y,hr);
-      grad.addColorStop(0,thm.dark?'rgba(169,207,198,0.34)':'rgba(46,74,70,0.34)');
-      grad.addColorStop(0.48,thm.dark?'rgba(169,207,198,0.12)':'rgba(46,74,70,0.12)');
+      grad.addColorStop(0,thm.dark?'rgba(169,207,198,0.28)':'rgba(46,74,70,0.22)');
+      grad.addColorStop(0.5,thm.dark?'rgba(169,207,198,0.10)':'rgba(46,74,70,0.08)');
       grad.addColorStop(1,'rgba(46,74,70,0)');
       ctx.fillStyle=grad;
       ctx.beginPath();ctx.arc(x,y,hr,0,Math.PI*2);ctx.fill();
     }
   }
 
-  // 3. Migration arcs
+  let needFrame=false;
+  const activeIdx=hoverPin>=0?hoverPin:(placePin&&$('panel').classList.contains('on')?pins.findIndex(p=>p.places.some(g=>g.name===placePin.name)):-1);
+
+  // 3. Opt-in migration arcs (single clean curve style + smooth draw-in during Play!)
+  const curArcKeys=new Set();
   if(showArcs&&pinArcs.length){
-    let hasFocusArc=false;
-    if(hoverPin>=0){
-      for(let i=0;i<pinArcs.length;i++){if(pinArcs[i].f===hoverPin||pinArcs[i].t===hoverPin){hasFocusArc=true;break}}
-    }
     ctx.save();
+    ctx.strokeStyle=thm.ac;ctx.lineCap='round';
     for(let i=0;i<pinArcs.length;i++){
       const a=pinArcs[i],p1=pins[a.f],p2=pins[a.t];
+      if(!p1||!p2)continue;
       const dist=Math.hypot(p2.x-p1.x,p2.y-p1.y);
-      if(dist<20)continue;
+      if(dist<24)continue;
       if((p1.x<-120&&p2.x<-120)||(p1.x>W+120&&p2.x>W+120)||(p1.y<-120&&p2.y<-120)||(p1.y>H+120&&p2.y>H+120))continue;
-      const lift=Math.min(130,dist*0.24);
-      const cx=(p1.x+p2.x)/2+(p1.y-p2.y)*0.1,cy=(p1.y+p2.y)/2-lift;
-      const sw=Math.min(4,1.25+Math.sqrt(a.cnt)*0.68);
-      const isHi=hoverPin>=0&&(a.f===hoverPin||a.t===hoverPin);
-      ctx.globalAlpha=hasFocusArc?(isHi?0.92:0.12):0.45;
-      ctx.strokeStyle=thm.ac;
-      ctx.lineWidth=isHi?sw+0.9:sw;
-      ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo(cx,cy,p2.x,p2.y);ctx.stroke();
-      const t=0.82,u=1-t;
-      const dx=u*u*p1.x+2*u*t*cx+t*t*p2.x,dy=u*u*p1.y+2*u*t*cy+t*t*p2.y;
-      ctx.fillStyle=thm.ac;
-      ctx.beginPath();ctx.arc(dx,dy,Math.min(3.5,1.8+Math.sqrt(a.cnt)*0.3),0,Math.PI*2);ctx.fill();
+      const ak=p1.key+'>'+p2.key;
+      curArcKeys.add(ak);
+      if(tlActive&&!REDUCED()&&!prevArcKeys.has(ak)&&!arcAnimMap.has(ak)){
+        arcAnimMap.set(ak,{t0:nowMs,dur:440});
+      }
+      let prog=1;
+      const aa=arcAnimMap.get(ak);
+      if(aa){
+        const tt=Math.min(1,(nowMs-aa.t0)/aa.dur);
+        if(tt>=1)arcAnimMap.delete(ak);
+        else{prog=1-Math.pow(1-tt,3);needFrame=true}
+      }
+      const lift=Math.min(110,dist*0.22);
+      const cx=(p1.x+p2.x)/2,cy=(p1.y+p2.y)/2-lift;
+      const sw=Math.min(2.8,1.35+Math.sqrt(a.cnt)*0.38);
+      const isHi=activeIdx>=0&&(a.f===activeIdx||a.t===activeIdx);
+      ctx.globalAlpha=activeIdx>=0?(isHi?0.86:0.10):(prog<1?0.65:0.40);
+      ctx.lineWidth=isHi?sw+0.7:sw;
+      const qx=p1.x+(cx-p1.x)*prog,qy=p1.y+(cy-p1.y)*prog,u=1-prog;
+      const ex=u*u*p1.x+2*u*prog*cx+prog*prog*p2.x,ey=u*u*p1.y+2*u*prog*cy+prog*prog*p2.y;
+      ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo(qx,qy,ex,ey);ctx.stroke();
+      if(!REDUCED()&&prog>=1){
+        ctx.save();
+        ctx.setLineDash([6,12]);
+        ctx.lineDashOffset=-(nowMs*0.026)%18;
+        ctx.globalAlpha=activeIdx>=0?(isHi?0.95:0.12):0.68;
+        ctx.lineWidth=Math.max(1.2,(isHi?sw+0.5:sw)*0.8);
+        ctx.stroke();
+        ctx.restore();
+        needFrame=true;
+      }
     }
     ctx.restore();
   }
+  prevArcKeys=curArcKeys;
 
-  // 4. Pins + collision-free labels via Spatial Grid
-  const LCELL=80,lGrid=new Map();
-  const labelFree=(px,ly,half,selfPin)=>{
-    const gx0=Math.floor((px-half)/LCELL),gx1=Math.floor((px+half)/LCELL),gy=Math.floor(ly/LCELL);
-    for(let gx=gx0;gx<=gx1;gx++)for(let dy=-1;dy<=1;dy++){
-      const b=lGrid.get(gx+','+(gy+dy));
-      if(b)for(let j=0;j<b.length;j++){const [x,y,h]=b[j];if(Math.abs(x-px)<h+half&&Math.abs(y-ly)<16)return false}
-    }
-    for(let j=0;j<pins.length;j++){
-      const q=pins[j];
-      if(q!==selfPin&&Math.abs(q.x-px)<half+q.r&&Math.abs(q.y-ly)<q.r+8)return false;
-    }
-    const item=[px,ly,half];
-    for(let gx=gx0;gx<=gx1;gx++){const k=gx+','+gy;let b=lGrid.get(k);if(!b){b=[];lGrid.set(k,b)}b.push(item)}
-    return true;
-  };
+  // 3b. Fading merge ghosts gliding smoothly into combined pins
+  mergeGhosts=mergeGhosts.filter(gh=>(nowMs-gh.t0)<gh.dur);
+  for(let i=0;i<mergeGhosts.length;i++){
+    const gh=mergeGhosts[i],t=Math.min(1,(nowMs-gh.t0)/gh.dur),e=1-Math.pow(1-t,3);
+    const [fx,fy]=w2s(gh.fromLat,gh.fromLon),[tx,ty]=w2s(gh.toLat,gh.toLon);
+    const gx=fx+(tx-fx)*e,gy=fy+(ty-fy)*e,gr=gh.r*(1-0.42*e);
+    ctx.save();ctx.globalAlpha=(1-t)*0.8;
+    ctx.beginPath();ctx.arc(gx,gy,gr,0,Math.PI*2);
+    ctx.fillStyle=thm.ac;ctx.fill();
+    ctx.strokeStyle=thm.card;ctx.lineWidth=1.5;ctx.stroke();
+    ctx.restore();
+    needFrame=true;
+  }
+
+  // 3c. Soft expanding ripple ring when a new place pops in during Play
+  popRipples=popRipples.filter(rp=>nowMs<rp.t0+rp.dur);
+  for(let i=0;i<popRipples.length;i++){
+    const rp=popRipples[i];
+    needFrame=true;
+    if(nowMs<rp.t0)continue;
+    const t=Math.min(1,(nowMs-rp.t0)/rp.dur),e=1-Math.pow(1-t,3);
+    const [rx,ry]=w2s(rp.lat,rp.lon);
+    ctx.save();ctx.globalAlpha=(1-t)*0.45;
+    ctx.beginPath();ctx.arc(rx,ry,rp.r+18*e,0,Math.PI*2);
+    ctx.strokeStyle=thm.ac;ctx.lineWidth=2*(1-0.5*t);ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4. Clean single-style pins (numbered circles for stacks/countries; portrait only on 1-person non-country pins!)
   ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let k=0;k<pins.length;k++){
+  for(let k=pins.length-1;k>=0;k--){
     const p=pins[k];
     if(p.x<-45||p.y<-45||p.x>W+45||p.y>H+45)continue;
-    const r=p.r,hasPic=showPhotoPins&&p.photos.length>0,isHov=k===hoverPin;
+    if(p.alpha!==undefined&&p.alpha<=0.01)continue;
+    const r=p.r*(p.scale||1);
+    const pcnt=p.people?p.people.size:p.ids.length;
+    const hasPic=showPhotoPins&&p.tier!=='country'&&pcnt===1&&p.photos.length>0;
+    const isHov=k===activeIdx;
     const img=hasPic?getPortrait(N[p.photos[0]].img,()=>renderMapCanvas()):null;
+    if(p.alpha!==undefined&&p.alpha<1){ctx.save();ctx.globalAlpha=p.alpha}
     if(hasPic&&img){
-      const ir=r-2.2;
+      const ir=r-2;
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
       ctx.fillStyle=thm.card;ctx.fill();
-      ctx.strokeStyle=isHov?thm.ink:thm.ac;ctx.lineWidth=isHov?2.8:2.2;ctx.stroke();
+      ctx.strokeStyle=isHov?thm.ink:thm.ac;ctx.lineWidth=isHov?2.6:2;ctx.stroke();
       ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,ir,0,Math.PI*2);ctx.clip();
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max((ir*2)/iw,(ir*2)/ih);
       ctx.drawImage(img,p.x-iw*sc/2,p.y-ir,iw*sc,ih*sc);
       ctx.restore();
-      const cntStr=String(p.people?p.people.size:p.ids.length),bw=Math.max(18,cntStr.length*6.8+8);
-      const bx=p.x+r*0.72,by=p.y-r*0.72;
-      rrect(ctx,bx-bw/2,by-9,bw,18,9);
-      ctx.fillStyle=thm.ac;ctx.fill();
-      ctx.strokeStyle=thm.card;ctx.lineWidth=1.5;ctx.stroke();
-      ctx.font=`700 10.5px ${thm.sans}`;ctx.fillStyle=thm.aci;
-      ctx.fillText(cntStr,bx,by+0.5);
     }else{
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
       ctx.fillStyle=thm.ac;ctx.fill();
       ctx.strokeStyle=isHov?thm.ink:thm.card;ctx.lineWidth=isHov?2.5:1.8;ctx.stroke();
       ctx.font=`600 11.5px ${thm.sans}`;ctx.fillStyle=thm.aci;
-      ctx.fillText(String(p.people?p.people.size:p.ids.length),p.x,p.y+0.5);
+      ctx.fillText(String(pcnt),p.x,p.y+0.5);
     }
-    const text=p.name+(p.places.length>1?' +':''),half=text.length*3.9+5,ly=p.y+r+13;
-    if(labelFree(p.x,ly,half,p)){
-      ctx.font=`600 11.5px ${thm.sans}`;
-      ctx.lineWidth=3;ctx.strokeStyle=thm.sea;ctx.strokeText(text,p.x,ly);
-      ctx.fillStyle=thm.ink;ctx.fillText(text,p.x,ly);
+    if(p.alpha!==undefined&&p.alpha<1)ctx.restore();
+  }
+
+  // 5. Priority-ordered labels (busiest hubs first; skip hovered pin label so #maphover never clips it!)
+  const mob=innerWidth<=860,visW=mapVisibleW();
+  const placed=[];
+  const labelFree=(lx,ly,w,h,selfIdx)=>{
+    if(lx-w/2<10||lx+w/2>visW-10||ly-h/2<92||ly+h/2>H-(mob?124:74))return false;
+    for(let i=0;i<placed.length;i++){const [x,y,pw,ph]=placed[i];if(Math.abs(x-lx)<(pw+w)/2+6&&Math.abs(y-ly)<(ph+h)/2+4)return false}
+    for(let j=0;j<pins.length;j++){if(j===selfIdx)continue;const q=pins[j];if(Math.abs(q.x-lx)<w/2+q.r+4&&Math.abs(q.y-ly)<h/2+q.r+3)return false}
+    placed.push([lx,ly,w,h]);
+    return true;
+  };
+  ctx.font=`600 ${mob?10.5:11.5}px ${thm.sans}`;
+  for(let k=0;k<pins.length;k++){
+    if(k===hoverPin)continue;
+    const p=pins[k];
+    if(p.alpha!==undefined&&p.alpha<=0.01)continue;
+    if(p.x<-45||p.y<-45||p.x>W+45||p.y>H+45)continue;
+    const text=clusterTitle(p);
+    if(!text)continue;
+    const w=ctx.measureText(text).width+8,h=15;
+    const cands=[[p.x,p.y+p.r+13],[p.x,p.y-p.r-12],[p.x+p.r+w/2+4,p.y],[p.x-p.r-w/2-4,p.y]];
+    for(let ci=0;ci<cands.length;ci++){
+      const [lx,ly]=cands[ci];
+      if(labelFree(lx,ly,w,h,k)){
+        ctx.save();
+        if(p.lblAlpha!==undefined&&p.lblAlpha<1)ctx.globalAlpha=p.lblAlpha;
+        ctx.lineWidth=3.5;ctx.strokeStyle=thm.sea;ctx.lineJoin='round';
+        ctx.strokeText(text,lx,ly);ctx.fillStyle=thm.ink;ctx.fillText(text,lx,ly);
+        ctx.restore();
+        break;
+      }
     }
+  }
+  if(_recActive){
+    const {hi}=mapYearBounds();
+    const yrStr=String(tlActive&&mapMaxYr!==null?mapMaxYr:hi);
+    ctx.save();
+    ctx.font=`600 22px ${thm.serif||'Georgia,serif'}`;
+    const tw=ctx.measureText(yrStr).width+28;
+    ctx.fillStyle=thm.dark?'rgba(20,24,22,0.78)':'rgba(255,255,255,0.85)';
+    ctx.beginPath();ctx.roundRect(18,18,tw,36,18);ctx.fill();
+    ctx.fillStyle=thm.ink;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(yrStr,18+tw/2,36);
+    ctx.restore();
+  }
+  if(needFrame&&!mapAnimRaf&&!clusterAnimRaf&&!arcFlowRaf&&view==='places'){
+    arcFlowRaf=requestAnimationFrame(()=>{arcFlowRaf=0;if(view==='places')renderMapCanvas()});
   }
 }
 function hitMapPin(clientX,clientY){
   const cv=$('map-cv');if(!cv)return -1;
-  const r=cv.getBoundingClientRect(),x=clientX-r.left,y=clientY-r.top;
+  const r=cv.getBoundingClientRect(),x=clientX-r.left,y=clientY-r.top,pad=innerWidth<=860?10:5;
   for(let k=pins.length-1;k>=0;k--){
-    const p=pins[k],dx=x-p.x,dy=y-p.y,rr=p.r+5;
+    const p=pins[k],dx=x-p.x,dy=y-p.y,rr=p.r+pad;
     if(dx*dx+dy*dy<=rr*rr)return k;
   }
   return -1;
+}
+function _pinRad(c,mob){
+  const pcnt=c.people?c.people.size:c.ids.length;
+  const singlePic=c.tier!=='country'&&pcnt===1&&c.photos.length===1&&showPhotoPins;
+  return Math.min(mob?22:26,(singlePic?15:12)+Math.sqrt(pcnt)*1.35);
+}
+function _mergePin(a,b,mob,cx0,H){
+  const w1=a.weight,w2=b.weight;
+  a.lat=(a.lat*w1+b.lat*w2)/(w1+w2);
+  a.lon=(a.lon*w1+b.lon*w2)/(w1+w2);
+  a.weight=w1+w2;
+  a.x=cx0+(a.lon-M.lon)*KX*M.k;a.y=H/2-(a.lat-M.lat)*M.k;
+  b.places.forEach(g=>a.places.push(g));
+  b.ids.forEach(i=>a.ids.push(i));
+  b.people.forEach(i=>a.people.add(i));
+  b.photos.forEach(i=>{if(!a.photos.includes(i))a.photos.push(i)});
+  a.r=_pinRad(a,mob);
+}
+function _renderTlTicks(lo,hi){
+  const el=$('mt-ticks');if(!el)return;
+  const span=Math.max(1,hi-lo);
+  const steps=[10,25,50,100,200,250,500];
+  let step=steps[steps.length-1];
+  for(const s of steps){if(span/s<=4.5){step=s;break}}
+  const mids=[];
+  let lastPct=0;
+  for(let y=Math.ceil((lo+step*0.5)/step)*step;y<=hi-step*0.5;y+=step){
+    const pct=(y-lo)/span*100;
+    if(pct-lastPct>=19&&100-pct>=19){mids.push({y,pct});lastPct=pct}
+  }
+  el.innerHTML=`<span class="tk-l" style="left:0%">${lo}</span>`+
+    mids.map(m=>`<span class="tk-mid" style="left:${m.pct.toFixed(2)}%">${m.y}</span>`).join('')+
+    `<span class="tk-r" style="left:100%">${hi}</span>`;
+}
+let _tlPartKey='',_tlPartMap=null;
+function _clusterOverlap(groups,effK,mob,cx0,H){
+  const clusters=groups.map(g=>{
+    const c={
+      key:g.key,name:g.name,lat:g.ll[0],lon:g.ll[1],
+      x:cx0+(g.ll[1]-M.lon)*KX*M.k,y:H/2-(g.ll[0]-M.lat)*M.k,
+      weight:g.people.size,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],r:14
+    };
+    c.r=_pinRad(c,mob);
+    return c;
+  });
+  const pad=mob?8:10;
+  for(;;){
+    let bi=-1,bj=-1,bestD=Infinity;
+    for(let i=0;i<clusters.length;i++){
+      const a=clusters[i];
+      for(let j=i+1;j<clusters.length;j++){
+        const b=clusters[j];
+        const dPx=Math.hypot((a.lon-b.lon)*KX*effK,(a.lat-b.lat)*effK);
+        if(dPx<a.r+b.r+pad&&dPx<bestD){bestD=dPx;bi=i;bj=j}
+      }
+    }
+    if(bi<0)break;
+    _mergePin(clusters[bi],clusters[bj],mob,cx0,H);
+    clusters.splice(bj,1);
+  }
+  return clusters;
+}
+function _getTlPartition(effK,mob,cx0,H){
+  const pk=`${mapBranch}|${onlyId||''}|${mapEndpoints?1:0}|${Math.round(effK*10)}|${mob?1:0}`;
+  if(_tlPartKey===pk&&_tlPartMap)return _tlPartMap;
+  const full=getMapGroups(true).rawGroups;
+  const fullC=_clusterOverlap(full,effK,mob,cx0,H);
+  const mp=new Map();
+  for(let ci=0;ci<fullC.length;ci++){
+    const c=fullC[ci];
+    for(let pi=0;pi<c.places.length;pi++)mp.set(c.places[pi].key,{cid:ci,lat:c.lat,lon:c.lon});
+  }
+  _tlPartKey=pk;_tlPartMap=mp;
+  return mp;
 }
 function drawMap(moving=false,animPins=false){
   if(!mapReady){buildMapPaths();mapReady=true}
   if(moving)hideMapHover();
   const {rawGroups,rawEdges,mapped,placeCount}=getMapGroups();
   const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
+  const cx0=mapCenterX(),mob=innerWidth<=860;
+  const effK=animTargetK!==null?animTargetK:M.k;
 
-  // O(P) Spatial Grid Pin Clustering
-  pins=[];
-  const grpToPin=new Int32Array(rawGroups.length);
-  const PCELL=64,pGrid=new Map();
-  const radOf=n=>Math.min(27,12+Math.sqrt(n));
-  for(let gi=0;gi<rawGroups.length;gi++){
-    const g=rawGroups[gi];
-    const x=W/2+(g.ll[1]-M.lon)*KX*M.k,y=H/2-(g.ll[0]-M.lat)*M.k;
-    const gr=radOf(g.people?g.people.size:g.ids.length);
-    const gx=Math.floor(x/PCELL),gy=Math.floor(y/PCELL);
-    let hitIdx=-1;
-    outer:for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
-      const b=pGrid.get((gx+dx)+','+(gy+dy));
-      if(!b)continue;
-      for(let bi=0;bi<b.length;bi++){
-        const idx=b[bi],p=pins[idx];
-        if(Math.hypot(p.x-x,p.y-y)<radOf(p.people?p.people.size:p.ids.length)+gr+6){hitIdx=idx;break outer}
+  let clusters;
+  if(tlActive){
+    // Lock cluster membership and anchor positions to the full-timeline overlap partition so circles grow in place without drifting or ping-ponging
+    const part=_getTlPartition(effK,mob,cx0,H);
+    const byCid=new Map();
+    for(let i=0;i<rawGroups.length;i++){
+      const g=rawGroups[i],pa=part.get(g.key);
+      const cid=pa?pa.cid:('u:'+g.key);
+      const lat=pa?pa.lat:g.ll[0],lon=pa?pa.lon:g.ll[1];
+      let c=byCid.get(cid);
+      if(!c){
+        c={key:'tl:'+cid,name:g.name,lat,lon,x:cx0+(lon-M.lon)*KX*M.k,y:H/2-(lat-M.lat)*M.k,weight:g.people.size,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],r:14};
+        c.r=_pinRad(c,mob);
+        byCid.set(cid,c);
+      }else{
+        c.places.push(g);
+        g.ids.forEach(id=>c.ids.push(id));
+        g.people.forEach(id=>c.people.add(id));
+        g.photos.forEach(id=>{if(!c.photos.includes(id))c.photos.push(id)});
+        c.weight+=g.people.size;
+        c.r=_pinRad(c,mob);
       }
     }
-    if(hitIdx>=0){
-      const p=pins[hitIdx];
-      p.ids.push(...g.ids);p.places.push(g);
-      if(g.people)g.people.forEach(pid=>p.people.add(pid));
-      if(g.photos.length)p.photos.push(...g.photos);
-    }else{
-      hitIdx=pins.length;
-      pins.push({x,y,name:g.name,ids:[...g.ids],people:new Set(g.people||g.ids),places:[g],photos:g.photos.length?[...g.photos]:[],r:14});
-      const ck=gx+','+gy;let b=pGrid.get(ck);if(!b){b=[];pGrid.set(ck,b)}b.push(hitIdx);
-    }
-    grpToPin[gi]=hitIdx;
-  }
-  for(let k=0;k<pins.length;k++){
-    const p=pins[k],pcnt=p.people?p.people.size:p.ids.length;
-    if(p.places.length>1&&p.photos.length>1)p.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
-    p.r=(showPhotoPins&&p.photos.length)?Math.min(28,16+Math.sqrt(pcnt)*1.1):Math.min(26,11+Math.sqrt(pcnt));
+    clusters=[...byCid.values()];
+  }else{
+    clusters=_clusterOverlap(rawGroups,effK,mob,cx0,H);
   }
 
-  // Migration arcs (O(unique place edges) instead of O(N) per pan/zoom frame!)
+  clusters.sort((a,b)=>b.people.size-a.people.size);
+  pins=clusters;
+  const keyToPin=new Map();
+  for(let k=0;k<pins.length;k++){
+    const p=pins[k];
+    if(p.photos.length>1)p.photos.sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
+    p.places.forEach(g=>keyToPin.set(g.key,k));
+  }
+
+  // Migration arcs between clustered pins
   pinArcs=[];
   if(showArcs&&rawEdges.length){
     const edgeMap=new Map();
     for(let ei=0;ei<rawEdges.length;ei++){
-      const re=rawEdges[ei],toIdx=grpToPin[re.tg];
-      let fromIdx=re.fg!==undefined?grpToPin[re.fg]:-1;
-      if(fromIdx<0&&re.fll){
-        const px=W/2+(re.fll[1]-M.lon)*KX*M.k,py=H/2-(re.fll[0]-M.lat)*M.k;
-        const gx=Math.floor(px/PCELL),gy=Math.floor(py/PCELL);
-        findNear:for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
-          const b=pGrid.get((gx+dx)+','+(gy+dy));
-          if(!b)continue;
-          for(let bi=0;bi<b.length;bi++){const q=pins[b[bi]];if(Math.hypot(q.x-px,q.y-py)<26){fromIdx=b[bi];break findNear}}
-        }
-      }
-      if(fromIdx<0||fromIdx===toIdx)continue;
+      const re=rawEdges[ei],toG=rawGroups[re.tg],toIdx=toG?keyToPin.get(toG.key):undefined;
+      let fromIdx=re.fg!==undefined&&rawGroups[re.fg]?keyToPin.get(rawGroups[re.fg].key):undefined;
+      if(fromIdx===undefined||toIdx===undefined||fromIdx===toIdx)continue;
       const key=fromIdx+'>'+toIdx;
       let cur=edgeMap.get(key);
       if(!cur){cur={f:fromIdx,t:toIdx,cnt:0};edgeMap.set(key,cur)}
@@ -856,34 +1316,114 @@ function drawMap(moving=false,animPins=false){
     pinArcs=[...edgeMap.values()].sort((a,b)=>a.cnt-b.cnt);
   }
 
+  // Smooth split/merge & Play touchdown animations
+  const nowMs=performance.now();
+  const sig=pins.map(p=>p.places.map(g=>g.key).sort().join('|')).sort().join(';');
+  const zoomChanged=Math.abs((drawMap._lastK??effK)-effK)>0.05;
+  drawMap._lastK=effK;
+  if(!REDUCED()&&!zoomChanged&&tlActive&&prevClusterSig){
+    const incomingTargets=new Set();
+    if(showArcs){
+      for(let i=0;i<pinArcs.length;i++){
+        const a=pinArcs[i],ak=pins[a.f].key+'>'+pins[a.t].key;
+        if(!prevArcKeys.has(ak))incomingTargets.add(a.t);
+      }
+    }
+    const prevByKey=new Map(prevPinsSnap.map(op=>[op.key,op]));
+    for(let idx=0;idx<pins.length;idx++){
+      const p=pins[idx],prev=prevByKey.get(p.key);
+      if(!prev){
+        const delay=incomingTargets.has(idx)?360:0;
+        glideMap.set(p.key,{fromLat:p.lat,fromLon:p.lon,t0:nowMs+delay,dur:380,popIn:true});
+        popRipples.push({lat:p.lat,lon:p.lon,r:p.r,t0:nowMs+delay,dur:520});
+      }else if(p.people.size>prev.cnt){
+        const delay=incomingTargets.has(idx)?360:0;
+        glideMap.set(p.key,{fromLat:p.lat,fromLon:p.lon,t0:nowMs+delay,dur:260,pulse:true});
+      }
+    }
+  }else if(prevClusterSig&&sig!==prevClusterSig&&!REDUCED()&&zoomChanged){
+    for(let i=0;i<pins.length;i++){
+      const p=pins[i],prev=prevPlaceGeo.get(p.places[0].key);
+      if(prev&&Math.hypot(prev.lat-p.lat,prev.lon-p.lon)>0.15){
+        const wasBigger=prev.size>p.places.length;
+        glideMap.set(p.key,{fromLat:prev.lat,fromLon:prev.lon,t0:nowMs,dur:wasBigger?380:300,pulse:!wasBigger});
+      }
+    }
+    for(let i=0;i<prevPinsSnap.length;i++){
+      const op=prevPinsSnap[i],tIdx=keyToPin.get(op.firstPlaceKey);
+      if(tIdx===undefined)continue;
+      const np=pins[tIdx];
+      if(np.places.length>op.size&&Math.hypot(op.lat-np.lat,op.lon-np.lon)>0.15){
+        mergeGhosts.push({fromLat:op.lat,fromLon:op.lon,toLat:np.lat,toLon:np.lon,r:op.r,t0:nowMs,dur:320});
+        if(!glideMap.has(np.key))glideMap.set(np.key,{fromLat:np.lat,fromLon:np.lon,t0:nowMs,dur:280,pulse:true});
+      }
+    }
+  }
+
+  let needClusterFrame=false;
+  for(let i=0;i<pins.length;i++){
+    const p=pins[i];
+    p.scale=1;p.alpha=1;p.lblAlpha=1;p.visLat=p.lat;p.visLon=p.lon;
+    const g=glideMap.get(p.key);
+    if(!g)continue;
+    if(nowMs<g.t0){
+      needClusterFrame=true;
+      if(g.popIn){p.scale=0.01;p.alpha=0;p.lblAlpha=0}
+      continue;
+    }
+    const t=Math.min(1,(nowMs-g.t0)/g.dur);
+    if(t>=1){glideMap.delete(p.key);continue}
+    needClusterFrame=true;
+    const e=1-Math.pow(1-t,3);
+    p.visLat=g.fromLat+(p.lat-g.fromLat)*e;
+    p.visLon=g.fromLon+(p.lon-g.fromLon)*e;
+    p.x=cx0+(p.visLon-M.lon)*KX*M.k;p.y=H/2-(p.visLat-M.lat)*M.k;
+    if(g.popIn){
+      const c1=1.9,c3=c1+1,eb=1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2);
+      p.scale=0.35+0.65*eb;p.alpha=Math.min(1,t*2.4);p.lblAlpha=Math.max(0,(t-0.25)/0.75);
+    }else if(g.pulse){
+      p.scale=1+Math.sin(t*Math.PI)*0.09;
+    }else{
+      p.scale=0.85+0.15*e;p.lblAlpha=Math.max(0,(t-0.3)/0.7);
+    }
+  }
+  prevClusterSig=sig;
+  prevPlaceGeo=new Map();
+  prevPinsSnap=pins.map(p=>{
+    for(let j=0;j<p.places.length;j++)prevPlaceGeo.set(p.places[j].key,{lat:p.visLat,lon:p.visLon,size:p.places.length});
+    return {key:p.key,firstPlaceKey:p.places[0].key,label:clusterTitle(p),lat:p.visLat,lon:p.visLon,size:p.places.length,r:p.r,cnt:p.people.size};
+  });
+
   renderMapCanvas();
   renderArcFlows(moving);
-  const uiKey=`${_mapCacheKey}|${lang}|${showPhotoPins?1:0}${showHeat?1:0}${showArcs?1:0}${tlActive?1:0}`;
+  if(needClusterFrame&&!mapAnimRaf&&!clusterAnimRaf){
+    clusterAnimRaf=requestAnimationFrame(()=>{clusterAnimRaf=0;drawMap(false,false)});
+  }
+
+  const uiKey=`${_mapCacheKey}|${lang}|${showHeat?1:0}${showArcs?1:0}${tlActive?1:0}|${isResearchOn()?1:0}`;
   if(!moving||drawMap._uiKey!==uiKey){
     drawMap._uiKey=uiKey;
     renderMapOpts(mapped);
-    if(tlActive){
-      const {hi,start,step}=mapYearBounds();
-      const cur=mapMaxYr===null?hi:Math.max(start,Math.min(hi,mapMaxYr));
-      $('mt-scrub').min=String(start);
-      $('mt-scrub').max=String(hi);
-      $('mt-scrub').step=String(step);
-      $('mt-yr').textContent=String(cur);
-      $('mt-scrub').value=String(cur);
-      $('mt-cnt').textContent=`${mapped.toLocaleString()} ${tr('people','personas')}`;
-    }
+    const {hi,start,step}=mapYearBounds();
+    const cur=tlActive&&mapMaxYr!==null?Math.max(start,Math.min(hi,mapMaxYr)):hi;
+    if($('mt-scrub')){$('mt-scrub').min=String(start);$('mt-scrub').max=String(hi);$('mt-scrub').step='1';$('mt-scrub').value=String(cur)}
+    if($('mt-yr'))$('mt-yr').textContent=String(cur);
+    if($('mt-x'))$('mt-x').hidden=!tlActive;
+    _renderTlTicks(start,hi);
     syncPlacePanel();
-    $('mapnote').innerHTML=`<div class="leg-h">${mapEndpoints?tr('Birth & final places','Origen y destino'):tr('Places & journeys','Lugares y viajes')}</div><span style="color:var(--ink)">${mapped.toLocaleString()} ${tr('people','personas')} ${tr('in','en')} ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}</span>${mapBranch==='one'&&onlyId?`<span>${tr(`Showing ${esc(dispName(onlyId))} and ancestors`,`Mostrando a ${esc(dispName(onlyId))} y antepasados`)}</span>`:''}<div class="leg-tip">${showArcs?tr('Hover pins to trace journeys · Tap to explore','Pasa sobre un punto para ver rutas · Toca para explorar'):tr('Tap any pin to see births & events','Toca cualquier punto para ver nacimientos y eventos')}</div>`;
+    const pTxt=`${mapped.toLocaleString()} ${tr('people','personas')} · ${placeCount} ${lang==='es'?(placeCount===1?'lugar':'lugares'):(placeCount===1?'place':'places')}`;
+    const brSuffix=mapBranch==='one'&&onlyId?` · ${first(onlyId)}`:'';
+    $('mapnote').textContent=tlActive?`${tr('Through','Hasta')} ${cur} · ${pTxt}`:(pTxt+brSuffix);
   }
 }
 const mappedIds=ids.filter(i=>N[i].ll);
 let mapRaf=0;
 function schedMap(){if(!mapRaf)mapRaf=requestAnimationFrame(()=>{mapRaf=0;drawMap(true,false);schedUrlSync()})}
-function zoomMap(f,cx=innerWidth/2,cy=innerHeight/2,animate=false){
-  const m=$('map-cv')||$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
+function zoomMap(f,cx=mapCenterX(),cy=innerHeight/2,animate=false){
+  const m=$('map-cv')||$('map'),H=m.clientHeight||innerHeight,cx0=mapCenterX();
   const k=Math.max(mapMinK(),Math.min(6000,M.k*f));
-  const lon=M.lon+(cx-W/2)/(KX*M.k),lat=M.lat-(cy-H/2)/M.k;
-  const target=clampMap({k,lon:lon-(cx-W/2)/(KX*k),lat:lat+(cy-H/2)/k});
+  const lon=M.lon+(cx-cx0)/(KX*M.k),lat=M.lat-(cy-H/2)/M.k;
+  const target=clampMap({k,lon:lon-(cx-cx0)/(KX*k),lat:lat+(cy-H/2)/k});
   if(animate)animateMapTo(target,220);else{stopMapAnim();M=target;schedMap()}
 }
 gestures($('map-cv'),(dx,dy)=>{M=clampMap({lon:M.lon-dx/(KX*M.k),lat:M.lat+dy/M.k,k:M.k});schedMap()},(f,cx,cy)=>zoomMap(f,cx,cy,false),()=>{stopMapAnim();hideMapHover()},e=>{
@@ -899,14 +1439,61 @@ $('map-cv').addEventListener('pointermove',e=>{
 });
 $('map-cv').addEventListener('pointerleave',()=>{$('map-cv').classList.remove('hover');hideMapHover()});
 
+let _recActive=false,_recObj=null,_recChunks=[];
+function stopMapRecord(){
+  if(!_recActive)return;
+  _recActive=false;
+  if($('mt-rec')){$('mt-rec').classList.remove('rec');$('mt-rec').title=tr('Record & download video','Grabar y descargar video')}
+  if(_recObj&&_recObj.state!=='inactive'){try{_recObj.stop()}catch{}}
+  _recObj=null;
+}
+function toggleMapRecord(){
+  if(_recActive){stopMapRecord();stopTimeLapse(false);return}
+  const cv=$('map-cv');
+  if(!cv||typeof cv.captureStream!=='function'||typeof MediaRecorder==='undefined'){
+    showMapToast(tr('Video recording is not supported in this browser','La grabación no es compatible con este navegador'));
+    return;
+  }
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  try{
+    const stream=cv.captureStream(30);
+    _recChunks=[];
+    _recObj=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000}):new MediaRecorder(stream);
+    _recObj.ondataavailable=e=>{if(e.data&&e.data.size)_recChunks.push(e.data)};
+    _recObj.onstop=()=>{
+      const blob=new Blob(_recChunks,{type:mime||'video/webm'});
+      if(blob.size){
+        const a=document.createElement('a');
+        const {start,hi}=mapYearBounds();
+        a.href=URL.createObjectURL(blob);
+        a.download=`family-map-${start}-${hi}.webm`;
+        document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+        showMapToast(tr('Map video downloaded','Video del mapa descargado'));
+      }
+      _recChunks=[];
+    };
+    _recActive=true;
+    if($('mt-rec')){$('mt-rec').classList.add('rec');$('mt-rec').title=tr('Stop recording & download','Detener y descargar')}
+    _recObj.start(250);
+    showMapToast(tr('Recording map playback…','Grabando reproducción del mapa…'));
+    playTimeLapse();
+  }catch{
+    _recActive=false;
+    showMapToast(tr('Could not start video recording','No se pudo iniciar la grabación'));
+  }
+}
 function stopTimeLapse(restore=false){
   if(tlTimer){clearInterval(tlTimer);tlTimer=0}
   tlPlaying=false;
-  if($('mt-play'))$('mt-play').innerHTML='&#9654;';
+  if(_recActive)stopMapRecord();
+  if($('mt-play')){$('mt-play').innerHTML='&#9654;';$('mt-play').setAttribute('aria-label',tr('Play','Reproducir'))}
   if(restore){
     tlActive=false;
+    document.body.classList.remove('tl-on');
     $('maptime').classList.remove('on');
     if(tlSaved){mapMinYr=tlSaved[0];mapMaxYr=tlSaved[1];tlSaved=null}
+    if(tlSavedArcs!==null){showArcs=tlSavedArcs;tlSavedArcs=null}
     syncMapDock();
     if(view==='places')drawMap(false,true);
   }
@@ -934,7 +1521,11 @@ function playTimeLapse(){
   const {hi,start}=mapYearBounds();
   if(!tlActive){
     tlSaved=[mapMinYr,mapMaxYr];
+    tlSavedArcs=showArcs;
+    if(!showArcs)showArcs=true;
+    prevArcKeys=new Set();arcAnimMap.clear();popRipples=[];prevClusterSig='';prevPinsSnap=[];glideMap.clear();
     tlActive=true;
+    document.body.classList.add('tl-on');
     $('maptime').classList.add('on');
     mapMinYr=null;
     if(mapMaxYr===null||mapMaxYr>=hi||mapMaxYr<start)mapMaxYr=start;
@@ -942,6 +1533,7 @@ function playTimeLapse(){
   if(mapMaxYr===null||mapMaxYr>=hi)mapMaxYr=start;
   tlPlaying=true;
   $('mt-play').innerHTML='&#9646;&#9646;';
+  $('mt-play').setAttribute('aria-label',tr('Pause','Pausar'));
   syncTlSpeed();
   syncMapDock();
   drawMap(false,false);
@@ -949,6 +1541,7 @@ function playTimeLapse(){
 }
 function flyToPlace(lat,lon,name){
   $('panel').classList.remove('on');
+  document.body.classList.remove('place-open');
   animateMapTo({lat,lon,k:Math.max(M.k,35)},460,()=>{
     drawMap(false,false);
     const px=pins.findIndex(p=>p.name===name||p.places.some(g=>g.name===name));
@@ -956,46 +1549,82 @@ function flyToPlace(lat,lon,name){
   });
 }
 let placeTab='people',placeQ='',placeK=-1,placeMed=[],placePin=null,placeFilters='';
-// An open place panel follows the map filters: re-read its pin, or close if nothing is left there
 function syncPlacePanel(){
   const el=$('panel');
-  if(!placePin||placeFilters===_mapCacheKey||!el.classList.contains('on')||!$('pl-body'))return;
+  const syncKey=`${_mapCacheKey}|${lang}|${isResearchOn()?1:0}`;
+  if(!placePin||placeFilters===syncKey||!el.classList.contains('on')||!$('pl-body'))return;
   let k=-1;
   for(const g of [placePin,...placePin.places]){k=pins.findIndex(p=>p.places.some(x=>x.name===g.name));if(k>=0)break}
-  if(k<0){el.classList.remove('on');placePin=null;syncUrl();return}
-  const top=el.scrollTop;
+  if(k<0){el.classList.remove('on');document.body.classList.remove('place-open');placePin=null;syncUrl();return}
+  const top=el.scrollTop,hadFocus=document.activeElement===$('pl-q');
   placeK=k;renderPinList(k);
   el.scrollTop=top;
+  if(hadFocus&&$('pl-q')){$('pl-q').focus();const len=$('pl-q').value.length;$('pl-q').setSelectionRange(len,len)}
 }
 function _placeEvents(p){
   const names=new Set([p.name,...(p.places||[]).map(g=>g.name)]),pSet=new Set(p.ids),evs=[];
-  // Match on the pin the map placed it at, not on words: "United States" is in most US addresses
   const here=label=>Boolean(label)&&names.has(label);
+  const yrCut=tlActive?mapMaxYr:null;
   ids.forEach(i=>{
-    const n=N[i];if(!n)return;
-    if(pSet.has(i)&&(n.b||n.bp))evs.push({y:n.b||9999,dt:n.bd||n.bt||'',kind:tr('Born','Nacimiento'),i,detail:n.bp||p.name});
+    const n=N[i];if(!n||n.u13)return;
+    if(pSet.has(i)&&(n.b||n.bp)&&(yrCut===null||!n.b||n.b<=yrCut))evs.push({y:n.b||9999,dt:n.bd||n.bt||'',kind:tr('Born','Nacimiento'),i,detail:n.bp||p.name});
     if(n.ev)n.ev.forEach(([y,ft,dt,loc,orig,,epl,,fpl,meta])=>{
       if(n.lv&&ft!=='Migration')return;
+      if(yrCut!==null&&y&&y>yrCut)return;
       if(here(epl)||here(fpl)){
-        const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?tr('Migrated','Migración'):ft==='Naturalization'?tr('Naturalized','Naturalización'):ft==='Residence'?tr('Residence','Residencia'):ft==='Military'?tr('Military','Militar'):ft;
+        const lbl=ft==='Marriage'?tr('Married','Matrimonio'):(ft==='Migration'||ft==='Arrival')?(here(epl)&&!here(fpl)?tr('Arrived','Llegada'):tr('Moved','Migración')):ft==='Naturalization'?tr('Naturalized','Naturalización'):ft==='Residence'?tr('Residence','Residencia'):ft==='Military'?tr('Military','Militar'):ft;
         evs.push({y:y||9999,dt:dt||(y?String(y):''),kind:lbl,i,detail:[orig,loc].filter(Boolean).join(' → '),meta:meta||null});
       }
     });
-    if(!n.lv&&n.dp&&here(n.dpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
-    if(!n.lv&&n.bur&&here(n.bpl))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Buried','Sepultura'),i,detail:n.bur});
+    if(!n.lv&&n.dp&&here(n.dpl)&&(yrCut===null||!n.d||n.d<=yrCut))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Died','Fallecimiento'),i,detail:n.dp});
+    if(!n.lv&&n.bur&&here(n.bpl)&&(yrCut===null||!n.d||n.d<=yrCut))evs.push({y:n.d||9999,dt:n.dd||n.dt||'',kind:tr('Buried','Sepultura'),i,detail:n.bur});
   });
   evs.sort((a,b)=>a.y-b.y);
   return evs;
 }
-function renderPinBody(p,l,evs){
+function renderPinBody(p,l,evs,pinStories){
   const q=fold(placeQ).trim();
   const box=$('pl-body');if(!box)return;
   if(placeTab==='events'){
     const f=q?evs.filter(e=>fold(dispName(e.i)+' '+e.kind+' '+e.dt+' '+e.detail).includes(q)):evs;
-    box.innerHTML=f.length?f.slice(0,180).map(e=>ppRow(e.i,{cls:'pl-ev',sub:esc(e.detail)+(e.meta?(' '+migTag(e.meta)):''),right:`${esc(e.kind)} <b>${esc(e.dt|| (e.y<9999?String(e.y):'—'))}</b>`})).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
+    box.innerHTML=f.length?f.slice(0,180).map(e=>ppRow(e.i,{cls:'pl-ev',sub:esc(e.detail)+(e.meta?(' '+migTag(e.meta)):''),right:`${esc(e.kind)} <b>${esc(e.dt||(e.y<9999?String(e.y):'—'))}</b>`})).join('')+(f.length>180?`<p class="mut sm">+${f.length-180} ${tr('more','más')}</p>`:''):`<p class="mut sm">${tr('No matching events.','No hay eventos que coincidan.')}</p>`;
+  }else if(placeTab==='stories'){
+    box.innerHTML=pinStories&&pinStories.length?`<div class="pstory-list">`+pinStories.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>':`<p class="mut sm">${tr('No stories linked to this place.','No hay historias vinculadas a este lugar.')}</p>`;
+  }else if(placeTab==='records'){
+    box.innerHTML=placeMed.length?placeMed.map((m,idx)=>{
+      const mt=medTitle(m.t);
+      const ann=ANNOT[m.u]?`<span class="doc-ann">${tr('Annotated','Anotado')}</span>`:'';
+      return `<button type="button" class="doc-row" data-lb="pl:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span class="doc-row-b"><span class="doc-row-t">${esc(mt)}</span><span class="doc-row-m"><span>${esc(dispName(m.i))}</span>${ann}</span></span></button>`;
+    }).join(''):`<p class="mut sm">${tr('No archive records linked here.','No hay registros de archivo aquí.')}</p>`;
   }else{
     const f=q?l.filter(i=>fold(dispName(i)+' '+(N[i].bt||'')+' '+(N[i].bp||'')).includes(q)):l;
-    box.innerHTML=f.length?f.slice(0,150).map(i=>per(i)).join('')+(f.length>150?`<p class="mut">${tr(`${f.length-150} more. Narrow with the filter above.`,`${f.length-150} más. Filtra arriba para reducir.`)}</p>`:''):`<p class="mut sm">${tr('No matching people.','No hay personas que coincidan.')}</p>`;
+    let html=f.length?f.slice(0,150).map(i=>per(i)).join('')+(f.length>150?`<p class="mut">${tr(`${f.length-150} more. Narrow with the filter above.`,`${f.length-150} más. Filtra arriba para reducir.`)}</p>`:''):`<p class="mut sm">${tr('No matching people.','No hay personas que coincidan.')}</p>`;
+    // Honest connected places filtered to active map set
+    if(!q){
+      const shownSet=new Set(getMapGroups().shown);
+      const pSet=new Set(p.ids),fromMap=new Map(),toMap=new Map(),childOf=new Map();
+      ids.forEach(i=>{if(!shownSet.has(i)||N[i].u13)return;N[i].pa.forEach(([pa])=>{if(pSet.has(pa))(childOf.get(pa)||childOf.set(pa,[]).get(pa)).push(i)})});
+      p.ids.forEach(i=>{
+        const ll=N[i].ll;if(!ll)return;
+        N[i].pa.forEach(([pa])=>{
+          const pn=N[pa];if(!pn||!pn.ll||!shownSet.has(pa)||pSet.has(pa)||haversineKm(pn.ll,ll)<40)return;
+          const c=fromMap.get(pn.pl)||{name:pn.pl,ll:pn.ll,cnt:0};c.cnt++;fromMap.set(pn.pl,c);
+        });
+        (childOf.get(i)||[]).forEach(ch=>{
+          const cn=N[ch];if(!cn||!cn.ll||pSet.has(ch)||haversineKm(ll,cn.ll)<40)return;
+          const c=toMap.get(cn.pl)||{name:cn.pl,ll:cn.ll,cnt:0};c.cnt++;toMap.set(cn.pl,c);
+        });
+      });
+      const topFrom=[...fromMap.values()].sort((a,b)=>b.cnt-a.cnt).slice(0,5);
+      const topTo=[...toMap.values()].sort((a,b)=>b.cnt-a.cnt).slice(0,5);
+      if(topFrom.length||topTo.length){
+        html+='<div class="pconn">';
+        if(topFrom.length)html+=`<div class="pconn-h">${tr('Birthplaces of parents','Lugar de nacimiento de padres')}</div><div>${topFrom.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8592; ${esc(_locGeoName(c.name))} (${c.cnt})</button>`).join('')}</div>`;
+        if(topTo.length)html+=`<div class="pconn-h" style="${topFrom.length?'margin-top:8px':''}">${tr('Where children were born','Dónde nacieron sus hijos')}</div><div>${topTo.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8594; ${esc(_locGeoName(c.name))} (${c.cnt})</button>`).join('')}</div>`;
+        html+='</div>';
+      }
+    }
+    box.innerHTML=html;
   }
 }
 function hideMapToast(){const mt=$('map-toast');if(mt)mt.hidden=true}
@@ -1003,67 +1632,82 @@ function showMapToast(msg){const mt=$('map-toast');if(!mt)return;mt.innerHTML=`<
 function renderPinList(k,p=pins[k]){
   hideMapHover();hideMapToast();
   if(!p)return;
-  placePin=p;placeFilters=_mapCacheKey;
+  placePin=p;placeFilters=`${_mapCacheKey}|${lang}|${isResearchOn()?1:0}`;
   const byBirth=(a,b)=>(N[a].b||9999)-(N[b].b||9999),born=[...p.ids].sort(byBirth),l=[...(p.people||p.ids)].sort(byBirth),el=$('panel');
-  // With a map filter on, events come from the same people the pin counts
-  const filtered=mapBranch!=='all'||mapMinYr!==null||mapMaxYr!==null||mapEndpoints;
+  const filtered=mapBranch!=='all'||mapMinYr!==null||mapMaxYr!==null||mapEndpoints||tlActive;
   const evs=filtered?_placeEvents(p).filter(e=>l.includes(e.i)):_placeEvents(p);
   if(k!==placeK){placeK=k;placeQ='';placeTab=(l.length===0&&evs.length>0)?'events':'people'}
   sel=null;
   const wasOpen=el.classList.contains('on');
   const allYrs=[...born.map(i=>N[i].b),...evs.map(e=>e.y<9999?e.y:0)].filter(Boolean);
   const span=allYrs.length?(Math.min(...allYrs)===Math.max(...allYrs)?String(Math.min(...allYrs)):`${Math.min(...allYrs)}–${Math.max(...allYrs)}`):'';
-  // The flag is the place's country, never the birth country of whoever passed through
-  let co=countryOfPlace(p.name);
-  if(co==='unk')co=born[0]?originOf(N[born[0]]):countryOfPlace(evs[0]?evs[0].detail.split(' → ').pop():'');
-  const flag=(COUNTRIES[co]&&COUNTRIES[co][0])||'';
-  const title=p.places.length>1?p.name+tr(' and nearby',' y alrededores'):p.name;
-  const facesHtml=p.photos.length?`<div class="pfaces">${p.photos.slice(0,12).map(i=>`<button class="pface" data-go="${esc(i)}"><img src="${esc(th(N[i].img))}" alt="${esc(dispName(i))}" loading="lazy" decoding="async"><span>${esc(dispName(i))}</span></button>`).join('')}</div>`:'';
+  const flag=clusterFlag(p);
+  const title=clusterTitle(p);
 
-  // Local archive scans & documents tied to people at this place
+  // Collect archive records from ALL connected deceased people (not just born here!)
   const seenU=new Set();placeMed=[];
-  born.forEach(i=>{(N[i].med||[]).forEach(m=>{if(m.k!=='photo'&&!seenU.has(m.u)&&placeMed.length<12){seenU.add(m.u);placeMed.push({...m,i})}})});
-  const docsHtml=placeMed.length?`<h3 style="margin-top:12px">${tr('Archive records from here','Registros de archivo')} (${placeMed.length})</h3><div class="mstrip">`+placeMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="pl:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>':'';
-
-  // Build migration connections (arrived from / moved to)
-  const pSet=new Set(p.ids),fromMap=new Map(),toMap=new Map();
-  const childOf=new Map();
-  ids.forEach(i=>N[i].pa.forEach(([pa])=>{if(pSet.has(pa))(childOf.get(pa)||childOf.set(pa,[]).get(pa)).push(i)}));
-  p.ids.forEach(i=>{
-    const ll=N[i].ll;if(!ll)return;
-    N[i].pa.forEach(([pa])=>{
-      const pn=N[pa];if(!pn||!pn.ll||pSet.has(pa)||haversineKm(pn.ll,ll)<40)return;
-      const c=fromMap.get(pn.pl)||{name:pn.pl,ll:pn.ll,cnt:0};c.cnt++;fromMap.set(pn.pl,c);
-    });
-    (childOf.get(i)||[]).forEach(ch=>{
-      const cn=N[ch];if(!cn||!cn.ll||pSet.has(ch)||haversineKm(ll,cn.ll)<40)return;
-      const c=toMap.get(cn.pl)||{name:cn.pl,ll:cn.ll,cnt:0};c.cnt++;toMap.set(cn.pl,c);
-    });
-  });
-  const topFrom=[...fromMap.values()].sort((a,b)=>b.cnt-a.cnt).slice(0,5);
-  const topTo=[...toMap.values()].sort((a,b)=>b.cnt-a.cnt).slice(0,5);
-  let connHtml='';
-  if(topFrom.length||topTo.length){
-    connHtml='<div class="pconn">';
-    if(topFrom.length)connHtml+=`<div class="pconn-h">${tr('Parents arrived from','Padres llegaron desde')}</div><div>${topFrom.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8592; ${esc(c.name)} (${c.cnt})</button>`).join('')}</div>`;
-    if(topTo.length)connHtml+=`<div class="pconn-h" style="${topFrom.length?'margin-top:8px':''}">${tr('Children moved to','Hijos se mudaron a')}</div><div>${topTo.map(c=>`<button class="chip" data-fly="${c.ll[0]},${c.ll[1]}|${esc(c.name)}">&#8594; ${esc(c.name)} (${c.cnt})</button>`).join('')}</div>`;
-    connHtml+='</div>';
-  }
-  const subHtml=p.places.length>1?`<div style="margin:6px 0 4px">${p.places.slice(0,10).map(g=>`<button class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(g.name)} (${g.people.size})</button>`).join('')}${p.places.length>10?`<span class="sm mut"> +${p.places.length-10}</span>`:''}</div><div class="row"><button class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
+  l.forEach(i=>{const n=N[i];if(!n||n.lv||n.u13)return;(n.med||[]).forEach(m=>{if(m.k!=='photo'&&!seenU.has(m.u)&&placeMed.length<20){seenU.add(m.u);placeMed.push({...m,i})}})});
   const pinStories=_pinStoryChapters(p);
-  const stHtml=pinStories.length?`<h3 style="margin-top:12px">${tr('Stories set here','Historias de este lugar')} (${pinStories.length})</h3><div class="pstory-list">`+pinStories.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>':'';
 
-  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${born.length} ${tr('born here','nacidos aquí')} · ${evs.length} ${tr('events','eventos')}${span?` · ${span}`:''}</div>`+
-  facesHtml+stHtml+docsHtml+connHtml+subHtml+
-  `<div class="pl-tabs"><button type="button" data-plt="people" class="${placeTab==='people'?'on':''}">${tr('People','Personas')} (${l.length})</button><button type="button" data-plt="events" class="${placeTab==='events'?'on':''}">${tr('Events','Eventos')} (${evs.length})</button></div>`+
-  `<input class="pl-filter" id="pl-q" value="${esc(placeQ)}" placeholder="${tr('Filter by name, year, or event…','Filtrar por nombre, año o evento…')}" autocomplete="off"><div id="pl-body"></div></div>`;
-  renderPinBody(p,l,evs);
+  // Compact horizontal deceased face strip
+  const facesHtml=p.photos.length?`<div class="pfaces-sm">${p.photos.slice(0,10).map(i=>`<button type="button" class="pface-sm" data-go="${esc(i)}" title="${esc(dispName(i))}" aria-label="${esc(dispName(i))}"><img src="${esc(th(N[i].img))}" alt="" loading="lazy" decoding="async"><span>${esc(first(i))}</span></button>`).join('')}</div>`:'';
+
+  // Cluster sub-place chips + Zoom in right under header
+  const subHtml=p.places.length>1?`<div class="pl-subchips">${p.places.slice(0,8).map(g=>`<button type="button" class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(_locGeoName(g.name))} (${g.people.size})</button>`).join('')}${p.places.length>8?`<span class="sm mut">+${p.places.length-8}</span>`:''}<button type="button" class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
+
+  // PR #115 Research clues card — ONLY when global Research clues is On, separating Axis A vs Axis B!
+  let rcueHtml='';
+  if(isResearchOn()){
+    let rqExh=0,rqAxisB=0,pubCnt=0,openCnt=0,firstExhId=null;
+    l.forEach(i=>{
+      const n=N[i];if(!n||n.lv||n.u13)return;
+      if(RQ[i]){if(RQ[i].ax==='b')rqAxisB++;else{rqExh++;if(!firstExhId)firstExhId=i}}
+      if(n.pub)pubCnt++;
+      if(!n.pub&&(n.pa||[]).length<2&&!(RQ[i]&&RQ[i].ax!=='b'))openCnt++;
+    });
+    if(rqExh||rqAxisB||pubCnt||openCnt){
+      const lines=[];
+      if(rqExh)lines.push(tr(`${rqExh} parent line${rqExh===1?'':'s'} already searched online`,`${rqExh} línea${rqExh===1?'':'s'} ya buscada${rqExh===1?'':'s'} en línea`));
+      if(rqAxisB)lines.push(tr(`${rqAxisB} burial record search checked online`,`${rqAxisB} búsqueda de sepultura revisada en línea`));
+      if(pubCnt)lines.push(tr(`${pubCnt} from unverified online trees`,`${pubCnt} de árboles en línea sin verificar`));
+      if(openCnt)lines.push(tr(`${openCnt} open lead${openCnt===1?'':'s'}`,`${openCnt} pista${openCnt===1?'':'s'} abierta${openCnt===1?'':'s'}`));
+      const targetId=firstExhId||l.find(i=>N[i]&&!N[i].lv&&!N[i].u13)||'';
+      rcueHtml=`<div class="rcue-card${rqExh?' exh':' open'}"><div class="rcue-top"><span class="rcue-badge">${rqExh?'&#8856; '+tr('Exhausted online','Sin más registros en línea'):'&#9675; '+tr('Research clues','Pistas de investigación')}</span>${targetId?`<button type="button" class="rcue-link" data-contrib="${esc(targetId)}">${tr('Share a clue or photo →','Compartir pista o foto →')}</button>`:''}</div><div class="sm">${esc(lines.join(' · '))}</div></div>`;
+    }
+  }
+
+  const tabs=[
+    ['people',`${tr('People','Personas')} (${l.length})`],
+    ['events',`${tr('Events','Eventos')} (${evs.length})`],
+    ...(pinStories.length?[['stories',`${tr('Stories','Historias')} (${pinStories.length})`]]:[]),
+    ...(placeMed.length?[['records',`${tr('Records','Registros')} (${placeMed.length})`]]:[])
+  ];
+  if(!tabs.some(([tk])=>tk===placeTab))placeTab='people';
+
+  const metaTxt=lang==='es'
+    ?`${born.length} nacimiento${born.length===1?'':'s'} · ${l.length} persona${l.length===1?'':'s'}${span?` · ${span}`:''}`
+    :`${born.length} born · ${l.length} ${l.length===1?'person':'people'}${span?` · ${span}`:''}`;
+
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${esc(metaTxt)}</div>`+
+  subHtml+`<!-- Reserved slot: Places -> Ask handoff (owned by Ask UX pass) -->`+rcueHtml+facesHtml+
+  `<div class="ptabs" role="tablist">${tabs.map(([tk,tl])=>`<button type="button" role="tab" aria-selected="${placeTab===tk}" data-plt="${tk}" class="${placeTab===tk?'on':''}">${esc(tl)}</button>`).join('')}</div>`+
+  `${(placeTab==='people'||placeTab==='events')?`<input class="pl-filter" id="pl-q" value="${esc(placeQ)}" placeholder="${tr('Filter by name, year, or event…','Filtrar por nombre, año o evento…')}" autocomplete="off">`:''}<div id="pl-body"></div></div>`;
+  renderPinBody(p,l,evs,pinStories);
   const inp=$('pl-q');
-  if(inp)inp.addEventListener('input',()=>{placeQ=inp.value;renderPinBody(p,l,evs)});
-  el.classList.add('on');el.scrollTop=0;el.setAttribute('aria-label',title);
+  if(inp)inp.addEventListener('input',()=>{placeQ=inp.value;renderPinBody(p,l,evs,pinStories)});
+  el.classList.add('on');
+  document.body.classList.add('place-open');
+  el.scrollTop=0;el.setAttribute('aria-label',title);
 }
 function pinList(k){
   const p=pins[k];if(!p)return;
+  if(innerWidth>860){
+    const visRight=Math.max(300,(($('map-cv')||$('map')).clientWidth||innerWidth)-Math.min(500,innerWidth-20)-22);
+    if(p.x>visRight-36){
+      const shiftPx=p.x-(visRight-84);
+      animateMapTo({lon:M.lon+shiftPx/(KX*M.k),lat:M.lat,k:M.k},300);
+    }
+  }
   go('places',null,{place:p.name});
 }
 

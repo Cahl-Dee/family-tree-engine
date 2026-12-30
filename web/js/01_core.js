@@ -16,24 +16,24 @@ function syncSlider(pill,instant){
   const on=pill.querySelector('button.on');
   let bg=pill.querySelector('.pill-bg');
   if(!on){if(bg)bg.style.opacity='0';return}
+  const nx=on.offsetLeft,nw=on.offsetWidth;
+  if(!nw)return;
   pill.classList.add('has-slider');
+  const fresh=!bg||!pill._slInit;
   if(!bg){bg=document.createElement('span');bg.className='pill-bg';bg.setAttribute('aria-hidden','true');pill.prepend(bg)}
   const key=_pillKey(pill),prev=key?_pillPos.get(key):null;
-  const nx=on.offsetLeft,nw=on.offsetWidth;
-  if(!instant&&!REDUCED()&&!pill._slInit&&prev&&(prev.x!==nx||prev.w!==nw)){
+  if(!instant&&!REDUCED()&&fresh&&prev&&prev.w>0&&(prev.x!==nx||prev.w!==nw)){
     pill.classList.add('no-anim');
     bg.style.width=prev.w+'px';
     bg.style.transform=`translateX(${prev.x}px)`;
     bg.style.opacity='1';
+    void bg.offsetWidth;
     pill._slInit=true;
-    requestAnimationFrame(()=>{
-      if(!bg.isConnected)return;
-      pill.classList.remove('no-anim');
-      bg.style.width=nw+'px';
-      bg.style.transform=`translateX(${nx}px)`;
-    });
+    pill.classList.remove('no-anim');
+    bg.style.width=nw+'px';
+    bg.style.transform=`translateX(${nx}px)`;
   }else{
-    const snap=instant||REDUCED()||!pill._slInit;
+    const snap=instant||REDUCED()||fresh;
     if(snap)pill.classList.add('no-anim');
     bg.style.width=nw+'px';
     bg.style.transform=`translateX(${nx}px)`;
@@ -787,7 +787,8 @@ function matchesLegFilter(id,st,branchCol,isNeutralParent){
 const COUNTRIES={
   us:['🇺🇸','United States','Estados Unidos'],it:['🇮🇹','Italy','Italia'],ch:['🇨🇭','Switzerland','Suiza'],de:['🇩🇪','Germany','Alemania'],
   nl:['🇳🇱','Netherlands','Países Bajos'],fr:['🇫🇷','France','Francia'],pl:['🇵🇱','Poland','Polonia'],gb:['🇬🇧','United Kingdom','Reino Unido'],
-  pt:['🇵🇹','Portugal','Portugal'],ve:['🇻🇪','Venezuela','Venezuela'],at:['🇦🇹','Austria','Austria'],be:['🇧🇪','Belgium','Bélgica'],unk:['','Unknown','Desconocido']
+  pt:['🇵🇹','Portugal','Portugal'],ve:['🇻🇪','Venezuela','Venezuela'],at:['🇦🇹','Austria','Austria'],be:['🇧🇪','Belgium','Bélgica'],
+  es:['🇪🇸','Spain','España'],mx:['🇲🇽','Mexico','México'],unk:['','Unknown','Desconocido']
 };
 const EXTRA_CO=Object.entries(C.extraCountries||{}).flatMap(([code,pat])=>{try{return [[code,new RegExp(pat,'i')]]}catch{return []}});
 function countryOfPlace(raw){
@@ -806,6 +807,8 @@ function countryOfPlace(raw){
   if(/\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin)\b/.test(s))return 'gb';
   if(/\b(portugal|portuguese|lisbon|porto|azores)\b/.test(s))return 'pt';
   if(/\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/.test(s))return 've';
+  if(/\b(spain|espana|madrid|seville|sevilla|andalusia|andalucia|barcelona|catalonia|galicia|valencia|bilbao|granada|toledo)\b/.test(s))return 'es';
+  if(/\b(mexico|oaxaca|veracruz|jalisco|guadalajara|monterrey|puebla|yucatan|chihuahua|guanajuato|michoacan|sonora)\b/.test(s))return 'mx';
   return 'unk';
 }
 function originOf(n){
@@ -957,7 +960,11 @@ function renderOpts(){
     bars+=`<i class="${g<=cur?'on':''}" style="height:${h}%" title="${tr(`Gen ${g}: ${c} people`,`Gen. ${g}: ${c} personas`)}"></i>`;
   }
   $('gspark').innerHTML=bars;
-  $('optlbl').textContent=innerWidth<580?tr('Display','Vista'):`${tr('Display','Vista')} · ${cur>=st.maxG?tr('All','Todo'):cur+tr(' gen',' gen.')}`;
+  $('optlbl').textContent=tr('Display','Vista');
+  const tchips=[];
+  if(multi&&cur!==Math.min(DEF_GENS,st.maxG))tchips.push(`<button type="button" class="fchip" data-tclr="gens">${cur} ${tr('gen','gen.')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(layout==='tree'&&(descExp.size>0||famExp.size>0))tchips.push(`<button type="button" class="fchip" data-tclr="fam">${tr('Extended','Extendida')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if($('tree-chips'))$('tree-chips').innerHTML=tchips.join('');
   if($('opt-gaps')){
     if(isResearchOn()){
       $('opt-gaps').innerHTML=`<div class="pill pop-pill"><button data-gf="open" class="${gapFilter==='open'?'on':''}">${tr('Open leads only','Solo sin investigar')}</button><button data-gf="all" class="${gapFilter==='all'?'on':''}">${tr('Open + Exhausted','Abiertas + Agotadas')}</button></div>`;
