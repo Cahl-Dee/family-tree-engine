@@ -929,6 +929,8 @@ module.exports = async function handler(req, res) {
         : Math.min(35000, Math.max(8000, remaining - RECOVERY_RESERVE_MS));
 
       let stepDeltaSent = false;
+      let preambleBuf = '';
+      const PREAMBLE_RE = /^(?:i(?:'ll| will| am going to)|let me|voy a|déjame)\s+(?:look up|check|search|pull up|find|consultar|buscar|revisar)\b/i;
       let resCall;
       try {
         resCall = await streamCompletionCall(
@@ -937,6 +939,21 @@ module.exports = async function handler(req, res) {
           buildPayload(messages, !isFinal),
           (t) => send({ type: 'thinking', text: t }),
           (t) => {
+            if (!isFinal && !stepDeltaSent && preambleBuf.length < 180) {
+              preambleBuf += t;
+              const trimmed = preambleBuf.trimStart();
+              if (trimmed.length >= 16 && !PREAMBLE_RE.test(trimmed)) {
+                stepDeltaSent = true;
+                holdback.push(preambleBuf);
+                preambleBuf = '';
+              }
+              return;
+            }
+            if (preambleBuf) {
+              stepDeltaSent = true;
+              holdback.push(preambleBuf);
+              preambleBuf = '';
+            }
             stepDeltaSent = true;
             holdback.push(t);
           },
@@ -946,6 +963,10 @@ module.exports = async function handler(req, res) {
         );
       } catch (stepErr) {
         if (stop.signal.aborted) return;
+        if (preambleBuf) {
+          holdback.push(preambleBuf);
+          preambleBuf = '';
+        }
         holdback.flush();
         note('step failed', { step, final: isFinal, partial: anyText, error: stepErr?.name, message: stepErr?.message });
         // Keep whatever already streamed; with nothing on screen, the recovery pass answers instead.
@@ -956,6 +977,7 @@ module.exports = async function handler(req, res) {
       const { message, text, toolCalls, finishReason } = resCall;
 
       if (!isFinal && toolCalls.length) {
+        preambleBuf = '';
         usedTools = true;
         messages.push(message);
         for (const tc of toolCalls) {
@@ -998,6 +1020,11 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
+      if (preambleBuf) {
+        stepDeltaSent = true;
+        holdback.push(preambleBuf);
+        preambleBuf = '';
+      }
       if (!stepDeltaSent && text) {
         holdback.push(text);
       }

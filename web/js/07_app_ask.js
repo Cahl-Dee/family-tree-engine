@@ -1139,8 +1139,32 @@ function calmStepLabel(raw){
   }
   return s;
 }
-function renderRichCards(cards){
+function findMatchingPlaceScenes(replyText){
+  if(typeof STORY==='undefined'||!STORY||!Array.isArray(STORY.chapters)||!replyText)return [];
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const rt=norm(replyText);
+  const out=[],seen=new Set();
+  for(const ch of STORY.chapters){
+    for(const b of (ch.blocks||[])){
+      const u=b&&b.type==='scene'&&(b.url||b.img||b.src||b.u);
+      if(!u||seen.has(u)||!/^documents\/places\//i.test(u))continue;
+      const cap=locTxt(b.cap||b.caption||'');
+      const stem=norm(u.replace(/^.*\//,'').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '));
+      const words=stem.split(/\s+/).filter(w=>w.length>=4&&!/^(1[6-9]\d\d|20\d\d|19\d\ds|c19\d\d|from|with|tower|water|street|building|square|photo|postcard|panorama|upper|town|fair|bridge|library|valley|deck|ships?)$/.test(w));
+      const hit=words.length&&(words.some(w=>new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`).test(rt))||(cap&&norm(cap).split(/[,—–·.()]/)[0].trim().length>=5&&rt.includes(norm(cap).split(/[,—–·.()]/)[0].trim())));
+      if(hit){
+        seen.add(u);
+        out.push({u,cap:cap||locTxt(ch.title||'')});
+        if(out.length>=2)return out;
+      }
+    }
+  }
+  return out;
+}
+function renderRichCards(cards,replyText=''){
   if(!cards||!cards.length)return '';
+  const hasMapCard=cards.some(c=>c&&c.type==='map');
+  const placeScenes=hasMapCard?findMatchingPlaceScenes(replyText):[];
   const html=cards.map(c=>{
     if(!c||!c.type)return '';
     if(c.type==='photos'){
@@ -1170,8 +1194,14 @@ function renderRichCards(cards){
           }
         }
       }
-      if(!photos.length)return '';
-      return `<div class="rich-photos-grid${photos.length===1?' single':''}">${photos.map(ph=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(ph.u)}" aria-label="${esc(ph.name)}"><img src="${esc(th(ph.u))}" alt="${esc(ph.name)}" decoding="async"></button><figcaption class="rich-photo-cap"><button type="button" class="rich-photo-name" data-go="${esc(ph.id)}">${esc(ph.name)}</button>${ph.sub?`<span>${esc(ph.sub)}</span>`:''}</figcaption></figure>`).join('')}</div>`;
+      if(!photos.length&&!placeScenes.length)return '';
+      for(const sc of placeScenes){
+        if(!seenU.has(sc.u)&&photos.length<6){
+          seenU.add(sc.u);
+          photos.push({u:sc.u,id:null,name:sc.cap||tr('Historical place','Lugar histórico'),sub:tr('Archive place photo','Foto histórica del lugar')});
+        }
+      }
+      return `<div class="rich-photos-grid${photos.length===1?' single':''}">${photos.map(ph=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(ph.u)}" aria-label="${esc(ph.name)}"><img src="${esc(th(ph.u))}" alt="${esc(ph.name)}" decoding="async"></button><figcaption class="rich-photo-cap">${ph.id?`<button type="button" class="rich-photo-name" data-go="${esc(ph.id)}">${esc(ph.name)}</button>`:`<span class="rich-photo-name">${esc(ph.name)}</span>`}${ph.sub?`<span>${esc(ph.sub)}</span>`:''}</figcaption></figure>`).join('')}</div>`;
     }
     if(c.type==='map'){
       const GEO_C={
@@ -1262,6 +1292,10 @@ function renderRichCards(cards){
     }
     return '';
   }).filter(Boolean);
+  if(placeScenes.length&&!cards.some(c=>c&&c.type==='photos')){
+    const phHtml=`<div class="rich-photos-grid${placeScenes.length===1?' single':''}">${placeScenes.map(sc=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(sc.u)}" aria-label="${esc(sc.cap||tr('Historical place','Lugar histórico'))}"><img src="${esc(th(sc.u))}" alt="${esc(sc.cap||'')}" decoding="async"></button><figcaption class="rich-photo-cap"><span class="rich-photo-name">${esc(sc.cap||tr('Historical place','Lugar histórico'))}</span><span>${tr('Archive place photo','Foto histórica del lugar')}</span></figcaption></figure>`).join('')}</div>`;
+    html.push(phHtml);
+  }
   if(!html.length)return '';
   return `<div class="rich-cards-grid${html.length>=2?' pair':''}">${html.join('')}</div>`;
 }
@@ -1322,7 +1356,7 @@ function renderHistInner(m,idx){
     progHtml=`<div class="hist-progress"><span class="breathe-dot" aria-hidden="true"></span><div><div>${esc(cue)}</div>${slow}</div></div>`;
   }
   const proseHtml=m.text?`<div class="hist-prose${m.streaming?' streaming':''}">${fmtAsk(m.text)}</div>`:'';
-  const cardsHtml=renderRichCards(cards);
+  const cardsHtml=renderRichCards(cards,m.text||'');
   const stoppedHtml=m.stopped?`<div class="hist-stopped"><span>${tr('Stopped early.','Detenido antes de terminar.')}</span>${!askBusy&&m===askMsgs[askMsgs.length-1]?`<button type="button" class="chip" style="margin:0" data-askretry="1">&#8635; ${tr('Try again','Intentar de nuevo')}</button>`:''}</div>`:'';
   const retryHtml=(m.err&&!m.err401&&!m.stopped&&!askBusy&&m===askMsgs[askMsgs.length-1])?`<div><button type="button" class="chip ask-retry" data-askretry="1">&#8635; ${tr('Try again','Intentar de nuevo')}</button></div>`:'';
   let footerHtml='';

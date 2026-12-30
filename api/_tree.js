@@ -2292,7 +2292,7 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
             }
           }
           if (res.birthplace) {
-            addPin({ kind: 'birth', personId: res.id, label: res.name, place: res.birthplace, years: res.born || '' });
+            addPin({ kind: 'birth', personId: res.id, label: res.birthplace.split(',')[0].trim() || res.birthplace, place: res.birthplace, years: res.born || '' });
           }
         }
         break;
@@ -2373,13 +2373,14 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     };
     const relMigs = mentionedIds.size ? migrations.filter((m) => !m.id || mentionedIds.has(m.id)) : migrations;
     const relPins = (mentionedIds.size ? placePins.filter((p) => !p.personId || mentionedIds.has(p.personId)) : placePins).filter(pinMentioned);
+    const birthPins = relPins.filter((p) => p.kind === 'birth');
     const eduPins = relPins.filter((p) => p.kind === 'edu');
     const workPins = relPins.filter((p) => p.kind === 'work');
     const chosenPins = wantsEdu && eduPins.length
       ? eduPins
       : wantsWork && workPins.length
       ? workPins
-      : (!relMigs.length ? (eduPins.length ? eduPins : workPins.length ? workPins : relPins) : []);
+      : (!relMigs.length ? (birthPins.length ? birthPins : workPins.length ? workPins : eduPins) : []);
     if (chosenPins.length && (wantsEdu || wantsWork || !relMigs.length)) {
       cards.push({
         type: 'map',
