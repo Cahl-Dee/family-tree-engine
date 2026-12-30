@@ -2278,23 +2278,22 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   }
 
   const cards = [];
-  if (wantsPhotos) {
-    const photoIds = [];
-    const seenP = new Set();
-    const candidates = mentionedIds.size > 0
-      ? [...mentionedIds]
-      : [...personToolIds, ...peopleItems.map((p) => p.id)];
-    for (const id of candidates) {
-      if (!id || seenP.has(id) || !N[id] || N[id].u13) continue;
-      if (N[id].hasImg || (N[id].medCnt || 0) > 0) {
-        seenP.add(id);
-        photoIds.push(id);
-        if (photoIds.length >= 4) break;
-      }
+  const photoCandidates = mentionedIds.size > 0
+    ? [...mentionedIds]
+    : (wantsPhotos ? [...personToolIds, ...peopleItems.map((p) => p.id)] : []);
+  const photoIds = [];
+  const seenP = new Set();
+  for (const id of photoCandidates) {
+    if (!id || seenP.has(id) || !N[id] || N[id].u13) continue;
+    const hasPhoto = N[id].hasImg || (wantsPhotos && (N[id].medCnt || 0) > 0);
+    if (hasPhoto) {
+      seenP.add(id);
+      photoIds.push(id);
+      if (photoIds.length >= 4) break;
     }
-    if (photoIds.length) {
-      cards.push({ type: 'photos', ids: photoIds });
-    }
+  }
+  if (photoIds.length) {
+    cards.push({ type: 'photos', ids: photoIds, compact: !wantsPhotos });
   }
 
   if (wantsDoc && docCards.length && cards.length < 2) {
@@ -2315,7 +2314,7 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     }
   }
 
-  if (!wantsPhotos && peopleItems.length >= 2 && cards.length < 2) {
+  if (!photoIds.length && peopleItems.length >= 2 && cards.length < 2) {
     const relPeople = mentionedIds.size ? peopleItems.filter((p) => mentionedIds.has(p.id)) : peopleItems;
     const finalPeople = (relPeople.length ? relPeople : peopleItems).slice(0, 4);
     if (finalPeople.length >= 2) {

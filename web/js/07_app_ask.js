@@ -1149,21 +1149,24 @@ function renderRichCards(cards){
       const seenU=new Set();
       const yrSpan=n=>n?(n.lv?(n.b?`${tr('b.','n.')} ${n.b}`:''):[n.b||'',n.d||''].filter(Boolean).join('–')):'';
       // Pass 1: primary portrait for every mentioned person so nobody gets crowded out
+      const maxPhotos=c.compact?4:6;
       for(const id of pids){
         const n=N[id];
-        if(n.img&&!seenU.has(n.img)&&photos.length<6){
+        if(n.img&&!seenU.has(n.img)&&photos.length<maxPhotos){
           seenU.add(n.img);
           photos.push({u:n.img,id,name:dispName(id),sub:yrSpan(n)});
         }
       }
-      // Pass 2: fill remaining slots with archived family photos (round-robin per person)
-      for(let round=0;round<2&&photos.length<6;round++){
-        for(const id of pids){
-          const n=N[id];
-          const fams=(n.med||[]).filter(m=>m&&m.k==='photo'&&m.u&&!seenU.has(m.u));
-          if(fams[0]&&photos.length<6){
-            seenU.add(fams[0].u);
-            photos.push({u:fams[0].u,id,name:dispName(id),sub:fams[0].t?medTitle(fams[0].t):yrSpan(n)});
+      // Pass 2: for explicit photo/appearance queries, fill remaining slots with archived family photos
+      if(!c.compact){
+        for(let round=0;round<2&&photos.length<maxPhotos;round++){
+          for(const id of pids){
+            const n=N[id];
+            const fams=(n.med||[]).filter(m=>m&&m.k==='photo'&&m.u&&!seenU.has(m.u));
+            if(fams[0]&&photos.length<maxPhotos){
+              seenU.add(fams[0].u);
+              photos.push({u:fams[0].u,id,name:dispName(id),sub:fams[0].t?medTitle(fams[0].t):yrSpan(n)});
+            }
           }
         }
       }
