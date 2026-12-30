@@ -544,6 +544,70 @@ def main():
                         page.click('#ask-x')
                         page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
 
+                # Live Research clues / Clean view toggle across Story (Book + Scroll), Overview, and Tree gap drawer
+                lead_ch = page.evaluate("""() => {
+                    const {mine, ext} = buildPersonalChapters(storyMe());
+                    for (const {ch, isClose} of [...mine, ...ext]) {
+                        if (isClose || !ch.branch_person || !N[ch.branch_person] || N[ch.branch_person].u13) continue;
+                        const bpAnc = anc[ch.branch_person] || (anc[ch.branch_person] = up(ch.branch_person));
+                        for (const [aid, d] of bpAnc) {
+                            if (d <= 4 && !N[aid].pub && !N[aid].lv && !N[aid].u13 && (RQ[aid] || N[aid].pa.length < 2)) return ch.id;
+                        }
+                    }
+                    return null;
+                }""")
+                if lead_ch and width >= 1200:
+                    page.locator('#story [data-stv="book"]').click()
+                    page.evaluate("cid => jumpToStoryCh(cid, false)", lead_ch)
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
+                    page.locator('#opt-rcues button[data-rc="on"]').click()
+                    if not page.locator('#story .st-rcue').count():
+                        problems.append(f"Toggling Research clues ON in Story book mode did not render .st-rcue live at width {width}")
+                    page.locator('#opt-rcues button[data-rc="off"]').click()
+                    if page.locator('#story .st-rcue, #story .st-optin').count():
+                        problems.append(f"Toggling Clean view ON in Story book mode did not remove .st-rcue/.st-optin live at width {width}")
+                    # Verify scroll mode updates live too
+                    page.click('#mebtn')
+                    page.locator('#story [data-stv="scroll"]').click()
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
+                    page.locator('#opt-rcues button[data-rc="on"]').click()
+                    if not page.locator('#story .st-rcue').count():
+                        problems.append(f"Toggling Research clues ON in Story scroll mode did not render .st-rcue live at width {width}")
+                    # Switch to Overview without refresh: Research sub-tab should appear
+                    page.click('#mebtn')
+                    page.locator('#tabs [data-tab="overview"]').click()
+                    page.wait_for_selector('#v-overview.on')
+                    if not page.locator('#ov-seg button[data-ovm="research"]').count():
+                        problems.append(f"Overview did not reflect Research clues ON toggled from Story at width {width}")
+                    # Toggle OFF from Overview, then switch back to Story: Story cache must be invalidated
+                    page.click('#mebtn')
+                    page.wait_for_selector('#mepop.on')
+                    page.locator('#opt-rcues button[data-rc="off"]').click()
+                    if page.locator('#ov-seg button[data-ovm="research"]').count():
+                        problems.append(f"Toggling Clean view ON did not remove Overview Research tab live at width {width}")
+                    page.click('#mebtn')
+                    page.locator('#tabs [data-tab="story"]').click()
+                    page.wait_for_selector('#v-story.on')
+                    if page.locator('#story .st-rcue, #story .st-optin').count():
+                        problems.append(f"Story retained stale .st-rcue/.st-optin after toggling Clean view on Overview at width {width}")
+                    # Tree gap drawer closes immediately when toggling Clean view ON
+                    gap_id = page.evaluate("() => ids.find(i => !N[i].pub && !N[i].lv && !N[i].u13 && N[i].pa.length < 2) || null")
+                    if gap_id:
+                        page.click('#mebtn')
+                        page.wait_for_selector('#mepop.on')
+                        page.locator('#opt-rcues button[data-rc="on"]').click()
+                        page.click('#mebtn')
+                        page.evaluate("id => gapPanel(id)", gap_id)
+                        if _visible(page, '#panel.on', timeout=2000):
+                            page.click('#mebtn')
+                            page.wait_for_selector('#mepop.on')
+                            page.locator('#opt-rcues button[data-rc="off"]').click()
+                            if page.evaluate("() => document.getElementById('panel').classList.contains('on')"):
+                                problems.append(f"Toggling Clean view ON did not close open Tree gap drawer live at width {width}")
+                            page.click('#mebtn')
+
             # 0d. Records (Gallery & Sources under Overview) and Timeline (Events & Stories) link audits
             page.goto(f'{url}#records')
             page.wait_for_selector('#v-overview.on')
