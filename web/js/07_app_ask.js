@@ -1791,7 +1791,7 @@ function renderAsk(){
       :tr(`Hi! I'm ${esc(askName())}, your family historian. Here ${openFacts.length===1?'is a highlight':'are a couple of highlights'} from ${esc(first(askFactTarget||me))}'s tree:`,
           `¡Hola! Soy ${esc(askName())}, tu historiadora familiar. Aquí tienes ${openFacts.length===1?'un dato':'un par de datos'} del árbol de ${esc(first(askFactTarget||me))}:`);
     const cardsHtml=openFacts.length&&!askAttach?`<div class="tory-ff-grid${openFacts.length>1?' multi':''}">${openFacts.map(renderToryFactCard).join('')}</div>`:'';
-    const offlineNote=!askEnabled?`<div class="offline-mini-banner"><div><strong>${tr('Fun facts work offline','Los datos curiosos funcionan sin conexión')}</strong>${tr(`Live Q&A with ${esc(askName())} is available on the hosted site when an API key is configured.`,`Las preguntas en vivo con ${esc(askName())} están disponibles en el sitio publicado.`)}</div></div>`:'';
+    const offlineNote=!askEnabled?`<div class="offline-mini-banner"><div><strong>${tr('Fun facts work right here','Los datos curiosos funcionan aquí')}</strong>${tr(`Live Q&A with ${esc(askName())} is only enabled on your own deployed site (once you connect an API key).`,`Las preguntas en vivo con ${esc(askName())} solo están disponibles en tu propio sitio publicado (cuando conectas una clave de API).`)}</div></div>`:'';
     html=`<div class="tory-open-msg"><p class="tory-greet">${greet}</p>${cardsHtml}${offlineNote}</div>`;
     askLiveNode=null;
     thread.innerHTML=html;

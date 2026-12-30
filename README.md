@@ -7,11 +7,12 @@
 Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`) with illustrated family stories, a geographic migration map, an interactive document reader, SQLite+FTS5 research database, and passwordless private Vercel hosting — without locking your family's history into a subscription service.
 
 [![CI](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Explore_Now-1d6f42?style=flat)](https://cahl-dee.github.io/family-tree-engine/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2d6a4f.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg)](https://www.python.org/)
 [![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero-4a5568.svg)](#quick-start-try-the-demo)
 
-[Launch With an Agent](#launch-your-own-with-an-ai-agent) · [Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Hosting & Security](#hosting-on-vercel)
+[**Live Demo**](https://cahl-dee.github.io/family-tree-engine/) · [Launch With an Agent](#launch-your-own-with-an-ai-agent) · [Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Hosting & Security](#hosting-on-vercel)
 
 <br>
 
@@ -24,7 +25,7 @@ Compile plain JSON and archived document scans into a single-file interactive ex
 ## Credits
 
 - **Inspiration:** this project was kicked off by [this post on X](https://x.com/TylerJBeauchamp/status/2135126507156906114) from [@TylerJBeauchamp](https://x.com/TylerJBeauchamp), showing a 19-generation family tree with documents and a map. Thank you! This is an independent project and is not affiliated with or endorsed by him.
-- **Sponsor:** this Repo is sponsored by [The Grid AI](https://thegrid.ai). Optional in-app AI Historian (Tory) and API (`/api/ask`) can easily be enabled with your own Grid account, bonus signup credits come with your first deposit. Also works with any OpenAI-compatible endpoint.
+- **Sponsor:** this repo is sponsored by [The Grid AI](https://thegrid.ai). Optional in-app AI Historian (Tory) and API (`/api/ask`) can easily be enabled with your own Grid account, bonus signup credits come with your first deposit. Also works with any OpenAI-compatible endpoint.
 - **Map data:** country outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com/) (public domain), with countries packaged by [world-atlas](https://github.com/topojson/world-atlas). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
