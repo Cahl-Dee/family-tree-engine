@@ -24,7 +24,7 @@ Compile plain JSON and archived document scans into a single-file interactive ex
 ## Credits
 
 - **Inspiration:** this project was kicked off by [this post on X](https://x.com/TylerJBeauchamp/status/2135126507156906114) from [@TylerJBeauchamp](https://x.com/TylerJBeauchamp), showing a 19-generation family tree with documents and a map. Thank you! This is an independent project and is not affiliated with or endorsed by him.
-- **Sponsor:** in-app AI Historian inference (`/api/ask`, **Tory**) is sponsored by [The Grid](https://thegrid.ai) (and works with any OpenAI-compatible endpoint).
+- **Sponsor:** this Repo is sponsored by [The Grid AI](https://thegrid.ai). Optional in-app AI Historian (Tory) and API (`/api/ask`) can easily be enabled with your own Grid account, bonus signup credits come with your first deposit. Also works with any OpenAI-compatible endpoint.
 - **Map data:** country outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com/) (public domain), with countries packaged by [world-atlas](https://github.com/topojson/world-atlas). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
