@@ -940,7 +940,7 @@ function personQs(i){
 function buildDynamicStarters(){
   const nm=first(me);
   if(!askEnabled){
-    return getToryFacts().length?[{kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')}]:[];
+    return getToryFacts().length?[{kind:'fact',label:tr('Show me another fun fact','Otro dato curioso')}]:[];
   }
   if(askAttach){
     if(askAttach.kind==='person'&&askAttach.id&&N[askAttach.id]){
@@ -948,21 +948,22 @@ function buildDynamicStarters(){
       return q?[{kind:'q',label:q}]:[];
     }
     if(askAttach.kind==='doc'){
-      return [{kind:'q',label:tr('Summarize this record in plain language','Resume este registro en lenguaje sencillo')}];
+      return [{kind:'q',label:tr('Summarize this record','Resume este registro')}];
     }
     if(askAttach.kind==='place'){
-      const pl=askAttach.title;
-      return [{kind:'q',label:tr(`Who in our family lived in ${pl}?`,`¿Quiénes en nuestra familia vivieron en ${pl}?`)}];
+      const pl=String(askAttach.title||'').split(',')[0].trim()||askAttach.title;
+      return [{kind:'q',label:tr(`Who lived in ${pl}?`,`¿Quiénes vivieron en ${pl}?`)}];
     }
     if(askAttach.kind==='chapter'){
-      return [{kind:'q',label:askAttach.suggest||tr('What original records back up this chapter?','¿Qué registros originales respaldan este capítulo?')}];
+      const s=askAttach.suggest&&askAttach.suggest.length<=46?askAttach.suggest:'';
+      return [{kind:'q',label:s||tr('What records back up this chapter?','¿Qué registros respaldan este capítulo?')}];
     }
-    return [{kind:'q',label:tr('Explain this passage in context','Explica este fragmento en contexto')}];
+    return [{kind:'q',label:tr('Explain this in context','Explica esto en contexto')}];
   }
   // If user just asked for a fun fact, keep offering another fun fact
   const lastMsg=askMsgs.length?askMsgs[askMsgs.length-1]:null;
   if(lastMsg&&lastMsg.kind==='fact'&&getToryFacts().length){
-    return [{kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')}];
+    return [{kind:'fact',label:tr('Show me another fun fact','Otro dato curioso')}];
   }
   // After a live Tory reply, show its single best follow-up
   const lastModel=[...askMsgs].reverse().find(m=>m.role==='model'&&m.kind!=='fact'&&!m.err&&!m.streaming);
@@ -975,32 +976,33 @@ function buildDynamicStarters(){
       return [{kind:'q',label:q}];
     }
   }
-  // Fresh open: 1 high-signal option tailored to the active surface
+  // Fresh open: 1 short, high-signal option tailored to the active surface
   if(sel&&N[sel]&&!N[sel].u13){
     const pn=first(sel);
-    return [{kind:'q',label:tr(`Tell me ${pn}'s life story`,`Cuéntame la historia de ${pn}`)}];
+    return [{kind:'q',label:tr(`Tell me ${pn}'s story`,`Cuéntame la historia de ${pn}`)}];
   }
   if(view==='places'){
-    if(activePlace)return [{kind:'q',label:tr(`Who in our family lived in ${activePlace}?`,`¿Quiénes en nuestra familia vivieron en ${activePlace}?`)}];
-    return [{kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)}];
+    if(activePlace){
+      const pl=String(activePlace).split(',')[0].trim()||activePlace;
+      return [{kind:'q',label:tr(`Who lived in ${pl}?`,`¿Quiénes vivieron en ${pl}?`)}];
+    }
+    return [{kind:'q',label:tr(`Where do ${nm}'s roots come from?`,`¿De dónde vienen las raíces de ${nm}?`)}];
   }
   if(view==='story'){
-    const chObj=(typeof STORY!=='undefined'&&STORY&&STORY.chapters)?STORY.chapters.find(c=>c.id===(activeStoryCh||storyBookCh)):null;
-    if(chObj&&chObj.title)return [{kind:'q',label:tr(`What original records back up "${locTxt(chObj.title)}"?`,`¿Qué registros originales respaldan «${locTxt(chObj.title)}»?`)}];
-    return [{kind:'q',label:tr(`Summarize the main chapters of ${nm}'s family story`,`Resume los capítulos principales de la historia de ${nm}`)}];
+    return [{kind:'q',label:tr('What records back up this chapter?','¿Qué registros respaldan este capítulo?')}];
   }
   if(view==='timeline'){
-    return [{kind:'q',label:tr(`What were the biggest migration eras in ${nm}'s family?`,`¿Cuáles fueron las grandes épocas de migración en la familia de ${nm}?`)}];
+    return [{kind:'q',label:tr('What were the biggest migration eras?','¿Cuáles fueron las grandes migraciones?')}];
   }
   if(getToryFacts().length){
-    return [{kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')}];
+    return [{kind:'fact',label:tr('Show me another fun fact','Otro dato curioso')}];
   }
   if(view==='tree'){
     return [{kind:'q',label:isResearchOn()
-      ?tr(`Which branches of ${nm}'s tree still have open leads?`,`¿Qué ramas del árbol de ${nm} aún tienen pistas abiertas?`)
-      :tr(`Who is ${nm}'s oldest confirmed ancestor?`,`¿Quién es el antepasado confirmado más antiguo de ${nm}?`)}];
+      ?tr('Which branches have open leads?','¿Qué ramas tienen pistas abiertas?')
+      :tr(`Who is ${nm}'s oldest ancestor?`,`¿Quién es el antepasado más antiguo de ${nm}?`)}];
   }
-  return [{kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)}];
+  return [{kind:'q',label:tr(`Where do ${nm}'s roots come from?`,`¿De dónde vienen las raíces de ${nm}?`)}];
 }
 function renderWelcome(){
   if(!D.W)return;

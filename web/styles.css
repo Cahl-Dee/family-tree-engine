@@ -1109,9 +1109,9 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
 .ask-state-card p{margin:0;font-size:13.5px;color:var(--mut);max-width:320px}
 .ask-state-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font-size:18px}
 #ask-latest{position:absolute;left:50%;bottom:136px;transform:translateX(-50%);background:var(--ac);color:var(--aci);font-size:12.5px;font-weight:600;padding:6px 13px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.22);z-index:5}
-.ask-comp-wrap{padding:8px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card);display:grid;gap:7px;flex-shrink:0}
-.ask-suggest-bar{display:flex;flex-wrap:wrap;gap:6px;padding:1px 0}
-.sug-pill{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500;color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--bg));border:1px solid color-mix(in srgb,var(--ac) 26%,var(--line));border-radius:999px;padding:6px 11px;min-height:34px;transition:background-color 140ms ease,border-color 140ms ease}
+.ask-comp-wrap{padding:8px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card);display:grid;grid-template-columns:minmax(0,1fr);gap:7px;flex-shrink:0;min-width:0}
+.ask-suggest-bar{display:flex;flex-wrap:wrap;gap:6px;padding:1px 0;min-width:0;max-width:100%;overflow:hidden}
+.sug-pill{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500;color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--bg));border:1px solid color-mix(in srgb,var(--ac) 26%,var(--line));border-radius:999px;padding:6px 11px;min-height:34px;transition:background-color 140ms ease,border-color 140ms ease}
 .sug-pill:hover{background:color-mix(in srgb,var(--ac) 13%,var(--bg));border-color:var(--ac)}
 .sug-pill.is-fact{color:var(--ink);background:var(--bg)}
 .sug-pill.is-fact:hover{border-color:var(--ac);color:var(--ac)}
