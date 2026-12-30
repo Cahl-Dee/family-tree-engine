@@ -1525,14 +1525,7 @@ $('fan-cv').addEventListener('pointerleave',()=>{if(hoverTree){hoverTree=null;$(
 /* ---------- lightbox ---------- */
 let lbList=[],lbIdx=0,lbZ=1,lbX=0,lbY=0,lbTimer=0,lbLiveT=0,lbTab='inspect',lbTxtMode='trans',lbActiveCo=null,lbPendingBox=null,lbHistory=[];
 function isDocItem(it){
-  if(!it||!it.u)return false;
-  if(ANNOT[it.u])return true;
-  if(PL[it.u]||it.loc||it.md)return true;
-  if(it.k==='doc'||it.k==='headstone')return true;
-  const g=GAL.find(x=>x.u===it.u);
-  if(g&&(g.k==='doc'||g.k==='headstone'))return true;
-  if(sourcesForDoc(it.u).length||peopleInDoc(it.u,it.i).length)return true;
-  return false;
+  return Boolean(it&&it.u);
 }
 function peopleInDoc(u,fallbackId){
   const out=[];const seen=new Set();

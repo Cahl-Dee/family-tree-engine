@@ -779,33 +779,62 @@ for _sk, _sv in S.items():
     if _eu and _lf and _lf not in _local_ext_url:
         _local_ext_url[_lf] = _eu
 
-def _add_gal(u, t, k, pid='', eu='', te=''):
+def _add_gal(u, t, k, pid='', eu='', te='', src='', yr=''):
     if not _safe_local(u): return
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     prev = _gal_seen.get(u)
     if prev is not None:
-        if eu and not prev.get('eu'):
-            prev['eu'] = eu
-        if te and not prev.get('te'):
-            prev['te'] = te
+        if eu and not prev.get('eu'): prev['eu'] = eu
+        if te and not prev.get('te'): prev['te'] = te
+        if src and not prev.get('src'): prev['src'] = src
+        if yr and not prev.get('yr'): prev['yr'] = yr
         return
     item = {'u': u, 't': t, 'k': k, 'i': pid}
     if eu: item['eu'] = eu
     if te: item['te'] = te
+    if src: item['src'] = src
+    if yr: item['yr'] = yr
     _gal_seen[u] = item
     GALLERY.append(item)
 
-def _add_med(n, u, t, k, eu='', te=''):
+def _add_med(n, u, t, k, eu='', te='', src='', yr=''):
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     for m in n.get('med', []):
         if m['u'] == u:
             if eu and not m.get('eu'): m['eu'] = eu
             if te and not m.get('te'): m['te'] = te
+            if src and not m.get('src'): m['src'] = src
+            if yr and not m.get('yr'): m['yr'] = yr
             return
     item = {'u': u, 't': t, 'k': k}
     if eu: item['eu'] = eu
     if te: item['te'] = te
+    if src: item['src'] = src
+    if yr: item['yr'] = yr
     n.setdefault('med', []).append(item)
+
+def _infer_media_source(u, eu='', sk='', explicit=''):
+    if explicit: return explicit
+    ul = (u or '').lower(); eul = (eu or '').lower(); skl = (sk or '').lower()
+    if 'commons.wikimedia.org' in eul or 'wikimedia.org' in eul: return 'Wikimedia Commons'
+    if '1940s.nyc' in eul: return 'NYC Municipal Archives (1940s.nyc)'
+    if 'loc.gov' in eul: return 'Library of Congress'
+    if 'findagrave.com' in eul or skl.startswith('fg_'): return 'Find a Grave'
+    if 'familysearch.org' in eul or skl.startswith('fs_'): return 'FamilySearch'
+    if 'antenati.cultura.gov.it' in eul or skl.startswith('ant_'): return 'Portale Antenati'
+    if 'historicalvitalrecords.nyc.gov' in eul: return 'NYC Historical Vital Records'
+    if 'erhsalumni.net' in eul or skl.startswith('erhs_'): return 'East Richland High School Yearbook'
+    if 'blue_binder' in skl or 'blue_binder' in ul: return "Karen's Blue Binder"
+    if 'gphoto' in skl: return 'Google Photos family album'
+    if ul.startswith('ancestry/media/termotto/'): return 'Ancestry (Robert Termotto tree)'
+    if ul.startswith('ancestry/media/diclementi_dambrosio/'): return "Ancestry (DiClementi–D'Ambrosio tree)"
+    if ul.startswith('ancestry/media/records/'): return 'Ancestry historical records'
+    if ul.startswith('ancestry/media/'): return 'Ancestry family tree'
+    if ul.startswith('documents/portraits/'): return 'Family photo collection'
+    if ul.startswith('documents/family_photos/'): return 'Family photo collection'
+    if ul.startswith('documents/places/'): return 'Historical & public archive'
+    if skl.startswith('obit_'): return 'Memorial / Obituary archive'
+    return ''
 
 # Attach local family portraits from people.json (living and deceased)
 for p in P:
@@ -815,8 +844,9 @@ for p in P:
         if not n.get('img'):
             n['img'] = u
         title = f"{n.get('dn', n['n'])} — Family portrait"
-        _add_med(n, u, title, 'photo')
-        _add_gal(u, title, 'photo', pid)
+        psrc = 'Google Photos family album' if any('gphoto' in s.lower() for s in n.get('s', [])) else 'Family photo collection'
+        _add_med(n, u, title, 'photo', '', '', psrc)
+        _add_gal(u, title, 'photo', pid, '', '', psrc)
 
 # Attach optional local documents/ scans from site_rules.json
 DOC_LINKS = {k: [tuple(x) for x in v] for k, v in (RULES.get('doc_links') or {}).items()}
@@ -1012,6 +1042,7 @@ _YEAR_ONLY_RE=re.compile(r'\b\d{1,2} '+_MON+r' ((?:19|20)\d\d)\b')
 def _year_only(s): return _YEAR_ONLY_RE.sub(r'\1',s)
 
 # Wire external portraits/scans, FamilySearch primary scans, and Find a Grave headstone/memorial photos
+_manifest_photo_urls = set()
 for mf_rel in ('documents/external_manifest.json','documents/familysearch_manifest.json','documents/findagrave_manifest.json'):
     mf_p=DATA/mf_rel
     if not mf_p.exists(): continue
@@ -1022,8 +1053,11 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         if k not in ('photo','doc','headstone'): k='doc'
         t=it.get('title','') or pathlib.Path(u).stem
         te=it.get('title_es','')
+        yr_lbl=str(it.get('date') or it.get('year') or '').strip()
         allow_lv=bool(it.get('allow_living')) and k in ('photo','doc')
         raw_pids=it.get('person_ids') or []
+        if k=='photo' and raw_pids:
+            _manifest_photo_urls.add(u)
         pids=[pid for pid in raw_pids if pid in N and (allow_lv or not N[pid].get('lv'))]
         if raw_pids and not pids: continue
         if allow_lv and k=='doc':
@@ -1034,11 +1068,12 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
             eu=''
         else:
             eu=_ext_http(SRC.get(sk,{}).get('u')) or _ext_http(it.get('url')) or _local_ext_url.get(u,'')
+        src_lbl=_infer_media_source(u, eu, sk, str(it.get('source_label') or '').strip())
         for pid in pids:
             if k=='photo' and not N[pid].get('img'):
                 N[pid]['img']=u
-            _add_med(N[pid],u,t,k,eu,te)
-        _add_gal(u,t,k,pids[0] if pids else '',eu,te)
+            _add_med(N[pid],u,t,k,eu,te,src_lbl,yr_lbl)
+        _add_gal(u,t,k,pids[0] if pids else '',eu,te,src_lbl,yr_lbl)
         if sk in SRC:
             lst=SRC[sk].setdefault('l',[])
             if u not in lst: lst.append(u)
@@ -1065,12 +1100,14 @@ for pid,n in N.items():
         for lf in src_obj.get('l',[]):
             if _IMG_SUFFIX_RE.search(lf) and lf not in cands: cands.append(lf)
         for img_u in cands:
+            if img_u in _manifest_photo_urls: continue
             if _safe_local(img_u):
                 t=src_obj.get('t','') or pathlib.Path(img_u).stem
                 te=S.get(sid,{}).get('title_es','')
                 eu=_ext_http(src_obj.get('u')) or _local_ext_url.get(img_u,'')
-                _add_med(n,img_u,t,'doc',eu,te)
-                _add_gal(img_u,t,'doc',pid,eu,te)
+                src_lbl=_infer_media_source(img_u, eu, sid)
+                _add_med(n,img_u,t,'doc',eu,te,src_lbl)
+                _add_gal(img_u,t,'doc',pid,eu,te,src_lbl)
 
 for n in N.values():
     n['s']=[k for k in n['s'] if k in SRC]
