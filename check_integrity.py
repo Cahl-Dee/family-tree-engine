@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -25,10 +26,12 @@ from privacy_rules import (
     CONFIDENCE_VALUES,
     MONTH_RE,
     check_living_pii_text,
+    extract_year,
     is_child_person,
     is_living_privacy,
     is_private_site_source,
     load_site_and_rules,
+    spanish_enabled,
     validate_living_career_place,
 )
 
@@ -194,10 +197,198 @@ def git_ls_tree(repo_root: pathlib.Path, ref: str, prefix: str = ""):
     return set(out.splitlines())
 
 
+_MANIFEST_RELPATHS = (
+    "documents/external_manifest.json",
+    "documents/findagrave_manifest.json",
+    "documents/familysearch_manifest.json",
+)
+_MEMORIAL_PHOTO_RE = re.compile(
+    r"memorial|headstone|gravestone|burial|grave|find a grave|in memoriam|prayer card",
+    re.I,
+)
+_DATE_SKIP_RE = re.compile(r"modern view|today|undated|unknown", re.I)
+_DECADE_RANGE_RE = re.compile(r"\b((?:1[5-9]|20)\d0)s\s*[-–]\s*((?:1[5-9]|20)\d0)s\b")
+_YEAR_RANGE_RE = re.compile(r"\b((?:1[5-9]|20)\d\d)\s*[-–]\s*((?:1[5-9]|20)\d\d)\b")
+_DECADE_RE = re.compile(r"\b((?:1[5-9]|20)\d0)s\b")
+_SINGLE_YEAR_RE = re.compile(r"\b((?:1[5-9]|20)\d\d)\b")
+_APPROX_DATE_RE = re.compile(r"\b(?:c\.|ca\.|circa|approx\.?)\b|~", re.I)
+
+
+def _parse_manifest_date_range(date_str: str | None) -> tuple[int, int] | None:
+    if not date_str:
+        return None
+    s = str(date_str).strip()
+    if not s or _DATE_SKIP_RE.search(s):
+        return None
+    m = _DECADE_RANGE_RE.search(s)
+    if m:
+        return int(m.group(1)), int(m.group(2)) + 9
+    m = _YEAR_RANGE_RE.search(s)
+    if m and int(m.group(2)) >= int(m.group(1)):
+        return int(m.group(1)), int(m.group(2))
+    m = _DECADE_RE.search(s)
+    if m:
+        return int(m.group(1)), int(m.group(1)) + 9
+    m = _SINGLE_YEAR_RE.search(s)
+    if m:
+        y = int(m.group(1))
+        if _APPROX_DATE_RE.search(s):
+            return y - 3, y + 3
+        return y, y
+    return None
+
+
+def _check_media_and_annotations(
+    data_dir: pathlib.Path,
+    site: dict,
+    rules: dict,
+    by_id: dict[str, dict],
+    errors: list[str],
+) -> None:
+    es_on = spanish_enabled(site)
+
+    # 1, 2, 4. Manifest checks: duplicates, SHA-256 dups (Find a Grave), impossible person-dates, completeness
+    for rel in _MANIFEST_RELPATHS:
+        mf_path = data_dir / rel
+        if not mf_path.is_file():
+            continue
+        items = load_json(mf_path)
+        if not isinstance(items, list):
+            errors.append(f"{rel} must be a list")
+            continue
+
+        seen_paths: dict[str, int] = {}
+        fg_hashes: dict[str, str] = {}
+        is_fg = rel.endswith("findagrave_manifest.json")
+
+        for idx, it in enumerate(items):
+            if not isinstance(it, dict):
+                errors.append(f"{rel}[{idx}] must be a dict")
+                continue
+            lp = str(it.get("local_path") or "").strip()
+            if lp:
+                if lp in seen_paths:
+                    errors.append(
+                        f"Duplicate manifest entry in {rel}: local_path={lp!r} appears at indices {seen_paths[lp]} and {idx}"
+                    )
+                else:
+                    seen_paths[lp] = idx
+                if is_fg:
+                    fp = data_dir / lp
+                    if fp.is_file():
+                        digest = hashlib.sha256(fp.read_bytes()).hexdigest()
+                        if digest in fg_hashes:
+                            errors.append(
+                                f"Duplicate Find a Grave image bytes (SHA-256) in {rel}: {fg_hashes[digest]!r} and {lp!r}"
+                            )
+                        else:
+                            fg_hashes[digest] = lp
+
+            # Impossible person-date tags (skip documents/places/ historical/modern town views)
+            if not lp.startswith("documents/places/"):
+                dr = _parse_manifest_date_range(it.get("date"))
+                if dr:
+                    dmin, dmax = dr
+                    kind = str(it.get("kind") or "doc").strip()
+                    title_s = str(it.get("title") or "")
+                    src_lbl_s = str(it.get("source_label") or "")
+                    is_memorial = bool(_MEMORIAL_PHOTO_RE.search(f"{title_s} {src_lbl_s} {lp}"))
+                    for pid in (it.get("person_ids") or []):
+                        p = by_id.get(pid)
+                        if not p:
+                            continue
+                        by = extract_year(p.get("born"))
+                        dy = extract_year(p.get("died"))
+                        if by is not None and by > dmax:
+                            errors.append(
+                                f"Impossible person-date tag in {rel} ({lp}): {pid} born {p.get('born')!r} is after date {it.get('date')!r}"
+                            )
+                        if kind == "photo" and not is_memorial and dy is not None and dy < dmin - 1:
+                            errors.append(
+                                f"Impossible person-date tag in {rel} ({lp}): {pid} died {p.get('died')!r} is >1 year before photo date {it.get('date')!r}"
+                            )
+
+            # Manifest metadata completeness (when spanish_enabled)
+            if es_on:
+                if not str(it.get("title_es") or "").strip():
+                    errors.append(f"Manifest completeness error in {rel} ({lp or idx}): missing title_es")
+                if not str(it.get("source_label") or "").strip():
+                    errors.append(f"Manifest completeness error in {rel} ({lp or idx}): missing source_label")
+                if lp.startswith("documents/places/"):
+                    pl = str(it.get("place") or "").strip()
+                    if not pl or "," not in pl:
+                        errors.append(
+                            f"Manifest completeness error in {rel} ({lp}): place photo missing explicit 'locality, country' place ({pl!r})"
+                        )
+                    if not str(it.get("medium") or "").strip():
+                        errors.append(f"Manifest completeness error in {rel} ({lp}): place photo missing medium")
+                t_lp = (str(it.get("title") or "") + " " + lp).lower()
+                if ("headstone" in t_lp or "gravestone" in t_lp) and "memorial portrait" not in t_lp:
+                    if it.get("kind") != "headstone":
+                        errors.append(
+                            f"Manifest completeness error in {rel} ({lp}): headstone/gravestone item has kind={it.get('kind')!r} instead of 'headstone'"
+                        )
+
+    # 3. documents/annotations.json checks
+    ann_path = data_dir / "documents" / "annotations.json"
+    if ann_path.is_file():
+        anns = load_json(ann_path)
+        if not isinstance(anns, dict):
+            errors.append("documents/annotations.json must be a dict")
+            return
+        for key, ann in anns.items():
+            if not isinstance(ann, dict):
+                errors.append(f"documents/annotations.json[{key!r}] must be a dict")
+                continue
+            for req_fld in ("date", "archive", "lang"):
+                if not str(ann.get(req_fld) or "").strip():
+                    errors.append(f"Annotation schema error in {key}: missing required field {req_fld!r}")
+            lang = str(ann.get("lang") or "").strip()
+            if len(lang) == 2 and lang.isalpha():
+                errors.append(
+                    f"Annotation schema error in {key}: non-canonical 2-letter lang {lang!r} (use full language name e.g. 'Italian', 'Spanish', 'English')"
+                )
+            for bi_fld in ("title", "summary"):
+                val = ann.get(bi_fld)
+                if not isinstance(val, dict) or not str(val.get("en") or "").strip():
+                    errors.append(f"Annotation schema error in {key}: missing {bi_fld}.en")
+                elif es_on and not str(val.get("es") or "").strip():
+                    errors.append(f"Annotation schema error in {key}: missing {bi_fld}.es")
+
+            for pid in (ann.get("people") or []):
+                p = by_id.get(pid)
+                if p and (is_living_privacy(p, rules) or is_child_person(p)):
+                    errors.append(f"Privacy violation in documents/annotations.json ({key}): living/under-13 person {pid!r} leaked in people[]")
+
+            for cidx, co in enumerate(ann.get("callouts") or []):
+                if not isinstance(co, dict):
+                    continue
+                for cpid in ([co.get("person")] if isinstance(co.get("person"), str) and co.get("person") else []) + list(co.get("people") or []):
+                    p = by_id.get(cpid)
+                    if p and (is_living_privacy(p, rules) or is_child_person(p)):
+                        errors.append(
+                            f"Privacy violation in documents/annotations.json ({key}): living/under-13 person {cpid!r} leaked in callouts[{cidx}]"
+                        )
+                box = co.get("box")
+                if box is not None:
+                    if (
+                        not isinstance(box, list)
+                        or len(box) != 4
+                        or not all(isinstance(v, (int, float)) for v in box)
+                    ):
+                        errors.append(f"Annotation schema error in {key}: callouts[{cidx}].box malformed ({box!r})")
+                    else:
+                        x, y, w, h = [float(v) for v in box]
+                        if x < 0 or y < 0 or w < 0 or h < 0 or x > 1 or y > 1 or x + w > 1.001 or y + h > 1.001:
+                            errors.append(
+                                f"Annotation schema error in {key}: callouts[{cidx}].box out of [0, 1] range ({box!r})"
+                            )
+
+
 def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list[str] | None = None):
     if warnings is None:
         warnings = []
-    _, rules = load_site_and_rules(data_dir)
+    site, rules = load_site_and_rules(data_dir)
     people = load_json(data_dir / "people.json")
     sources = load_json(data_dir / "sources.json")
 
@@ -568,6 +759,9 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
 
     # Guard against career color-coding misclassifications & notes/careers military drift
     _check_career_classifications(people, errors)
+
+    # Guard manifests & annotations against duplicates, impossible person-dates, privacy leaks, and missing metadata
+    _check_media_and_annotations(data_dir, site, rules, by_id, errors)
 
     # Guard against tracked __pycache__ artifacts (targeted pathspec avoids listing all files)
     try:
