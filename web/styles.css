@@ -730,6 +730,10 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .lb-cmp button{text-align:left;padding:9px 12px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#f3f2ed;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:background-color 140ms ease,border-color 140ms ease}
 .lb-cmp button:hover{background:rgba(255,255,255,.13);border-color:rgba(244,201,93,.55)}
 .lb-txt{white-space:pre-wrap;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:14.5px;line-height:1.7;color:#f6f4ec;background:rgba(255,255,255,.04);padding:14px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.1);animation:lbFade 180ms var(--ease-out)}
+.doc-unc{padding:0 4px;border-radius:4px;cursor:help}
+.doc-q{background:rgba(244,201,93,.16);color:#f7d77a;border-bottom:1px dashed rgba(244,201,93,.7)}
+.doc-alt{background:rgba(130,185,255,.16);color:#b7d6ff;border-bottom:1px dotted rgba(130,185,255,.7)}
+.doc-illeg{background:rgba(255,255,255,.1);color:rgba(255,255,255,.65);font-style:italic;font-size:.92em}
 .lb-note{font-size:12.5px;color:rgba(255,255,255,.78);background:rgba(244,201,93,.08);border-left:2.5px solid #f4c95d;padding:9px 12px;border-radius:0 10px 10px 0}
 .doc-tag{position:absolute;top:7px;right:7px;background:rgba(20,22,19,.82);color:#f4c95d;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;backdrop-filter:blur(4px);pointer-events:none;letter-spacing:.02em}
 .mcard{position:relative}
@@ -773,6 +777,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .res-row:hover{background:color-mix(in srgb,var(--ink) 2.5%,var(--card))}
 .res-row.open{border-left-color:color-mix(in srgb,#d99a3c 65%,transparent)}
 .res-row.exh{border-left-color:color-mix(in srgb,var(--mut) 45%,transparent)}
+.res-row.blk{border-left-color:color-mix(in srgb,#6a7896 72%,transparent)}
 .res-row-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
 .res-row-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .res-row-name{background:none;border:none;padding:0;font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;text-align:left}
@@ -1318,6 +1323,7 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
 .res-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .rbadge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
 .rb-exh{background:var(--res-exh);color:var(--res-exh-ink)}
+.rb-blk{background:color-mix(in srgb,#6a7896 15%,var(--card));color:color-mix(in srgb,#4a5a7a 88%,var(--ink));border:1px solid color-mix(in srgb,#6a7896 35%,transparent)}
 .rb-open{background:var(--res-open-bg);color:var(--res-open-ink);border:1px dashed var(--res-open-bd)}
 .res-card h4{margin:0;font:600 14.5px "Iowan Old Style",Palatino,Georgia,serif}
 .res-card p{margin:0;font-size:12.5px;line-height:1.42;color:var(--mut)}

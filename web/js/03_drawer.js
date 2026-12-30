@@ -293,6 +293,13 @@ function renderLbSide(it){
       }
     }
   }else if(ann){
+    const fmtDocTxt=s=>{
+      let h=esc(s||'');
+      h=h.replace(/\[(illegible|ilegible)\]/gi,(_,w)=>`<span class="doc-unc doc-illeg" title="${esc(tr('Illegible in original scan','Ilegible en el acta original'))}">[${w}]</span>`);
+      h=h.replace(/\[\?([^\[\]]{1,48})\]/g,(_,w)=>`<span class="doc-unc doc-q" title="${esc(tr('Uncertain handwriting reading','Lectura manuscrita incierta'))}">${w}?</span>`);
+      h=h.replace(/\[([^\[\]|]{1,40}(?:\|[^\[\]|]{1,40})+)\]/g,(_,alts)=>`<span class="doc-unc doc-alt" title="${esc(tr('Alternate handwriting readings','Lecturas manuscritas alternativas'))}">${alts.split('|').join(' / ')}</span>`);
+      return h;
+    };
     const origLang=String(ann.lang||'');
     const sameLang=(lang==='en'&&/^english\b/i.test(origLang))||(lang==='es'&&/^(spanish|español)\b/i.test(origLang));
     const origLbl=origLang?`${tr('Original','Original')} (${origLang})`:tr('Original','Original');
@@ -300,7 +307,7 @@ function renderLbSide(it){
     const hasOrig=Boolean(ann.transcription),hasTr=Boolean(ann.translation);
     if(sameLang){
       const txt=(hasOrig?ann.transcription:locTxt(ann.translation))||'';
-      body+=`<div class="lb-txt">${esc(txt)}</div>`;
+      body+=`<div class="lb-txt">${fmtDocTxt(txt)}</div>`;
     }else{
       if(lbTxtMode==='trans'&&!hasTr)lbTxtMode='orig';
       if(lbTxtMode==='orig'&&!hasOrig)lbTxtMode='trans';
@@ -311,9 +318,9 @@ function renderLbSide(it){
         </div>`;
       }
       const txt=lbTxtMode==='orig'?(ann.transcription||''):locTxt(ann.translation);
-      body+=`<div class="lb-txt">${esc(txt)}</div>`;
+      body+=`<div class="lb-txt">${fmtDocTxt(txt)}</div>`;
     }
-    if(ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
+    if(ann.notes)body+=`<div class="lb-note">${fmtDocTxt(locTxt(ann.notes))}</div>`;
   }
   const origHref=safeHref(it.u)||'#';
   const extUrl=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
