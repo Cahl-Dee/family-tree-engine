@@ -1766,6 +1766,38 @@ function getStats({ id }, viewer) {
   const inferredMigs = migrations.filter((m) => m.status !== 'confirmed');
   const topMigrations = documentedMigs.slice(0, 15);
   const topInferredMigrations = inferredMigs.slice(0, 15);
+
+  // Generation-weighted heritage breakdown (1 / 2^g per parent slot, stopping at immigrant-origin country outside viewer's country)
+  const viewerCountry = originOf(N[pid]) || '';
+  const heritageWeights = {};
+  const addHeritage = (co, w) => {
+    const k = co || 'Unknown';
+    heritageWeights[k] = (heritageWeights[k] || 0) + w;
+  };
+  const walkHeritage = (curId, weight, depth) => {
+    const node = N[curId];
+    if (!node || depth > 12) return addHeritage('Unknown', weight);
+    const co = originOf(node) || '';
+    const parents = (node.pa || []).map(([p]) => p).filter((p) => p && N[p] && !N[p].pub);
+    if (depth > 0 && co && (!viewerCountry || co !== viewerCountry)) {
+      return addHeritage(co, weight);
+    }
+    if (!parents.length) {
+      return addHeritage(co || 'Unknown', weight);
+    }
+    for (const p of parents.slice(0, 2)) {
+      walkHeritage(p, weight / 2, depth + 1);
+    }
+    if (parents.length === 1) {
+      addHeritage(co && co !== viewerCountry ? co : 'Unknown', weight / 2);
+    }
+  };
+  walkHeritage(pid, 1.0, 0);
+  const heritageBreakdown = Object.entries(heritageWeights)
+    .map(([country, w]) => ({ country, pct: Math.round(w * 1000) / 10 }))
+    .filter((x) => x.pct > 0)
+    .sort((a, b) => b.pct - a.pct);
+
   const res = {
     person: { id: pid, name: cleanName(pid) },
     total_people_in_site: getIds().length,
@@ -1774,6 +1806,8 @@ function getStats({ id }, viewer) {
     verified_before_1776: verifiedBefore1776,
     max_generations: maxG,
     date_coverage: coverage,
+    heritage_breakdown: heritageBreakdown,
+    heritage_note: 'Generation-weighted paper-trail ancestry (each generation weighted 1/2^g across grandparent/great-grandparent lines). Use this — NOT raw ancestor counts in countries — for heritage proportions.',
     countries: Object.entries(countries).sort((a, b) => b[1] - a[1]),
     top_towns: Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 8),
     top_first_names: Object.entries(firstNames).sort((a, b) => b[1] - a[1]).slice(0, 8),
