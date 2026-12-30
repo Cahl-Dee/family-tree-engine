@@ -2278,7 +2278,10 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   if (wantsPhotos) {
     const photoIds = [];
     const seenP = new Set();
-    for (const id of [...mentionedIds, ...personToolIds, ...peopleItems.map((p) => p.id)]) {
+    const candidates = mentionedIds.size > 0
+      ? [...mentionedIds]
+      : [...personToolIds, ...peopleItems.map((p) => p.id)];
+    for (const id of candidates) {
       if (!id || seenP.has(id) || !N[id] || N[id].u13) continue;
       if (N[id].hasImg || (N[id].medCnt || 0) > 0) {
         seenP.add(id);
