@@ -5,7 +5,7 @@ function renderLbSide(it){
   lb.classList.add('has-doc');side.hidden=false;
   const g=GAL.find(x=>x.u===it.u);
   const isPhoto=!ann&&((it.k||(g&&g.k))==='photo');
-  const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'');
+  const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   const topBar=lbHistory.length?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`:'';
   const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
   const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3>${meta?`<div class="lb-smeta">${meta}</div>`:''}</div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
@@ -83,7 +83,7 @@ function renderLbSide(it){
 function openLbUrl(url,box=null,pushHistory=false){
   if(pushHistory&&lbList.length&&lbList[lbIdx]){
     const cur=lbList[lbIdx],cAnn=ANNOT[cur.u];
-    lbHistory.push({list:lbList,idx:lbIdx,title:(cAnn&&cAnn.title?locTxt(cAnn.title):medTitle(cur.t||''))});
+    lbHistory.push({list:lbList,idx:lbIdx,title:(cAnn&&cAnn.title?locTxt(cAnn.title):medTitle(cur.t||'',cur.te))});
   }else if(!pushHistory){
     lbHistory=[];
   }
@@ -99,7 +99,7 @@ function popLbHistory(){
 }
 function resetLb(){lbZ=1;lbX=0;lbY=0;hideLbBox();applyLb()}
 function openLb(list,idx){if(!list||!list.length)return;clearTimeout(lbTimer);lbHistory=[];lbList=list;lbIdx=((idx%list.length)+list.length)%list.length;lbTab='inspect';showLb(0);$('lb').classList.add('on');syncUrl()}
-function showLb(dir=0){resetLb();lbPendingBox=null;const it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'');
+function showLb(dir=0){resetLb();lbPendingBox=null;const it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   img.classList.remove('lb-pop','lb-next','lb-prev');
   img.src=it.u;img.alt=ttl;
   if(!REDUCED()){void img.offsetWidth;img.classList.add(dir>0?'lb-next':dir<0?'lb-prev':'lb-pop')}
@@ -531,7 +531,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const txt=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,220):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
     oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}</div></div>`;
   }
-  const dispNotes=n.pub?n.no.filter(t=>!/^From the public FamilySearch tree\./i.test(String(t||'').trim())):n.no;
+  const rawNotes=(lang==='es'&&n.no_es&&n.no_es.length)?n.no_es:n.no;
+  const dispNotes=n.pub?rawNotes.filter(t=>!/^From the public FamilySearch tree\./i.test(String(t||'').trim())):rawNotes;
   if(dispNotes.length){
     let leadEnd=1,leadChars=dispNotes[0].length;
     while(leadEnd<dispNotes.length&&leadChars<260&&leadEnd<3){leadChars+=dispNotes[leadEnd].length;leadEnd++}
@@ -547,7 +548,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   const hasMediaTab=curMed.length>=4;
   if(curMed.length){
     const prevMed=hasMediaTab?curMed.slice(0,6):curMed;
-    oH+=`<div class="psec-hd"><h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+    oH+=`<div class="psec-hd"><h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
   if(!n.u13){
     const {ordered}=_storyChapterLookup(storyMe());
@@ -593,27 +594,33 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     if(showLife)lH+=`<div data-lfp="timeline"${defLf==='timeline'?'':' hidden'}><h3>${tr('Life timeline','Cronología')} (${lifeRows.length})</h3>${renderLifeList(lifeRows)}</div>`;
     if(sortedCr.length){
       lH+=`<div data-lfp="work"${defLf==='work'?'':' hidden'}><h3>${tr('Career &amp; Work','Carrera y trabajo')}</h3><div class="career-list">`+sortedCr.map(c=>{
+        const role=(lang==='es'&&c.role_es)||c.role||'';
+        const sum=(lang==='es'&&c.summary_es)||c.summary||'';
         const meta=[c.org,c.place].filter(Boolean).map(esc).join(' · ');
         const badges=(c.years?`<span class="career-yrs">${esc(fmtLocDate(c.years))}</span>`:'')+(c.confidence?tag(c.confidence):'');
-        return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(c.role||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${c.summary?`<div class="career-sum">${fmtNote(c.summary)}</div>`:''}${renderSrcRef(c.source)}</div>`;
+        return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(role)}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${sum?`<div class="career-sum">${fmtNote(sum)}</div>`:''}${renderSrcRef(c.source)}</div>`;
       }).join('')+'</div></div>';
     }
     if(sortedEd.length){
       lH+=`<div data-lfp="school"${defLf==='school'?'':' hidden'}><h3>${tr('Education','Educación')}</h3><div class="career-list">`+sortedEd.map(e=>{
-        const meta=[e.program,e.place].filter(Boolean).map(esc).join(' · ');
+        const prog=(lang==='es'&&e.program_es)||e.program||'';
+        const sum=(lang==='es'&&e.summary_es)||e.summary||'';
+        const meta=[prog,e.place].filter(Boolean).map(esc).join(' · ');
         const badges=(e.years?`<span class="career-yrs">${esc(fmtLocDate(e.years))}</span>`:'')+(e.confidence?tag(e.confidence):'');
-        return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(e.school||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${e.summary?`<div class="career-sum">${fmtNote(e.summary)}</div>`:''}${renderSrcRef(e.source)}</div>`;
+        return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(e.school||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${sum?`<div class="career-sum">${fmtNote(sum)}</div>`:''}${renderSrcRef(e.source)}</div>`;
       }).join('')+'</div></div>';
     }
     if(n.nw&&n.nw.length){
       lH+=`<div data-lfp="news"${defLf==='news'?'':' hidden'}><h3>${tr('In the News','En las noticias')} (${n.nw.length})</h3><div class="news-list">`+n.nw.map(w=>{
+        const title=(lang==='es'&&w.title_es)||w.title||'';
+        const sum=(lang==='es'&&w.summary_es)||w.summary||'';
         const meta=[w.publication,w.date?fmtLocDate(w.date):''].filter(Boolean).map(esc).join(' · ');
         const conf=w.confidence?tag(w.confidence):'';
         const metaRow=(meta||conf)?`<div class="news-meta">${meta?`<span>${meta}</span>`:''}${conf}</div>`:'';
         const u=safeHref(w.url||(w.source&&S[w.source]?S[w.source].u:''));
         const srcObj=w.source&&S[w.source]?S[w.source]:null;
         const srcHtml=srcObj?`<div class="news-src">${tr('Source','Fuente')}: ${esc(srcObj.t)}</div>`:'';
-        const inner=`${metaRow}<div class="news-title">${esc(w.title||'')}${u?' &#8599;':''}</div>${w.summary?`<div class="news-sum">${u?fmtPlain(w.summary):fmtNote(w.summary)}</div>`:''}${srcHtml}`;
+        const inner=`${metaRow}<div class="news-title">${esc(title)}${u?' &#8599;':''}</div>${sum?`<div class="news-sum">${u?fmtPlain(sum):fmtNote(sum)}</div>`:''}${srcHtml}`;
         return u?`<a class="news-card" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${inner}</a>`:`<div class="news-card">${inner}</div>`;
       }).join('')+'</div></div>';
     }
@@ -633,7 +640,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const defMf=(initPmf&&mSubs.some(x=>x[0]===initPmf))?initPmf:'all';
     mH+=`<div class="pseg-wrap"><div class="pill" data-pseg="media" role="tablist">`+mSubs.map(([k,lbl,cnt])=>`<button type="button" role="tab" data-pmf="${k}" class="${defMf===k?'on':''}">${lbl}<b>${cnt}</b></button>`).join('')+'</div></div>';
     mH+=`<div class="pmed-grid">`+curMed.map((m,idx)=>{
-      const mt=medTitle(m.t);const isA=Boolean(ANNOT[m.u]);const cat=m.k==='photo'?'photo':(isA?'annot':'rec');
+      const mt=medTitle(m.t,m.te);const isA=Boolean(ANNOT[m.u]);const cat=m.k==='photo'?'photo':(isA?'annot':'rec');
       const tagA=isA?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';
       const hide=(defMf==='photo'&&m.k!=='photo')||(defMf==='annot'&&!isA)||(defMf==='rec'&&cat!=='rec');
       return `<button class="mcard" data-lb="p:${idx}" data-mcat="${cat}" data-mphoto="${m.k==='photo'?1:0}" data-mannot="${isA?1:0}"${hide?' hidden':''}>${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`;
@@ -720,7 +727,7 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
     const kLbl=k=>k==='photo'?tr('Photo','Foto'):k==='headstone'?tr('Headstone','Lápida'):tr('Scan','Doc.');
     const slice=curGal.slice(0,galLim);
     $('rcnt').textContent=tr(`Showing ${slice.length} of ${curGal.length} items`,`Mostrando ${slice.length} de ${curGal.length} elementos`);
-    $('rlist').innerHTML=slice.length?`<div class="ggrid">`+slice.map((x,idx)=>{const xt=medTitle(x.t);return `<button class="gcard${idx<20?' stagger':''}" style="${idx<20?`--d:${idx*22}ms`:''}" data-lb="g:${idx}"><span class="gc-tag${x.k==='photo'?' photo':''}">${kLbl(x.k)}</span><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><div class="gc-b"><div class="gc-t">${esc(xt)}</div><div class="gc-m">${x.i&&N[x.i]?esc(dispName(x.i)):(x.k==='photo'?tr('Family photo','Foto familiar'):x.k==='headstone'?tr('Headstone','Lápida'):tr('Historical scan','Documento histórico'))}</div></div></button>`}).join('')+'</div>'+(curGal.length>galLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="galmore">${tr(`Show more (${curGal.length-galLim} remaining)`,`Mostrar más (quedan ${curGal.length-galLim})`)}</button></div>`:''):`<p class="mut">${tr('No photos or scans match that filter.','Ninguna foto o documento coincide con ese filtro.')}</p>`;
+    $('rlist').innerHTML=slice.length?`<div class="ggrid">`+slice.map((x,idx)=>{const xt=medTitle(x.t,x.te);return `<button class="gcard${idx<20?' stagger':''}" style="${idx<20?`--d:${idx*22}ms`:''}" data-lb="g:${idx}"><span class="gc-tag${x.k==='photo'?' photo':''}">${kLbl(x.k)}</span><img src="${esc(th(x.u))}" alt="${esc(xt)}" loading="lazy" decoding="async"><div class="gc-b"><div class="gc-t">${esc(xt)}</div><div class="gc-m">${x.i&&N[x.i]?esc(dispName(x.i)):(x.k==='photo'?tr('Family photo','Foto familiar'):x.k==='headstone'?tr('Headstone','Lápida'):tr('Historical scan','Documento histórico'))}</div></div></button>`}).join('')+'</div>'+(curGal.length>galLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="galmore">${tr(`Show more (${curGal.length-galLim} remaining)`,`Mostrar más (quedan ${curGal.length-galLim})`)}</button></div>`:''):`<p class="mut">${tr('No photos or scans match that filter.','Ninguna foto o documento coincide con ese filtro.')}</p>`;
     const gm=$('galmore');if(gm)gm.onclick=()=>{galLim+=60;renderGal()};
   };
   const draw=()=>{const raw=$('rq').value,v=fold(raw.trim());$('rqx').hidden=!raw;galLim=60;
@@ -728,7 +735,7 @@ function records(){if(!srcWho){srcWho={};ids.forEach(i=>N[i].s.forEach(k=>S[k]&&
       curGal=baseGal.filter(x=>{
         if(gkind!=='all'&&x.k!==gkind)return false;
         if(!v)return true;
-        if(!x._f)x._f=fold(x.t+' '+medTitle(x.t)+' '+(x.i&&N[x.i]?N[x.i].n+' '+N[x.i].bp:''));
+        if(!x._f)x._f=fold(x.t+' '+(x.te||'')+' '+medTitle(x.t,x.te)+' '+(x.i&&N[x.i]?N[x.i].n+' '+N[x.i].bp:''));
         return x._f.includes(v);
       });
       renderGal();return;

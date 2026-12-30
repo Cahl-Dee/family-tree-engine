@@ -756,8 +756,8 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
   const spotScan=spotPick?spotPick.m:null;
   if(spotPick){
     const {m,ann,co}=spotPick;
-    const tEn=(ann.title&&(ann.title.en||ann.title.es))||medTitle(m.t);
-    const tEs=(ann.title&&(ann.title.es||ann.title.en))||medTitle(m.t);
+    const tEn=(ann.title&&(ann.title.en||ann.title.es))||medTitle(m.t,m.te);
+    const tEs=(ann.title&&(ann.title.es||ann.title.en))||medTitle(m.t,m.te);
     const sEn=(ann.summary&&ann.summary.en)||((co.label&&co.label.en)||'');
     const sEs=(ann.summary&&ann.summary.es)||((co.label&&co.label.es)||sEn);
     const capEn=sEn&&sEn.length<190?`${tEn} — ${sEn}`:tEn;
@@ -1747,12 +1747,12 @@ function renderStoryReader(scrollCh=null){
       if(blk.type==='scans'&&blk.items&&blk.items.length){
         const baseIdx=storyMed.length;
         blk.items.forEach(m=>storyMed.push(m));
-        const card=(m,j)=>{const mt=medTitle(m.t);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button type="button" class="mcard" data-lb="st:${baseIdx+j}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`};
+        const card=(m,j)=>{const mt=medTitle(m.t,m.te);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button type="button" class="mcard" data-lb="st:${baseIdx+j}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`};
         // Photographs are part of the telling, so they stay on the page; only document scans fold away
         const docs=[],pics=[];
         blk.items.forEach((m,j)=>(!m.k||m.k==='doc'?docs:pics).push([m,j]));
         const n=docs.length;
-        return (pics.length?`<div class="st-pics">${pics.map(([m,j])=>{const mt=medTitle(m.t);return `<figure><button type="button" data-lb="st:${baseIdx+j}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"></button><figcaption>${esc(mt)}</figcaption></figure>`}).join('')}</div>`:'')+(n?`<details class="st-recs"><summary><span class="st-rec">${DOC_SVG}<span>${n===1?tr('1 original record','1 registro original'):tr(`${n} original records`,`${n} registros originales`)} <span class="st-rec-go" aria-hidden="true">&#8250;</span></span></span></summary><div class="mstrip">${docs.map(([m,j])=>card(m,j)).join('')}</div></details>`:'');
+        return (pics.length?`<div class="st-pics">${pics.map(([m,j])=>{const mt=medTitle(m.t,m.te);return `<figure><button type="button" data-lb="st:${baseIdx+j}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"></button><figcaption>${esc(mt)}</figcaption></figure>`}).join('')}</div>`:'')+(n?`<details class="st-recs"><summary><span class="st-rec">${DOC_SVG}<span>${n===1?tr('1 original record','1 registro original'):tr(`${n} original records`,`${n} registros originales`)} <span class="st-rec-go" aria-hidden="true">&#8250;</span></span></span></summary><div class="mstrip">${docs.map(([m,j])=>card(m,j)).join('')}</div></details>`:'');
       }
       if(blk.type==='crop'&&blk.box&&blk.box.length===4){
         return `<button type="button" class="st-rec" data-lburl="${esc(blk.url)}" data-lbbox="${blk.box.join(',')}">${DOC_SVG}<span>${esc(locTxt(blk.caption))} <span class="st-rec-go" aria-hidden="true">&#8599;</span></span></button>`;

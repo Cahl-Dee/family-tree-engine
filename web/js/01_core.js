@@ -62,13 +62,24 @@ const tr=(en,es)=>lang==='es'?es:en;
 const stLbl=st=>lang!=='es'?({'public tree':'Unverified tree'}[st]||st):({confirmed:'confirmado',probable:'probable',inferred:'inferido','public tree':'árbol sin verificar',unproven:'sin confirmar'}[st]||st);
 const _medCache=new Map();
 const _MON_ES={january:'enero',february:'febrero',march:'marzo',april:'abril',may:'mayo',june:'junio',july:'julio',august:'agosto',september:'septiembre',october:'octubre',november:'noviembre',december:'diciembre',jan:'ene',feb:'feb',mar:'mar',apr:'abr',jun:'jun',jul:'jul',aug:'ago',sep:'sep',sept:'sep',oct:'oct',nov:'nov',dec:'dic'};
-function medTitle(t){
+function medTitle(t,tEs){
   const raw=String(t??'');
+  if(lang==='es'&&tEs)return String(tEs);
   if(lang!=='es'||!raw)return raw;
   if(_medCache.has(raw))return _medCache.get(raw);
   let s=raw
     .replace(/\s+[—–-]\s+Family portrait\b/gi,' — Retrato familiar')
     .replace(/\s+[—–-]\s+profile photo\b/gi,' — Foto de perfil')
+    .replace(/\s+[—–-]\s+Wedding Group Photo\b/gi,' — Foto grupal de boda')
+    .replace(/\s+[—–-]\s+Childhood Portrait\b/gi,' — Retrato de infancia')
+    .replace(/\s+[—–-]\s+Studio Portrait\b/gi,' — Retrato de estudio')
+    .replace(/\s+[—–-]\s+Outdoor Portrait\b/gi,' — Retrato al aire libre')
+    .replace(/\s+[—–-]\s+Portrait\b/gi,' — Retrato')
+    .replace(/\bVintage studio portrait\b/gi,'Retrato antiguo de estudio')
+    .replace(/\bVintage portrait\b/gi,'Retrato antiguo')
+    .replace(/\bVintage snapshot\b/gi,'Instantánea antigua')
+    .replace(/\bHeadstone:/g,'Lápida:')
+    .replace(/\[local photo\]/gi,'[foto local]')
     .replace(/\bmemorial portrait\b/gi,'retrato conmemorativo')
     .replace(/\byearbook portrait\b/gi,'retrato de anuario escolar')
     .replace(/\b(\d{4})\s+United States Federal Census\b/g,'Censo Federal de EE. UU. de $1')
