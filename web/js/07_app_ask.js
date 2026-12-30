@@ -821,9 +821,8 @@ function getToryFacts(targetId){
 function renderToryFactCard(f){
   const vis=f.img?`<img class="tory-ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="tory-ff-ico" aria-hidden="true">${f.ico}</div>`;
   const actBtn=f.act?`<button type="button" class="tory-ff-chip pri" ${f.attr}>${esc(f.act)} &rarr;</button>`:'';
-  const stBtn=f.stch?`<button type="button" class="tory-ff-chip" data-stch="${esc(f.stch)}">${tr('Story','Historia')} &rarr;</button>`:'';
   const askBtn=askEnabled?`<button type="button" class="tory-ff-chip ask-cta" data-ask-fact="${esc(f.h)}">${tr('Tell me more','Cuéntame más')}</button>`:'';
-  return `<div class="tory-ff-card">${vis}<div class="tory-ff-body"><span class="tory-ff-kicker">${f.ico} ${esc(f.tag)}</span><div class="tory-ff-title">${esc(f.h)}</div><div class="tory-ff-hook">${esc(f.p)}</div><div class="tory-ff-acts">${actBtn}${stBtn}${askBtn}</div></div></div>`;
+  return `<div class="tory-ff-card">${vis}<div class="tory-ff-body"><span class="tory-ff-kicker">${f.ico} ${esc(f.tag)}</span><div class="tory-ff-title">${esc(f.h)}</div><div class="tory-ff-hook">${esc(f.p)}</div><div class="tory-ff-acts">${actBtn}${askBtn}</div></div></div>`;
 }
 function pushNextToryFact(){
   const facts=getToryFacts();

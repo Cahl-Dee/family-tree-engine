@@ -539,16 +539,10 @@ def main():
                     if not _visible(page, '#askpanel.on', timeout=2000):
                         problems.append(f"Story chapter Fun facts button did not open Tory (#askpanel) at width {width}")
                     else:
-                        if page.evaluate("() => Boolean(STORY && STORY.chapters && STORY.chapters.length)") and not page.locator('#askpanel .tory-ff-card [data-stch]').count():
-                            problems.append(f"Tory Fun facts cards missing Read in Story link at width {width}")
-                        if page.locator('#askpanel [data-stch]').count():
-                            page.locator('#askpanel [data-stch]').first.click()
-                            page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
-                            if not _visible(page, '#v-story.on', timeout=2000):
-                                problems.append(f"Clicking Read in Story from Tory left Story at width {width}")
-                        else:
-                            page.click('#ask-x')
-                            page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
+                        if not page.locator('#askpanel .tory-ff-card').count():
+                            problems.append(f"Tory Fun facts did not render a highlight card at width {width}")
+                        page.click('#ask-x')
+                        page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
 
             # 0d. Records (Gallery & Sources under Overview) and Timeline (Events & Stories) link audits
             page.goto(f'{url}#records')
