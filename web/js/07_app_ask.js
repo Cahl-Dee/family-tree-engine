@@ -359,7 +359,7 @@ document.addEventListener('click',e=>{
     syncUrl();return;
   }
   if(d.gf){gapFilter=d.gf;drawChart(false);renderOpts();mark();return}
-  if(d.privacy){if($('welcome')&&$('welcome').classList.contains('on'))toggleWelcome(false);return togglePrivacy(true)}
+  if(d.privacy){if($('welcome')&&$('welcome').classList.contains('on'))toggleWelcome(false);return togglePrivacy(true,d.privacy==='tory'?'tory':'')}
   if(t.id==='priv-x')return togglePrivacy(false);
   if(d.welcome)return toggleWelcome(true);
   if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
@@ -1018,9 +1018,16 @@ function toggleWelcome(on){
   $('welcome').classList.toggle('on',on);
   if(on){$('welcome-box').scrollTop=0;const cta=$('welcome-cta');if(cta)cta.focus()}
 }
-function togglePrivacy(on){
+function togglePrivacy(on,mode){
   if(on){const p=D.P[lang==='es'?'es':'en'];
-    $('priv-box').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="priv-t">${esc(p.title)}</h2><button class="ib" id="priv-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><p class="mut">${esc(p.intro)}</p>`+p.sections.map(s=>`<h3>${esc(s.h)}</h3><ul>${s.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+    const nm=esc(askName());
+    const howHtml=mode==='tory'?`<div class="priv-how"><h3>${tr(`How ${nm} works`,`Cómo funciona ${nm}`)}</h3><ul>`
+      +`<li>${tr(`${nm} reads only from this site's saved family records, stories, and annotated scans — never the open web.`,`${nm} consulta solo los registros, historias y documentos anotados guardados en este sitio, nunca la web abierta.`)}</li>`
+      +`<li>${tr(`Chatting with ${nm} is read-only and never edits or changes anything in the tree.`,`Conversar con ${nm} es de solo lectura y nunca modifica nada en el árbol.`)}</li>`
+      +`<li>${tr(`${nm} can make mistakes — always check the linked sources and profile chips for important details.`,`${nm} puede equivocarse; revisa siempre las fuentes enlazadas y los perfiles para confirmar detalles importantes.`)}</li>`
+      +`<li>${tr(`Living relatives' cities and private details stay hidden, and children under 13 are never searched or shown.`,`Las ciudades y datos privados de familiares vivos permanecen ocultos, y los menores de 13 años nunca se muestran ni buscan.`)}</li>`
+      +`</ul></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0">`:'';
+    $('priv-box').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="priv-t">${mode==='tory'?tr(`How ${nm} works & Privacy`,`Cómo funciona ${nm} y privacidad`):esc(p.title)}</h2><button class="ib" id="priv-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>${howHtml}<p class="mut">${esc(p.intro)}</p>`+p.sections.map(s=>`<h3>${esc(s.h)}</h3><ul>${s.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`).join('');
     toggleMePop(false)}
   $('priv').classList.toggle('on',on);
   if(on){$('priv-box').scrollTop=0;$('priv-x').focus()}
@@ -1234,8 +1241,8 @@ function renderHistInner(m,idx){
 function renderAskFooter(){
   const ft=$('ask-foot');if(!ft)return;
   ft.innerHTML=lang==='es'
-    ?`${esc(askName())} puede equivocarse &middot; <button type="button" class="ask-foot-how" data-privacy="1">Cómo funciona y privacidad</button>`
-    :`${esc(askName())} can make mistakes &middot; <button type="button" class="ask-foot-how" data-privacy="1">How this works &amp; Privacy</button>`;
+    ?`${esc(askName())} puede equivocarse &middot; <button type="button" class="ask-foot-how" data-privacy="tory">Cómo funciona y privacidad</button>`
+    :`${esc(askName())} can make mistakes &middot; <button type="button" class="ask-foot-how" data-privacy="tory">How this works &amp; Privacy</button>`;
 }
 function renderSuggestBar(){
   const bar=$('ask-suggest');if(!bar)return;
@@ -1405,6 +1412,7 @@ async function sendAsk(text,quote){
         buf+=dec.decode(value,{stream:true});
         let nl;
         while((nl=buf.indexOf('\n'))>=0){handle(buf.slice(0,nl));buf=buf.slice(nl+1)}
+        if(finished){try{reader.cancel()}catch{}break}
       }
       if(buf.trim())handle(buf);
     }else if(ct.includes('application/json')){
