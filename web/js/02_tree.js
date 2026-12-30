@@ -47,8 +47,8 @@ function renderLegend(animate){
   }
   if(colorBy==='country'){
     const rows=[...visLeg.entries()].filter(([k])=>k!=='unk').sort((a,b)=>b[1]-a[1]).map(([k,cnt])=>{
-      const [fl,en,es]=COUNTRIES[k]||COUNTRIES.unk;
-      return rowBtn(k,`var(--co-${k})`,esc(`${fl?fl+' ':''}${tr(en,es)}`),cnt);
+      const [fl,en,es]=countryMeta(k);
+      return rowBtn(k,countryColor(k),esc(`${fl?fl+' ':''}${tr(en,es)}`),cnt);
     });
     if(visLeg.has('unk'))rows.push(rowBtn('unk','var(--co-unk)',esc(tr('Unknown','Desconocido')),visLeg.get('unk')));
     setLeg(rows.join(''),`<button type="button" data-map="${esc(focus)}">${esc(tr('See on map →','Ver en mapa →'))}</button>`);
@@ -109,7 +109,7 @@ function readTheme(){
     sans:'system-ui,-apple-system,"Segoe UI",sans-serif',map:{}};
   for(const k of ['bg','card','ink','mut','line','ac','aci','land','sea','edge','c0','c1','c2','c3','c4',
     'st-conf','st-prob','st-pub','st-unp','co-us','co-it','co-ch','co-de','co-nl','co-fr','co-pl','co-gb',
-    'co-pt','co-ve','co-at','co-be','co-es','co-mx','co-unk','md-photo','md-scan','md-grave','md-rec','md-tree',
+    'co-pt','co-ve','co-at','co-be','co-es','co-mx','co-ie','co-ca','co-unk','md-photo','md-scan','md-grave','md-rec','md-tree',
     'cr-farming','cr-craft','cr-business','cr-military','cr-education','cr-healthcare','cr-stem','cr-arts','cr-other','cr-none']){
     _thm.map['var(--'+k+')']=g('--'+k)||_thm.card;
   }
