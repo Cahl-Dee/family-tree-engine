@@ -387,6 +387,7 @@ document.addEventListener('click',e=>{
       panel(sel,activePt,activePlf,activePmf);
       $('panel').scrollTop=ps;
     }
+    if($('askpanel')&&$('askpanel').classList.contains('on'))renderSuggestBar();
     syncUrl();return;
   }
   if(d.gf){gapFilter=d.gf;drawChart(false);renderOpts();mark();return}
