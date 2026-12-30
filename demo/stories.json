@@ -144,6 +144,7 @@
           "en": "In Chicago he married [[anna_klein|Anna Klein]], a typesetter's daughter from Frankfurt. Their son [[arthur_alder|Arthur]] made precision dies, the hard steel forms that stamp out metal parts, and spent four decades teaching apprentices to do it.[^src_arthur_obit]",
           "es": "En Chicago se casó con [[anna_klein|Anna Klein]], hija de un tipógrafo de Fráncfort. Su hijo [[arthur_alder|Arthur]] fabricaba matrices de precisión, los moldes de acero duro que estampan piezas metálicas, y pasó cuatro décadas enseñando el oficio a aprendices.[^src_arthur_obit]"
         },
+        {"type": "scene", "url": "documents/places/chicago_steel_district.png", "caption": {"en": "Chicago steelworks district along the river", "es": "Distrito siderúrgico de Chicago junto al río"}, "credit": "Illustration made for this demo", "source": "https://example.org/demo-chicago-scene"},
         {
           "type": "map",
           "title": {

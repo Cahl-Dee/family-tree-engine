@@ -3,6 +3,29 @@ for(let _k=0;_k<ids.length;_k++){const _n=N[ids[_k]];if(!_n.pa)_n.pa=[];if(!_n.s
 for(const _sk in S){if(S[_sk].u===undefined)S[_sk].u=''}
 const th=u=>TH.has(u)?'thumbs/'+u.replace(/\.[^.]+$/i,'.jpg'):u;
 const safeHref=u=>/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(String(u||''))&&!String(u||'').includes('..')?String(u):'';
+const TORY_ICO='<svg class="ico ask-book-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/><path d="M16 3v6l2-1.2L20 9V3"/></svg>';
+const COPY_ICO='<svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const askName=()=>C.askName||'Tory';
+let askEnabled=false;
+async function copyPlainText(text){
+  const str=String(text||'');
+  if(!str)return false;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{await navigator.clipboard.writeText(str);return true}catch{}
+  }
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=str;
+    ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0,str.length);
+    const ok=document.execCommand('copy');
+    ta.remove();
+    return Boolean(ok);
+  }catch{return false}
+}
 const REDUCED=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const easeOut=t=>1-Math.pow(1-t,3);
 const _pillPos=new Map();
@@ -531,6 +554,8 @@ function toggleMePop(on){
   const el=$('mepop'),btn=$('mebtn');
   const next=on===undefined?!el.classList.contains('on'):!!on;
   if(next)toggleFfPop(false);
+  el.style.left='';
+  el.style.top='';
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
   if(next){$('meq').value='';meHits();void el.offsetWidth;$('meq').focus();requestAnimationFrame(()=>{if(el.classList.contains('on')&&document.activeElement!==$('meq'))$('meq').focus();if(HAS_ES)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
 }
@@ -574,7 +599,8 @@ function setMe(id,persist=true){
   }
   toggleMePop(false);renderMeBtn();
   ffIdx=0;ffAll=false;renderFfBtn();if($('ffpop').classList.contains('on'))renderFfPop();
-  if($('askpanel').classList.contains('on'))renderAsk();
+  if(typeof onToryViewerChange==='function')onToryViewerChange(me);
+  else if($('askpanel').classList.contains('on'))renderAsk();
   built.t=0;built.o=0;built.s=0;
   storyFilter='mine';activeStoryCh=null;storyBookCh=null;
   if(N[id].pa.length){focus=id;treeExp=null;renderOpts()}
@@ -599,7 +625,8 @@ function applyAuthMe(pid){
   me=pid;ffTarget=null;
   renderMeBtn();
   ffIdx=0;ffAll=false;renderFfBtn();if($('ffpop').classList.contains('on'))renderFfPop();
-  if($('askpanel').classList.contains('on'))renderAsk();
+  if(typeof onToryViewerChange==='function')onToryViewerChange(me);
+  else if($('askpanel').classList.contains('on'))renderAsk();
   built.t=0;built.o=0;built.s=0;
   const moveFocus=!keepFocus&&N[pid].pa.length&&focus===ROOT;
   if(moveFocus){focus=pid;treeExp=null;renderOpts()}

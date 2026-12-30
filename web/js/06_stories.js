@@ -1772,8 +1772,9 @@ function renderStoryReader(scrollCh=null){
     }).join('')+'</ol></details>':'';
     const tree=isClose?'':storyTreeHtml(ch,viewer);
     const bpFacts=(ch.branch_person&&N[ch.branch_person]&&buildFacts(ch.branch_person).length>=2)?ch.branch_person:(buildFacts(viewer).length?viewer:null);
-    const ffBtn=bpFacts?`<button type="button" class="act" data-stff="${esc(bpFacts)}">&#10022; ${tr('Fun facts','Datos curiosos')}</button>`:'';
-    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ffBtn}<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">&#10022; ${tr('Ask about this chapter','Preguntar sobre este capítulo')}</button></div>`;
+    const ffBtn=bpFacts?`<button type="button" class="act" data-stff="${esc(bpFacts)}">${tr('Fun facts','Datos curiosos')}</button>`:'';
+    const stAskBtn=askEnabled?`<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about this chapter`,`Preguntar a ${esc(askName())} sobre este capítulo`)}</span></button>`:'';
+    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ffBtn}${stAskBtn}</div>`;
     let chCue='';
     if(!isClose&&ch.branch_person&&N[ch.branch_person]&&!N[ch.branch_person].u13){
       const bpId=ch.branch_person;

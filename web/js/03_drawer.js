@@ -213,14 +213,18 @@ function renderLbSide(it){
   const md=detectMedium(it,ann);
   const loc=(it&&it.loc)||(it&&PL[it.u])||null;
   const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
-  const topBar=lbHistory.length?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`:'';
+  const topBar=lbHistory.length
+    ?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`
+    :(typeof lbReturn!=='undefined'&&lbReturn
+      ?`<button type="button" class="lb-sback" data-lbreturn="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(askName())}</span></button>`
+      :'');
   const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
   const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3><div class="lb-badges">${mediumBadge(md)}</div></div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
   const hasTxt=Boolean(ann&&(ann.transcription||ann.translation));
   if(lbTab==='text'&&!hasTxt)lbTab='inspect';
   const tabs=hasTxt?`<div class="lb-stabs" role="tablist">
     <button type="button" data-lbtab="inspect" class="${lbTab==='inspect'?'on':''}">${tr('Inspect','Inspeccionar')}</button>
-    <button type="button" data-lbtab="text" class="${lbTab==='text'?'on':''}">${tr('Parsed text','Texto transcrito')}</button>
+    <button type="button" data-lbtab="text" class="${lbTab==='text'?'on':''}">${tr('Transcript','Texto transcrito')}</button>
   </div>`:'';
   let body='';
   if(lbTab==='inspect'){
@@ -313,7 +317,8 @@ function renderLbSide(it){
   }
   const origHref=safeHref(it.u)||'#';
   const extUrl=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
-  const foot=`<div class="lb-sfoot"><a href="${esc(origHref)}" target="_blank" rel="noopener noreferrer">${tr('Open original','Abrir original')} &#8599;</a>${extUrl?`<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${tr('Original archive','Archivo original')} &#8599;</a>`:''}</div>`;
+  const explainBtn=(askEnabled&&!isPhoto)?`<button type="button" class="lb-ask-btn" data-ask-doc="${esc(it.u)}">${TORY_ICO}<span>${tr(`Explain with ${esc(askName())}`,`Explicar con ${esc(askName())}`)}</span></button>`:'';
+  const foot=`<div class="lb-sfoot">${explainBtn}<a href="${esc(origHref)}" target="_blank" rel="noopener noreferrer">${tr('Open original','Abrir original')} &#8599;</a>${extUrl?`<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${tr('Original archive','Archivo original')} &#8599;</a>`:''}</div>`;
   side.innerHTML=topBar+hd+tabs+`<div class="lb-sbody">${body}</div>`+foot;
   if($('lb-txt-pill'))requestAnimationFrame(()=>syncSlider($('lb-txt-pill'),true));
 }
@@ -386,7 +391,7 @@ function showLb(dir=0){resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('l
   renderLbSide(it);
   preloadLbAround()}
 $('lb-img').addEventListener('load',()=>{if(lbPendingBox){const pb=lbPendingBox;lbPendingBox=null;focusLbBox(pb.box,pb.coId)}});
-function closeLb(){lbLoadSeq++;lbHistory=[];$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
+function closeLb(){lbLoadSeq++;lbHistory=[];if(typeof lbReturn!=='undefined')lbReturn=false;$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
 function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d);syncUrl()}
 (()=>{
   const lb=$('lb'),st=$('lb-stage'),img=$('lb-img'),pts=new Map();let start=null,moved=0,gScale=1;
@@ -493,7 +498,7 @@ function renderGapPanel(id){
   <div class="facts"><div><small>${tr('Branch','Rama')}</small><span>${esc(dispName(id))}${rel(id)?' ('+esc(rel(id))+')':''}</span></div>${n.bp||n.bt?`<div><small>${tr('Known era / place','Época / lugar conocido')}</small><span>${esc([life(n),n.bp].filter(Boolean).join(' · '))}</span></div>`:''}</div>
   ${checkedHtml}
   <div class="rcue-card axisb" style="margin-top:12px"><div class="rcue-badge">${tr('What would help most','Qué ayudaría más')}</div><div class="rcue-body">${helpText}</div></div>
-  <div class="row"><button type="button" class="act on" data-contrib="${esc(id)}">${tr('Share a clue or photo','Compartir pista o foto')}</button><button class="act" data-go="${esc(id)}">${tr(`View ${esc(first(id))}'s profile`,`Ver perfil de ${esc(first(id))}`)}</button></div>`;
+  <div class="row"><button type="button" class="act on" data-contrib="${esc(id)}">${tr('Share a clue or photo','Compartir pista o foto')}</button><button class="act" data-go="${esc(id)}">${tr(`View ${esc(first(id))}'s profile`,`Ver perfil de ${esc(first(id))}`)}</button>${askEnabled&&!n.u13?`<button type="button" class="rcue-link" data-ask-gap="${esc(id)}" style="padding:6px 4px">${tr("What archives aren't online yet?",'¿Qué archivos aún no están en línea?')}</button>`:''}</div>`;
   el.classList.add('on');el.scrollTop=0;
 }
 function gapPanel(id){if(!N[id])return;go('tree',null,{gap:id})}
@@ -615,7 +620,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(n.bur)vitals.push(`<div class="pvital is-bur"><small>${tr('Buried','Sepult.')}</small><span>${esc(n.bur)}</span></div>`);
   if(vitals.length)h+=`<div class="pvitals">${vitals.join('')}</div>`;
   const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
-  h+=`<div class="row acts">${n.pa.length||(kids[i]&&kids[i].length)?`<button class="act" data-center="${esc(i)}">${n.pa.length?tr('Ancestor tree','Su árbol'):tr('View in tree','Ver en árbol')}</button>`:''}${hasMap?`<button class="act" data-map="${esc(i)}">${tr('Ancestor map','Su mapa')}</button>`:''}<button class="act" data-askp="${esc(i)}" aria-label="${tr('Ask about','Preguntar sobre')} ${esc(dispName(i))}">&#10022; ${tr('Ask','Preguntar')}</button>${me===i?'':`<button class="act" data-me="${esc(i)}">${tr(`View site as ${esc(first(i))}`,`Ver sitio como ${esc(first(i))}`)} &rarr;</button>`}</div>`;
+  const askAct=(askEnabled&&!n.u13)?`<button class="act" data-askp="${esc(i)}" aria-label="${tr(`Ask ${esc(askName())} about`,`Preguntar a ${esc(askName())} sobre`)} ${esc(dispName(i))}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</span></button>`:'';
+  h+=`<div class="row acts">${n.pa.length||(kids[i]&&kids[i].length)?`<button class="act" data-center="${esc(i)}">${n.pa.length?tr('Ancestor tree','Su árbol'):tr('View in tree','Ver en árbol')}</button>`:''}${hasMap?`<button class="act" data-map="${esc(i)}">${tr('Ancestor map','Su mapa')}</button>`:''}${askAct}${me===i?'':`<button class="act" data-me="${esc(i)}">${tr(`View site as ${esc(first(i))}`,`Ver sitio como ${esc(first(i))}`)} &rarr;</button>`}</div>`;
 
   // --- Life Timeline (chronological, including Education & Died flag, rail ends on Died/Buried) ---
   const lifeRows=[];
@@ -793,7 +799,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(n.pub&&!n.u13){
     const pre1550=(n.b&&n.b<1550)||n.no.some(t=>/Before 1550/i.test(t));
     const pubBody=tr('Imported from another online family tree as a starting lead. Dates and parent links haven’t been verified against original parish or civil records yet.','Tomado de otro árbol familiar en línea como punto de partida. Las fechas y vínculos aún no se han verificado con actas parroquiales o civiles originales.')+(pre1550?tr(' Pre-1550 public-tree chains are especially prone to errors.',' Las líneas anteriores a 1550 en árboles en línea suelen contener errores.'):'');
-    oH+=`<div class="rcue-card pub"><div class="rcue-top"><span class="rcue-badge">${tr('Unverified online tree','Árbol en línea sin verificar')}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Have a record or correction?','¿Tienes un acta o corrección?')}</button></div><div class="rcue-body">${pubBody}</div></div>`;
+    const pubAsk=askEnabled?`<div class="rcue-acts"><button type="button" class="rcue-link" data-ask-pub="${esc(i)}">${tr('What records would verify this?','¿Qué registros verificarían esto?')}</button></div>`:'';
+    oH+=`<div class="rcue-card pub"><div class="rcue-top"><span class="rcue-badge">${tr('Unverified online tree','Árbol en línea sin verificar')}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Have a record or correction?','¿Tienes un acta o corrección?')}</button></div><div class="rcue-body">${pubBody}</div>${pubAsk}</div>`;
   }
   const rq=RQ[i]||null,hasOpenResearch=!n.u13&&!n.lv&&!n.pub&&(Boolean(rq)||n.pa.length<2);
   if(hasOpenResearch&&isResearchOn()){

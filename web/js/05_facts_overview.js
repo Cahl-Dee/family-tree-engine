@@ -580,7 +580,8 @@ function ffHits(){
 }
 function ffCardHtml(f,idx,total,compact){
   const vis=f.img?`<img class="ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="ff-ico" aria-hidden="true">${f.ico}</div>`;
-  const nav=total>1?`<div class="ff-nav"><button data-ff="-1" aria-label="${tr('Previous fact','Dato anterior')}">&lsaquo;</button><button data-ff="1" aria-label="${tr('Next fact','Siguiente dato')}">&rsaquo;</button><button data-ff="rand" title="${tr('Surprise me','Sorpréndeme')}">&#8635; ${compact?'':tr('Shuffle','Otro')}</button></div>`:'';
+  const askMore=(askEnabled&&!compact)?`<button type="button" class="ff-ask-more" data-ask-fact="${esc(f.h)}">${tr(`Ask ${esc(askName())} more`,`Preguntar más a ${esc(askName())}`)} &rarr;</button>`:'';
+  const nav=total>1?`<div class="ff-nav"><button data-ff="-1" aria-label="${tr('Previous fact','Dato anterior')}">&lsaquo;</button><button data-ff="1" aria-label="${tr('Next fact','Siguiente dato')}">&rsaquo;</button><button data-ff="rand" title="${tr('Surprise me','Sorpréndeme')}">&#8635; ${compact?'':tr('Shuffle','Otro')}</button>${askMore}</div>`:(askMore?`<div class="ff-nav">${askMore}</div>`:'');
   const act2Btn=f.act2?`<button class="chip" style="margin:0" ${f.attr2}>${esc(f.act2)} &rarr;</button>`:'';
   const stBtn=f.stch?`<button class="chip" style="margin:0" data-stch="${esc(f.stch)}">${tr('Read in Story','Leer historia')} &rarr;</button>`:'';
   return `<div class="ff-card">
@@ -597,6 +598,7 @@ function renderFfBtn(){
 function syncDrawer(){
   const open=['find','askpanel','ffpop'].some(id=>$(id)&&$(id).classList.contains('on'));
   document.body.classList.toggle('ask-open',open);
+  if(typeof syncToryLayout==='function')syncToryLayout();
 }
 function renderFfPop(forId){
   if(forId!==undefined){ffTarget=forId&&N[forId]?forId:null;ffPickOpen=false}
@@ -620,11 +622,19 @@ function renderFfPop(forId){
   if(fqx)fqx.onclick=()=>{if(fq){fq.value='';ffHits();fq.focus()}};
 }
 function toggleFfPop(on,forId=null){
-  const el=$('ffpop'),btn=$('ffbtn');if(!el||!btn)return;
+  if(on===true&&typeof openToryFacts==='function'){
+    const el=$('ffpop');if(el)el.classList.remove('on');
+    openToryFacts(forId);
+    return;
+  }
+  const el=$('ffpop'),btn=$('ffbtn');if(!el)return;
   const next=on===undefined?!el.classList.contains('on'):!!on;
-  if(next){toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);toggleAsk(false);search(false);if(innerWidth<1160&&$('panel').classList.contains('on'))go(view);renderFfPop(forId)}
+  if(next){
+    if(typeof openToryFacts==='function'){openToryFacts(forId);return}
+    toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);toggleAsk(false);search(false);if(innerWidth<1360&&$('panel').classList.contains('on'))go(view);renderFfPop(forId);
+  }
   else{ffPickOpen=false;if(forId===null)ffTarget=null}
-  el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
+  el.classList.toggle('on',next);if(btn){btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next)}
   syncDrawer();
 }
 function renderOvFacts(){
@@ -635,7 +645,7 @@ function renderOvFacts(){
   const body=ffAll?`<div class="ff-grid">${ffList.map((f,i)=>ffCardHtml(f,i,1,true)).join('')}</div>`:ffCardHtml(ffList[ffIdx],ffIdx,ffList.length,false);
   box.innerHTML=`<div class="ff-wrap">
     <div class="ff-hd">
-      <h3><span style="color:var(--ac)">&#10022;</span> ${tr(`Fun facts for ${esc(first(me))}`,`Datos curiosos para ${esc(first(me))}`)}</h3>
+      <h3>${TORY_ICO} ${tr(`From ${esc(askName())}'s notes for ${esc(first(me))}`,`De las notas de ${esc(askName())} para ${esc(first(me))}`)}</h3>
       <div class="ff-acts">
         ${ffWhoPill(me,'ff-sw','As','Como',false)}
         <button class="chip" data-ff="all" style="margin:0">${ffAll?tr('Show one','Ver uno'):tr(`See all (${ffList.length})`,`Ver todos (${ffList.length})`)}</button>

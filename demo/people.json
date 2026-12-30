@@ -309,7 +309,8 @@
       }
     ],
     "notes": [
-      "Emigrated from Bavaria to Illinois in 1936."
+      "Emigrated from Bavaria to Illinois in 1936.",
+      "1940 U.S. Census lists age 26 (implying c. 1914 birth), conflicting slightly with the 3 March 1915 civil birth certificate."
     ],
     "sources": [
       "src_1940_census",
@@ -379,8 +380,7 @@
     "sources": [
       "src_rossi_manifest",
       "src_bakery_ad",
-      "src_bakery_news",
-      "src_1950_census"
+      "src_bakery_news"
     ],
     "other_names": [
       {
@@ -395,7 +395,7 @@
         "years": "1942–1945",
         "summary": "Baked for his unit during the Second World War.",
         "confidence": "confirmed",
-        "source": "src_1950_census",
+        "source": "src_family_note",
         "story": {
           "en": "In the army [[marco_rossi|Marco Rossi]] baked bread for his unit, and came home sure he could run an oven of his own.",
           "es": "En el ejército, [[marco_rossi|Marco Rossi]] horneaba pan para su unidad, y volvió seguro de que podía tener su propio horno."
@@ -505,6 +505,11 @@
     ],
     "spouses": [
       {
+        "id": "klara_hofmann",
+        "status": "confirmed",
+        "divorced": true
+      },
+      {
         "id": "wilhelmina_brandt",
         "status": "confirmed"
       }
@@ -513,7 +518,8 @@
       "Recorded in Bavarian parish index."
     ],
     "sources": [
-      "src_sample_cert"
+      "src_sample_cert",
+      "src_alder_parish"
     ],
     "photo": "documents/portrait_friedrich_alder.png"
   },
@@ -1147,6 +1153,203 @@
     "spouses": [],
     "sources": [
       "src_alder_parish"
+    ]
+  },
+  {
+    "id": "walter_alder",
+    "name": "Walter Alder",
+    "gen": 2,
+    "sex": "m",
+    "born": "1945",
+    "birthplace": "Chicago, Illinois, United States",
+    "died": "2018",
+    "parents": [
+      {
+        "id": "heinrich_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "anna_klein",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Toolmaker and industrial manufacturing manager across five Great Lakes cities."
+    ],
+    "careers": [
+      {
+        "role": "Machinist Apprentice",
+        "org": "Midwest Manufacturing",
+        "years": "1967–1971",
+        "place": "Chicago, Illinois, United States",
+        "summary": "Trained in precision tooling in Chicago.",
+        "confidence": "confirmed",
+        "source": "src_walter_career"
+      },
+      {
+        "role": "Senior Toolmaker",
+        "org": "Badger Metalworks",
+        "years": "1971–1978",
+        "place": "Milwaukee, Wisconsin, United States",
+        "summary": "Built industrial stamping dies in Milwaukee.",
+        "confidence": "confirmed",
+        "source": "src_walter_career"
+      },
+      {
+        "role": "Plant Supervisor",
+        "org": "Great Lakes Stamping",
+        "years": "1978–1986",
+        "place": "Detroit, Michigan, United States",
+        "summary": "Supervised automotive die lines in Detroit.",
+        "confidence": "confirmed",
+        "source": "src_walter_career"
+      },
+      {
+        "role": "Operations Manager",
+        "org": "Three Rivers Foundry",
+        "years": "1986–1995",
+        "place": "Pittsburgh, Pennsylvania, United States",
+        "summary": "Managed foundry operations in Pittsburgh.",
+        "confidence": "confirmed",
+        "source": "src_walter_career"
+      },
+      {
+        "role": "Director of Quality",
+        "org": "Erie Precision Corp",
+        "years": "1995–2010",
+        "place": "Cleveland, Ohio, United States",
+        "summary": "Led quality engineering in Cleveland until retirement.",
+        "confidence": "confirmed",
+        "source": "src_walter_career"
+      }
+    ],
+    "sources": [
+      "src_walter_career",
+      "src_1950_census"
+    ]
+  },
+  {
+    "id": "johann_alder_jr",
+    "name": "Johann Alder",
+    "gen": 3,
+    "sex": "m",
+    "born": "1916",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1989",
+    "parents": [
+      {
+        "id": "friedrich_alder",
+        "status": "probable"
+      },
+      {
+        "id": "wilhelmina_brandt",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Younger brother of Heinrich Alder; named after grandfather Johann Alder."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "klara_hofmann",
+    "name": "Klara Hofmann",
+    "gen": 4,
+    "sex": "f",
+    "born": "1886",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1960",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "friedrich_alder",
+        "status": "confirmed",
+        "divorced": true
+      }
+    ],
+    "notes": [
+      "First wife of Friedrich Alder; marriage ended in divorce before 1914."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "elsa_alder",
+    "name": "Elsa Alder",
+    "gen": 3,
+    "sex": "f",
+    "born": "1909",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1986",
+    "parents": [
+      {
+        "id": "friedrich_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "klara_hofmann",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Half-sister of Heinrich Alder through their father Friedrich Alder."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "diego_vega",
+    "name": "Diego Vega",
+    "gen": 3,
+    "sex": "m",
+    "born": "1921",
+    "birthplace": "Triana, Seville, Andalusia, Spain",
+    "died": "1992",
+    "parents": [
+      {
+        "id": "tomas_vega",
+        "status": "confirmed"
+      },
+      {
+        "id": "dolores_romero",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Ceramicist from the Triana neighborhood of Seville."
+    ],
+    "sources": [
+      "src_vega_parish"
+    ]
+  },
+  {
+    "id": "clara_alder_missing",
+    "name": "Clara Alder",
+    "gen": 0,
+    "sex": "f",
+    "born": "2004",
+    "birthplace": "Chicago, Illinois, United States",
+    "living": true,
+    "parents": [
+      {
+        "id": "nora_alder",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Fictional cousin branch illustrating missing-parent heritage math."
+    ],
+    "sources": [
+      "src_family_note"
     ]
   }
 ]
