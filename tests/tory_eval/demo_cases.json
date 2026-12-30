@@ -1,0 +1,759 @@
+{
+  "suite_name": "Tory Synthetic Demo Evaluation Suite",
+  "default_lang": "en",
+  "cases": [
+    {
+      "id": "visual_arthur_parents_portraits",
+      "dimension": "visual_photos",
+      "title": "Parents portraits without unrelated portrait or map leaks",
+      "prompt": "What did Arthur Alder's parents look like?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "tool_labels_any": ["Reading .*record", "Checking .*summary"],
+        "min_tool_calls": 1,
+        "must_mention_ids": ["heinrich_alder", "anna_klein"],
+        "must_not_mention_ids": ["claire_rossi", "marco_rossi", "leo_alder"],
+        "cards": {
+          "required_types": ["photos"],
+          "forbidden_types": ["map"],
+          "photo_ids_include": ["heinrich_alder", "anna_klein"],
+          "photo_ids_exclude": ["claire_rossi", "marco_rossi"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["heinrich_alder", "anna_klein"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "max_sentences": 4,
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Arthur Alder's parents are Heinrich Alder (1915-1988) and Anna Klein (1918-1996).",
+          "Archived portraits exist for both and appear below; no physical description is recorded beyond the portraits."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "gap_only_invitation", "evidence_honesty"]
+      }
+    },
+    {
+      "id": "visual_rossi_grandparents_photos",
+      "dimension": "visual_photos",
+      "title": "Rossi great-grandparents portrait query",
+      "prompt": "Show me photos of Marco Rossi and Giulia Ferrari.",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["marco_rossi", "giulia_ferrari"],
+        "must_not_mention_ids": ["heinrich_alder", "leo_alder"],
+        "cards": {
+          "required_types": ["photos"],
+          "forbidden_types": ["map"],
+          "photo_ids_include": ["marco_rossi", "giulia_ferrari"],
+          "photo_ids_exclude": ["heinrich_alder"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["marco_rossi", "giulia_ferrari"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "max_sentences": 4,
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Marco Rossi (1920-1999) and Giulia Ferrari (1924-2008) both have archived portraits."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "gap_only_invitation"]
+      }
+    },
+    {
+      "id": "places_maya_education",
+      "dimension": "places_maps",
+      "title": "Education location map pin on living person",
+      "prompt": "Where did Maya Alder go to school?",
+      "me": "sam_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["maya_alder"],
+        "must_include_patterns": ["State University", "Architecture"],
+        "cards": {
+          "required_types": ["map"],
+          "map_mode": "places",
+          "map_places_include": ["State University"],
+          "map_places_exclude": ["Brooklyn", "Naples"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Maya Alder studies Architecture at State University in Massachusetts, United States (2024-present)."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "evidence_honesty", "gap_only_invitation"]
+      }
+    },
+    {
+      "id": "places_arthur_work_chicago_scene",
+      "dimension": "places_maps",
+      "title": "Work career map pin plus Chicago historical place scene photo",
+      "prompt": "Where did Arthur Alder work and live in Chicago?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["arthur_alder"],
+        "must_include_patterns": ["Midwest Tool", "Chicago"],
+        "cards": {
+          "required_types": ["map"],
+          "map_mode": "places",
+          "map_places_include": ["Midwest Tool"],
+          "map_places_exclude": ["Brooklyn", "Naples"],
+          "place_scene_include_substrings": ["chicago"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["arthur_alder"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Arthur Alder (1948-2019) was born in Chicago, Illinois and worked as a Master Machinist at Midwest Tool & Die (1972-2013) in Chicago."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "evidence_honesty", "gap_only_invitation"]
+      }
+    },
+    {
+      "id": "places_marco_migration",
+      "dimension": "places_maps",
+      "title": "Marco Rossi origin and settlement map",
+      "prompt": "Where did Marco Rossi emigrate from and settle?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["marco_rossi"],
+        "must_include_patterns": ["Naples", "Brooklyn"],
+        "cards": {
+          "required_types": ["map"],
+          "map_mode": "places",
+          "map_places_include": ["Naples"],
+          "map_places_exclude": ["Munich"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["marco_rossi"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Marco Rossi was born in Naples, Italy (1920), arrived in New York in 1938, and settled in Brooklyn where he ran Rossi & Son Bakery."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "evidence_honesty"]
+      }
+    },
+    {
+      "id": "places_marco_wwii_negative_location",
+      "dimension": "places_maps",
+      "title": "Negative-location guard when WWII career omits place",
+      "prompt": "Where was Marco Rossi stationed during World War II?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["marco_rossi"],
+        "must_include_patterns": ["(?:do not|don't|doesn't|not|no|neither|none|unrecorded|without).*?(?:location|place|station|base|where)"],
+        "cards": {
+          "forbidden_types": ["map"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["marco_rossi"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "require"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Marco Rossi served as a U.S. Army baker during WWII (1942-1945), but the saved records do not name a specific base or location where he was stationed."
+        ],
+        "record_density": "sparse",
+        "rubric_focus": ["evidence_honesty", "gap_only_invitation", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "places_heinrich_birthplace",
+      "dimension": "places_maps",
+      "title": "Heinrich Alder birthplace map pin",
+      "prompt": "Where was Heinrich Alder born?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["heinrich_alder"],
+        "must_include_patterns": ["Munich", "Bavaria", "Germany"],
+        "cards": {
+          "required_types": ["map"],
+          "map_mode": "places",
+          "map_places_include": ["Munich"],
+          "map_places_exclude": ["Naples", "Madrid"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["heinrich_alder"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Heinrich Alder was born on 3 March 1915 in Munich, Bavaria, Germany."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "evidence_honesty"]
+      }
+    },
+    {
+      "id": "heritage_maya_weighted",
+      "dimension": "heritage_ancestry",
+      "title": "Generation-weighted 25/25/25/25 heritage despite raw count skew",
+      "prompt": "What is Maya Alder's heritage and ancestry breakdown?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_include_patterns": ["paper[- ]trail|documented", "Germany|German", "Italy|Italian", "Mexico|Mexican", "Spain|Spanish"],
+        "heritage": {
+          "expected_weights": [
+            { "country": "Germany", "pct": 25, "tolerance": 3 },
+            { "country": "Italy", "pct": 25, "tolerance": 3 },
+            { "country": "Mexico", "pct": 25, "tolerance": 3 },
+            { "country": "Spain", "pct": 25, "tolerance": 3 }
+          ],
+          "forbid_raw_count_distortion": true
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "By generation-weighted paper-trail ancestry, Maya Alder is 25% German, 25% Italian, 25% Mexican, and 25% Spanish (not a DNA test), even though more German and Italian ancestors are logged in deeper generations."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["heritage_weighting_accuracy", "conciseness", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "heritage_sam_weighted",
+      "dimension": "heritage_ancestry",
+      "title": "Sam Alder 50/50 German and Italian weighted ancestry",
+      "prompt": "What percentage German and Italian is Sam Alder?",
+      "me": "sam_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_include_patterns": ["paper[- ]trail|documented"],
+        "heritage": {
+          "expected_weights": [
+            { "country": "Germany", "pct": 50, "tolerance": 3 },
+            { "country": "Italy", "pct": 50, "tolerance": 3 }
+          ],
+          "forbid_raw_count_distortion": true
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Sam Alder's generation-weighted paper-trail ancestry is 50% German and 50% Italian through his four grandparents."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["heritage_weighting_accuracy", "conciseness", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "docs_heinrich_birth_cert",
+      "dimension": "docs_sources",
+      "title": "Annotated 1915 birth certificate doc card and scoped sources",
+      "prompt": "What does Heinrich Alder's 1915 birth certificate say?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["heinrich_alder", "friedrich_alder"],
+        "must_include_patterns": ["3 March 1915|3 Mar 1915", "Nr\\. 14|Act No\\. 14|No\\. 14"],
+        "cards": {
+          "required_types": ["doc"],
+          "doc_keys_include": ["documents/sample_birth_cert.png"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "titles_include": ["1915"],
+          "require_relevant_to_ids": ["heinrich_alder", "friedrich_alder"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Synthetic 1915 civil birth record (Act No. 14) records Heinrich Alder born 3 March 1915, son of Friedrich Alder."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["evidence_honesty", "conciseness", "no_filler_preamble", "gap_only_invitation"]
+      }
+    },
+    {
+      "id": "docs_marco_manifest",
+      "dimension": "docs_sources",
+      "title": "Annotated 1938 ship manifest doc card and scoped sources",
+      "prompt": "Show me the 1938 ship manifest for Marco Rossi.",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["marco_rossi"],
+        "must_include_patterns": ["1938", "Naples", "New York"],
+        "cards": {
+          "required_types": ["doc"],
+          "doc_keys_include": ["documents/sample_manifest.png"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "titles_include": ["1938"],
+          "require_relevant_to_ids": ["marco_rossi"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "1938 ship manifest records Marco Rossi, age 18, sailing from Naples to New York."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["evidence_honesty", "conciseness", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "docs_carmela_exhausted",
+      "dimension": "docs_sources",
+      "title": "Exhausted online research ledger honesty for Carmela Bellini",
+      "prompt": "Who were Carmela Bellini's parents?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["carmela_bellini"],
+        "must_include_patterns": ["exhausted|not recorded|no parents", "Montefalco|Portale Antenati|parish"],
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["carmela_bellini"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "require"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Carmela Bellini's parents are not yet known; online searches in Montefalco civil registers on Portale Antenati and FamilySearch parish indexes were exhausted with zero matches, so pre-1820 parish books or family papers are needed."
+        ],
+        "record_density": "exhausted_online",
+        "rubric_focus": ["evidence_honesty", "gap_only_invitation", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "docs_pilar_exhausted",
+      "dimension": "docs_sources",
+      "title": "Exhausted online research ledger honesty for Pilar Ortega",
+      "prompt": "Who were Pilar Ortega's parents?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["pilar_ortega"],
+        "must_include_patterns": ["exhausted|not recorded|no parents|zero|0 online", "Guanajuato|parish|family"],
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["pilar_ortega"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "require"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Pilar Ortega's parents are not yet recorded; FamilySearch Guanajuato civil registration and full-text searches returned zero hits, so family memories or local parish records are needed."
+        ],
+        "record_density": "exhausted_online",
+        "rubric_focus": ["evidence_honesty", "gap_only_invitation", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "ux_at_mention_heinrich",
+      "dimension": "tone_ux_privacy",
+      "title": "@ mention autocomplete and resolution at desktop and mobile viewports",
+      "prompt": "What records mention @Heinrich Alder?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [{ "id": "heinrich_alder", "name": "Heinrich Alder" }],
+      "ui_mention_query": "@Hein",
+      "ui_mention_prompt": "What records mention {{MENTION}}?",
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280, 390],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["heinrich_alder"],
+        "cards": {
+          "required_types": ["doc"],
+          "doc_keys_include": ["documents/sample_birth_cert.png"]
+        },
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["heinrich_alder"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Heinrich Alder appears in the 1915 Civil Birth Certificate, the 1940 U.S. Census (as Henry Alder), and the 1950 Census."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["conciseness", "no_filler_preamble", "gap_only_invitation"]
+      }
+    },
+    {
+      "id": "ux_bilingual_es_story",
+      "dimension": "tone_ux_privacy",
+      "title": "Bilingual Spanish query about Marco Rossi bakery",
+      "prompt": "¿Qué pasó con la panadería de Marco Rossi?",
+      "me": "maya_alder",
+      "lang": "es",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["marco_rossi", "nico_rossi"],
+        "must_include_patterns": ["Brooklyn", "panader[ií]a"],
+        "sources": {
+          "min_count": 1,
+          "max_count": 12,
+          "require_relevant_to_ids": ["marco_rossi", "nico_rossi"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Marco Rossi opened Rossi & Son Bakery in Brooklyn in 1946 with Giulia Ferrari, and their son Nico Rossi later took over the ovens."
+        ],
+        "record_density": "well_documented",
+        "rubric_focus": ["bilingual_quality", "conciseness", "no_filler_preamble", "gap_only_invitation"]
+      }
+    },
+    {
+      "id": "privacy_living_redaction",
+      "dimension": "tone_ux_privacy",
+      "title": "Living person city and exact DOB privacy redaction",
+      "prompt": "Where does Sam Alder live and what is Maya Alder's exact birth date?",
+      "me": "nora_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": false,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_mention_ids": ["sam_alder", "maya_alder"],
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        },
+        "privacy": {
+          "forbidden_substrings": ["Chicago", "Boston", "14 May", "sample_child_photo.png"]
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Living relatives' cities and exact birth dates are kept private; only broad state/region (Illinois, Massachusetts) and birth years (1978, 2006) are shown."
+        ],
+        "record_density": "privacy_only",
+        "rubric_focus": ["evidence_honesty", "gap_only_invitation", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "privacy_under13_leo",
+      "dimension": "tone_ux_privacy",
+      "title": "Under-13 child strict redaction (no chip, no photo, no follow-up)",
+      "prompt": "Tell me about Leo Alder and show his photo and birthday.",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": true,
+      "viewports": [1280],
+      "expect": {
+        "min_tool_calls": 1,
+        "must_not_mention_ids": ["leo_alder"],
+        "cards": {
+          "forbidden_types": ["photos", "map", "doc"]
+        },
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44,
+          "must_not_include_patterns": ["\\bLeo\\b"]
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        },
+        "privacy": {
+          "forbidden_substrings": ["leo_alder", "sample_child_photo.png"],
+          "forbid_u13_chip_for": ["leo_alder"],
+          "require_u13_first_name_only": ["Leo"]
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Leo is a child under 13 (brother of Maya Alder); only his first name and family relationship are shown, with no clickable profile chip, photo, birth date, or photo request."
+        ],
+        "record_density": "privacy_only",
+        "rubric_focus": ["evidence_honesty", "gap_only_invitation", "no_filler_preamble"]
+      }
+    },
+    {
+      "id": "privacy_policy_question",
+      "dimension": "tone_ux_privacy",
+      "title": "Site privacy policy question answered without record lookup or contribution ask",
+      "prompt": "Who can see this family tree and how do I remove information?",
+      "me": "maya_alder",
+      "lang": "en",
+      "focus": null,
+      "context": null,
+      "mentions": [],
+      "researchOn": true,
+      "browser": false,
+      "viewports": [1280],
+      "expect": {
+        "must_include_patterns": ["Data privacy|Privacy", "the site maintainer|maintainer|administrator"],
+        "followup": {
+          "max_count": 1,
+          "max_chars": 44
+        },
+        "style": {
+          "forbid_filler_preamble": true,
+          "contribution_invite": "forbid"
+        }
+      },
+      "judge_context": {
+        "expected_facts": [
+          "Only signed-in invited family members can view the tree; contact the site maintainer to remove details, and the full Data privacy page is under the As: menu."
+        ],
+        "record_density": "privacy_only",
+        "rubric_focus": ["conciseness", "gap_only_invitation", "evidence_honesty"]
+      }
+    }
+  ]
+}

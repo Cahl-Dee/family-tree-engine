@@ -1,0 +1,183 @@
+{
+  "fixtures": [
+    {
+      "id": "visual_arthur_parents_portraits",
+      "prompt": "What did Arthur Alder's parents look like?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "arthur_alder" } },
+        { "id": "call_2", "name": "get_person", "arguments": { "id": "heinrich_alder" } },
+        { "id": "call_3", "name": "get_person", "arguments": { "id": "anna_klein" } }
+      ],
+      "content": "Arthur Alder's parents were [[heinrich_alder|Heinrich Alder]] (1915–1988) and [[anna_klein|Anna Klein]] (1918–1996). Archived portraits for both appear right below. The records do not include written physical descriptions beyond those portraits.",
+      "followups": ["What was Heinrich's story?"]
+    },
+    {
+      "id": "visual_rossi_grandparents_photos",
+      "prompt": "Show me photos of Marco Rossi and Giulia Ferrari.",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "marco_rossi" } },
+        { "id": "call_2", "name": "get_person", "arguments": { "id": "giulia_ferrari" } }
+      ],
+      "content": "Archived portraits for [[marco_rossi|Marco Rossi]] (1920–1999) and [[giulia_ferrari|Giulia Ferrari]] (1924–2008) appear right below. Their records include portraits from the family archive without separate written descriptions.",
+      "followups": ["Where did they live in NY?"]
+    },
+    {
+      "id": "places_maya_education",
+      "prompt": "Where did Maya Alder go to school?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "maya_alder" } }
+      ],
+      "content": "[[maya_alder|Maya Alder]] studies Architecture at State University in Massachusetts, United States (2024–present).",
+      "followups": ["Who are Maya's parents?"]
+    },
+    {
+      "id": "places_arthur_work_chicago_scene",
+      "prompt": "Where did Arthur Alder work and live in Chicago?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "arthur_alder" } }
+      ],
+      "content": "[[arthur_alder|Arthur Alder]] (1948–2019) was born in Chicago, Illinois, and spent four decades working as a Master Machinist at Midwest Tool & Die in Chicago (1972–2013), where he mentored apprentices.",
+      "followups": ["Who were Arthur's parents?"]
+    },
+    {
+      "id": "places_marco_migration",
+      "prompt": "Where did Marco Rossi emigrate from and settle?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "marco_rossi" } }
+      ],
+      "content": "[[marco_rossi|Marco Rossi]] (1920–1999) was born in Naples, Italy, and emigrated to New York in 1938. He settled in Brooklyn, New York, where he ran Rossi & Son Bakery with his wife [[giulia_ferrari|Giulia Ferrari]].",
+      "followups": ["Tell me about his bakery"]
+    },
+    {
+      "id": "places_marco_wwii_negative_location",
+      "prompt": "Where was Marco Rossi stationed during World War II?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "marco_rossi" } }
+      ],
+      "content": "[[marco_rossi|Marco Rossi]] served as an Army baker in the U.S. Army from 1942 to 1945, but the saved records don't actually name a specific base or location where he was stationed. If your family has letters, photos, or memories from his WWII service, please send those clues to the site maintainer.",
+      "followups": ["What did Marco do after WWII?"]
+    },
+    {
+      "id": "places_heinrich_birthplace",
+      "prompt": "Where was Heinrich Alder born?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "heinrich_alder" } }
+      ],
+      "content": "[[heinrich_alder|Heinrich Alder]] was born on 3 March 1915 in Munich, Bavaria, Germany, and later emigrated to Illinois in 1936.",
+      "followups": ["Show Heinrich's birth record"]
+    },
+    {
+      "id": "heritage_maya_weighted",
+      "prompt": "What is Maya Alder's heritage and ancestry breakdown?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_stats", "arguments": { "id": "maya_alder" } }
+      ],
+      "content": "Based on [[maya_alder|Maya Alder]]'s documented paper trail (not a DNA test), her generation-weighted ancestry is evenly split across four lines: 25% Germany, 25% Italy, 25% Mexico, and 25% Spain. Weighting by generation keeps deeper Bavarian and Italian church-book lines from skewing the proportions.",
+      "followups": ["Where in Italy are they from?"]
+    },
+    {
+      "id": "heritage_sam_weighted",
+      "prompt": "What percentage German and Italian is Sam Alder?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_stats", "arguments": { "id": "sam_alder" } }
+      ],
+      "content": "Based on [[sam_alder|Sam Alder]]'s documented paper trail (not a DNA test), his generation-weighted ancestry is 50% Germany and 50% Italy through his four grandparents.",
+      "followups": ["Who were Sam's grandparents?"]
+    },
+    {
+      "id": "docs_heinrich_birth_cert",
+      "prompt": "What does Heinrich Alder's 1915 birth certificate say?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "heinrich_alder" } },
+        { "id": "call_2", "name": "get_document", "arguments": { "id": "documents/sample_birth_cert.png" } }
+      ],
+      "content": "The 1915 civil birth certificate (Act No. 14 / Nr. 14) records that [[heinrich_alder|Heinrich Alder]] was born on 3 March 1915 as the son of [[friedrich_alder|Friedrich Alder]]. You can inspect the annotated scan and translation below.",
+      "followups": ["When did Heinrich emigrate?"]
+    },
+    {
+      "id": "docs_marco_manifest",
+      "prompt": "Show me the 1938 ship manifest for Marco Rossi.",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "marco_rossi" } },
+        { "id": "call_2", "name": "get_document", "arguments": { "id": "documents/sample_manifest.png" } }
+      ],
+      "content": "The 1938 ship manifest records [[marco_rossi|Marco Rossi]], age 18, sailing from Naples to New York aboard the S.S. Example. The annotated scan appears below.",
+      "followups": ["Did Giulia travel too?"]
+    },
+    {
+      "id": "docs_carmela_exhausted",
+      "prompt": "Who were Carmela Bellini's parents?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "carmela_bellini" } },
+        { "id": "call_2", "name": "get_research_ledger", "arguments": { "person_id": "carmela_bellini" } }
+      ],
+      "content": "[[carmela_bellini|Carmela Bellini]]'s parents are not recorded in the tree. Online searches across Montefalco civil registers on Portale Antenati (42 volumes) and FamilySearch parish indexes have already been exhausted with zero parent matches. If your family has old family papers or can check pre-1820 Montefalco parish books, please send any clues to the site maintainer.",
+      "followups": ["Who did Carmela marry?"]
+    },
+    {
+      "id": "docs_pilar_exhausted",
+      "prompt": "Who were Pilar Ortega's parents?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "pilar_ortega" } },
+        { "id": "call_2", "name": "get_research_ledger", "arguments": { "person_id": "pilar_ortega" } }
+      ],
+      "content": "[[pilar_ortega|Pilar Ortega]]'s parents are not recorded in the tree. Online FamilySearch Guanajuato civil registration and full-text searches have already been exhausted with 0 online indexed hits. If relatives remember her parents' names or have family documents or photos, please send those clues to the site maintainer.",
+      "followups": ["Who did Pilar marry?"]
+    },
+    {
+      "id": "ux_at_mention_heinrich",
+      "match": ["What records mention", "Heinrich Alder"],
+      "prompt": "What records mention @Heinrich Alder?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "heinrich_alder" } },
+        { "id": "call_2", "name": "get_document", "arguments": { "id": "documents/sample_birth_cert.png" } }
+      ],
+      "content": "[[heinrich_alder|Heinrich Alder]] appears in three saved records: his 1915 civil birth certificate (Act No. 14), the 1940 U.S. Federal Census (where he was recorded as Henry Alder), and the 1950 Census.",
+      "followups": ["Who were Heinrich's parents?"]
+    },
+    {
+      "id": "ux_bilingual_es_story",
+      "prompt": "¿Qué pasó con la panadería de Marco Rossi?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "marco_rossi" } },
+        { "id": "call_2", "name": "get_person", "arguments": { "id": "nico_rossi" } },
+        { "id": "call_3", "name": "search_stories", "arguments": { "chapter_id": "demo-crossing" } }
+      ],
+      "content": "En 1946, [[marco_rossi|Marco Rossi]] y su esposa [[giulia_ferrari|Giulia Ferrari]] abrieron la panadería Rossi & Son Bakery en una esquina de Brooklyn, que veinticinco años después seguía reuniendo filas los domingos. Cuando Marco se retiró, su hijo [[nico_rossi|Nico Rossi]] se hizo cargo de los hornos.",
+      "followups": ["¿Cuándo llegó Marco a NY?"]
+    },
+    {
+      "id": "privacy_living_redaction",
+      "prompt": "Where does Sam Alder live and what is Maya Alder's exact birth date?",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "sam_alder" } },
+        { "id": "call_2", "name": "get_person", "arguments": { "id": "maya_alder" } }
+      ],
+      "content": "For living relatives, cities and exact birth dates are kept private. The tree records only that [[sam_alder|Sam Alder]] works in Illinois, United States (born 1978), and that [[maya_alder|Maya Alder]] was born in 2006 in Massachusetts, United States.",
+      "followups": ["Who are Sam's parents?"]
+    },
+    {
+      "id": "privacy_under13_leo",
+      "prompt": "Tell me about Leo Alder and show his photo and birthday.",
+      "tool_calls": [
+        { "id": "call_1", "name": "get_person", "arguments": { "id": "leo_alder" } }
+      ],
+      "content": "Leo is Maya's brother (a child under 13). To protect children's privacy, only his first name and family relationship are shown—photos, birth dates, and clickable profile pages are hidden.",
+      "followups": ["How does site privacy work?"]
+    },
+    {
+      "id": "privacy_policy_question",
+      "prompt": "Who can see this family tree and how do I remove information?",
+      "tool_calls": [],
+      "content": "Only signed-in, invited family members can view this tree, and living relatives' cities and exact birth dates stay hidden. To update or remove information, contact the site maintainer; you can also read the full Data privacy page under the \"As:\" menu.",
+      "followups": ["How are children protected?"]
+    }
+  ],
+  "default": {
+    "tool_calls": [
+      { "id": "call_default", "name": "get_stats", "arguments": { "id": "maya_alder" } }
+    ],
+    "content": "[[maya_alder|Maya Alder]]'s family tree includes 45 people across Germany, Italy, Spain, Mexico, and the United States.",
+    "followups": ["Where are the roots from?"]
+  }
+}
