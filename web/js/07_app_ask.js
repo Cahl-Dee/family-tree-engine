@@ -982,11 +982,25 @@ function buildDynamicStarters(){
     ].forEach(q=>pills.push({kind:'q',label:q}));
     return pills;
   }
-  // After a live Tory reply, prefer its followups
+  // After a live Tory reply, prefer its followups (deduplicated; turn fun-fact followups into deterministic fact pill)
   const lastModel=[...askMsgs].reverse().find(m=>m.role==='model'&&m.kind!=='fact'&&!m.err&&!m.streaming);
   if(lastModel&&lastModel.followups&&lastModel.followups.length){
-    lastModel.followups.slice(0,3).forEach(q=>pills.push({kind:'q',label:q}));
-    if(getToryFacts().length&&pills.length<3)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
+    const seen=new Set();
+    let hasFact=false;
+    for(const rawQ of lastModel.followups){
+      const q=String(rawQ||'').trim();
+      if(!q)continue;
+      const k=q.toLowerCase();
+      if(seen.has(k))continue;
+      seen.add(k);
+      const isFact=/fun fact|dato curioso/i.test(q);
+      if(isFact){if(hasFact||!getToryFacts().length)continue;hasFact=true;pills.push({kind:'fact',label:q})}
+      else pills.push({kind:'q',label:q});
+      if(pills.length>=3)break;
+    }
+    if(!hasFact&&getToryFacts().length&&pills.length<3){
+      pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
+    }
     return pills;
   }
   // Fresh open: 1 deterministic fun fact trigger + 2 context-specific starters for the active view/panel
@@ -1163,11 +1177,13 @@ function renderRichCards(cards){
     if(c.type==='map'){
       const m0=Array.isArray(c.migrations)&&c.migrations[0]?c.migrations[0]:c;
       const from=m0.from||m0.origin||'',to=m0.to||m0.destination||'';
-      const lbl=c.label||(from&&to?`${from} → ${to}`:(c.title||tr('Migration route','Ruta migratoria')));
+      const fromShort=from.split(',')[0].trim(),toShort=to.split(',')[0].trim();
+      const shortLbl=fromShort&&toShort?`${fromShort} → ${toShort}`:(c.label||c.title||tr('Migration route','Ruta migratoria'));
+      const fullLbl=from&&to?`${from} → ${to}`:(c.label||shortLbl);
       const yr=m0.year?String(m0.year):(Array.isArray(c.migrations)&&c.migrations.length>1?tr(`${c.migrations.length} journeys`,`${c.migrations.length} viajes`):'');
       const pid=m0.personId||m0.id||c.personId;
       const ctaAttr=pid&&N[pid]?`data-map="${esc(pid)}"`:'data-tab="places"';
-      return `<div class="rich-map-card"><svg class="rich-map-svg" viewBox="0 0 420 116" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="0" y="0" width="420" height="116" fill="var(--sea)"/><path class="rm-land" d="M0,18 C36,16 68,26 84,48 C72,62 66,80 58,96 L0,104 Z"/><path class="rm-land" d="M284,18 C322,6 376,10 420,24 L420,88 C392,82 374,76 362,90 C350,86 338,74 322,72 C306,78 288,78 278,66 C276,50 292,36 284,18 Z"/><path class="rm-arc" d="M356 72 Q210 12 72 64"/><circle cx="356" cy="72" r="5" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/><circle cx="72" cy="64" r="5" fill="var(--card)" stroke="var(--ac)" stroke-width="2.2"/>${from?`<text x="350" y="94" text-anchor="end" font-size="11" font-weight="600" fill="var(--ink)">${esc(from.split(',')[0])}</text>`:''}${to?`<text x="76" y="86" text-anchor="start" font-size="11" font-weight="600" fill="var(--ink)">${esc(to.split(',')[0])}</text>`:''}</svg><div class="rich-map-ft"><span class="rich-map-meta"><strong>${esc(lbl)}</strong>${yr?`<span>${esc(yr)}</span>`:''}</span><button type="button" class="rich-card-cta" ${ctaAttr}>${tr('View on Places map','Ver en el mapa')} &rarr;</button></div></div>`;
+      return `<div class="rich-map-card"><svg class="rich-map-svg" viewBox="0 0 420 116" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="0" y="0" width="420" height="116" fill="var(--sea)"/><path class="rm-land" d="M0,18 C36,16 68,26 84,48 C72,62 66,80 58,96 L0,104 Z"/><path class="rm-land" d="M284,18 C322,6 376,10 420,24 L420,88 C392,82 374,76 362,90 C350,86 338,74 322,72 C306,78 288,78 278,66 C276,50 292,36 284,18 Z"/><path class="rm-arc" d="M352 72 Q210 14 74 64"/><circle cx="352" cy="72" r="5" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/><circle cx="74" cy="64" r="5" fill="var(--card)" stroke="var(--ac)" stroke-width="2.2"/>${fromShort?`<text x="344" y="96" text-anchor="end" font-size="11" font-weight="600" fill="var(--ink)">${esc(fromShort.slice(0,22))}</text>`:''}${toShort?`<text x="74" y="88" text-anchor="start" font-size="11" font-weight="600" fill="var(--ink)">${esc(toShort.slice(0,22))}</text>`:''}</svg><div class="rich-map-ft"><span class="rich-map-meta" title="${esc(fullLbl)}"><strong>${esc(shortLbl)}</strong>${yr?`<span>${esc(yr)}</span>`:''}</span><button type="button" class="rich-card-cta" ${ctaAttr}>${tr('View on Places map','Ver en el mapa')} &rarr;</button></div></div>`;
     }
     if(c.type==='doc'){
       const u=safeHref(c.doc_key||c.url||c.img||'');if(!u)return '';

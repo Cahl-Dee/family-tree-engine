@@ -1074,18 +1074,17 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
 .hist-steps{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:12px;color:var(--mut);display:grid;gap:3px}
 .src-tray-list{display:grid;gap:6px}
 .rich-cards-grid{display:grid;gap:10px;grid-template-columns:1fr;margin:2px 0}
-body.ask-wide .rich-cards-grid.pair{grid-template-columns:1fr 1fr}
-.rich-map-card{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid}
-.rich-map-svg{width:100%;height:112px;display:block;background:var(--sea)}
+.rich-map-card{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;min-width:0}
+.rich-map-svg{width:100%;height:auto;aspect-ratio:420 / 116;min-height:90px;max-height:132px;display:block;background:var(--sea)}
 .rm-land{fill:var(--land);stroke:color-mix(in srgb,var(--ink) 16%,transparent);stroke-width:.9;stroke-linejoin:round}
 .rm-arc{fill:none;stroke:var(--ac);stroke-width:1.8;stroke-dasharray:5 5;opacity:.75}
-.rich-map-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-top:1px solid var(--line);background:var(--card);font-size:12.5px}
-.rich-map-meta{display:grid;line-height:1.25}
-.rich-map-meta strong{font-size:12.5px;color:var(--ink)}
-.rich-map-meta span{font-size:11.5px;color:var(--mut)}
-.rich-card-cta{font-size:12px;font-weight:600;color:var(--ac);white-space:nowrap;padding:4px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);background:color-mix(in srgb,var(--ac) 7%,transparent);width:fit-content}
+.rich-map-ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-top:1px solid var(--line);background:var(--card);font-size:12.5px}
+.rich-map-meta{display:grid;line-height:1.28;min-width:0;flex:1 1 160px}
+.rich-map-meta strong{font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rich-map-meta span{font-size:11.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rich-card-cta{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--ac);white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);background:color-mix(in srgb,var(--ac) 7%,transparent);width:fit-content;flex-shrink:0}
 .rich-card-cta:hover{background:color-mix(in srgb,var(--ac) 14%,transparent)}
-.rich-doc-card{display:flex;align-items:stretch;gap:11px;padding:9px 11px;background:var(--bg);border:1px solid var(--line);border-radius:14px;text-align:left;width:100%}
+.rich-doc-card{display:flex;align-items:stretch;gap:11px;padding:9px 11px;background:var(--bg);border:1px solid var(--line);border-radius:14px;text-align:left;width:100%;min-width:0}
 .rich-doc-card:hover{border-color:var(--ac)}
 .rich-doc-thumb-wrap{position:relative;width:80px;min-height:68px;flex-shrink:0;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .rich-doc-thumb-wrap img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1094,8 +1093,7 @@ body.ask-wide .rich-cards-grid.pair{grid-template-columns:1fr 1fr}
 .rich-doc-title{display:block;font-size:13px;font-weight:600;color:var(--ink);line-height:1.25}
 .rich-doc-arch{display:block;font-size:11.5px;color:var(--mut)}
 .rich-doc-snip{font-family:var(--serif);font-style:italic;font-size:12px;color:var(--ink);line-height:1.35}
-.rich-people-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-body.ask-wide .rich-people-strip.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rich-people-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;min-width:0}
 .rich-person-tile{display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--bg);border:1px solid var(--line);border-radius:12px;text-align:left;min-width:0}
 .rich-person-tile:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--bg))}
 .rich-person-tile img,.rpt-ph{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 22%;border:1px solid var(--line);flex-shrink:0}
