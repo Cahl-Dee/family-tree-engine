@@ -1174,6 +1174,58 @@ function renderRichCards(cards){
       return `<div class="rich-photos-grid${photos.length===1?' single':''}">${photos.map(ph=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(ph.u)}" aria-label="${esc(ph.name)}"><img src="${esc(th(ph.u))}" alt="${esc(ph.name)}" decoding="async"></button><figcaption class="rich-photo-cap"><button type="button" class="rich-photo-name" data-go="${esc(ph.id)}">${esc(ph.name)}</button>${ph.sub?`<span>${esc(ph.sub)}</span>`:''}</figcaption></figure>`).join('')}</div>`;
     }
     if(c.type==='map'){
+      const GEO_C={
+        'alabama':[32.8,-86.8],'alaska':[64.2,-152.5],'arizona':[34.2,-111.7],'arkansas':[34.8,-92.2],'california':[36.8,-119.4],'colorado':[39.0,-105.5],'connecticut':[41.6,-72.7],'delaware':[39.0,-75.5],'florida':[28.1,-81.6],'georgia':[32.7,-83.4],'hawaii':[20.8,-156.3],'idaho':[44.2,-114.5],'illinois':[40.0,-89.2],'indiana':[39.8,-86.1],'iowa':[42.0,-93.5],'kansas':[38.5,-98.3],'kentucky':[37.5,-85.3],'louisiana':[31.0,-91.9],'maine':[45.3,-69.0],'maryland':[39.0,-76.7],'massachusetts':[42.3,-71.8],'michigan':[44.3,-85.6],'minnesota':[46.3,-94.3],'mississippi':[32.7,-89.7],'missouri':[38.3,-92.5],'montana':[46.9,-110.4],'nebraska':[41.5,-99.8],'nevada':[39.3,-116.6],'new hampshire':[43.7,-71.6],'new jersey':[40.1,-74.4],'new mexico':[34.4,-106.1],'new york':[42.9,-75.5],'north carolina':[35.6,-79.4],'north dakota':[47.4,-100.5],'ohio':[40.4,-82.8],'oklahoma':[35.6,-97.5],'oregon':[44.0,-120.5],'pennsylvania':[40.9,-77.8],'rhode island':[41.7,-71.5],'south carolina':[33.8,-80.9],'south dakota':[44.4,-100.2],'tennessee':[35.8,-86.4],'texas':[31.5,-99.3],'utah':[39.3,-111.7],'vermont':[44.0,-72.7],'virginia':[37.5,-78.7],'washington':[47.4,-120.5],'west virginia':[38.6,-80.6],'wisconsin':[44.6,-89.7],'wyoming':[43.0,-107.5],'district of columbia':[38.9,-77.0],
+        'italy':[42.5,12.5],'venezuela':[8.0,-66.0],'germany':[51.1,10.4],'switzerland':[46.8,8.2],'spain':[40.4,-3.7],'mexico':[23.6,-102.5],'united states':[39.5,-98.3],'canada':[56.1,-106.3],'united kingdom':[54.0,-2.0],'ireland':[53.4,-8.2],'france':[46.6,2.2],'poland':[52.0,19.1]
+      };
+      const lookupLL=(placeStr,pid)=>{
+        if(pid&&N[pid]&&Array.isArray(N[pid].ll)&&N[pid].ll.length===2&&(!placeStr||String(N[pid].pl||'').toLowerCase().includes(String(placeStr).split(',')[0].trim().toLowerCase())))return N[pid].ll;
+        const raw=String(placeStr||'').toLowerCase().trim();
+        if(!raw)return null;
+        for(const id of ids){
+          const n=N[id];
+          if(n&&n.ll&&n.pl&&String(n.pl).toLowerCase()===raw)return n.ll;
+        }
+        const parts=raw.split(',').map(s=>s.trim()).filter(Boolean);
+        for(const part of parts){if(GEO_C[part])return GEO_C[part]}
+        return null;
+      };
+      if(c.mode==='places'&&Array.isArray(c.places)&&c.places.length){
+        const pts=c.places.map(pl=>{
+          const ll=lookupLL(pl.place,pl.personId);
+          return ll?{lat:ll[0],lon:ll[1],label:pl.label||pl.place.split(',')[0],place:pl.place,years:pl.years||'',personId:pl.personId}:null;
+        }).filter(Boolean);
+        if(pts.length){
+          const lons=pts.map(p=>p.lon),lats=pts.map(p=>p.lat);
+          const midLo=(Math.min(...lons)+Math.max(...lons))/2,midLa=(Math.min(...lats)+Math.max(...lats))/2;
+          const kx=Math.max(0.35,Math.cos(midLa*Math.PI/180));
+          const spanLo=Math.max(18,(Math.max(...lons)-Math.min(...lons))*1.8);
+          const spanLa=Math.max(10,(Math.max(...lats)-Math.min(...lats))*1.8);
+          const W=420,H=132,sc=Math.min((W-60)/(spanLo*kx),(H-40)/spanLa);
+          const px=lo=>W/2+(lo-midLo)*kx*sc,py=la=>H/2-(la-midLa)*sc;
+          const halfLo=(W/2)/(kx*sc)+10,halfLa=(H/2)/sc+10;
+          const lo0=midLo-halfLo,lo1=midLo+halfLo,la0=midLa-halfLa,la1=midLa+halfLa;
+          const decRing=item=>{
+            if(Array.isArray(item))return item;
+            const out=[];let idx=0,len=item.length,x=0,y=0;
+            while(idx<len){let b,sh=0,res=0;do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);x+=(res&1)?~(res>>1):(res>>1);sh=0;res=0;do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);y+=(res&1)?~(res>>1):(res>>1);out.push([x*0.01,y*0.01])}
+            return out;
+          };
+          const toPaths=arr=>(arr||[]).map(r=>{
+            const coords=decRing(r);if(!coords||!coords.length)return '';
+            let hit=false;for(let k=0;k<coords.length;k++){const [o,l]=coords[k];if(o>=lo0&&o<=lo1&&l>=la0&&l<=la1){hit=true;break}}
+            return hit?'M'+coords.map(([o,l])=>`${px(o).toFixed(1)},${py(l).toFixed(1)}`).join('L')+'Z':'';
+          }).filter(Boolean).join('');
+          const land=toPaths(D.R),borders=toPaths(D.B);
+          const dots=pts.map(p=>{
+            const x=px(p.lon),y=py(p.lat);
+            return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="var(--ac)" opacity=".2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.8" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/><text x="${(x+8).toFixed(1)}" y="${(y+4).toFixed(1)}" font-size="11" font-weight="600" fill="var(--ink)">${esc(p.label.slice(0,24))}</text>`;
+          }).join('');
+          const p0=pts[0];
+          const ctaAttr=p0.personId&&N[p0.personId]?`data-map="${esc(p0.personId)}"`:'data-tab="places"';
+          return `<div class="rich-map-card"><svg class="rich-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" fill="var(--sea)"/>${land?`<path class="rm-land" d="${land}"/>`:''}${borders?`<path d="${borders}" fill="none" stroke="color-mix(in srgb,var(--ink) 12%,transparent)" stroke-width=".7"/>`:''}${dots}</svg><div class="rich-map-ft"><span class="rich-map-meta" title="${esc(p0.place)}"><strong>${esc(p0.label)}</strong><span>${esc([p0.place,p0.years].filter(Boolean).join(' · '))}</span></span><button type="button" class="rich-card-cta" ${ctaAttr}>${tr('View on Places map','Ver en el mapa')} &rarr;</button></div></div>`;
+        }
+      }
       const m0=Array.isArray(c.migrations)&&c.migrations[0]?c.migrations[0]:c;
       const from=m0.from||m0.origin||'',to=m0.to||m0.destination||'';
       const fromShort=from.split(',')[0].trim(),toShort=to.split(',')[0].trim();

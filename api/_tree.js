@@ -2171,7 +2171,9 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   }
 
   const wantsPhotos = /\b(look\s+like|looked\s+like|looks\s+like|photo|photos|picture|pictures|portrait|portraits|face|faces|appearance|see\s+them|see\s+him|see\s+her|foto|fotos|retrato|retratos|imagen|im[aá]genes|c[oó]mo\s+era|parec[ií]a)/i.test(question);
-  const wantsMap = /\b(migrat|immigrat|emigrat|move|moved|moving|sail|sailed|cross|crossed|ship|journey|where|origin|country|countries|town|towns|place|places|map|travel|emigr|viaj|mapa|lugar|origen|pa[ií]s|d[oó]nde)/i.test(question);
+  const wantsMap = /\b(migrat|immigrat|emigrat|move|moved|moving|sail|sailed|cross|crossed|ship|journey|where|origin|country|countries|town|towns|place|places|map|travel|school|college|university|work|worked|born|buried|lived|emigr|viaj|mapa|lugar|origen|pa[ií]s|d[oó]nde)/i.test(question);
+  const wantsEdu = /\b(school|college|university|study|studied|graduat|educat|degree|escuela|universidad|estudi)/i.test(question);
+  const wantsWork = /\b(work|worked|job|career|coach|employ|company|business|trabajo|carrera|oficio)/i.test(question);
   const explicitDocTool = (toolHistory || []).some((s) => s && (s.name === 'get_document' || s.name === 'search_documents'));
   const wantsDoc = explicitDocTool || /\b(record|records|document|documents|cert|certificate|census|manifest|draft|scan|transcript|translat|archive|acta|registro|documento|censo|manifiesto)/i.test(question);
 
@@ -2180,9 +2182,19 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   const docSeen = new Set();
   const migrations = [];
   const migSeen = new Set();
+  const placePins = [];
+  const pinSeen = new Set();
   const peopleItems = [];
   const peopleSeen = new Set();
   const personToolIds = [];
+
+  const addPin = (pin) => {
+    if (!pin || !pin.place) return;
+    const key = `${pin.personId || ''}|${pin.kind || ''}|${pin.label || ''}|${pin.place}`;
+    if (pinSeen.has(key) || placePins.length >= 6) return;
+    pinSeen.add(key);
+    placePins.push(pin);
+  };
 
   const addSource = (s) => {
     if (!s || !s.id || sourceMap.has(s.id) || sourceMap.size >= 12) return;
@@ -2234,6 +2246,19 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
             if ((ev.type === 'Migration' || ev.type === 'Arrival') && ev.origin && ev.location && ev.status === 'confirmed') {
               addMig({ year: ev.year, id: res.id, name: res.name, from: ev.origin, to: ev.location, status: 'confirmed' }, false);
             }
+          }
+          for (const ed of res.education || []) {
+            if (ed && ed.place) {
+              addPin({ kind: 'edu', personId: res.id, label: ed.school || res.name, place: ed.place, years: ed.years || '' });
+            }
+          }
+          for (const cr of res.careers || []) {
+            if (cr && cr.place) {
+              addPin({ kind: 'work', personId: res.id, label: cr.org || cr.role || res.name, place: cr.place, years: cr.years || '' });
+            }
+          }
+          if (res.birthplace) {
+            addPin({ kind: 'birth', personId: res.id, label: res.name, place: res.birthplace, years: res.born || '' });
           }
         }
         break;
@@ -2303,9 +2328,24 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     if (bestDoc) cards.push(bestDoc);
   }
 
-  if (wantsMap && migrations.length && cards.length < 2) {
+  if (wantsMap && cards.length < 2) {
     const relMigs = mentionedIds.size ? migrations.filter((m) => !m.id || mentionedIds.has(m.id)) : migrations;
-    if (relMigs.length) {
+    const relPins = mentionedIds.size ? placePins.filter((p) => !p.personId || mentionedIds.has(p.personId)) : placePins;
+    const eduPins = relPins.filter((p) => p.kind === 'edu');
+    const workPins = relPins.filter((p) => p.kind === 'work');
+    const chosenPins = wantsEdu && eduPins.length
+      ? eduPins
+      : wantsWork && workPins.length
+      ? workPins
+      : (!relMigs.length ? (eduPins.length ? eduPins : workPins.length ? workPins : relPins) : []);
+    if (chosenPins.length && (wantsEdu || wantsWork || !relMigs.length)) {
+      cards.push({
+        type: 'map',
+        mode: 'places',
+        title: chosenPins[0].label || chosenPins[0].place,
+        places: chosenPins.slice(0, 4),
+      });
+    } else if (relMigs.length) {
       cards.push({
         type: 'map',
         title: l === 'es' ? 'Migraciones documentadas' : 'Documented migrations',
