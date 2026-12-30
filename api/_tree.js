@@ -1560,6 +1560,17 @@ function getAncestors(
 ) {
   const pid = resolveId(id || viewer || DEFAULT_ROOT);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
+  if (N[pid].u13) {
+    return {
+      root: { id: null, name: first(pid), under13: true },
+      sort_by: 'generation',
+      total_matching_ancestors: 0,
+      countries: [],
+      top_towns: [],
+      ancestors: [],
+      note: 'Detailed records are restricted for children under 13.',
+    };
+  }
   const { bfs, sorted } = getAncIndex(pid, Boolean(confirmed_only));
   const sortMode =
     sort_by === 'lifespan' || sort_by === 'birth_year' || sort_by === 'children' ? sort_by : 'generation';
@@ -1700,6 +1711,15 @@ function getAncestors(
 function getDescendants({ id, max_generations = 4, offset = 0, deceased_only = false, living_only = false }, viewer) {
   const pid = resolveId(id);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
+  if (N[pid].u13) {
+    return {
+      root: { id: null, name: first(pid), under13: true },
+      total_descendants: 0,
+      offset: 0,
+      descendants: [],
+      note: 'Detailed records are restricted for children under 13.',
+    };
+  }
   const maxG = Math.min(10, Math.max(1, Number(max_generations) || 4));
   const off = Math.max(0, Number(offset) || 0);
   const wantDeceased = Boolean(deceased_only);
@@ -1740,6 +1760,19 @@ const statsCache = new Map();
 function getStats({ id }, viewer) {
   const pid = resolveId(id || viewer || DEFAULT_ROOT);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
+  if (N[pid].u13) {
+    return {
+      person: { id: null, name: first(pid), under13: true },
+      total_people_in_site: getIds().length,
+      ancestors_in_line: 0,
+      confirmed_ancestors: 0,
+      heritage_breakdown: [],
+      countries: [],
+      top_towns: [],
+      documented_migrations: [],
+      note: 'Detailed records are restricted for children under 13.',
+    };
+  }
   const cached = statsCache.get(pid);
   if (cached !== undefined) return cached;
 
@@ -1911,7 +1944,7 @@ function getStats({ id }, viewer) {
       return addHeritage(co, weight);
     }
     if (!parents.length) {
-      return addHeritage(depth > 0 && co === viewerCountry ? 'Unknown' : (co || 'Unknown'), weight);
+      return addHeritage(co || 'Unknown', weight);
     }
     for (const p of parents.slice(0, 2)) {
       walkHeritage(p, weight / 2, depth + 1);
@@ -2461,13 +2494,24 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
 
   let isU13Query = Boolean(opts && opts.isU13Query);
   const qFoldU13 = fold(question);
+  const toolAdultFirsts = new Set();
   for (const step of toolHistory || []) {
     const res = step && step.result;
     if (!res || res.error) continue;
-    if (step.name === 'get_person' && res.under13) isU13Query = true;
-    if (step.name === 'get_relationship' && (res.person_a?.under13 || res.person_b?.under13)) isU13Query = true;
+    if (step.name === 'get_person') {
+      if (res.under13) isU13Query = true;
+      else if (res.id) toolAdultFirsts.add(fold(first(res.id) || String(res.name || '').split(/\s+/)[0]));
+    }
+    if (step.name === 'get_relationship') {
+      if (res.person_a?.under13 || res.person_b?.under13) isU13Query = true;
+      if (res.person_a && !res.person_a.under13 && res.person_a.id) toolAdultFirsts.add(fold(first(res.person_a.id)));
+      if (res.person_b && !res.person_b.under13 && res.person_b.id) toolAdultFirsts.add(fold(first(res.person_b.id)));
+    }
     if (step.name === 'search_people' && Array.isArray(res.people) && res.people.length) {
       const u13Hits = res.people.filter((p) => p && p.under13);
+      for (const ap of res.people) {
+        if (ap && !ap.under13 && ap.id) toolAdultFirsts.add(fold(first(ap.id) || String(ap.name || '').split(/\s+/)[0]));
+      }
       if (u13Hits.length) {
         if (u13Hits.length === res.people.length) isU13Query = true;
         else if (question) {
@@ -2488,20 +2532,58 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
       }
     }
   }
+  if (!isU13Query && question) {
+    const u13Entries = getUnder13Entries();
+    const adultFirstsInN = new Set();
+    for (const id of getIds()) {
+      if (!N[id]?.u13) {
+        const af = fold(first(id)).trim();
+        if (af) adultFirstsInN.add(af);
+      }
+    }
+    const hasChildIntent = /\b(look\s+like|looks?\s+like|looked\s+like|appearance|face|live|lives|where|surname|last\s+name|apellido|parec[ei]|vive|d[oó]nde|who\s+(?:is|are)|qui[eé]n(?:es)?\s+(?:es|son)|about|photo|photos|picture|portrait|born|birthday|birth|age|old|tell\s+me|show|sobre|foto|fotos|cumplea[nñ]os|naci[oó]|edad|dime|mu[eé]stra)\b/i.test(question);
+    const replySaysUnder13 = /\b(?:under\s+13|minor|child\s+under|menor\s+de\s+13)\b/i.test(replyText);
+    for (const u of u13Entries) {
+      if (u.id && new RegExp(`(?<![a-z0-9_])${u.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_])`, 'i').test(question)) {
+        isU13Query = true;
+        break;
+      }
+      const uf = fold(u.full || '').trim();
+      if (uf && uf.includes(' ') && new RegExp(`\\b${uf.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(qFoldU13)) {
+        isU13Query = true;
+        break;
+      }
+      const fn = fold(u.first || '').trim();
+      if (
+        fn.length >= 2 &&
+        new RegExp(`\\b${fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(qFoldU13) &&
+        !toolAdultFirsts.has(fn) &&
+        ((!adultFirstsInN.has(fn) && hasChildIntent) || replySaysUnder13)
+      ) {
+        isU13Query = true;
+        break;
+      }
+    }
+  }
   if (isU13Query) {
     return { sources: [], cards: [] };
   }
 
   const wantsPhotos = /\b(look\s+like|looked\s+like|looks\s+like|photo|photos|picture|pictures|portrait|portraits|face|faces|appearance|see\s+them|see\s+him|see\s+her|foto|fotos|retrato|retratos|imagen|im[aá]genes|c[oó]mo\s+era|parec[ií]a)/i.test(question);
   const isHeritageQ = /\b(heritage|ancestry|percent|percentage|por\s+ciento|ascendencia)\b/i.test(question);
-  const hasExplicitPlaceWord = /\b(where|d[oó]nde|ad[oó]nde|migrat|immigrat|emigrat|emigr|inmigr|sail|sailed|cross|crossed|ship|journey|route|map|mapa|place|places|lugar|lugares|town|towns|city|cities|village|hamlet|pueblo|ciudad|municip|birthplace|hometown|buried|cemetery|grave|tumba|enterrad|lived|live|settle|settled|resided|resid|travel|viaj|came\s+from|from\s+where|stationed|based)\b/i.test(question);
+  const spatialQ = question
+    .replace(/\bhow\s+long\b[^?\n]{0,40}\blive[sd]?\b/gi, ' ')
+    .replace(/\blive[sd]?\s+(?:to|until|for)(?:\s+(?:age|be|\d+))?\b/gi, ' ')
+    .replace(/\bcu[aá]nto\s+(?:tiempo\s+)?vivi[oó]\b/gi, ' ');
+  const hasExplicitPlaceWord = /\b(where|d[oó]nde|ad[oó]nde|migrat|immigrat|emigrat|emigr|inmigr|sail|sailed|cross|crossed|ship|journey|route|map|mapa|place|places|lugar|lugares|town|towns|city|cities|village|hamlet|pueblo|ciudad|municip|birthplace|hometown|buried|cemetery|grave|tumba|enterrad|lived|live|settle|settled|resided|resid|travel|viaj|came\s+from|from\s+where|stationed|based)\b/i.test(spatialQ);
   const wantsEdu = /\b(school|college|university|study|studied|graduat|educat|degree|escuela|universidad|estudi)/i.test(question);
   const wantsWork = /\b(work|worked|job|career|coach|employ|company|business|trabajo|carrera|oficio)/i.test(question);
   const wantsDeathBurial = /\b(buried|cemetery|grave|headstone|died|deathplace|enterrad|tumba|cementerio|falleci[oó]|muri[oó])\b/i.test(question);
-  const hasSpatialVerb = /\b(where|d[oó]nde|ad[oó]nde|migrat|immigrat|emigrat|emigr|inmigr|sail|sailed|cross|crossed|ship|journey|route|map|mapa|place|places|lugar|lugares|town|towns|city|cities|village|hamlet|pueblo|ciudad|municip|birthplace|hometown|buried|cemetery|grave|tumba|enterrad|lived|live|settle|settled|resided|resid|travel|viaj|came\s+from|from\s+where|stationed|based)\b/i.test(question);
+  const wantsSettlement = /\b(emigrat|immigrat|migrat|settle|settled|reside|resided|move|moved|emigr|inmigr|establec)\b/i.test(question);
+  const hasSpatialVerb = /\b(where|d[oó]nde|ad[oó]nde|migrat|immigrat|emigrat|emigr|inmigr|sail|sailed|cross|crossed|ship|journey|route|map|mapa|place|places|lugar|lugares|town|towns|city|cities|village|hamlet|pueblo|ciudad|municip|birthplace|hometown|buried|cemetery|grave|tumba|enterrad|lived|live|settle|settled|resided|resid|travel|viaj|came\s+from|from\s+where|stationed|based)\b/i.test(spatialQ);
   const wantsMap = isHeritageQ
     ? hasExplicitPlaceWord
-    : hasSpatialVerb || (/\b(origin|origen)\b/i.test(question) && /\b(family|from|country|town|place|d[oó]nde)\b/i.test(question));
+    : hasSpatialVerb || (/\b(origin|origen)\b/i.test(spatialQ) && /\b(family|from|country|town|place|d[oó]nde)\b/i.test(spatialQ));
   const explicitDocTool = (toolHistory || []).some((s) => s && (s.name === 'get_document' || s.name === 'search_documents'));
   const wantsDoc = explicitDocTool || /\b(record|records|document|documents|cert|certificate|census|manifest|draft|scan|transcript|translat|archive|license|extract|acta|registro|documento|censo|manifiesto)/i.test(question);
 
@@ -3037,7 +3119,18 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     else if (wantsWork && workPins.length) chosenPins = workPins;
     else if (wantsDeathBurial && burialPins.length) chosenPins = burialPins;
     else if (!relMigs.length) {
-      chosenPins = birthPins.length ? birthPins : workPins.length ? workPins : eduPins.length ? eduPins : burialPins;
+      if (wantsSettlement && (birthPins.length || workPins.length)) {
+        const seenSettlement = new Set();
+        for (const p of [...birthPins, ...workPins]) {
+          const pk = fold(formatPlaceLabel(p.place || p.label));
+          if (pk && !seenSettlement.has(pk)) {
+            seenSettlement.add(pk);
+            chosenPins.push(p);
+          }
+        }
+      } else {
+        chosenPins = birthPins.length ? birthPins : workPins.length ? workPins : eduPins.length ? eduPins : burialPins;
+      }
     }
 
     if (chosenPins.length > 6) {
@@ -3053,10 +3146,16 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     }
 
     if (chosenPins.length && (wantsEdu || wantsWork || wantsDeathBurial || !relMigs.length)) {
+      const p0 = chosenPins[0];
+      const pLast = chosenPins[chosenPins.length - 1];
+      const mapTitle =
+        chosenPins.length >= 2 && wantsSettlement
+          ? `${formatPlaceLabel(p0.place || p0.label)} → ${formatPlaceLabel(pLast.place || pLast.label)}`
+          : (p0.label || formatPlaceLabel(p0.place));
       mapCard = {
         type: 'map',
         mode: 'places',
-        title: chosenPins[0].label || formatPlaceLabel(chosenPins[0].place),
+        title: mapTitle,
         places: chosenPins.map(({ personId, kind, label, place, years, ll }) => ({
           kind,
           personId,

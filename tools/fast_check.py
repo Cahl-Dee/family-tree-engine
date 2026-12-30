@@ -46,6 +46,7 @@ def main() -> None:
         ("story_check demo", [sys.executable, "story_check.py", "--data", "demo"]),
         ("auth.test.mjs", ["node", "tests/auth.test.mjs"]),
         ("ask.test.mjs", ["node", "tests/ask.test.mjs"]),
+        ("ask_regressions.test.mjs", ["node", "tests/ask_regressions.test.mjs"]),
         ("tory_eval.test.mjs", ["node", "tests/tory_eval.test.mjs"]),
         ("connection.test.mjs", ["node", "tests/connection.test.mjs"]),
         ("story_map.test.mjs", ["node", "tests/story_map.test.mjs"]),

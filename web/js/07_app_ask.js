@@ -371,7 +371,31 @@ document.addEventListener('click',e=>{
   if(t.id==='ask-latest'){scrollAskBottom(true);return}
   if(d.askBack){returnFromTory();return}
   if(d.lbreturn){lbReturn=false;closeLb();toggleAsk(true);return}
-  if(d.askLburl){const bx=d.lbbox?d.lbbox.split(',').map(Number):null;lbReturn=true;return openLbUrl(d.askLburl,bx)}
+  if(d.askLburl){
+    const bx=d.lbbox?d.lbbox.split(',').map(Number):null;
+    lbReturn=true;
+    openLbUrl(d.askLburl,bx);
+    if(bx&&bx.length===4){
+      const img=$('lb-img'),st=$('lb-stage'),b=$('lb-box');
+      const applyCropNow=()=>{
+        if(!img||!st||!b||!$('lb').classList.contains('on'))return false;
+        void img.offsetWidth;
+        if(!img.complete||!img.naturalWidth||!img.offsetWidth||!img.offsetHeight)return false;
+        const [x,y,w,h]=bx;
+        const bw=img.offsetWidth,bh=img.offsetHeight,sw=st.clientWidth||innerWidth,sh=st.clientHeight||innerHeight;
+        const z=Math.max(1.5,Math.min(5.2,Math.min((sw*0.72)/(bw*Math.max(w,0.06)),(sh*0.72)/(bh*Math.max(h,0.05)))));
+        const cx=(x+w/2-0.5)*bw,cy=(y+h/2-0.5)*bh;
+        lbActiveCo='_crop';lbPendingBox=null;
+        lbZ=z;lbX=-cx*z;lbY=-cy*z;
+        applyLb(true);
+        return true;
+      };
+      if(!applyCropNow()&&img){
+        img.addEventListener('load',()=>{if($('lb').classList.contains('on'))applyCropNow()},{once:true});
+      }
+    }
+    return;
+  }
   if(d.askp)return askAbout(d.askp);
   if(d.askDoc)return askDocument(d.askDoc);
   if(d.askPlace)return askPlace(d.askPlace);
@@ -1135,7 +1159,7 @@ function fmtInline(raw){
     return stash(`<a class="nlink" href="${u}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a>`);
   });
   s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
-  s=s.replace(/__([^_]+)__/g,'<strong>$1</strong>');
+  s=s.replace(/(^|[^\w])__([^\s_](?:[^_]*[^\s_])?)__(?=[^\w]|$)/g,'$1<strong>$2</strong>');
   s=s.replace(/(^|[\s([—–-])\*([^*\n]+?)\*(?=[\s.,;:!?)\]—–-]|$)/g,'$1<em>$2</em>');
   s=s.replace(/(^|[\s([—–-])_([^_\n]+?)_(?=[\s.,;:!?)\]—–-]|$)/g,'$1<em>$2</em>');
   s=s.replace(/\u0000T(\d+)\u0000/g,(_,i)=>tokens[+i]);
@@ -1459,7 +1483,7 @@ function renderRichCards(cards,replyText=''){
         const kx=Math.max(0.35,Math.cos(midLa*Math.PI/180));
         const spanLo=Math.max(16,(Math.max(...allLons)-Math.min(...allLons))*1.62);
         const spanLa=Math.max(9,(Math.max(...allLats)-Math.min(...allLats))*1.72);
-        const W=420,H=152,sc=Math.min((W-74)/(spanLo*kx),(H-44)/spanLa);
+        const W=420,H=pts.length>=3?172:152,sc=Math.min((W-88)/(spanLo*kx),(H-48)/spanLa);
         const px=lo=>W/2+(lo-midLo)*kx*sc,py=la=>H/2-(la-midLa)*sc;
         const halfLo=(W/2)/(kx*sc)+10,halfLa=(H/2)/sc+10;
         const lo0=midLo-halfLo,lo1=midLo+halfLo,la0=midLa-halfLa,la1=midLa+halfLa;
@@ -1510,31 +1534,51 @@ function renderRichCards(cards,replyText=''){
         }
         const dots=pts.map((p,idx)=>{
           const x=pinCoords[idx].x,y=pinCoords[idx].y;
-          const shortTxt=_truncMapLabel(p.label,36);
-          const estW=Math.min(180,Math.max(36,shortTxt.length*6.2));
-          const estH=13;
-          const cands=[
-            {tx:x+9,ty:y+4,anchor:'start',bx:x+9,by:y-6},
-            {tx:x-9,ty:y+4,anchor:'end',bx:x-9-estW,by:y-6},
-            {tx:x,ty:y-11,anchor:'middle',bx:x-estW/2,by:y-21},
-            {tx:x,ty:y+17,anchor:'middle',bx:x-estW/2,by:y+7}
+          const shortTxt=_truncMapLabel(p.label,pts.length>=4?28:36);
+          const estW=Math.min(200,Math.max(42,shortTxt.length*6.8+8));
+          const estH=15;
+          const offsets=[
+            [10,4,'start'],[-10,4,'end'],[0,-12,'middle'],[0,20,'middle'],
+            [10,-11,'start'],[10,19,'start'],[-10,-11,'end'],[-10,19,'end'],
+            [0,-28,'middle'],[0,35,'middle'],
+            [14,-26,'start'],[-14,-26,'end'],[14,33,'start'],[-14,33,'end'],
+            [0,-44,'middle'],[0,50,'middle'],
+            [18,-42,'start'],[-18,-42,'end'],[18,48,'start'],[-18,48,'end'],
+            [0,-58,'middle'],[0,64,'middle']
           ];
           let chosen=null,bestScore=Infinity;
-          for(const cand of cands){
-            const bx0=Math.max(6,Math.min(W-estW-6,cand.bx));
-            const by0=Math.max(4,Math.min(H-estH-4,cand.by));
-            const outPenalty=(cand.by<4||cand.by+estH>H-4)?100:0;
-            const boxHits=placedBoxes.filter(([ax0,ay0,aw,ah])=>bx0<ax0+aw+4&&bx0+estW+4>ax0&&by0<ay0+ah+3&&by0+estH+3>ay0).length;
-            const pinHits=pinCoords.filter((pc,pi)=>pi!==idx&&pc.x>bx0-7&&pc.x<bx0+estW+7&&pc.y>by0-7&&pc.y<by0+estH+7).length;
-            const score=outPenalty+boxHits*10+pinHits*8;
-            const placed={...cand,bx:bx0,by:by0,tx:cand.anchor==='start'?bx0:(cand.anchor==='end'?bx0+estW:bx0+estW/2),ty:by0+10};
-            if(score===0){chosen=placed;break}
-            if(score<bestScore){bestScore=score;chosen=placed}
+          for(const [dx,dy,anchor] of offsets){
+            const rawBx=anchor==='start'?x+dx:(anchor==='end'?x+dx-estW:x+dx-estW/2);
+            const rawBy=y+dy-11;
+            const bx0=Math.max(6,Math.min(W-estW-6,rawBx));
+            const by0=Math.max(4,Math.min(H-estH-4,rawBy));
+            let boxOverlap=0;
+            for(const [ax0,ay0,aw,ah] of placedBoxes){
+              const ix=Math.max(0,Math.min(bx0+estW+6,ax0+aw)-Math.max(bx0,ax0));
+              const iy=Math.max(0,Math.min(by0+estH+4,ay0+ah)-Math.max(by0,ay0));
+              boxOverlap+=ix*iy;
+            }
+            let pinOverlap=0;
+            for(const pc of pinCoords){
+              const ix=Math.max(0,Math.min(bx0+estW+3,pc.x+9)-Math.max(bx0-3,pc.x-9));
+              const iy=Math.max(0,Math.min(by0+estH+2,pc.y+9)-Math.max(by0-2,pc.y-9));
+              pinOverlap+=ix*iy;
+            }
+            const clampShift=Math.hypot(bx0-rawBx,by0-rawBy);
+            const dist=Math.hypot(dx,dy)+clampShift*1.5;
+            const score=boxOverlap*120+pinOverlap*180+dist*0.05;
+            if(score<bestScore){
+              bestScore=score;
+              const tx=anchor==='start'?bx0:(anchor==='end'?bx0+estW:bx0+estW/2);
+              chosen={bx:bx0,by:by0,tx,ty:by0+11,anchor,dist};
+            }
           }
           placedBoxes.push([chosen.bx,chosen.by,estW,estH]);
+          const lx=Math.max(chosen.bx,Math.min(chosen.bx+estW,x)),ly=Math.max(chosen.by,Math.min(chosen.by+estH,y));
+          const leader=Math.hypot(lx-x,ly-y)>15?`<line class="rm-leader" x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}"/>`:'';
           const numBadge=pts.length>=2?`<text class="rm-pin-num" x="${x.toFixed(1)}" y="${(y+0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="var(--aci)">${idx+1}</text>`:'';
           const rDot=pts.length>=2?6.8:4.8;
-          return `<g class="rm-pin" data-map-pin="${idx}"><title>${esc(p.place)}</title><circle class="rm-pin-halo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rDot+4.5}" fill="var(--ac)" opacity=".2"/><circle class="rm-pin-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rDot}" fill="var(--ac)" stroke="var(--card)" stroke-width="1.8"/>${numBadge}<text class="rm-lbl" x="${chosen.tx.toFixed(1)}" y="${chosen.ty.toFixed(1)}" text-anchor="${chosen.anchor}" font-size="10.5" font-weight="600" fill="var(--ink)">${esc(shortTxt)}</text></g>`;
+          return `<g class="rm-pin" data-map-pin="${idx}"><title>${esc(p.place)}</title>${leader}<circle class="rm-pin-halo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rDot+4.5}" fill="var(--ac)" opacity=".2"/><circle class="rm-pin-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rDot}" fill="var(--ac)" stroke="var(--card)" stroke-width="1.8"/>${numBadge}<text class="rm-lbl" x="${chosen.tx.toFixed(1)}" y="${chosen.ty.toFixed(1)}" text-anchor="${chosen.anchor}" font-size="10.5" font-weight="600" fill="var(--ink)">${esc(shortTxt)}</text></g>`;
         }).join('');
         const p0=pts[0];
         const ctaPid=pts.find(p=>p.personId&&N[p.personId]&&!N[p.personId].u13)?.personId;
@@ -1543,7 +1587,7 @@ function renderRichCards(cards,replyText=''){
           const stopMeta=[p.years].filter(Boolean).join('');
           return `<button type="button" class="rich-map-stop" data-map-stop="${idx}" data-ask-map-stop="${esc(p.personId||'')}|${p.lat.toFixed(4)}|${p.lon.toFixed(4)}|${esc(p.place)}" title="${esc(p.place)}">${pts.length>=2?`<span class="rms-num">${idx+1}</span>`:''}<span class="rms-lbl">${esc(p.label)}</span>${stopMeta?`<span class="rms-yr">${esc(stopMeta)}</span>`:''}</button>`;
         }).join('');
-        return `<div class="rich-map-card"><svg class="rich-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" fill="var(--sea)"/>${land?`<path class="rm-land" d="${land}"/>`:''}${borders?`<path class="rm-border" d="${borders}"/>`:''}${arcsHtml}${dots}</svg><div class="rich-map-ft"><div class="rich-map-stops">${stopsHtml}</div><div class="rich-map-ft-row"><span class="rich-map-meta" title="${esc(p0.place)}"><strong>${esc(pts.length>1?`${pts.length} ${tr('places','lugares')}`:p0.label)}</strong><span>${esc(pts.length>1?pts.map(p=>p.label).join(' · '):[p0.place,p0.years].filter(Boolean).join(' · '))}</span></span><button type="button" class="rich-card-cta" ${ctaAttr}>${tr('View on Places map','Ver en el mapa')} &rarr;</button></div></div></div>`;
+        return `<div class="rich-map-card"><svg class="rich-map-svg${pts.length>=3?' is-tall':''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" fill="var(--sea)"/>${land?`<path class="rm-land" d="${land}"/>`:''}${borders?`<path class="rm-border" d="${borders}"/>`:''}${arcsHtml}${dots}</svg><div class="rich-map-ft"><div class="rich-map-stops">${stopsHtml}</div><div class="rich-map-ft-row"><span class="rich-map-meta" title="${esc(p0.place)}"><strong>${esc(pts.length>1?`${pts.length} ${tr('places','lugares')}`:p0.label)}</strong><span>${esc(pts.length>1?pts.map(p=>p.label).join(' · '):[p0.place,p0.years].filter(Boolean).join(' · '))}</span></span><button type="button" class="rich-card-cta" ${ctaAttr}>${tr('View on Places map','Ver en el mapa')} &rarr;</button></div></div></div>`;
       }
       const m0=rawMigs[0]||c;
       const from=m0.from||m0.origin||'',to=m0.to||m0.destination||'';
@@ -1570,7 +1614,7 @@ function renderRichCards(cards,replyText=''){
       const badge=_inferDocBadge(c,ann,title);
       const hlTag=box?`<span class="rich-doc-hl-tag">${tr('Callout highlighted','Extracto marcado')}</span>`:'';
       const thumbSrc=th(c.img||u);
-      return `<button type="button" class="rich-doc-card" data-ask-lburl="${esc(u)}"${box?` data-lbbox="${box.join(',')}"`:''}><span class="rich-doc-thumb-wrap"><img src="${esc(thumbSrc)}" alt="" loading="lazy" decoding="async">${hl}</span><span class="rich-doc-info"><span class="rich-doc-head"><span class="rich-doc-badges"><span class="rich-doc-badge">${esc(badge)}</span>${hlTag}</span><span class="rich-doc-title">${esc(title)}</span>${arch?`<span class="rich-doc-arch">${esc(arch)}</span>`:''}</span>${snip?`<span class="rich-doc-snip">&ldquo;${esc(snip)}&rdquo;</span>`:''}<span class="rich-card-cta">${tr('Inspect full record','Ver registro completo')} &rarr;</span></span></button>`;
+      return `<button type="button" class="rich-doc-card" data-ask-lburl="${esc(u)}"${box?` data-lbbox="${box.join(',')}"`:''}><span class="rich-doc-thumb-wrap"><img src="${esc(thumbSrc)}" alt="" decoding="async">${hl}</span><span class="rich-doc-info"><span class="rich-doc-head"><span class="rich-doc-badges"><span class="rich-doc-badge">${esc(badge)}</span>${hlTag}</span><span class="rich-doc-title">${esc(title)}</span>${arch?`<span class="rich-doc-arch">${esc(arch)}</span>`:''}</span>${snip?`<span class="rich-doc-snip">&ldquo;${esc(snip)}&rdquo;</span>`:''}<span class="rich-card-cta">${tr('Inspect full record','Ver registro completo')} &rarr;</span></span></button>`;
     }
     if(c.type==='people'){
       const rawList=Array.isArray(c.items)?c.items.map(x=>typeof x==='string'?x:x&&x.id):(c.ids||c.people||[]);
@@ -1967,6 +2011,7 @@ function updateAskMentions(){
   renderAskMentions();
 }
 if($('ask-thread')){
+  let _askPeekChip=null,_askPeekAt=0;
   const syncMapPinHi=(ev,on)=>{
     const btn=ev.target&&ev.target.closest&&ev.target.closest('.rich-map-stop[data-map-stop]');
     if(!btn)return;
@@ -1974,10 +2019,33 @@ if($('ask-thread')){
     const pin=card&&card.querySelector(`.rm-pin[data-map-pin="${btn.dataset.mapStop}"]`);
     if(pin)pin.classList.toggle('is-hi',on);
   };
-  $('ask-thread').addEventListener('pointerover',ev=>syncMapPinHi(ev,true));
-  $('ask-thread').addEventListener('pointerout',ev=>syncMapPinHi(ev,false));
-  $('ask-thread').addEventListener('focusin',ev=>syncMapPinHi(ev,true));
-  $('ask-thread').addEventListener('focusout',ev=>syncMapPinHi(ev,false));
+  const syncChipPeek=(ev,on)=>{
+    const chip=ev.target&&ev.target.closest&&ev.target.closest('.pchip[data-go]');
+    if(!chip)return;
+    if(on){
+      if(ev.pointerType==='touch')return;
+      _askPeekChip=chip;_askPeekAt=performance.now();
+      if(typeof showPeek==='function')showPeek(chip.dataset.go,chip.getBoundingClientRect(),false);
+    }else if(!chip.contains(ev.relatedTarget)){
+      if(_askPeekChip===chip)_askPeekChip=null;
+      if(typeof hidePeek==='function')hidePeek();
+    }
+  };
+  $('ask-thread').addEventListener('pointerover',ev=>{syncMapPinHi(ev,true);syncChipPeek(ev,true)});
+  $('ask-thread').addEventListener('pointerout',ev=>{syncMapPinHi(ev,false);syncChipPeek(ev,false)});
+  $('ask-thread').addEventListener('mouseover',ev=>syncChipPeek(ev,true));
+  $('ask-thread').addEventListener('mouseout',ev=>syncChipPeek(ev,false));
+  $('ask-thread').addEventListener('focusin',ev=>{syncMapPinHi(ev,true);syncChipPeek(ev,true)});
+  $('ask-thread').addEventListener('focusout',ev=>{syncMapPinHi(ev,false);syncChipPeek(ev,false)});
+  if($('ask-log')){
+    $('ask-log').addEventListener('scroll',()=>{
+      if(_askPeekChip&&_askPeekChip.isConnected&&performance.now()-_askPeekAt<300&&_askPeekChip.matches(':hover')){
+        if(typeof showPeek==='function')showPeek(_askPeekChip.dataset.go,_askPeekChip.getBoundingClientRect(),false);
+      }else{
+        _askPeekChip=null;
+      }
+    },{passive:true});
+  }
 }
 if($('ask-mentions')){
   $('ask-mentions').addEventListener('mousedown',e=>{
