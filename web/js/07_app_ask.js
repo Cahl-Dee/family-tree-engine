@@ -747,7 +747,7 @@ if(location.protocol.startsWith('http')){
 }else{maybeShowWelcome()}
 /* ---------- Tory (Family Historian + Unified Fun Facts) ---------- */
 let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null,askQuote=null,askAttach=null;
-let askWide=false,askFactTarget=null,askFactCursor=2,askUserScrolledUp=false,askReturn=null,lbReturn=false,lastClearedMsgs=null;
+let askWide=false,askFactTarget=null,askFactCursor=1,askUserScrolledUp=false,askReturn=null,lbReturn=false,lastClearedMsgs=null;
 let askSlowTimer=null,askLiveNode=null,askToastTimer=null;
 
 function showAskToast(msg,undoFn){
@@ -789,7 +789,7 @@ function returnFromTory(){
   else if(ret.kind==='place'&&ret.name){go('places',null,{place:ret.name})}
 }
 function onToryViewerChange(newMe){
-  askFactTarget=null;askFactCursor=2;
+  askFactTarget=null;askFactCursor=1;
   if(askMsgs.length>0){
     askMsgs.push({role:'divider',viewerName:first(newMe),anim:true});
   }
@@ -797,7 +797,7 @@ function onToryViewerChange(newMe){
 }
 function openToryFacts(forId){
   askFactTarget=(forId&&N[forId])?forId:null;
-  askFactCursor=2;
+  askFactCursor=1;
   askFocus=null;askOffer=false;askQuote=null;askAttach=null;
   if(askMsgs.length){
     pushNextToryFact();
@@ -821,8 +821,8 @@ function getToryFacts(targetId){
 function renderToryFactCard(f){
   const vis=f.img?`<img class="tory-ff-ava" src="${esc(th(f.img))}" alt="" loading="lazy" decoding="async">`:`<div class="tory-ff-ico" aria-hidden="true">${f.ico}</div>`;
   const actBtn=f.act?`<button type="button" class="tory-ff-chip pri" ${f.attr}>${esc(f.act)} &rarr;</button>`:'';
-  const stBtn=f.stch?`<button type="button" class="tory-ff-chip" data-stch="${esc(f.stch)}">${tr('Read in Story','Leer historia')} &rarr;</button>`:'';
-  const askBtn=askEnabled?`<button type="button" class="tory-ff-chip" data-ask-fact="${esc(f.h)}">${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</button>`:'';
+  const stBtn=f.stch?`<button type="button" class="tory-ff-chip" data-stch="${esc(f.stch)}">${tr('Story','Historia')} &rarr;</button>`:'';
+  const askBtn=askEnabled?`<button type="button" class="tory-ff-chip ask-cta" data-ask-fact="${esc(f.h)}">${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</button>`:'';
   return `<div class="tory-ff-card">${vis}<div class="tory-ff-body"><span class="tory-ff-kicker">${f.ico} ${esc(f.tag)}</span><div class="tory-ff-title">${esc(f.h)}</div><div class="tory-ff-hook">${esc(f.p)}</div><div class="tory-ff-acts">${actBtn}${stBtn}${askBtn}</div></div></div>`;
 }
 function pushNextToryFact(){
@@ -847,7 +847,7 @@ function clearToryConversation(){
       askMsgs=prev;lastClearedMsgs=null;renderAsk();scrollAskBottom(true);
     });
   }
-  askMsgs=[];askFocus=null;askOffer=false;askQuote=null;askAttach=null;askReturn=null;askFactCursor=2;
+  askMsgs=[];askFocus=null;askOffer=false;askQuote=null;askAttach=null;askReturn=null;askFactCursor=1;
   renderAsk();
   if(askEnabled&&matchMedia('(pointer:fine)').matches)$('ask-in').focus();
 }
@@ -996,28 +996,25 @@ function buildDynamicStarters(){
       const isFact=/fun fact|dato curioso/i.test(q);
       if(isFact){if(hasFact||!getToryFacts().length)continue;hasFact=true;pills.push({kind:'fact',label:q})}
       else pills.push({kind:'q',label:q});
-      if(pills.length>=3)break;
+      if(pills.length>=2)break;
     }
-    if(!hasFact&&getToryFacts().length&&pills.length<3){
+    if(!hasFact&&getToryFacts().length&&pills.length<2){
       pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
     }
     return pills;
   }
-  // Fresh open: 1 deterministic fun fact trigger + 2 context-specific starters for the active view/panel
+  // Fresh open: 1 deterministic fun fact trigger + 1 context-specific starter for the active view/panel
   if(getToryFacts().length)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
   if(sel&&N[sel]&&!N[sel].u13){
     const pn=first(sel);
     pills.push({kind:'q',label:tr(`Tell me ${pn}'s life story`,`Cuéntame la historia de ${pn}`)});
-    pills.push({kind:'q',label:tr(`How is ${pn} related to ${nm}?`,`¿Qué parentesco tiene ${pn} con ${nm}?`)});
-    return pills.slice(0,3);
+    return pills.slice(0,2);
   }
   if(view==='places'){
     if(activePlace){
       pills.push({kind:'q',label:tr(`Who in our family lived in ${activePlace}?`,`¿Quiénes en nuestra familia vivieron en ${activePlace}?`)});
-      pills.push({kind:'q',label:tr(`When did relatives leave ${activePlace}?`,`¿Cuándo salieron familiares de ${activePlace}?`)});
     }else{
       pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
-      pills.push({kind:'q',label:tr(`Which relatives in ${nm}'s line migrated across borders?`,`¿Qué familiares de ${nm} emigraron a otro país?`)});
     }
   }else if(view==='story'){
     const chObj=(typeof STORY!=='undefined'&&STORY&&STORY.chapters)?STORY.chapters.find(c=>c.id===(activeStoryCh||storyBookCh)):null;
@@ -1026,24 +1023,18 @@ function buildDynamicStarters(){
     }else{
       pills.push({kind:'q',label:tr(`Summarize the main chapters of ${nm}'s family story`,`Resume los capítulos principales de la historia de ${nm}`)});
     }
-    pills.push({kind:'q',label:tr(`Which stories have original documents attached?`,`¿Qué historias tienen documentos originales?`)});
   }else if(view==='timeline'){
     pills.push({kind:'q',label:tr(`What were the biggest migration eras in ${nm}'s family?`,`¿Cuáles fueron las grandes épocas de migración en la familia de ${nm}?`)});
-    pills.push({kind:'q',label:tr(`Which relatives in ${nm}'s line lived the longest?`,`¿Qué familiares de ${nm} vivieron más años?`)});
   }else if(view==='tree'){
     if(isResearchOn()){
       pills.push({kind:'q',label:tr(`Which branches of ${nm}'s tree still have open leads?`,`¿Qué ramas del árbol de ${nm} aún tienen pistas abiertas?`)});
     }else{
       pills.push({kind:'q',label:tr(`Who is ${nm}'s oldest confirmed ancestor?`,`¿Quién es el antepasado confirmado más antiguo de ${nm}?`)});
     }
-    pills.push({kind:'q',label:tr(`How many generations back does ${nm}'s tree go?`,`¿Cuántas generaciones atrás llega el árbol de ${nm}?`)});
   }else{
     pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
-    pills.push({kind:'q',label:isResearchOn()
-      ?tr(`Which ancestor lines for ${nm} still have open leads?`,`¿Qué líneas de ${nm} aún tienen pistas abiertas?`)
-      :tr(`What's the oldest photo or scan in ${nm}'s line?`,`¿Cuál es la foto o documento más antiguo en la línea de ${nm}?`)});
   }
-  return pills.slice(0,3);
+  return pills.slice(0,2);
 }
 function renderWelcome(){
   if(!D.W)return;
@@ -1360,7 +1351,7 @@ function renderAsk(){
   let html='';
   if(!askMsgs.length){
     const facts=getToryFacts();
-    const openFacts=facts.slice(0,2);
+    const openFacts=facts.slice(0,1);
     const greet=askAttach
       ?tr(`I have <strong>${esc(askAttach.title)}</strong> ready. Pick a question below or ask anything you'd like to know.`,`Tengo <strong>${esc(askAttach.title)}</strong> a mano. Elige una pregunta abajo o pregúntame lo que quieras.`)
       :tr(`Hi! I'm ${esc(askName())}, your family historian. Here ${openFacts.length===1?'is a highlight':'are a couple of highlights'} from ${esc(first(askFactTarget||me))}'s tree:`,
