@@ -1592,7 +1592,7 @@ function renderPinBody(p,l,evs,pinStories){
     box.innerHTML=pinStories&&pinStories.length?`<div class="pstory-list">`+pinStories.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>':`<p class="mut sm">${tr('No stories linked to this place.','No hay historias vinculadas a este lugar.')}</p>`;
   }else if(placeTab==='records'){
     box.innerHTML=placeMed.length?placeMed.map((m,idx)=>{
-      const mt=medTitle(m.t);
+      const mt=medTitle(m.t,m.te);
       const ann=ANNOT[m.u]?`<span class="doc-ann">${tr('Annotated','Anotado')}</span>`:'';
       return `<button type="button" class="doc-row" data-lb="pl:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span class="doc-row-b"><span class="doc-row-t">${esc(mt)}</span><span class="doc-row-m"><span>${esc(dispName(m.i))}</span>${ann}</span></span></button>`;
     }).join(''):`<p class="mut sm">${tr('No archive records linked here.','No hay registros de archivo aquí.')}</p>`;

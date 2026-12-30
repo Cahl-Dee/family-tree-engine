@@ -659,7 +659,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
-        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
+        'no':list(p.get('notes',[])),'no_es':list(p.get('notes_es',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
     if p.get('sex') in ('f','m'): N[p['id']]['x']=p['sex']
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
@@ -779,27 +779,32 @@ for _sk, _sv in S.items():
     if _eu and _lf and _lf not in _local_ext_url:
         _local_ext_url[_lf] = _eu
 
-def _add_gal(u, t, k, pid='', eu=''):
+def _add_gal(u, t, k, pid='', eu='', te=''):
     if not _safe_local(u): return
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     prev = _gal_seen.get(u)
     if prev is not None:
         if eu and not prev.get('eu'):
             prev['eu'] = eu
+        if te and not prev.get('te'):
+            prev['te'] = te
         return
     item = {'u': u, 't': t, 'k': k, 'i': pid}
     if eu: item['eu'] = eu
+    if te: item['te'] = te
     _gal_seen[u] = item
     GALLERY.append(item)
 
-def _add_med(n, u, t, k, eu=''):
+def _add_med(n, u, t, k, eu='', te=''):
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     for m in n.get('med', []):
         if m['u'] == u:
             if eu and not m.get('eu'): m['eu'] = eu
+            if te and not m.get('te'): m['te'] = te
             return
     item = {'u': u, 't': t, 'k': k}
     if eu: item['eu'] = eu
+    if te: item['te'] = te
     n.setdefault('med', []).append(item)
 
 # Attach local family portraits from people.json (living and deceased)
@@ -1016,12 +1021,14 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         k=it.get('kind','doc')
         if k not in ('photo','doc','headstone'): k='doc'
         t=it.get('title','') or pathlib.Path(u).stem
+        te=it.get('title_es','')
         allow_lv=bool(it.get('allow_living')) and k in ('photo','doc')
         raw_pids=it.get('person_ids') or []
         pids=[pid for pid in raw_pids if pid in N and (allow_lv or not N[pid].get('lv'))]
         if raw_pids and not pids: continue
         if allow_lv and k=='doc':
             t=state_only_text(_year_only(t))
+            if te: te=state_only_text(_year_only(te))
         sk=it.get('source_key','')
         if sk in S and (S[sk].get('shows_child') or is_private_site_source(sk, S[sk].get('title', ''))):
             eu=''
@@ -1030,8 +1037,8 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         for pid in pids:
             if k=='photo' and not N[pid].get('img'):
                 N[pid]['img']=u
-            _add_med(N[pid],u,t,k,eu)
-        _add_gal(u,t,k,pids[0] if pids else '',eu)
+            _add_med(N[pid],u,t,k,eu,te)
+        _add_gal(u,t,k,pids[0] if pids else '',eu,te)
         if sk in SRC:
             lst=SRC[sk].setdefault('l',[])
             if u not in lst: lst.append(u)
@@ -1060,13 +1067,16 @@ for pid,n in N.items():
         for img_u in cands:
             if _safe_local(img_u):
                 t=src_obj.get('t','') or pathlib.Path(img_u).stem
+                te=S.get(sid,{}).get('title_es','')
                 eu=_ext_http(src_obj.get('u')) or _local_ext_url.get(img_u,'')
-                _add_med(n,img_u,t,'doc',eu)
-                _add_gal(img_u,t,'doc',pid,eu)
+                _add_med(n,img_u,t,'doc',eu,te)
+                _add_gal(img_u,t,'doc',pid,eu,te)
 
 for n in N.values():
     n['s']=[k for k in n['s'] if k in SRC]
     n['no']=clean_site_notes(n['no'])
+    if n.get('no_es'): n['no_es']=clean_site_notes(n['no_es'])
+    else: n.pop('no_es',None)
     if n.get('on'): n['on']=clean_site_other_names(n['on'])
 # Children under 13 are never shown with a photo. A person counts as under 13 if flagged "under13" in
 # people.json, born within the last 13 years, or living in the youngest generations with no birth year
@@ -1097,13 +1107,15 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'u13':1,'x':None,'no':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
+    if i in N: N[i].update({'u13':1,'x':None,'no':[],'no_es':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
-_BIRTHY=re.compile(r'\b(born|birth|bapti[sz]|b\. )',re.I)
+_MON_ES_RE=r'(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)'
+_YEAR_ONLY_ES_RE=re.compile(r'\b\d{1,2}\s+de\s+'+_MON_ES_RE+r'\s+de\s+((?:19|20)\d\d)\b',re.I)
+_BIRTHY=re.compile(r'\b(born|birth|bapti[sz]|b\. |naci[oó]|nacimiento|bautizad[oa])',re.I)
 _TRIM_SPLIT_RE=re.compile(r'((?<!\bb)\. |; )')
-def _trim(s): return ''.join(_year_only(x) if _BIRTHY.search(x) else x for x in _TRIM_SPLIT_RE.split(s))
+def _trim(s): return ''.join(_YEAR_ONLY_ES_RE.sub(r'\1',_year_only(x)) if _BIRTHY.search(x) else x for x in _TRIM_SPLIT_RE.split(s))
 def _compile_date_scrub(dates):
     if not dates: return None
     parts=[]
@@ -1117,11 +1129,12 @@ _DOB=re.compile(r'(?:\bborn|\bb\.|\bbapti[sz]ed)\s+(\d{1,2} '+_MON+r' (?:19|20)\
 _lvd={d for n in N.values() if n.get('lv') for x in n.get('no',[]) for d in _DOB.findall(x)}
 _lvd_re=_compile_date_scrub(_lvd)
 for n in N.values():
-    no=n.get('no')
-    if not no: continue
-    if n.get('lv'): no=[_trim(x) for x in no]
-    if _lvd_re: no=[_lvd_re.sub(_last_year,x) for x in no]
-    n['no']=no
+    for field in ('no','no_es'):
+        no=n.get(field)
+        if not no: continue
+        if n.get('lv'): no=[_trim(x) for x in no]
+        if _lvd_re: no=[_lvd_re.sub(_last_year,x) for x in no]
+        n[field]=no
 _dead={k for n in N.values() if not n.get('lv') for k in n.get('s',[])}|{c['source'] for n in N.values() if not n.get('lv') for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() if not n.get('lv') for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() if not n.get('lv') for w in n.get('nw',[]) if w.get('source') in SRC}
 _more=set()
 _lv_lfs=set()
@@ -1144,24 +1157,32 @@ for n in N.values():
         n['nw']=[{k:v for k,v in w.items() if k!='source' or v in SRC} for w in n['nw']]
     if n.get('lv'):
         n['no']=[state_only_text(x) for x in n.get('no',[])]
+        if n.get('no_es'): n['no_es']=[state_only_text(x) for x in n.get('no_es',[])]
         if n.get('cr'):
             n['cr']=[{**c,
                 **({'role': state_only_text(_trim(c['role']))} if c.get('role') else {}),
+                **({'role_es': state_only_text(_trim(c['role_es']))} if c.get('role_es') else {}),
                 **({'org': state_only_text(_trim(c['org']))} if c.get('org') else {}),
                 **({'place': state_only_place(safe_city(state_only_text(c['place'])))} if c.get('place') else {}),
                 **({'summary': state_only_text(_trim(c['summary']))} if c.get('summary') else {}),
+                **({'summary_es': state_only_text(_trim(c['summary_es']))} if c.get('summary_es') else {}),
                 'story': None} for c in n['cr']]
         if n.get('ed'):
             n['ed']=[{**e,
                 **({'school': state_only_text(_trim(e['school']))} if e.get('school') else {}),
                 **({'program': state_only_text(_trim(e['program']))} if e.get('program') else {}),
+                **({'program_es': state_only_text(_trim(e['program_es']))} if e.get('program_es') else {}),
                 **({'place': state_only_place(safe_city(state_only_text(e['place'])))} if e.get('place') else {}),
-                **({'summary': state_only_text(_trim(e['summary']))} if e.get('summary') else {})} for e in n['ed']]
+                **({'summary': state_only_text(_trim(e['summary']))} if e.get('summary') else {}),
+                **({'summary_es': state_only_text(_trim(e['summary_es']))} if e.get('summary_es') else {})} for e in n['ed']]
         if n.get('nw'):
             n['nw']=[{**w,
                 **({'title': state_only_text(_trim(w['title']))} if w.get('title') else {}),
+                **({'title_es': state_only_text(_trim(w['title_es']))} if w.get('title_es') else {}),
                 **({'publication': state_only_text(_trim(w['publication']))} if w.get('publication') else {}),
-                **({'summary': state_only_text(_trim(w['summary']))} if w.get('summary') else {})} for w in n['nw']]
+                **({'summary': state_only_text(_trim(w['summary']))} if w.get('summary') else {}),
+                **({'summary_es': state_only_text(_trim(w['summary_es']))} if w.get('summary_es') else {})} for w in n['nw']]
+    if not n.get('no_es'): n.pop('no_es',None)
 LIVING_RECORDS = RULES.get('living_records', [])
 LIVING_RECORD_LITERAL = RULES.get('living_record_literal_replacements', {})
 for k in LIVING_RECORDS:
