@@ -78,14 +78,10 @@ Every person, portrait, document, and illustration below is 100% fictional (`dem
 | **Birthplace & migration map**<br>Geographic overlap clustering, curved journey arcs, regional presets, heatmap, year filters, and Play (`0.5x–2x` + WebM export).<br>![Map](docs/screenshots/map.jpg) | **Tory (optional AI Historian)**<br>Grounded streaming answers with inline person chips, coastline map cards, annotated doc cards, sources tray, and copy button.<br>![Tory](docs/screenshots/ask.jpg) |
 | **Records gallery & cited sources**<br>Unified under Overview with media type filters (`Photo` / `Headstone` / `Scan`), thumbnails, and grouped citations.<br>![Records](docs/screenshots/records.jpg) | **Chronological timeline**<br>Century histogram, year scrubber, sort labels (`Oldest` / `Newest`), migration status badges, and Stories vs. Events views.<br>![Timeline](docs/screenshots/timeline.jpg) |
 | **Overview hub**<br>Personalized intro for whoever you view the tree as, live stats, Story shortcut, and branch cards.<br>![Overview](docs/screenshots/overview.jpg) | **First-class dark mode**<br>Automatic dark palette matching `prefers-color-scheme` across charts, maps, drawers, and legends.<br>![Dark mode](docs/screenshots/dark-mode.jpg) |
-
-<p align="center">
-  <img src="docs/screenshots/mobile.jpg" alt="Mobile responsive profile view" width="280"><br>
-  <em>Mobile-responsive navigation, profile drawers, and touch-friendly exploration.</em>
-</p>
+| **Interactive Document Reader**<br>Callout zoom boxes, top metadata card (`Date` / `Language` / `Location` / `Source`), location mini-map, parsed text, and `Explain with Tory`.<br>![Document reader](docs/screenshots/document-reader.jpg) | **Mobile-responsive exploration**<br>Touch-friendly navigation, adaptive profile sheets, and readable drawers on phones.<br><p align="center"><img src="docs/screenshots/mobile.jpg" alt="Mobile responsive profile view" width="230"></p> |
 
 <details>
-<summary><strong>More screenshots: Tree Color Modes, Careers Drawer, Book Mode, Document Reader, Tory, Map Drawer, Research Clues &amp; Spanish UI (14 shots)</strong></summary>
+<summary><strong>More screenshots: Tree Color Modes, Careers Drawer, Book Mode, Lightbox, Tory, Map Drawer, Research Clues &amp; Spanish UI (13 shots)</strong></summary>
 
 <br>
 
@@ -93,11 +89,15 @@ Every person, portrait, document, and illustration below is 100% fictional (`dem
 |---|---|
 | **Color tree by birth country**<br>Switch the legend **Color** selector to `Birth country` to visualize geographic origins across generations.<br>![Color tree by birth country](docs/screenshots/tree-color-country.jpg) | **Color tree by career**<br>Color wedges by trade/profession (`Artisans`, `Business`, `Education`, `Healthcare`, `STEM`, `Arts`, `Military`, `Farming`) with click-to-filter counts.<br>![Color tree by career](docs/screenshots/tree-color-career.jpg) |
 | **Careers drawer**<br>Era/generation stacked breakdown, category filter chips, sort controls, and one-click `Color tree by career` jump.<br>![Careers drawer](docs/screenshots/careers-drawer.jpg) | **Story Book mode**<br>Paginated reading with table-of-contents bar, reading progress, and arrow-key page turns.<br>![Story book mode](docs/screenshots/story-book.jpg) |
-| **Interactive Document Reader**<br>Callout zoom boxes, top metadata card (`Date` / `Language` / `Location` / `Source`), mini-map, parsed text, and record comparison.<br>![Document reader](docs/screenshots/document-reader.jpg) | **Headstone lightbox**<br>`Headstone Photo` medium badge with auto-tagged burial location and mini-map.<br>![Headstone lightbox](docs/screenshots/lightbox-headstone.jpg) |
-| **Drawing & sketch lightbox**<br>`Drawing / Illustration` badge, structured metadata, and linked people.<br>![Drawing lightbox](docs/screenshots/lightbox-drawing.jpg) | **Profile Life tab**<br>Chronological life rail ending at death/burial, plus Career, Education, and In the News proof cards.<br>![Profile life tab](docs/screenshots/profile-life.jpg) |
-| **Map Pin Drawer**<br>Cluster sub-place chips, `Ask Tory about <place>`, face strip, and `People` / `Events` / `Stories` / `Records` tabs.<br>![Places pin drawer](docs/screenshots/places-pin-drawer.jpg) | **Research clues sub-tab**<br>Opt-in global toggle revealing `Exhausted online` vs. `Not yet researched` leads and `Share clue` actions.<br>![Research clues](docs/screenshots/research-clues.jpg) |
-| **Tory Fun Facts & wide mode**<br>Unified Fun Facts inside Tory with widen toggle, portraits, copy button, and `Show me another fun fact`.<br>![Tory fun facts](docs/screenshots/tory-fun-facts.jpg) | **Tory document handoff**<br>Launch Tory straight from a document with a return breadcrumb, highlighted callout card, and expanded `Sources checked` tray.<br>![Tory doc handoff](docs/screenshots/ask-doc-handoff.jpg) |
-| **Timeline Stories view**<br>Dated narrative story cards with per-card relationship badges, thumbnails, and chapter links.<br>![Timeline stories](docs/screenshots/timeline-stories.jpg) | **Opt-in Spanish UI**<br>Enable `"languages": ["en", "es"]` for localized navigation, `As:` menu, drawer notes, careers/news, and media captions.<br>![Spanish UI](docs/screenshots/spanish-ui.jpg) |
+| **Headstone lightbox**<br>`Headstone Photo` medium badge with auto-tagged burial location and mini-map.<br>![Headstone lightbox](docs/screenshots/lightbox-headstone.jpg) | **Drawing & sketch lightbox**<br>`Drawing / Illustration` badge, structured metadata, and linked people.<br>![Drawing lightbox](docs/screenshots/lightbox-drawing.jpg) |
+| **Profile Life tab**<br>Chronological life rail ending at death/burial, plus Career, Education, and In the News proof cards.<br>![Profile life tab](docs/screenshots/profile-life.jpg) | **Map Pin Drawer**<br>Cluster sub-place chips, `Ask Tory about <place>`, face strip, and `People` / `Events` / `Stories` / `Records` tabs.<br>![Places pin drawer](docs/screenshots/places-pin-drawer.jpg) |
+| **Research clues sub-tab**<br>Opt-in global toggle revealing `Exhausted online` vs. `Not yet researched` leads and `Share clue` actions.<br>![Research clues](docs/screenshots/research-clues.jpg) | **Tory Fun Facts & wide mode**<br>Unified Fun Facts inside Tory with widen toggle, portraits, copy button, and `Show me another fun fact`.<br>![Tory fun facts](docs/screenshots/tory-fun-facts.jpg) |
+| **Tory document handoff**<br>Launch Tory straight from a document with a return breadcrumb, highlighted callout card, and expanded `Sources checked` tray.<br>![Tory doc handoff](docs/screenshots/ask-doc-handoff.jpg) | **Timeline Stories view**<br>Dated narrative story cards with per-card relationship badges, thumbnails, and chapter links.<br>![Timeline stories](docs/screenshots/timeline-stories.jpg) |
+
+<p align="center">
+  <img src="docs/screenshots/spanish-ui.jpg" alt="Opt-in Spanish UI and As: menu" width="680"><br>
+  <em>Opt-in Spanish localization (<code>"languages": ["en", "es"]</code>) across navigation, <code>As:</code> menu, drawer notes, careers/news, and media captions.</em>
+</p>
 
 </details>
 
