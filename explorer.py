@@ -13,7 +13,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 from geocoder import DEFAULT_GEO, Geocoder, collect_effective_birthplaces
-from privacy_rules import US_ST, check_living_pii_text, is_private_site_source as _is_private_src, living_place, load_site_and_rules, site_languages, spanish_enabled
+from privacy_rules import US_ST, check_living_pii_text, is_living_privacy, is_private_site_source as _is_private_src, living_place, load_site_and_rules, site_languages, spanish_enabled
 
 args = sys.argv[1:]
 DATA = pathlib.Path('.')
@@ -240,13 +240,9 @@ def state_only_text(s):
     s = _STATE_ALSO_RE.sub(r'\1 (', s)
     return s
 
-# Living: no sign of death, and explicit living flag or born after 1916 or (no birth year and a recent generation).
+# Living: delegate to shared privacy_rules.is_living_privacy so cutoffs stay aligned with RULES.
 def living(born,died,gen,explicit_lv=False):
-    if died: return False
-    if explicit_lv: return True
-    y=yr(born)
-    if born and 'living' in born.lower(): return True
-    return y>=1917 if y else gen<=3
+    return is_living_privacy({'born': born, 'died': died, 'gen': gen, 'living': explicit_lv}, RULES)
 _SAFE_CITY_NUM_RE = re.compile(r'\b\d+\b')
 def safe_city(bp):
     bp=(bp or '').strip()
@@ -659,7 +655,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
         'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
-        'no':list(p.get('notes',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
+        'no':list(p.get('notes',[])),'no_es':list(p.get('notes_es',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
     if p.get('sex') in ('f','m'): N[p['id']]['x']=p['sex']
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
@@ -779,28 +775,62 @@ for _sk, _sv in S.items():
     if _eu and _lf and _lf not in _local_ext_url:
         _local_ext_url[_lf] = _eu
 
-def _add_gal(u, t, k, pid='', eu=''):
+def _add_gal(u, t, k, pid='', eu='', te='', src='', yr=''):
     if not _safe_local(u): return
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     prev = _gal_seen.get(u)
     if prev is not None:
-        if eu and not prev.get('eu'):
-            prev['eu'] = eu
+        if eu and not prev.get('eu'): prev['eu'] = eu
+        if te and not prev.get('te'): prev['te'] = te
+        if src and not prev.get('src'): prev['src'] = src
+        if yr and not prev.get('yr'): prev['yr'] = yr
         return
     item = {'u': u, 't': t, 'k': k, 'i': pid}
     if eu: item['eu'] = eu
+    if te: item['te'] = te
+    if src: item['src'] = src
+    if yr: item['yr'] = yr
     _gal_seen[u] = item
     GALLERY.append(item)
 
-def _add_med(n, u, t, k, eu=''):
+def _add_med(n, u, t, k, eu='', te='', src='', yr=''):
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     for m in n.get('med', []):
         if m['u'] == u:
             if eu and not m.get('eu'): m['eu'] = eu
+            if te and not m.get('te'): m['te'] = te
+            if src and not m.get('src'): m['src'] = src
+            if yr and not m.get('yr'): m['yr'] = yr
             return
     item = {'u': u, 't': t, 'k': k}
     if eu: item['eu'] = eu
+    if te: item['te'] = te
+    if src: item['src'] = src
+    if yr: item['yr'] = yr
     n.setdefault('med', []).append(item)
+
+def _infer_media_source(u, eu='', sk='', explicit=''):
+    if explicit: return explicit
+    ul = (u or '').lower(); eul = (eu or '').lower(); skl = (sk or '').lower()
+    if 'commons.wikimedia.org' in eul or 'wikimedia.org' in eul: return 'Wikimedia Commons'
+    if '1940s.nyc' in eul: return 'NYC Municipal Archives (1940s.nyc)'
+    if 'loc.gov' in eul: return 'Library of Congress'
+    if 'findagrave.com' in eul or skl.startswith('fg_'): return 'Find a Grave'
+    if 'familysearch.org' in eul or skl.startswith('fs_'): return 'FamilySearch'
+    if 'antenati.cultura.gov.it' in eul or skl.startswith('ant_'): return 'Portale Antenati'
+    if 'historicalvitalrecords.nyc.gov' in eul: return 'NYC Historical Vital Records'
+    if 'erhsalumni.net' in eul or skl.startswith('erhs_'): return 'East Richland High School Yearbook'
+    if 'blue_binder' in skl or 'blue_binder' in ul: return "Karen's Blue Binder"
+    if 'gphoto' in skl: return 'Google Photos family album'
+    if ul.startswith('ancestry/media/termotto/'): return 'Ancestry (Robert Termotto tree)'
+    if ul.startswith('ancestry/media/diclementi_dambrosio/'): return "Ancestry (DiClementi–D'Ambrosio tree)"
+    if ul.startswith('ancestry/media/records/'): return 'Ancestry historical records'
+    if ul.startswith('ancestry/media/'): return 'Ancestry family tree'
+    if ul.startswith('documents/portraits/'): return 'Family photo collection'
+    if ul.startswith('documents/family_photos/'): return 'Family photo collection'
+    if ul.startswith('documents/places/'): return 'Historical & public archive'
+    if skl.startswith('obit_'): return 'Memorial / Obituary archive'
+    return ''
 
 # Attach local family portraits from people.json (living and deceased)
 for p in P:
@@ -810,8 +840,9 @@ for p in P:
         if not n.get('img'):
             n['img'] = u
         title = f"{n.get('dn', n['n'])} — Family portrait"
-        _add_med(n, u, title, 'photo')
-        _add_gal(u, title, 'photo', pid)
+        psrc = 'Google Photos family album' if any('gphoto' in s.lower() for s in n.get('s', [])) else 'Family photo collection'
+        _add_med(n, u, title, 'photo', '', '', psrc)
+        _add_gal(u, title, 'photo', pid, '', '', psrc)
 
 # Attach optional local documents/ scans from site_rules.json
 DOC_LINKS = {k: [tuple(x) for x in v] for k, v in (RULES.get('doc_links') or {}).items()}
@@ -1006,7 +1037,18 @@ _MON=r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*'
 _YEAR_ONLY_RE=re.compile(r'\b\d{1,2} '+_MON+r' ((?:19|20)\d\d)\b')
 def _year_only(s): return _YEAR_ONLY_RE.sub(r'\1',s)
 
+_FG_URL_DATE_RE = re.compile(r'images\.findagrave\.com/photos/(\d{4})/(\d{1,3})/')
+def _fg_url_date(url):
+    m = _FG_URL_DATE_RE.search(url or '')
+    if not m: return ''
+    try:
+        dt = datetime.date(int(m.group(1)), 1, 1) + datetime.timedelta(days=int(m.group(2)) - 1)
+        return f"{dt.day} {dt.strftime('%b')} {dt.year}"
+    except Exception:
+        return m.group(1)
+
 # Wire external portraits/scans, FamilySearch primary scans, and Find a Grave headstone/memorial photos
+_manifest_photo_urls = set()
 for mf_rel in ('documents/external_manifest.json','documents/familysearch_manifest.json','documents/findagrave_manifest.json'):
     mf_p=DATA/mf_rel
     if not mf_p.exists(): continue
@@ -1016,22 +1058,28 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         k=it.get('kind','doc')
         if k not in ('photo','doc','headstone'): k='doc'
         t=it.get('title','') or pathlib.Path(u).stem
+        te=it.get('title_es','')
+        yr_lbl=str(it.get('date') or it.get('year') or '').strip() or _fg_url_date(it.get('url', ''))
         allow_lv=bool(it.get('allow_living')) and k in ('photo','doc')
         raw_pids=it.get('person_ids') or []
+        if k=='photo' and raw_pids:
+            _manifest_photo_urls.add(u)
         pids=[pid for pid in raw_pids if pid in N and (allow_lv or not N[pid].get('lv'))]
         if raw_pids and not pids: continue
         if allow_lv and k=='doc':
             t=state_only_text(_year_only(t))
+            if te: te=state_only_text(_year_only(te))
         sk=it.get('source_key','')
         if sk in S and (S[sk].get('shows_child') or is_private_site_source(sk, S[sk].get('title', ''))):
             eu=''
         else:
             eu=_ext_http(SRC.get(sk,{}).get('u')) or _ext_http(it.get('url')) or _local_ext_url.get(u,'')
+        src_lbl=_infer_media_source(u, eu, sk, str(it.get('source_label') or '').strip())
         for pid in pids:
             if k=='photo' and not N[pid].get('img'):
                 N[pid]['img']=u
-            _add_med(N[pid],u,t,k,eu)
-        _add_gal(u,t,k,pids[0] if pids else '',eu)
+            _add_med(N[pid],u,t,k,eu,te,src_lbl,yr_lbl)
+        _add_gal(u,t,k,pids[0] if pids else '',eu,te,src_lbl,yr_lbl)
         if sk in SRC:
             lst=SRC[sk].setdefault('l',[])
             if u not in lst: lst.append(u)
@@ -1058,15 +1106,20 @@ for pid,n in N.items():
         for lf in src_obj.get('l',[]):
             if _IMG_SUFFIX_RE.search(lf) and lf not in cands: cands.append(lf)
         for img_u in cands:
+            if img_u in _manifest_photo_urls: continue
             if _safe_local(img_u):
                 t=src_obj.get('t','') or pathlib.Path(img_u).stem
+                te=S.get(sid,{}).get('title_es','')
                 eu=_ext_http(src_obj.get('u')) or _local_ext_url.get(img_u,'')
-                _add_med(n,img_u,t,'doc',eu)
-                _add_gal(img_u,t,'doc',pid,eu)
+                src_lbl=_infer_media_source(img_u, eu, sid)
+                _add_med(n,img_u,t,'doc',eu,te,src_lbl)
+                _add_gal(img_u,t,'doc',pid,eu,te,src_lbl)
 
 for n in N.values():
     n['s']=[k for k in n['s'] if k in SRC]
     n['no']=clean_site_notes(n['no'])
+    if n.get('no_es'): n['no_es']=clean_site_notes(n['no_es'])
+    else: n.pop('no_es',None)
     if n.get('on'): n['on']=clean_site_other_names(n['on'])
 # Children under 13 are never shown with a photo. A person counts as under 13 if flagged "under13" in
 # people.json, born within the last 13 years, or living in the youngest generations with no birth year
@@ -1097,13 +1150,15 @@ for k,v in list(SRC.items()):
 for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in CHILD_PHOTOS]
 # children show by name and family relationship only
 for i in _kid_ids:
-    if i in N: N[i].update({'u13':1,'x':None,'no':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
+    if i in N: N[i].update({'u13':1,'x':None,'no':[],'no_es':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
-_BIRTHY=re.compile(r'\b(born|birth|bapti[sz]|b\. )',re.I)
+_MON_ES_RE=r'(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)'
+_YEAR_ONLY_ES_RE=re.compile(r'\b\d{1,2}\s+de\s+'+_MON_ES_RE+r'\s+de\s+((?:19|20)\d\d)\b',re.I)
+_BIRTHY=re.compile(r'\b(born|birth|bapti[sz]|b\. |naci[oó]|nacimiento|bautizad[oa])',re.I)
 _TRIM_SPLIT_RE=re.compile(r'((?<!\bb)\. |; )')
-def _trim(s): return ''.join(_year_only(x) if _BIRTHY.search(x) else x for x in _TRIM_SPLIT_RE.split(s))
+def _trim(s): return ''.join(_YEAR_ONLY_ES_RE.sub(r'\1',_year_only(x)) if _BIRTHY.search(x) else x for x in _TRIM_SPLIT_RE.split(s))
 def _compile_date_scrub(dates):
     if not dates: return None
     parts=[]
@@ -1117,11 +1172,12 @@ _DOB=re.compile(r'(?:\bborn|\bb\.|\bbapti[sz]ed)\s+(\d{1,2} '+_MON+r' (?:19|20)\
 _lvd={d for n in N.values() if n.get('lv') for x in n.get('no',[]) for d in _DOB.findall(x)}
 _lvd_re=_compile_date_scrub(_lvd)
 for n in N.values():
-    no=n.get('no')
-    if not no: continue
-    if n.get('lv'): no=[_trim(x) for x in no]
-    if _lvd_re: no=[_lvd_re.sub(_last_year,x) for x in no]
-    n['no']=no
+    for field in ('no','no_es'):
+        no=n.get(field)
+        if not no: continue
+        if n.get('lv'): no=[_trim(x) for x in no]
+        if _lvd_re: no=[_lvd_re.sub(_last_year,x) for x in no]
+        n[field]=no
 _dead={k for n in N.values() if not n.get('lv') for k in n.get('s',[])}|{c['source'] for n in N.values() if not n.get('lv') for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() if not n.get('lv') for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() if not n.get('lv') for w in n.get('nw',[]) if w.get('source') in SRC}
 _more=set()
 _lv_lfs=set()
@@ -1144,24 +1200,32 @@ for n in N.values():
         n['nw']=[{k:v for k,v in w.items() if k!='source' or v in SRC} for w in n['nw']]
     if n.get('lv'):
         n['no']=[state_only_text(x) for x in n.get('no',[])]
+        if n.get('no_es'): n['no_es']=[state_only_text(x) for x in n.get('no_es',[])]
         if n.get('cr'):
             n['cr']=[{**c,
                 **({'role': state_only_text(_trim(c['role']))} if c.get('role') else {}),
+                **({'role_es': state_only_text(_trim(c['role_es']))} if c.get('role_es') else {}),
                 **({'org': state_only_text(_trim(c['org']))} if c.get('org') else {}),
                 **({'place': state_only_place(safe_city(state_only_text(c['place'])))} if c.get('place') else {}),
                 **({'summary': state_only_text(_trim(c['summary']))} if c.get('summary') else {}),
+                **({'summary_es': state_only_text(_trim(c['summary_es']))} if c.get('summary_es') else {}),
                 'story': None} for c in n['cr']]
         if n.get('ed'):
             n['ed']=[{**e,
                 **({'school': state_only_text(_trim(e['school']))} if e.get('school') else {}),
                 **({'program': state_only_text(_trim(e['program']))} if e.get('program') else {}),
+                **({'program_es': state_only_text(_trim(e['program_es']))} if e.get('program_es') else {}),
                 **({'place': state_only_place(safe_city(state_only_text(e['place'])))} if e.get('place') else {}),
-                **({'summary': state_only_text(_trim(e['summary']))} if e.get('summary') else {})} for e in n['ed']]
+                **({'summary': state_only_text(_trim(e['summary']))} if e.get('summary') else {}),
+                **({'summary_es': state_only_text(_trim(e['summary_es']))} if e.get('summary_es') else {})} for e in n['ed']]
         if n.get('nw'):
             n['nw']=[{**w,
                 **({'title': state_only_text(_trim(w['title']))} if w.get('title') else {}),
+                **({'title_es': state_only_text(_trim(w['title_es']))} if w.get('title_es') else {}),
                 **({'publication': state_only_text(_trim(w['publication']))} if w.get('publication') else {}),
-                **({'summary': state_only_text(_trim(w['summary']))} if w.get('summary') else {})} for w in n['nw']]
+                **({'summary': state_only_text(_trim(w['summary']))} if w.get('summary') else {}),
+                **({'summary_es': state_only_text(_trim(w['summary_es']))} if w.get('summary_es') else {})} for w in n['nw']]
+    if not n.get('no_es'): n.pop('no_es',None)
 LIVING_RECORDS = RULES.get('living_records', [])
 LIVING_RECORD_LITERAL = RULES.get('living_record_literal_replacements', {})
 for k in LIVING_RECORDS:
@@ -1264,8 +1328,10 @@ else:
                 _w[_lk].update(_welcome_cfg[_lk])
     WELCOME = _subst_vars(_w, _w_vars)
 
+_ask_name = str(SITE.get('ask_name') or 'Tory').strip() or 'Tory'
 SITE_JS = {
     'es': _es_on,
+    'askName': _ask_name,
     'title': _site_title,
     'titleEs': _site_title_es,
     'admin': _admin_name,
@@ -1336,7 +1402,7 @@ def _compact_node(v):
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
+    for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
         val = v.get(k)
         if val:
             out[k] = val
@@ -1405,6 +1471,7 @@ def _crossing_note():
 SITE_JS['crossingNote'] = _crossing_note()
 
 ANNOTATIONS = {}
+_ANN_EXCLUDED_FOR_API = set()
 _ann_file = DATA / 'documents' / 'annotations.json'
 if _ann_file.exists():
     try:
@@ -1413,6 +1480,13 @@ if _ann_file.exists():
             for _u, _a in _raw_ann.items():
                 _su = _safe_local_asset(_u)
                 if not _su or not isinstance(_a, dict): continue
+                _raw_pids = list(_a.get('people') or []) if isinstance(_a.get('people'), list) else []
+                if isinstance(_a.get('callouts'), list):
+                    for _c in _a['callouts']:
+                        if isinstance(_c, dict) and _c.get('person'):
+                            _raw_pids.append(_c['person'])
+                if any((pid in _kid_ids) or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _raw_pids):
+                    _ANN_EXCLUDED_FOR_API.add(_su)
                 _clean = {}
                 for _k in ('title', 'date', 'archive', 'lang', 'summary', 'transcription', 'translation', 'notes'):
                     if _a.get(_k): _clean[_k] = _a[_k]
@@ -1553,13 +1627,11 @@ def _compile_research_status():
         if len(s) > max_len:
             cut = s[:max_len].rsplit(' ', 1)[0].rstrip(' ,;:')
             s = cut + '…'
-        # Never allow emails or phone-like strings; only run strict living-date/town check if a living name appears
+        # Unconditionally check all prose for living PII (emails, phones, ZIPs, streets, health, living dates/towns, private_archive)
         if '@' in s:
             return ''
-        fs = _fold(s)
-        if any(ln in fs for ln in living_names):
-            if check_living_pii_text(s, f'{pid}.research', RULES):
-                return ''
+        if check_living_pii_text(s, f'{pid}.research', RULES):
+            return ''
         return s
 
     # Build lookup of ALL names (longest first) so living relatives like "Teófila María Orta" claim their span
@@ -1667,10 +1739,239 @@ def _compile_research_status():
 
 RESEARCH_STATUS = _compile_research_status()
 
+def _detect_media_kind(text, explicit=''):
+    if explicit in ('photo', 'drawing', 'engraving', 'painting', 'postcard', 'doc', 'headstone'):
+        return explicit
+    s = (text or '').lower()
+    if re.search(r'\b(engraving|grabado|etching|woodcut|lithograph|litograf[ií]a)\b', s):
+        return 'engraving'
+    if re.search(r'\b(pastel|painting|oil on|watercolor|pintura|acuarela)\b', s):
+        return 'painting'
+    if re.search(r'\b(drawing|sketch|illustration|dibujo|ilustraci[oó]n)\b', s):
+        return 'drawing'
+    if re.search(r'\b(postcard|photochrom|postal)\b', s):
+        return 'postcard'
+    return 'photo'
+
+_COUNTRY_ES = {
+    'Italy': 'Italia', 'United States': 'Estados Unidos', 'USA': 'Estados Unidos',
+    'Switzerland': 'Suiza', 'Germany': 'Alemania', 'France': 'Francia',
+    'Spain': 'España', 'Portugal': 'Portugal', 'Poland': 'Polonia',
+    'United Kingdom': 'Reino Unido', 'England': 'Inglaterra', 'Ireland': 'Irlanda',
+    'Netherlands': 'Países Bajos', 'Belgium': 'Bélgica', 'Austria': 'Austria',
+    'Lebanon': 'Líbano', 'Syria': 'Siria', 'Venezuela': 'Venezuela', 'Canada': 'Canadá',
+}
+def _loc_place_es(pl):
+    if not pl: return ''
+    parts = [x.strip() for x in pl.split(',')]
+    if parts and parts[-1] in _COUNTRY_ES:
+        parts[-1] = _COUNTRY_ES[parts[-1]]
+    return ', '.join(parts)
+
+def _compile_place_media():
+    pm = {}
+    _pc_keys = sorted((RULES.get('place_context') or {}).keys(), key=len, reverse=True)
+    # Build town -> full "Town, Region, Country" lookup from people's birthplaces/deathplaces
+    _full_place_by_town = {}
+    for _n in N.values():
+        for _pf in (_n.get('bp') or '', _n.get('dp') or ''):
+            if ',' not in _pf: continue
+            _t0 = _pf.split(',')[0].strip().lower()
+            if _t0 and (len(_pf) > len(_full_place_by_town.get(_t0, ''))):
+                _full_place_by_town[_t0] = _pf
+    def _ensure_country(pl):
+        if not pl: return ''
+        if ',' in pl:
+            parts = [x.strip() for x in pl.split(',') if x.strip()]
+            # If last part is a US state, append United States
+            if parts and parts[-1] in US_ST:
+                return pl + ', United States'
+            return pl
+        hit = _full_place_by_town.get(pl.strip().lower())
+        if hit: return hit
+        # Check place_context hint
+        pc_en = ((RULES.get('place_context') or {}).get(pl) or {}).get('en', '')
+        for co in _COUNTRY_ES:
+            if co.lower() in pc_en.lower():
+                return f'{pl}, {co}'
+        return pl
+    def _infer_place(text, hint=''):
+        if hint:
+            full_h = _ensure_country(hint)
+            ll, pl = geo(full_h)
+            if not ll: ll, pl = geo(hint)
+            if ll: return ll, _ensure_country(full_h if ',' in full_h else (pl or hint))
+        raw = (text or '').strip()
+        low = raw.lower()
+        for k in _pc_keys:
+            if k.lower() in low:
+                full_k = _ensure_country(k)
+                ll, pl = geo(full_k)
+                if not ll: ll, pl = geo(k)
+                if ll: return ll, _ensure_country(full_k if ',' in full_k else (pl or k))
+        cleaned = re.sub(r'\s*\([^)]*\)\s*$', '', raw)
+        cleaned = re.sub(r',\s*(?:today|hoy|c\.\s*\d{4}.*|\d{4}.*|19th c\..*|18\d\ds|19\d\ds|in the \d{4}s.*)$', '', cleaned, flags=re.I).strip()
+        segs = [s.strip() for s in cleaned.split(',') if s.strip()]
+        for n_seg in (3, 2, 1):
+            if len(segs) >= n_seg:
+                cand = ', '.join(segs[-n_seg:])
+                full_c = _ensure_country(cand)
+                ll, pl = geo(full_c)
+                if not ll: ll, pl = geo(cand)
+                if ll: return ll, _ensure_country(full_c if ',' in full_c else (pl or cand))
+        return None, ''
+
+    def _reg(url, text, place_hint='', explicit_med='', place_es=''):
+        if not url or not _safe_local(url): return
+        md = _detect_media_kind(text, explicit_med)
+        ll, pl = _infer_place(text, place_hint)
+        if not ll and not explicit_med and md == 'photo':
+            return
+        cur = pm.get(url, {})
+        if ll and not cur.get('ll'):
+            cur['ll'] = [round(ll[0], 4), round(ll[1], 4)]
+            cur['p'] = _ensure_country(pl or place_hint)
+            cur['pe'] = place_es or _loc_place_es(cur['p'])
+        if md and (not cur.get('md') or explicit_med):
+            cur['md'] = md
+        if cur:
+            pm[url] = cur
+
+    # 1. place_context photos in site_rules.json
+    for town, cfg in (RULES.get('place_context') or {}).items():
+        ph = cfg.get('photo') if isinstance(cfg, dict) else None
+        if isinstance(ph, dict) and ph.get('url'):
+            cap_en = ph.get('caption', {}).get('en', '') if isinstance(ph.get('caption'), dict) else str(ph.get('caption') or '')
+            _reg(ph['url'], cap_en, ph.get('place') or town, ph.get('medium', ''), ph.get('place_es', ''))
+
+    # 2. stories.json scene blocks
+    if STORIES and isinstance(STORIES, dict):
+        for ch in STORIES.get('chapters') or []:
+            for blk in ch.get('blocks') or []:
+                if isinstance(blk, dict) and blk.get('type') == 'scene' and blk.get('url'):
+                    cap_en = blk.get('caption', {}).get('en', '') if isinstance(blk.get('caption'), dict) else str(blk.get('caption') or '')
+                    _reg(blk['url'], cap_en, blk.get('place', ''), blk.get('medium', ''), blk.get('place_es', ''))
+
+    # 3. documents/external_manifest.json place photos / illustrations
+    em_p = DATA / 'documents' / 'external_manifest.json'
+    if em_p.exists():
+        for it in json.loads(em_p.read_text(encoding='utf-8')):
+            u = it.get('local_path', '')
+            if not u: continue
+            if u.startswith('documents/places/') or it.get('place') or it.get('medium'):
+                _reg(u, it.get('title', ''), it.get('place', ''), it.get('medium', ''), it.get('place_es', ''))
+
+    # 4. Headstone photos: automatically tag burial location from person's buried/deathplace
+    _hs_re = re.compile(r'\b(headstone|gravestone)\b', re.I)
+    for g in GALLERY:
+        u = g.get('u', '')
+        if not u or u in pm: continue
+        is_hs = g.get('k') == 'headstone' or _hs_re.search(g.get('t', '') + ' ' + u)
+        if not is_hs: continue
+        # Collect candidate people (primary + any person holding this media)
+        cands = []
+        if g.get('i') and g['i'] in N: cands.append(g['i'])
+        for pid, n in N.items():
+            if pid not in cands and any(m.get('u') == u for m in n.get('med', [])):
+                cands.append(pid)
+        bur_pl, bur_ll = '', None
+        for pid in cands:
+            n = N[pid]
+            if n.get('lv'): continue
+            if n.get('bur'):
+                bur_pl = n['bur']
+                bur_ll = n.get('bll')
+                if not bur_ll:
+                    bur_ll, _ = geo(bur_pl)
+                if not bur_ll:
+                    # Strip cemetery/section/plot prefixes and retry geocoding the town/state
+                    _bc = re.sub(r'\b(?:Sec\.|Section|Plot|Grave|Lot|Row|Site)\b.*$', '', bur_pl, flags=re.I).strip(' ,;—–-')
+                    _segs = [s.strip() for s in _bc.split(',') if s.strip()]
+                    for _k in (3, 2, 1):
+                        if len(_segs) >= _k:
+                            bur_ll, _ = geo(', '.join(_segs[-_k:]))
+                            if bur_ll: break
+                if bur_ll: break
+            if not bur_pl and n.get('dp'):
+                bur_pl = n['dp']
+                bur_ll = n.get('dll')
+                if not bur_ll:
+                    bur_ll, _ = geo(bur_pl)
+        if not bur_ll and 'calverton' in (bur_pl + ' ' + g.get('t', '') + ' ' + u).lower():
+            bur_ll, _ = geo('Calverton, New York, United States')
+            if not bur_pl or ',' not in bur_pl or 'new york' not in bur_pl.lower():
+                bur_pl = 'Calverton National Cemetery, Calverton, New York, United States'
+        if bur_ll and bur_pl:
+            full_p = _ensure_country(bur_pl)
+            pm[u] = {
+                'll': [round(bur_ll[0], 4), round(bur_ll[1], 4)],
+                'p': full_p,
+                'pe': _loc_place_es(full_p),
+                'md': 'headstone',
+            }
+    return pm
+
+PLACE_MEDIA = _compile_place_media()
+
+def _compile_place_ll():
+    place_ll = {}
+    def _reg_place(raw_pl, pre_ll=None, is_living=False):
+        p_str = str(raw_pl or '').strip()
+        if not p_str:
+            return
+        if is_living:
+            p_str = state_only_place(safe_city(p_str))
+            if not p_str:
+                return
+        if p_str in place_ll:
+            return
+        ll = pre_ll if (isinstance(pre_ll, (list, tuple)) and len(pre_ll) == 2) else None
+        if not ll:
+            ll, _ = geo(p_str)
+            if not ll and ',' in p_str:
+                segs = [s.strip() for s in p_str.split(',') if s.strip()]
+                for start in range(1, len(segs)):
+                    ll, _ = geo(', '.join(segs[start:]))
+                    if ll:
+                        break
+        if ll:
+            place_ll[p_str] = [round(float(ll[0]), 4), round(float(ll[1]), 4)]
+
+    for pid, n in N.items():
+        if n.get('u13') or pid in _kid_ids:
+            continue
+        is_lv = bool(n.get('lv'))
+        _reg_place(n.get('bp'), n.get('ll'), is_living=is_lv)
+        if n.get('pl') and n.get('ll'):
+            _reg_place(n.get('pl'), n.get('ll'), is_living=is_lv)
+        if not is_lv:
+            _reg_place(n.get('dp'), n.get('dll'), is_living=False)
+            _reg_place(n.get('bur'), n.get('bll'), is_living=False)
+            for ev in (n.get('ev') or []):
+                if isinstance(ev, (list, tuple)):
+                    if len(ev) > 3 and ev[3]:
+                        _reg_place(ev[3], ev[5] if len(ev) > 5 else None, is_living=False)
+                    if len(ev) > 4 and ev[4]:
+                        _reg_place(ev[4], ev[7] if len(ev) > 7 else None, is_living=False)
+        for c in (n.get('cr') or []):
+            if isinstance(c, dict) and c.get('place'):
+                _reg_place(c['place'], None, is_living=is_lv)
+        for e in (n.get('ed') or []):
+            if isinstance(e, dict) and e.get('place'):
+                _reg_place(e['place'], None, is_living=is_lv)
+    for pm_v in PLACE_MEDIA.values():
+        if isinstance(pm_v, dict) and pm_v.get('p') and pm_v.get('ll'):
+            place_ll.setdefault(pm_v['p'], pm_v['ll'])
+    return place_ll
+
+PLACE_LL = _compile_place_ll()
+
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
 if STORIES: _payload['ST'] = STORIES
 if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS
+if PLACE_MEDIA: _payload['PL'] = PLACE_MEDIA
+if PLACE_LL: _payload['place_ll'] = PLACE_LL
 data = _js_json(_payload)
 
 def _load_web_template():
@@ -1710,25 +2011,291 @@ api_dir = OUT / 'api'
 if api_dir.exists():
     def _compact_api_node(v):
         out = {'n': v['n'], 'g': v['g']}
-        for k in ('dn', 'ns', 'fn', 'ln', 'ord'):
+        for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
             if k in v:
                 out[k] = v[k]
-        for k in ('lv', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'nw', 's', 'pub', 'ev', 'x'):
+        is_u13 = bool(v.get('u13'))
+        is_lv = bool(v.get('lv'))
+        for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x'):
             val = v.get(k)
             if val:
                 out[k] = val
+        if not is_u13 and v.get('ll'):
+            out['ll'] = [round(float(v['ll'][0]), 4), round(float(v['ll'][1]), 4)]
+        if not is_u13 and not is_lv:
+            for k in ('dll', 'bll'):
+                val = v.get(k)
+                if val:
+                    out[k] = [round(float(val[0]), 4), round(float(val[1]), 4)]
         if v.get('img'): out['hasImg'] = 1
         mc = len(v.get('med', []))
         if mc: out['medCnt'] = mc
         return out
     api_n = {k: _compact_api_node(v) for k, v in N.items()}
-    api_s = {k: _compact_src(v) for k, v in SRC.items()}
+    api_s = {k: _compact_src(v) for k, v in SRC.items() if k in used}
     api_tree_payload = {'N': api_n, 'S': api_s}
     if RESEARCH_STATUS:
         api_tree_payload['RQ'] = RESEARCH_STATUS
+    if PLACE_LL:
+        api_tree_payload['place_ll'] = PLACE_LL
     (api_dir / '_tree_data.json').write_text(json.dumps(api_tree_payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # Emit 3 lean, privacy-scrubbed lazy corpora alongside _tree_data.json (gracefully {} if absent)
+    _living_cutoff = int(RULES.get('living_cutoff_year', 1917))
+    _hist_date_re = re.compile(
+        r'\b(?:\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)|'
+        r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?)'
+        r'(?:,?\s+(\d{4}))?\b',
+        re.I,
+    )
+    _living_folded_names = set()
+    for _pid, _nv in N.items():
+        if _nv.get('lv') or _nv.get('u13') or _pid in _kid_ids:
+            _rn = _fold_name(re.sub(r'\s*\([^)]*\)', '', _nv.get('dn') or _nv.get('n') or '')).strip()
+            if len(_rn) >= 5 and ' ' in _rn:
+                _living_folded_names.add(_rn)
+
+    def _is_pii_unsafe(txt, label, allow_historical_dates=False):
+        if not txt or not isinstance(txt, str):
+            return False
+        errs = check_living_pii_text(txt, label, RULES)
+        if not errs:
+            return False
+        if not allow_historical_dates:
+            return True
+        ft = _fold_name(txt)
+        if any(ln in ft for ln in _living_folded_names):
+            return True
+        for e in errs:
+            if 'exact month/day date' in e:
+                matches = list(_hist_date_re.finditer(txt))
+                if not matches:
+                    return True
+                for m in matches:
+                    y_str = m.group(1)
+                    if not y_str or int(y_str) >= _living_cutoff:
+                        return True
+            else:
+                return True
+        return False
+
+    def _clean_loc_val(val, label, allow_historical_dates=False):
+        if isinstance(val, str):
+            return '' if _is_pii_unsafe(val, label, allow_historical_dates) else val
+        if isinstance(val, dict):
+            out = {}
+            for lk, lv in val.items():
+                if isinstance(lv, str) and lv.strip() and not _is_pii_unsafe(lv, f'{label}.{lk}', allow_historical_dates):
+                    out[lk] = lv
+            return out or None
+        if isinstance(val, list):
+            out = [x for x in val if isinstance(x, str) and x.strip() and not _is_pii_unsafe(x, label, allow_historical_dates)]
+            return out or None
+        return None
+
+    # 1. api/_annotations.json
+    api_ann = {}
+    for _u, _a in ANNOTATIONS.items():
+        if _u in _ANN_EXCLUDED_FOR_API:
+            continue
+        _ppl = [pid for pid in (_a.get('people') or []) if pid in N and not N[pid].get('lv') and not N[pid].get('u13') and pid not in _kid_ids]
+        _entry = {}
+        for _k in ('title', 'date', 'archive', 'lang', 'summary', 'notes', 'transcription', 'translation'):
+            if _a.get(_k):
+                _cv = _clean_loc_val(_a[_k], f'ann.{_u}.{_k}', allow_historical_dates=True)
+                if _cv:
+                    _entry[_k] = _cv
+        if _ppl:
+            _entry['people'] = _ppl
+        if isinstance(_a.get('callouts'), list):
+            _cs = []
+            for _c in _a['callouts']:
+                if not isinstance(_c, dict):
+                    continue
+                _cp = _c.get('person')
+                if _cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13')))):
+                    continue
+                _cc = {}
+                _lbl = _clean_loc_val(_c.get('label'), f'ann.{_u}.callout.label', allow_historical_dates=True)
+                if not _lbl:
+                    continue
+                _cc['label'] = _lbl
+                _det = _clean_loc_val(_c.get('detail'), f'ann.{_u}.callout.detail', allow_historical_dates=True)
+                if _det:
+                    _cc['detail'] = _det
+                if _cp and _cp in N:
+                    _cc['person'] = _cp
+                if isinstance(_c.get('box'), list) and len(_c['box']) == 4:
+                    _cc['box'] = _c['box']
+                _cs.append(_cc)
+            if _cs:
+                _entry['callouts'] = _cs
+        if _entry:
+            api_ann[_u] = _entry
+    (api_dir / '_annotations.json').write_text(json.dumps(api_ann, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # 2. api/_stories.json
+    api_stories = {}
+    if STORIES:
+        _tl_clean = []
+        for _ti in STORIES.get('timeline') or []:
+            _tppl = [pid for pid in (_ti.get('people') or []) if pid in N and pid not in _kid_ids and not N[pid].get('u13')]
+            _tt = _clean_loc_val(_ti.get('title'), 'stories.timeline.title', allow_historical_dates=True)
+            _tb = _clean_loc_val(_ti.get('body'), 'stories.timeline.body', allow_historical_dates=True)
+            if _tt or _tb:
+                _titem = {'year': _ti.get('year'), 'chapter': _ti.get('chapter', '')}
+                if _tt: _titem['title'] = _tt
+                if _tb: _titem['body'] = _tb
+                if _tppl: _titem['people'] = _tppl
+                _tl_clean.append(_titem)
+        _chs_clean = []
+        for _ch in STORIES.get('chapters') or []:
+            _en_parts, _es_parts = [], []
+            for _b in _ch.get('blocks') or []:
+                if _b.get('type') in ('p', 'quote'):
+                    _en_t = _b.get('en') or ''
+                    _es_t = _b.get('es') or ''
+                    if _en_t and not _is_pii_unsafe(_en_t, f"stories.{_ch['id']}.en", allow_historical_dates=True):
+                        _en_parts.append(_en_t)
+                    if _es_t and not _is_pii_unsafe(_es_t, f"stories.{_ch['id']}.es", allow_historical_dates=True):
+                        _es_parts.append(_es_t)
+            _bp = _ch.get('branch_person')
+            if _bp and (_bp in _kid_ids or (_bp in N and N[_bp].get('u13'))):
+                _bp = None
+            _ch_tl = [x for x in _tl_clean if x.get('chapter') == _ch['id']]
+            _text_obj = {}
+            if _en_parts: _text_obj['en'] = '\n\n'.join(_en_parts)
+            if _es_parts: _text_obj['es'] = '\n\n'.join(_es_parts)
+            _cobj = {
+                'id': _ch['id'],
+                'num': _ch.get('num'),
+                'years': _ch.get('years', ''),
+                'title': _clean_loc_val(_ch.get('title'), f"stories.{_ch['id']}.title", allow_historical_dates=True) or {},
+                'subtitle': _clean_loc_val(_ch.get('subtitle'), f"stories.{_ch['id']}.subtitle", allow_historical_dates=True) or {},
+                'branch_person': _bp,
+                'tree_roles': {pid: r for pid, r in (_ch.get('tree_roles') or {}).items() if pid in N and pid not in _kid_ids and not N[pid].get('u13')},
+                'text': _text_obj,
+                'sources': [sid for sid in (_ch.get('sources') or []) if sid in api_s],
+                'timeline': _ch_tl,
+            }
+            _chs_clean.append(_cobj)
+        api_stories = {
+            'title': _clean_loc_val(STORIES.get('title'), 'stories.title', allow_historical_dates=True) or {},
+            'subtitle': _clean_loc_val(STORIES.get('subtitle'), 'stories.subtitle', allow_historical_dates=True) or {},
+            'chapters': _chs_clean,
+            'timeline': _tl_clean,
+        }
+    (api_dir / '_stories.json').write_text(json.dumps(api_stories, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # 3. api/_research.json
+    api_research = {}
+    _rl_file = DATA / 'research_ledger.json'
+    if _rl_file.exists():
+        try:
+            _rl_raw = json.loads(_rl_file.read_text(encoding='utf-8'))
+        except Exception:
+            _rl_raw = {}
+        if isinstance(_rl_raw, dict):
+            def _scrub_rl_str(txt, label, max_len=1200):
+                s = re.sub(r'\s+', ' ', str(txt or '')).strip()
+                if not s or 'private_archive' in s.lower() or '@' in s:
+                    return ''
+                s = re.sub(r'\(\s*(?:an_ua\d+[^)]*|DGS\s*\d+[^)]*|i=\d+[^)]*)\s*\)', '', s)
+                s = re.sub(r'\b(?:an_ua\d+(?:–\d+)?|DGS\s*\d+|tools/\S+)\b', '', s)
+                s = re.sub(r'\(\s*\)', '', s)
+                s = re.sub(r'\s+([,.;:])', r'\1', s)
+                s = re.sub(r'([,;])\s*\1+', r'\1', s)
+                s = re.sub(r'\s{2,}', ' ', s).strip(' ;,-')
+                if not s:
+                    return ''
+                if len(s) > max_len:
+                    s = s[:max_len].rsplit(' ', 1)[0].rstrip(' ,;:') + '…'
+                if check_living_pii_text(s, label, RULES):
+                    return ''
+                ft = _fold_name(s)
+                if any(ln in ft for ln in _living_folded_names):
+                    return ''
+                return s
+
+            _neg_list = []
+            for _src_key in ('negative_archives', 'exhausted_searches'):
+                for _item in (_rl_raw.get(_src_key) or []):
+                    if not isinstance(_item, dict):
+                        continue
+                    _t = _scrub_rl_str(_item.get('target'), f'research.{_src_key}.target')
+                    _a = _scrub_rl_str(_item.get('archive'), f'research.{_src_key}.archive')
+                    _r = _scrub_rl_str(_item.get('result'), f'research.{_src_key}.result')
+                    _g = _scrub_rl_str(_item.get('gap_or_next'), f'research.{_src_key}.gap')
+                    _br = _scrub_rl_str(_item.get('branch'), f'research.{_src_key}.branch', 120)
+                    _st = _scrub_rl_str(_item.get('status') or ('exhausted_negative' if _src_key == 'exhausted_searches' else ''), f'research.{_src_key}.status', 80).lower()
+                    if not (_t or _a or _r or _g):
+                        continue
+                    _row = {'category': _src_key}
+                    if _br: _row['branch'] = _br
+                    if _st: _row['status'] = _st
+                    if _t: _row['target'] = _t
+                    if _a: _row['archive'] = _a
+                    if _r: _row['result'] = _r
+                    if _g: _row['gap_or_next'] = _g
+                    _neg_list.append(_row)
+
+            _ruled_out = []
+            for _item in (_rl_raw.get('ruled_out') or []):
+                if isinstance(_item, str):
+                    _cs = _scrub_rl_str(_item, 'research.ruled_out')
+                    if _cs: _ruled_out.append({'summary': _cs})
+                elif isinstance(_item, dict):
+                    _clean_ro = {}
+                    for _k, _v in _item.items():
+                        if isinstance(_v, str):
+                            _cv = _scrub_rl_str(_v, f'research.ruled_out.{_k}')
+                            if _cv: _clean_ro[_k] = _cv
+                        elif isinstance(_v, list):
+                            _cl = [_scrub_rl_str(x, f'research.ruled_out.{_k}') for x in _v if isinstance(x, str)]
+                            _cl = [x for x in _cl if x]
+                            if _cl: _clean_ro[_k] = _cl
+                    if _clean_ro:
+                        _ruled_out.append(_clean_ro)
+
+            _spell_vars = []
+            _raw_sv = _rl_raw.get('spelling_variants')
+            if isinstance(_raw_sv, dict):
+                for _k, _v in _raw_sv.items():
+                    _ck = _scrub_rl_str(_k, 'research.spelling.key', 120)
+                    if not _ck:
+                        continue
+                    if isinstance(_v, list):
+                        _vals = [_scrub_rl_str(x, 'research.spelling.val', 120) for x in _v if isinstance(x, str)]
+                        _vals = [x for x in _vals if x]
+                        if _vals: _spell_vars.append({'canonical': _ck, 'variants': _vals})
+                    elif isinstance(_v, str):
+                        _cv = _scrub_rl_str(_v, 'research.spelling.val')
+                        if _cv: _spell_vars.append({'canonical': _ck, 'notes': _cv})
+            elif isinstance(_raw_sv, list):
+                for _item in _raw_sv:
+                    if isinstance(_item, dict):
+                        _clean_sv = {}
+                        for _k, _v in _item.items():
+                            if isinstance(_v, str):
+                                _cv = _scrub_rl_str(_v, f'research.spelling.{_k}')
+                                if _cv: _clean_sv[_k] = _cv
+                            elif isinstance(_v, list):
+                                _cl = [_scrub_rl_str(x, f'research.spelling.{_k}', 120) for x in _v if isinstance(x, str)]
+                                _cl = [x for x in _cl if x]
+                                if _cl: _clean_sv[_k] = _cl
+                        if _clean_sv: _spell_vars.append(_clean_sv)
+
+            api_research = {
+                'rq': RESEARCH_STATUS,
+                'negative_archives': _neg_list,
+                'ruled_out': _ruled_out,
+                'spelling_variants': _spell_vars,
+            }
+    (api_dir / '_research.json').write_text(json.dumps(api_research, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
     api_cfg = {
         'languages': _langs,
+        'ask_name': _ask_name,
         'title': SITE_JS['title'],
         'title_es': SITE_JS['titleEs'],
         'family_name': SITE.get('family_name') or SITE_JS['title'],

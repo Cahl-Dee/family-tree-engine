@@ -4,14 +4,15 @@
 
 **A privacy-first, zero-dependency static site generator, research CLI, and optional AI Historian for Git-backed family history.**
 
-Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`) with illustrated family stories, Markdown archive, SQLite+FTS5 research database, and passwordless private Vercel site — without locking your family's history into a subscription service.
+Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`) with illustrated family stories, a geographic migration map, an interactive document reader, SQLite+FTS5 research database, and passwordless private Vercel hosting — without locking your family's history into a subscription service.
 
 [![CI](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Explore_Now-1d6f42?style=flat)](https://cahl-dee.github.io/family-tree-engine/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2d6a4f.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg)](https://www.python.org/)
 [![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero-4a5568.svg)](#quick-start-try-the-demo)
 
-[Launch With an Agent](#launch-your-own-with-an-ai-agent) · [Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Hosting & Security](#hosting-on-vercel)
+[**Live Demo**](https://cahl-dee.github.io/family-tree-engine/) · [Launch With an Agent](#launch-your-own-with-an-ai-agent) · [Screenshots](#screenshots) · [Features](#features) · [Quick Start](#quick-start-try-the-demo) · [Use With Your Family Repo](#adopting-with-your-own-private-family-repo) · [Hosting & Security](#hosting-on-vercel)
 
 <br>
 
@@ -24,7 +25,7 @@ Compile plain JSON and archived document scans into a single-file interactive ex
 ## Credits
 
 - **Inspiration:** this project was kicked off by [this post on X](https://x.com/TylerJBeauchamp/status/2135126507156906114) from [@TylerJBeauchamp](https://x.com/TylerJBeauchamp), showing a 19-generation family tree with documents and a map. Thank you! This is an independent project and is not affiliated with or endorsed by him.
-- **Sponsor:** in-app AI Historian inference (`/api/ask`) is sponsored by [The Grid](https://thegrid.ai) (and works with any OpenAI-compatible endpoint).
+- **Sponsor:** this repo is sponsored by [The Grid AI](https://thegrid.ai). Optional in-app AI Historian (Tory) and API (`/api/ask`) can easily be enabled with your own Grid account, bonus signup credits come with your first deposit. Also works with any OpenAI-compatible endpoint.
 - **Map data:** country outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com/) (public domain), with countries packaged by [world-atlas](https://github.com/topojson/world-atlas). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
@@ -38,7 +39,7 @@ Help me launch my own private family tree site using https://github.com/Cahl-Dee
 
 1. Create a new PRIVATE local Git repository for my family's data (never put real personal info in the public engine repo) and add https://github.com/Cahl-Dee/family-tree-engine.git as a git submodule at engine/.
 2. Read engine/README.md, engine/AGENTS.md, and engine/SECURITY.md so you follow the exact schema, build workflow, and privacy rules (living people: birth year + state/country only; children under 13: name & relationships only, zero photos).
-3. Ask me a few quick setup questions: our family name, who the starting root person(s) should be, whether I have any existing notes/GEDCOM/Ancestry/FamilySearch exports to seed the tree, and whether I want private Vercel hosting with passwordless email sign-in and the optional AI Historian.
+3. Ask me a few quick setup questions: our family name, who the starting root person(s) should be, whether I have any existing notes/GEDCOM/Ancestry/FamilySearch exports to seed the tree, and whether I want private Vercel hosting with passwordless email sign-in and the optional AI Historian (Tory).
 4. Initialize site.json, people.json, sources.json, and documents/ with our initial family members, run `python3 engine/sync.py --data . --out .` and `python3 engine/check_integrity.py --data .`, and open the generated explorer.html so I can preview my tree right away.
 5. If I want to deploy to Vercel, guide me through setting SESSION_SECRET, ALLOWED_EMAILS, and RESEND_API_KEY while keeping the repo and site private. For the optional AI Historian (/api/ask), help me connect The Grid (https://thegrid.ai): once I sign up, follow https://thegrid.ai/docs/start-here/programmatic-onboarding.md to use The Grid's OAuth 2.0 device flow to mint a dedicated consumption key named after the project (e.g. `family-tree`, adding a suffix if that name already exists) and set THE_GRID_AI_API_KEY directly in Vercel (never writing the key or OAuth token to any tracked file).
 ```
@@ -47,71 +48,95 @@ Help me launch my own private family tree site using https://github.com/Cahl-Dee
 
 ## Why Family Tree Engine?
 
-- **Own your family history in Git.** Store people, relationships, citations, and primary record scans in plain JSON + local files. Every edit is diffable, reviewable, and portable — no proprietary database or recurring subscription.
-- **Privacy by construction.** Living people are automatically redacted at build time to birth year and state/country only. Children under 13 (flagged explicitly or detected dynamically by birth year) are stripped to name and relationships only, with their photos removed from deploys via `child_photos.txt`. Hosted sites fail closed (`503`) unless sign-in is configured.
-- **Zero-dependency single-file output.** One Python standard-library command compiles your tree into a fast, portable `explorer.html` with pan/zoom SVG charts, an interactive world map, dark mode, bilingual English/Spanish UI, and responsive mobile layout.
-- **Stories, not just charts.** Each relative gets an illustrated family story told from their own place in the tree, built from your records and improved by any chapters you write yourself.
+- **Own your family history in Git.** Store people, relationships, migrations, citations, stories, and primary record scans in plain JSON + local files. Every edit is diffable, reviewable, and portable — no proprietary database or recurring subscription.
+- **Privacy by construction.** Living people are automatically redacted at build time to birth year and state/country only. Children under 13 (flagged explicitly or detected dynamically by birth year) are stripped to name and relationships only, with their photos removed from deploys via `child_photos.txt` and excluded from `thumbs/`, annotations, and AI responses. Hosted sites fail closed (`503`) unless sign-in is configured.
+- **Zero-dependency single-file output.** One Python standard-library command compiles your tree into a fast, portable `explorer.html` with pan/zoom Canvas+SVG charts, geographic clustering map, dark mode, opt-in bilingual English/Spanish UI, and responsive mobile layout.
+- **Stories, not just charts.** Each relative gets an illustrated family story in Scroll or Book mode, built automatically from your records and enriched by any chapters you write yourself.
 - **Clean two-repo architecture.** Keep your family's real data in a **private** repository and pull `family-tree-engine` in as a git submodule (`engine/`). Fork, contribute, and upgrade the engine without ever touching private family records.
 
 ```text
 your-family-tree (private repo)              family-tree-engine (public repo)
 ├── people.json, sources.json, site.json     ├── explorer.py, build.py, build_thumbs.py
-├── documents/, thumbs/                      ├── privacy_rules.py, check_integrity.py
-├── explorer.html (generated)                ├── research.py, research_index.py
-└── engine/  ──────────────────────────────► └── middleware.js, api/ (auth + AI Historian)
+├── stories.json, research_ledger.json       ├── privacy_rules.py, check_integrity.py
+├── documents/, thumbs/                      ├── research.py, migrations.py, geocoder.py
+├── explorer.html (generated)                ├── web/ (styles.css, body.html, js/*.js)
+└── engine/  ──────────────────────────────► └── middleware.js, api/ (auth + Tory)
 ```
 
 ---
 
 ## Screenshots
 
-Every person, portrait, and document below is 100% fictional (`demo/`). Portraits are illustrations and records are marked as samples.
+Every person, portrait, document, and illustration below is 100% fictional (`demo/`).
 
-**Family Stories** — an illustrated book of your close family and direct ancestors, with footnoted sources, migration maps, and original records one click away.
+**Family Stories** — an illustrated book of your close family and direct ancestors, with chapter mini-trees, place scenes, record crops, footnoted sources, and migration maps.
 
 ![A family story chapter from the fictional demo family](docs/screenshots/story.jpg)
 
 | | |
 |---|---|
-| **Classic pedigree tree**<br>Progressive descendant expansion, active spouse & partner support, birth country flags, and placeholder avatars.<br>![Classic tree](docs/screenshots/classic-tree.jpg) | **Rich person profiles**<br>Sticky drawer header, structured Career & Work / In the News cards with proof badges, and linked local scans.<br>![Profile](docs/screenshots/profile.jpg) |
-| **Birthplace & migration map**<br>Curved journey arcs, regional presets, dynamic year-range filter, and variable-speed time-lapse playback (`0.5x–2x`).<br>![Map](docs/screenshots/map.jpg) | **Chronological timeline**<br>Century histogram, interactive year scrubber, event filters, and birth country flags.<br>![Timeline](docs/screenshots/timeline.jpg) |
-| **Photos & historical scans**<br>Filterable media gallery with pre-generated thumbnails, zoomable lightbox, and direct external archive links.<br>![Records](docs/screenshots/records.jpg) | **Overview & personalized fun facts**<br>Live tree stats, branch cards, and personalized trivia tailored to whichever relative you view the tree as.<br>![Overview](docs/screenshots/overview.jpg) |
-| **Ask the Tree (optional AI Historian)**<br>Unified right-hand drawer (`Search` / `Ask` / `Facts`) backed by streaming, read-only tool calls grounded in your records.<br>![Ask](docs/screenshots/ask.jpg) | **First-class dark mode**<br>Automatic and cohesive dark palette across charts, maps, drawers, and legends.<br>![Dark mode](docs/screenshots/dark-mode.jpg) |
+| **Classic pedigree tree**<br>Progressive descendant expansion, married, divorced & partner (`partner`) links, half-siblings, flags, and portraits.<br>![Classic tree](docs/screenshots/classic-tree.jpg) | **Rich person profiles**<br>Sticky drawer header, adaptive tabs (`Overview` / `Life` / `Media` / `Family` / `Sources`), connection card, vitals, and thumbnails.<br>![Profile](docs/screenshots/profile.jpg) |
+| **Birthplace & migration map**<br>Geographic overlap clustering, curved journey arcs, regional presets, heatmap, year filters, and Play (`0.5x–2x` + WebM export).<br>![Map](docs/screenshots/map.jpg) | **Tory (optional AI Historian)**<br>Grounded streaming answers with inline person chips, coastline map cards, annotated doc cards, sources tray, and copy button.<br>![Tory](docs/screenshots/ask.jpg) |
+| **Records gallery & cited sources**<br>Unified under Overview with media type filters (`Photo` / `Headstone` / `Scan`), thumbnails, and grouped citations.<br>![Records](docs/screenshots/records.jpg) | **Chronological timeline**<br>Century histogram, year scrubber, sort labels (`Oldest` / `Newest`), migration status badges, and Stories vs. Events views.<br>![Timeline](docs/screenshots/timeline.jpg) |
+| **Overview hub**<br>Personalized intro for whoever you view the tree as, live stats, Story shortcut, and branch cards.<br>![Overview](docs/screenshots/overview.jpg) | **First-class dark mode**<br>Automatic dark palette matching `prefers-color-scheme` across charts, maps, drawers, and legends.<br>![Dark mode](docs/screenshots/dark-mode.jpg) |
+| **Interactive Document Reader**<br>Callout zoom boxes, top metadata card (`Date` / `Language` / `Location` / `Source`), location mini-map, parsed text, and `Explain with Tory`.<br>![Document reader](docs/screenshots/document-reader.jpg) | **Mobile-responsive exploration**<br>Touch-friendly navigation, adaptive profile sheets, and readable drawers on phones.<br><p align="center"><img src="docs/screenshots/mobile.jpg" alt="Mobile responsive profile view" width="230"></p> |
+
+<details>
+<summary><strong>More screenshots: Tree Color Modes, Careers Drawer, Book Mode, Lightbox, Tory, Map Drawer, Research Clues &amp; Spanish UI (13 shots)</strong></summary>
+
+<br>
+
+| | |
+|---|---|
+| **Color tree by birth country**<br>Switch the legend **Color** selector to `Birth country` to visualize geographic origins across generations.<br>![Color tree by birth country](docs/screenshots/tree-color-country.jpg) | **Color tree by career**<br>Color wedges by trade/profession (`Artisans`, `Business`, `Education`, `Healthcare`, `STEM`, `Arts`, `Military`, `Farming`) with click-to-filter counts.<br>![Color tree by career](docs/screenshots/tree-color-career.jpg) |
+| **Careers drawer**<br>Era/generation stacked breakdown, category filter chips, sort controls, and one-click `Color tree by career` jump.<br>![Careers drawer](docs/screenshots/careers-drawer.jpg) | **Story Book mode**<br>Paginated reading with table-of-contents bar, reading progress, and arrow-key page turns.<br>![Story book mode](docs/screenshots/story-book.jpg) |
+| **Headstone lightbox**<br>`Headstone Photo` medium badge with auto-tagged burial location and mini-map.<br>![Headstone lightbox](docs/screenshots/lightbox-headstone.jpg) | **Drawing & sketch lightbox**<br>`Drawing / Illustration` badge, structured metadata, and linked people.<br>![Drawing lightbox](docs/screenshots/lightbox-drawing.jpg) |
+| **Profile Life tab**<br>Chronological life rail ending at death/burial, plus Career, Education, and In the News proof cards.<br>![Profile life tab](docs/screenshots/profile-life.jpg) | **Map Pin Drawer**<br>Cluster sub-place chips, `Ask Tory about <place>`, face strip, and `People` / `Events` / `Stories` / `Records` tabs.<br>![Places pin drawer](docs/screenshots/places-pin-drawer.jpg) |
+| **Research clues sub-tab**<br>Opt-in global toggle revealing `Exhausted online` vs. `Not yet researched` leads and `Share clue` actions.<br>![Research clues](docs/screenshots/research-clues.jpg) | **Tory Fun Facts & wide mode**<br>Unified Fun Facts inside Tory with widen toggle, portraits, copy button, and `Show me another fun fact`.<br>![Tory fun facts](docs/screenshots/tory-fun-facts.jpg) |
+| **Tory document handoff**<br>Launch Tory straight from a document with a return breadcrumb, highlighted callout card, and expanded `Sources checked` tray.<br>![Tory doc handoff](docs/screenshots/ask-doc-handoff.jpg) | **Timeline Stories view**<br>Dated narrative story cards with per-card relationship badges, thumbnails, and chapter links.<br>![Timeline stories](docs/screenshots/timeline-stories.jpg) |
 
 <p align="center">
-  <img src="docs/screenshots/mobile.jpg" alt="Mobile responsive profile view" width="280"><br>
-  <em>Mobile-responsive navigation, profile drawers, and touch-friendly exploration.</em>
+  <img src="docs/screenshots/spanish-ui.jpg" alt="Opt-in Spanish UI and As: menu" width="680"><br>
+  <em>Opt-in Spanish localization (<code>"languages": ["en", "es"]</code>) across navigation, <code>As:</code> menu, drawer notes, careers/news, and media captions.</em>
 </p>
 
+</details>
+
 > [!TIP]
-> Regenerate all screenshots anytime with `python3 tools/screenshots.py` (requires Playwright + Chromium). It reads strictly from `demo/` so private data can never leak into screenshots.
+> Regenerate all 25 screenshots anytime with `python3 tools/screenshots.py` (requires Playwright + Chromium). It reads strictly from `demo/` and mocks `/api/auth/me` + `/api/ask` in-memory over Playwright routing — zero network calls and zero private data ever touch screenshots.
 
 ---
 
 ## Features
 
-### Interactive Single-File Explorer (`explorer.py` → `explorer.html`)
-- **Fan Chart & Classic Pedigree Tree** — Smooth pan/zoom, legend-integrated **Color by** selector (branch, country, confidence, media), research-gap highlights, progressive descendant expanders, active spouse & partner (`partner`) display, smart half-sibling grouping, birth country flags, and on-brand placeholder avatars.
-- **Birthplace & Migration Map** — Interactive world and regional views with curved migration journeys, dynamic year-range slider, branch/ancestor filters, and time-lapse playback with `0.5x`, `1x`, `1.5x`, and `2x` speed controls.
-- **Family Stories** — A personalized, readable story for whoever you view the tree as: a close-family opening, then a chapter for each branch of direct ancestors. Chapters are generated from your data, and you can write richer ones in an optional [`stories.json`](#data-schema) with footnotes, record excerpts, photos, quotations, and migration maps. `story_check.py` keeps written chapters from drifting into lists of names ([writing standard](docs/STORY_GUIDE.md)). Chapters can show small photos of places and events; `find_photos.py` finds openly licensed ones.
-- **Timeline & Media Gallery** — Century histogram with right-hand year scrubber, filterable Photos / Certificates / Headstones gallery, zoomable lightbox with first-class `local_file` and external archive links, and fast pre-generated thumbnails (`build_thumbs.py`).
-- **Unified Drawers & Perspective Picker** — Switch `"As: …"` in the top-left pill so any relative sees how everyone connects to them; open **Search** (`/`), **Ask**, or **Facts** in a unified right-hand drawer.
-- **Bilingual English / Spanish (`en` / `es`)** — Full UI localization including translated image, portrait, and document captions.
-- **Shareable Deep Links** — View, active person, and drawer state persist in the URL hash for clean browser back/forward navigation and link sharing.
+### Interactive Single-File Explorer (`explorer.py` + `web/` → `explorer.html`)
+- **Overview Hub, Records & Research** — Personalized Summary dashboard, filterable **Records** gallery (`Photos` / `Headstones` / `Scans` + grouped citations), and an optional **Research** sub-tab (visible when Research clues is turned on) separating exhausted online archives (`⊘`) from open leads (`○`).
+- **Fan Chart & Classic Pedigree Tree** — Smooth Canvas+SVG pan/zoom, legend-integrated **Color by** selector (`branch`, `confidence`, `country`, `media`, `career`), click-to-filter legend counts, research-gap highlights, progressive descendant expanders, spouse/divorced/non-married (`partner`) display, smart half-sibling grouping, birth flags, and placeholder avatars.
+- **Birthplace & Migration Map** — Overlap-based geographic clustering with smart regional labels, curved flowing journey arcs, regional presets, dual year-range slider, branch/endpoint/heatmap filters, active filter chips, **time-lapse Play (`0.5x–2x`) with WebM video recording**, and a **Pin Drawer** with `People` / `Events` / `Stories` / `Records` tabs and `Ask Tory about <place>`.
+- **Family Stories (Scroll & Book Mode)** — Personalized close-family opening and ancestor chapters built automatically from your data, or authored in [`stories.json`](#data-schema) with chapter mini-trees (`tree: true`), `p`, `quote`, `scene`, `crop`, `scans`, and `map` blocks. Checked by `story_check.py` ([writing standard](docs/STORY_GUIDE.md)); `find_photos.py` fetches openly licensed place photos.
+- **Interactive Lightbox & Document Reader** — Medium badges (`Photograph`, `Drawing / Illustration`, `Painting`, `Postcard`, `Headstone Photo`, `Archival Record`), top structured metadata card (`Date` / `Language` / `Location` / `Source`), ages in photos, Google Photos-style location mini-map, adjacent image preloading with spinner, auto burial tagging for headstones, and callout boxes / transcriptions / translations / record comparisons from `documents/annotations.json`.
+- **Timeline (Events & Stories)** — Century histogram with right-hand draggable year scrubber, `Oldest first` / `Newest first` sort, ancestor vs. everyone scope, migration confidence badges (`confirmed` / `probable` / `inferred`), and a narrative **Stories** view with per-card relationship badges.
+- **Adaptive Person Profile & `As:` Perspective Picker** — Switch `"As: …"` (`/` for Search, keyboard-navigable dropdown) to view relationships from any relative's perspective; profile tabs adapt cleanly (`Overview`, `Life`, `Media`, `Family`, `Sources`) with multi-path kinship mini-trees, localized notes/careers/education/news, and living/unverified notices.
+- **Opt-In Bilingual English / Spanish (`en` / `es`)** — English-only by default so sites that don't need Spanish avoid translation overhead. Set `"languages": ["en", "es"]` in `site.json` to enable Spanish UI toggles, translated `notes_es`, `role_es`, `program_es`, `title_es`, `summary_es`, media captions, and bilingual story checks.
+- **Shareable Deep Links & Automatic Dark Mode** — View, active person, filters, story chapter, open document, and drawer tab persist in the URL hash; dark mode follows `prefers-color-scheme`.
+
+### Grounded AI Historian — **Tory** (`/api/ask`) — Sponsored by [The Grid](https://thegrid.ai)
+- Optional streaming assistant with **unified Fun Facts** right inside the drawer, `@` mention autocomplete, wide 2-pane mode, return breadcrumbs from Person / Place / Document handoffs, collapsible `Sources checked (N)` trays, and one-click `Copy`.
+- **11 read-only tools** inspecting only privacy-redacted data: `search_people`, `get_person`, `get_relationship`, `get_ancestors`, `get_descendants`, `get_stats` (including generation-weighted heritage breakdown), `search_sources`, `search_documents`, `get_document`, `search_stories`, and `get_research_ledger`.
+- **Rich inline cards:** portrait/photo grids, real-coastline multi-stop SVG maps (with matching place scenes), annotated document cards with callout highlights, and people strips.
+- **Works out of the box with [The Grid](https://thegrid.ai)** (`THE_GRID_AI_API_KEY`, defaulting to `text-prime` with zero data retention and no prompt training; free starter credits are awarded after a first deposit). Also supports any OpenAI-compatible endpoint via `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`.
 
 ### Privacy & Security by Construction (`privacy_rules.py`, `middleware.js`, `api/`)
-- **Build-Time Redaction** — Living people are reduced to names, relationships, birth year only, and state/country only (never exact DOB, town/city, street address, ZIP, phone, email, or health details). Living-person profile notices link directly to the built-in Data Privacy modal.
-- **Dynamic Child Protection** — Children under 13 (`"under13": true` or dynamically detected from birth year) show only name and family relationships; their photos are excluded from `explorer.html` and deleted from `public/` via `child_photos.txt`.
+- **Build-Time Redaction** — Living people are reduced to names, relationships, birth year only, and state/country only (never exact DOB, town/city, street address, ZIP, phone, email, or health details). Living profile notices link directly to the Data Privacy modal.
+- **Dynamic Child Protection** — Children under 13 (`"under13": true` or dynamically detected from birth year) show only name and family relationships; their photos are excluded from `explorer.html`, `thumbs/`, and deleted from `public/` via `child_photos.txt`. Never exposed in `annotations.json` or Tory replies/cards/follow-ups.
 - **Fail-Closed Passwordless Auth** — Optional Vercel Edge middleware + Resend 8-digit email OTP + HMAC-SHA256 cookies with immediate revocation via `ALLOWED_EMAILS` and zero external database dependencies. See [SECURITY.md](SECURITY.md).
 
-### Grounded AI Family Historian (`/api/ask`) — Sponsored by [The Grid](https://thegrid.ai)
-- Optional streaming assistant with read-only tools (`search_people`, `get_person`, `get_relationship`, `get_ancestors`, `get_descendants`, `get_stats`, `search_sources`) that only ever inspect the privacy-redacted tree and answer from the active viewer's perspective.
-- **Works out of the box with [The Grid](https://thegrid.ai)** (`THE_GRID_AI_API_KEY`, defaulting to the `text-prime` tier with zero data retention and no prompt training; free starter credits are awarded after a first deposit). Agents can mint a dedicated key via The Grid's OAuth 2.0 device flow ([programmatic onboarding](https://thegrid.ai/docs/start-here/programmatic-onboarding.md)). Also supports any OpenAI-compatible endpoint via `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`.
-
-### Fast Research CLI & Integrity Guard (`research.py`, `check_integrity.py`, `build.py`)
-- **Zero-Dependency SQLite+FTS5 CLI (`research.py`)** — Sub-millisecond search (`search`, `check-log`, `person`, `sql`), gap planning (`plan`, `queue`, `stats`, `reconcile`), and transactional batch capture (`apply`, `apply-dir`) designed for both humans and parallel AI research agents.
-- **Anti-Overwrite Integrity Guard (`check_integrity.py`)** — Validates references, reciprocal links, URL schemes, local assets, living/child privacy rules, and `--base origin/main` monotonic checks so records are never silently dropped.
-- **Markdown Archive (`build.py`)** — Generates `TREE.md` (Mermaid diagram), `PEOPLE.md`, and a lightweight fallback `index.html` for private working notes.
+### Research CLI, Automation & Integrity Guards
+- **Zero-Dependency SQLite+FTS5 CLI (`research.py`)** — 18+ subcommands for instant lookups (`search`, `query`, `path`, `batch`, `person`, `sql`), gap planning (`plan`, `queue`, `stats`, `handoff`, `reconcile`), transactional merges (`apply`, `apply-dir`, `fix-links`), and media capture (`archive-media`).
+- **Migrations & Geocoding (`migrations.py`, `geocoder.py`)** — Generational and intra-life migration gap detection, bounded-window inference, and a 5-layer offline geocoder (`geocode_cache.json` → `site_rules.json` → `gazetteer.json` → defaults → country fallback) with optional rate-limited Nominatim lookup.
+- **Thumbnails & Integrity (`build_thumbs.py`, `check_integrity.py`)** — Parallel macOS `sips` thumbnail generation; integrity checks covering links, reciprocity, privacy, URL schemes, media manifest deduplication & SHA-256 checks, impossible person-date tags, annotation completeness, missing-thumbs warnings, and `--base origin/main` monotonic anti-overwrite guards.
+- **Contributor Utilities (`tools/`)** — `fast_check.py` (parallel validation/syntax/unit test runner), `codemap.py` (compact symbol index), `prune_worktrees.py` (safe merged worktree cleanup), and `screenshots.py`.
+- **Markdown Archive (`build.py`)** — Generates `TREE.md` (Mermaid diagram), `PEOPLE.md`, and fallback `index.html`.
 
 ---
 
@@ -123,19 +148,23 @@ Requires only **Python 3.9+** — no `pip install` or `npm install` needed.
 git clone https://github.com/Cahl-Dee/family-tree-engine.git
 cd family-tree-engine
 
-# Validate, build Markdown/HTML, and open the fictional demo explorer
-python3 check_integrity.py --data demo
-python3 story_check.py --data demo
+# Run non-browser validation, syntax, and unit checks in parallel (~0.5s)
+python3 tools/fast_check.py
+
+# Build Markdown/HTML and open the fictional demo explorer
 python3 build.py --data demo --out /tmp/demo-out
 python3 explorer.py --data demo --out /tmp/demo-out
+cp -r demo/documents /tmp/demo-out/documents
+cp -r demo/thumbs /tmp/demo-out/thumbs
 open /tmp/demo-out/explorer.html
 ```
 
-Try the SQLite+FTS5 research CLI on the demo dataset:
+Try the SQLite+FTS5 research CLI and migration gap detector on `demo/`:
 
 ```bash
 FAMILY_TREE_DATA=demo python3 research.py stats
 FAMILY_TREE_DATA=demo python3 research.py search Rossi
+FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
 ```
 
 ---
@@ -145,12 +174,12 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 > [!WARNING]
 > **Do not put family data in a fork of this repo.** GitHub forks of a public repo are always public. Create a separate private repo for your family and add the engine as a submodule, as below. Fork only to contribute code.
 
-1. **Create a private Git repository** for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`, and optionally `stories.json`).
+1. **Create a private Git repository** for your family's data (`people.json`, `sources.json`, `site.json`, `documents/`, and optionally `stories.json`, `research_ledger.json`, `site_rules.json`).
 2. **Add `family-tree-engine` as a git submodule:**
    ```bash
    git submodule add https://github.com/Cahl-Dee/family-tree-engine.git engine
    ```
-   Add a `.gitignore` with `__pycache__/`, `*.pyc`, `research.db`, `.env*` and `public/`.
+   Add a `.gitignore` with `__pycache__/`, `*.pyc`, `research.db`, `.env*`, and `public/`.
 3. **Configure `site.json`** in your private repo root:
    ```json
    {
@@ -164,9 +193,11 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
    }
    ```
    Optional `site.json` fields:
-   - `languages`: Array of enabled UI languages (defaults to `["en"]`). Spanish translation is **opt-in**: set `"languages": ["en", "es"]` to enable the Spanish UI, language toggles (in the `As:` menu, welcome modal, and sign-in page), browser language detection, and bilingual `story_check.py` checks. Left English-only by default so sites that don't need Spanish don't spend AI tokens translating stories or annotations. When `"es"` is enabled, you can also set `title_es`, `admin_name_es` (defaults to `admin_name` or `"el administrador del sitio"`), and `overview_subtitle_es`.
-   - `welcome`: First-visit intro modal shown once per device (enabled by default). Set `"welcome": false` to disable, or pass an object `{ "version": "1", "en": { "title", "intro", "items", "privacyNote", "cta", "menuLabel" }, "es": { ... } }` to customize any field (supports `{title}`, `{title_es}`, `{admin_name}`, `{admin_name_es}`).
-   - `annotate_documents`: Opt-in boolean (defaults to `false`) controlling whether AI research agents should automatically transcribe, translate, and annotate archived primary document scans into `documents/annotations.json`. Left `false` by default so users only spend vision tokens on document annotations if they explicitly opt in.
+   - `languages`: Defaults to `["en"]`. Set `"languages": ["en", "es"]` to opt into Spanish UI toggles, browser language detection, and bilingual validation (with optional `title_es`, `admin_name_es`, `overview_subtitle_es`).
+   - `annotate_documents`: Opt-in boolean (defaults to `false`) instructing AI research agents whether to transcribe, translate, and annotate archived deceased-only primary document scans into `documents/annotations.json`.
+   - `welcome`: First-visit intro modal (enabled by default). Set `false` to disable, or pass `{ "version": "1", "en": { ... }, "es": { ... } }` to customize.
+   - `ask_name`: Custom display name for the AI Historian (defaults to `"Tory"`).
+   - `admin_email`, `map_regions`, `map_region_labels`, `name_conventions` (`{"default_order": "given-first"|"family-first"}`), `generation_labels`.
 4. **Sync runtime files, build views (and optional thumbnails), and validate:**
    ```bash
    python3 engine/sync.py --data . --out .
@@ -187,63 +218,35 @@ FAMILY_TREE_DATA=demo python3 research.py search Rossi
 <details>
 <summary><strong><code>people.json</code></strong> — Array of person records</summary>
 
-- `id` (string, required): unique slug
-- `name` (string, required): full display name
-- `gen` (integer, required): generation number (`0` youngest, `1` current, `2` parents, `3` grandparents…)
-- `born`, `birthplace`, `died`, `buried` (strings, optional)
-- `living` (boolean, optional), `under13` (boolean, optional), `adult` (boolean, optional)
-- `sex` (string, optional): `"f"` or `"m"`, only when a record states it. Relationship words stay neutral without it
-- `photo` (string, optional): relative path under `documents/`
-- `parents`, `spouses`: arrays of `{"id": "...", "status": "confirmed" | "probable" | "unproven", "divorced": false, "partner": false}`
-- `siblings`: array of person IDs (optional)
-- `other_names`: array of `{"name": "...", "where": "..."}`
-- `careers`: array of `{"role": "...", "org": "...", "years": "...", "place": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`. A military entry may add `"story": {"en": "…"}` (add `"es"` only if `"es"` is enabled in `site.json` `languages`), which generated Family Stories quote as written ([writing standard](docs/STORY_GUIDE.md))
-- `news`: array of `{"title": "...", "publication": "...", "date": "...", "url": "...", "summary": "...", "confidence": "confirmed|probable|unproven", "source": "source_id"}`
-- `notes`, `public_notes`: arrays of strings (inline Markdown links `[label](url)` supported)
-- `sources`: array of source IDs from `sources.json` (every person must have at least one source)
+- `id`, `name`, `gen` (`0` youngest, `1` current, `2+` ancestors), `sources` (required; every person needs at least one source ID from `sources.json`).
+- **Identity & naming:** `display_name`, `given_name`, `surname`, `primary_surname`, `name_order` (`"given-first"` | `"family-first"`), `name_note`, `sex` (`"f"` | `"m"`, optional; keeps kinship words neutral when omitted), `other_names` (`[{"name", "where"}]`).
+- **Vitals & privacy:** `born`, `birthplace`, `died`, `deathplace`, `buried`, `living`, `under13`, `adult`, `photo` (under `documents/`).
+- **Relationships:** `parents` (`[{"id", "status": "confirmed"|"probable"|"unproven"}]`), `spouses` (`[{"id", "status", "divorced"?, "partner"?}]`), `siblings` (`[person_id, ...]`).
+- **Structured life arrays** (all require `confidence` + non-private `source`; forbidden on under-13; PII-validated for living):
+  - `careers[]`: `role`, `org`, `years`, `place`, `summary`, `category` (optional override), `confidence`, `source`, optional deceased-only `story` (`{"en", "es"?}`), optional `role_es` / `summary_es`.
+  - `education[]`: `school`, `program`, `years`, `place`, `summary`, `confidence`, `source`, optional `program_es` / `summary_es`.
+  - `news[]`: `title`, `publication`, `date`, `url`, `summary`, `confidence`, `source`, optional `title_es` / `summary_es`.
+  - `migrations[]`: `date`, `from`, `to`, `status` (`confirmed|probable|inferred`), `basis`, `sources`.
+  - `ev[]`: curated life events (`type`, `date`, `place`, `from`).
+- **Notes:** `notes` (Markdown links supported), optional `notes_es`, `public_notes`.
 
 </details>
 
 <details>
-<summary><strong><code>sources.json</code></strong> — Source &amp; media citations</summary>
+<summary><strong><code>sources.json</code>, Media Manifests &amp; <code>documents/annotations.json</code></strong></summary>
 
-Object mapping `source_id` → object:
-- `title` (string, required): citation or caption text
-- `url` (string, optional): external archive URL (`https://…`) or local asset path
-- `local_file` (string, optional): first-class local archived scan under `documents/` or `ancestry/media/` (displayed in the lightbox alongside the external archive link in `url`)
-- `shows_child` (boolean, optional): set `true` for any image showing a child under 13 so it is excluded from `explorer.html` and deleted from `public/` at deploy time
+- **`sources.json`** (`source_id` → object): `title` (required), `title_es` (optional), `url` (`https://…` or local path), `local_file` (local archived scan paired alongside external `url`), `shows_child` (`true` strips image from `explorer.html`, `thumbs/`, and `public/`).
+- **Media manifests** (`documents/external_manifest.json`, `documents/findagrave_manifest.json`, `documents/familysearch_manifest.json`): array of `{local_path, kind ("photo"|"doc"|"headstone"), title, title_es?, date?, person_ids?, source_key?, url?, source_label?, place?, place_es?, medium? ("photo"|"drawing"|"engraving"|"painting"|"postcard"|"doc"|"headstone"), allow_living?}`. `check_integrity.py` checks duplicates, Find a Grave SHA-256 uniqueness, impossible person-date tags, and completeness when Spanish is enabled.
+- **`documents/annotations.json`** (`local_path` → object, **deceased-only**): `title`, `date`, `archive`, `lang` (full name like `"Italian"` or `"English"`), `summary`, `people`, `callouts[]` (`id`, `label`, `detail`, `person`, normalized `[x, y, w, h]` `box`), `transcription`, `translation`, `notes`, `compare[]`.
 
 </details>
 
 <details>
-<summary><strong>Optional <code>stories.json</code></strong> — Written Family Story chapters</summary>
+<summary><strong>Optional <code>stories.json</code>, <code>research_ledger.json</code> &amp; <code>site_rules.json</code></strong></summary>
 
-Family Stories work without this file. Add it to replace generated chapters with ones you have written; see [`demo/stories.json`](demo/stories.json) for an example and [the writing standard](docs/STORY_GUIDE.md) before drafting.
-
-A chapter with `"tree": true` opens with a small family tree of the people it names, oldest first. `"tree_roles"` gives each person a few words about their part in the story, keyed by person ID: `{"some_id": {"en": "Sailed in 1868"}}` (include `"es"` when `"es"` is enabled in `site.json` `languages`). Keep them under about 32 characters.
-
-- `title`, `subtitle`: `{"en": "…"}` (plus `"es"` when `"es"` is enabled in `site.json` `languages`)
-- `chapters`: array of chapters
-  - `id` (string, required), `num`, `years`, `title`, `subtitle`
-  - `branch_person`: the ancestor the chapter follows; it is shown as their own story to that person's descendants
-  - `sources`: source IDs from `sources.json`
-  - `ask_prompt` (optional): `{"en": "…"}` (plus `"es"` if enabled) question offered to the AI Historian
-  - `blocks`, in reading order:
-    - `p`: `en` (and `es` when enabled) text, with `[[person_id|Name]]` links and `[^source_id]` footnotes
-    - `quote`: `en` (and `es` when enabled), `cite` — words someone actually set down
-    - `crop`: an excerpt of a record, as `url`, `box` (`[x, y, width, height]`, each 0–1) and a short `caption`
-    - `scans`: `items` of `{"u": path, "t": caption, "k": "photo" | "doc"}`; photos are shown in the story, documents fold away
-    - `map`: `title` and at least two `points` of `{"label", "lat", "lon"}`
-- `timeline` (optional): dated events (`year`, `title`, `body`, `people`, `image`, `chapter`) shown on the Timeline view
-
-A military entry in a person's `careers` can also carry a `story`, which generated chapters quote as written.
-
-</details>
-
-<details>
-<summary><strong>Optional <code>site_rules.json</code></strong> — Private repo customizations</summary>
-
-Customize geocoding coordinates, living-person text redactions, hidden private sources, Ancestry export mappings, extra country/region patterns, and research lineages without modifying engine code.
+- **`stories.json`:** See [`demo/stories.json`](demo/stories.json) and [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md). Chapters support `id`, `num`, `years`, `title`, `subtitle`, `branch_person`, `map_region`, `before` (reading-order hint), `tree: true` + `tree_roles`, `ask_prompt`, `sources[]`, and `blocks[]`: `p` (`[[id|Name]]` + `[^source_id]`), `quote`, `scene`, `crop`, `scans` (`photo` inline / `doc` folded), and `map`. Top-level `timeline[]` powers Timeline Stories view.
+- **`research_ledger.json`:** Tracks `exhausted_searches[]`, `negative_archives[]`, `ruled_out[]`, `spelling_variants` (map), and `checked_news_careers` (map by person ID) — powers the Research sub-tab, Research clues badges, and Tory's `get_research_ledger` tool.
+- **`site_rules.json`:** Private-repo customizations for `living_cutoff_year`, `geocoder`, `place_context` (with optional `about` & `photo`), `crossing_note`, `maternal_snapshot`, `hidden_site_sources`, redaction replacements, `doc_links`, and research CLI hints without touching engine code.
 
 </details>
 
@@ -259,7 +262,7 @@ Copy `vercel.json` and `vercel_build.py` into your private repo, import it in Ve
 | `ALLOWED_EMAILS` | Yes (private) | Comma- or newline-separated `email:person_id` allowlist (e.g. `alex@example.com:alex_id`) |
 | `RESEND_API_KEY` | Yes (private) | Sends 8-digit passwordless login codes via [Resend](https://resend.com/) |
 | `AUTH_FROM_EMAIL` | Optional | Custom sender header for login code emails |
-| `THE_GRID_AI_API_KEY` | Optional | Enables the read-only `/api/ask` AI Family Historian via [The Grid](https://thegrid.ai) (`text-prime` default, zero data retention; agent OAuth setup in [onboarding docs](https://thegrid.ai/docs/start-here/programmatic-onboarding.md)) |
+| `THE_GRID_AI_API_KEY` | Optional | Enables the read-only `/api/ask` AI Historian (Tory) via [The Grid](https://thegrid.ai) (`text-prime` default, zero data retention; agent OAuth setup in [onboarding docs](https://thegrid.ai/docs/start-here/programmatic-onboarding.md)) |
 | `PUBLIC_SITE` | Demo only | Set `true` *only* for a public demo tree with zero real family data; `/api/ask` still requires sign-in |
 
 > [!TIP]
@@ -272,7 +275,7 @@ Copy `vercel.json` and `vercel_build.py` into your private repo, import it in Ve
 
 ## Using With AI Coding Agents
 
-`family-tree-engine` is designed to work seamlessly with AI coding and research agents. It ships with [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) documenting the architecture, privacy invariants, and full validation pipeline, plus `research.py` for sub-millisecond FTS5 queries and conflict-free shard merges (`apply-dir`).
+`family-tree-engine` is built for AI coding and research agents. It ships with [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) documenting the architecture, privacy invariants, and validation pipeline (`tools/codemap.py` + `tools/fast_check.py`), plus `research.py` for sub-millisecond FTS5 queries and conflict-free shard merges (`apply-dir`).
 
 **For researching ancestors, we suggest starting with an agent other than Claude, such as Gemini or ChatGPT.** Claude's safety checks can flag ordinary genealogy and switch models partway through. See [Researching ancestors with AI agents](docs/ai-research-tips.md) for how to move between agents, and for workarounds if you must use Claude.
 

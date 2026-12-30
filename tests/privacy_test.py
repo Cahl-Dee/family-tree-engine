@@ -64,12 +64,25 @@ with tempfile.TemporaryDirectory() as t:
     for proc in procs:
         assert proc.wait() == 0, "build/explorer failed in privacy_test"
 
-    for f in ("explorer.html", "index.html", "api/_tree_data.json"):
+    for f in ("explorer.html", "index.html", "api/_tree_data.json", "api/_annotations.json", "api/_stories.json", "api/_research.json"):
         s = (out / f).read_text(encoding="utf-8")
         assert "Leaktown" not in s, f"{f} shows a living person's town"
         assert not re.search(r"\b7 July 1977", s), f"{f} shows a living person's full birth date"
         assert not re.search(r"href=.?javascript:", s, re.I), f"{f} has a javascript: link"
     assert "<img src=x" not in (out / "index.html").read_text(encoding="utf-8")
+
+    # Verify new API compiler invariants: ask_name, u13 flag, education, used-only S, deceased-only _annotations.json
+    api_cfg = json.loads((out / "api" / "_config.json").read_text(encoding="utf-8"))
+    assert api_cfg.get("ask_name") == "Tory", f"Expected default ask_name Tory, got {api_cfg.get('ask_name')!r}"
+    api_td = json.loads((out / "api" / "_tree_data.json").read_text(encoding="utf-8"))
+    for p in people:
+        if p.get("under13"):
+            assert api_td["N"][p["id"]].get("u13") == 1, f"u13 missing in api/_tree_data.json for {p['id']}"
+    api_ann = json.loads((out / "api" / "_annotations.json").read_text(encoding="utf-8"))
+    for doc_k, doc_v in api_ann.items():
+        for pid in doc_v.get("people") or []:
+            assert not api_td["N"].get(pid, {}).get("lv"), f"living person {pid} leaked in _annotations.json {doc_k}"
+            assert not api_td["N"].get(pid, {}).get("u13"), f"u13 person {pid} leaked in _annotations.json {doc_k}"
 
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:

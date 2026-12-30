@@ -19,7 +19,8 @@
     "sources": [
       "src_family_note",
       "src_child_photo"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "maya_alder",
@@ -49,13 +50,20 @@
         "years": "2024–present",
         "place": "Massachusetts, United States",
         "source": "src_family_note",
-        "confidence": "confirmed"
+        "confidence": "confirmed",
+        "program_es": "Arquitectura",
+        "summary": "Undergraduate coursework focused on civic history and urban design.",
+        "summary_es": "Estudios de grado enfocados en historia cívica y diseño urbano."
       }
     ],
     "sources": [
       "src_family_note"
     ],
-    "photo": "documents/portrait_maya_alder.png"
+    "photo": "documents/portrait_maya_alder.png",
+    "sex": "f",
+    "notes_es": [
+      "Estudiante universitaria de arquitectura."
+    ]
   },
   {
     "id": "sam_alder",
@@ -91,14 +99,21 @@
         "place": "Illinois, United States",
         "summary": "Builds open-source web tools and mapping software.",
         "confidence": "confirmed",
-        "source": "src_sam_profile"
+        "source": "src_sam_profile",
+        "category": "stem",
+        "role_es": "Ingeniero de software",
+        "summary_es": "Crea herramientas web de código abierto y software de mapas."
       }
     ],
     "sources": [
       "src_family_note",
       "src_sam_profile"
     ],
-    "photo": "documents/portrait_sam_alder.png"
+    "photo": "documents/portrait_sam_alder.png",
+    "sex": "m",
+    "notes_es": [
+      "Ingeniero de software e historiador familiar."
+    ]
   },
   {
     "id": "elena_morales",
@@ -129,7 +144,25 @@
     "sources": [
       "src_family_note"
     ],
-    "photo": "documents/portrait_elena_morales.png"
+    "photo": "documents/portrait_elena_morales.png",
+    "sex": "f",
+    "notes_es": [
+      "Botánica e ilustradora."
+    ],
+    "careers": [
+      {
+        "role": "Botanist and scientific illustrator",
+        "role_es": "Botánica e ilustradora científica",
+        "org": "Regional Herbarium",
+        "years": "2008–present",
+        "place": "Texas, United States",
+        "summary": "Documents native flora and draws botanical plates.",
+        "summary_es": "Documenta flora nativa y dibuja láminas botánicas.",
+        "category": "stem",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
+    ]
   },
   {
     "id": "arthur_alder",
@@ -156,7 +189,8 @@
       }
     ],
     "notes": [
-      "Machinist and avid woodworker."
+      "Machinist and avid woodworker.",
+      "Remembered by Chicago colleagues for mentoring apprentices over four decades."
     ],
     "careers": [
       {
@@ -166,7 +200,10 @@
         "place": "Chicago, Illinois, United States",
         "summary": "Worked for four decades building precision dies and mentoring apprentices.",
         "confidence": "confirmed",
-        "source": "src_arthur_obit"
+        "source": "src_arthur_obit",
+        "category": "craft",
+        "role_es": "Maestro maquinista",
+        "summary_es": "Trabajó cuatro décadas fabricando matrices de precisión y formando aprendices."
       }
     ],
     "news": [
@@ -177,14 +214,26 @@
         "url": "https://example.org/news/arthur-alder-2013",
         "summary": "Profiled upon retirement for mentoring young machinists.",
         "confidence": "confirmed",
-        "source": "src_arthur_news"
+        "source": "src_arthur_news",
+        "title_es": "Artesano local homenajeado por 40 años en Midwest Tool & Die",
+        "summary_es": "Perfilado al jubilarse por su labor como mentor de jóvenes maquinistas."
       }
     ],
     "sources": [
       "src_arthur_obit",
-      "src_arthur_news"
+      "src_arthur_news",
+      "src_arthur_headstone"
     ],
-    "photo": "documents/portrait_arthur_alder.png"
+    "photo": "documents/portrait_arthur_alder.png",
+    "sex": "m",
+    "deathplace": "Chicago, Illinois, United States",
+    "notes_es": [
+      "Maquinista y entusiasta de la carpintería.",
+      "Recordado por colegas de Chicago por enseñar el oficio durante cuatro décadas."
+    ],
+    "public_notes": [
+      "Headstone stands in Oakwood Cemetery, Chicago (fictional demo memorial)."
+    ]
   },
   {
     "id": "claire_rossi",
@@ -215,7 +264,25 @@
     "sources": [
       "src_family_note"
     ],
-    "photo": "documents/portrait_claire_rossi.png"
+    "photo": "documents/portrait_claire_rossi.png",
+    "sex": "f",
+    "notes_es": [
+      "Bibliotecaria jubilada."
+    ],
+    "careers": [
+      {
+        "role": "Public Librarian",
+        "role_es": "Bibliotecaria pública",
+        "org": "Municipal Library System",
+        "years": "1976–2016",
+        "place": "New York, United States",
+        "summary": "Managed local history and reference collections before retiring.",
+        "summary_es": "Dirigió colecciones de historia local y referencia antes de jubilarse.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
+    ]
   },
   {
     "id": "carlos_morales",
@@ -246,7 +313,25 @@
     "sources": [
       "src_family_note"
     ],
-    "photo": "documents/portrait_carlos_morales.png"
+    "photo": "documents/portrait_carlos_morales.png",
+    "sex": "m",
+    "notes_es": [
+      "Ingeniero civil."
+    ],
+    "careers": [
+      {
+        "role": "Civil Engineer",
+        "role_es": "Ingeniero civil",
+        "org": "Estudio Morales Ingeniería",
+        "years": "1975–2015",
+        "place": "Mexico",
+        "summary": "Designed bridges and municipal water systems.",
+        "summary_es": "Diseñó puentes y sistemas municipales de agua.",
+        "category": "stem",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
+    ]
   },
   {
     "id": "lucia_vega",
@@ -277,7 +362,27 @@
     "sources": [
       "src_family_note"
     ],
-    "photo": "documents/portrait_lucia_vega.png"
+    "photo": "documents/portrait_lucia_vega.png",
+    "sex": "f",
+    "notes_es": [
+      "Profesora de música."
+    ],
+    "given_name": "Lucía",
+    "surname": "Vega",
+    "careers": [
+      {
+        "role": "Music Teacher",
+        "role_es": "Profesora de música",
+        "org": "Conservatorio Municipal",
+        "years": "1976–2017",
+        "place": "Spain",
+        "summary": "Taught classical guitar and music theory.",
+        "summary_es": "Enseñó guitarra clásica y teoría musical.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
+    ]
   },
   {
     "id": "heinrich_alder",
@@ -309,14 +414,45 @@
       }
     ],
     "notes": [
-      "Emigrated from Bavaria to Illinois in 1936."
+      "Emigrated from Bavaria to Illinois in 1936.",
+      "1940 U.S. Census lists age 26 (implying c. 1914 birth), conflicting slightly with the 3 March 1915 civil birth certificate."
     ],
     "sources": [
       "src_1940_census",
       "src_sample_cert",
       "src_1950_census"
     ],
-    "photo": "documents/portrait_heinrich_alder.png"
+    "photo": "documents/portrait_heinrich_alder.png",
+    "sex": "m",
+    "deathplace": "Chicago, Illinois, United States",
+    "buried": "Graceland Cemetery (fictional), Chicago, Illinois",
+    "notes_es": [
+      "Emigró de Baviera a Illinois en 1936.",
+      "El censo de EE. UU. de 1940 indica 26 años (c. 1914), en ligera discrepancia con el acta civil de nacimiento del 3 de marzo de 1915."
+    ],
+    "migrations": [
+      {
+        "date": "1936",
+        "from": "Munich, Bavaria, Germany",
+        "to": "Chicago, Illinois, United States",
+        "status": "confirmed",
+        "basis": "1940 U.S. Census and emigration records",
+        "sources": [
+          "src_1940_census"
+        ]
+      }
+    ],
+    "name_note": [
+      "variant",
+      "Recorded as Henry in U.S. census records"
+    ],
+    "ev": [
+      {
+        "type": "Residence",
+        "date": "1940",
+        "place": "Chicago, Illinois, United States"
+      }
+    ]
   },
   {
     "id": "anna_klein",
@@ -347,7 +483,24 @@
     "sources": [
       "src_1940_census"
     ],
-    "photo": "documents/portrait_anna_klein.png"
+    "photo": "documents/portrait_anna_klein.png",
+    "sex": "f",
+    "deathplace": "Chicago, Illinois, United States",
+    "notes_es": [
+      "Se casó con Heinrich Alder en Chicago."
+    ],
+    "migrations": [
+      {
+        "date": "c. 1937",
+        "from": "Frankfurt, Germany",
+        "to": "Chicago, Illinois, United States",
+        "status": "probable",
+        "basis": "Born in Frankfurt; married Heinrich Alder in Chicago",
+        "sources": [
+          "src_1940_census"
+        ]
+      }
+    ]
   },
   {
     "id": "marco_rossi",
@@ -374,13 +527,14 @@
     ],
     "notes": [
       "Baker in Brooklyn after arriving from Naples in 1938.",
-      "Family story says he carried his sourdough starter across in a jam jar."
+      "Family story says he carried his sourdough starter across in a jam jar.",
+      "Kept the corner oven lit every Sunday morning for nearly forty years.",
+      "Often greeted neighbors in both Italian and English behind the wooden counter."
     ],
     "sources": [
       "src_rossi_manifest",
       "src_bakery_ad",
-      "src_bakery_news",
-      "src_1950_census"
+      "src_bakery_news"
     ],
     "other_names": [
       {
@@ -395,11 +549,14 @@
         "years": "1942–1945",
         "summary": "Baked for his unit during the Second World War.",
         "confidence": "confirmed",
-        "source": "src_1950_census",
+        "source": "src_family_note",
         "story": {
           "en": "In the army [[marco_rossi|Marco Rossi]] baked bread for his unit, and came home sure he could run an oven of his own.",
           "es": "En el ejército, [[marco_rossi|Marco Rossi]] horneaba pan para su unidad, y volvió seguro de que podía tener su propio horno."
-        }
+        },
+        "category": "military",
+        "role_es": "Panadero del ejército (Segunda Guerra Mundial)",
+        "summary_es": "Horneó pan para su unidad durante la Segunda Guerra Mundial."
       },
       {
         "role": "Baker and owner",
@@ -408,7 +565,10 @@
         "place": "Brooklyn, New York, United States",
         "summary": "Opened a corner bakery with his wife Giulia; his son Nico took it over.",
         "confidence": "confirmed",
-        "source": "src_bakery_ad"
+        "source": "src_bakery_ad",
+        "category": "business",
+        "role_es": "Panadero y propietario",
+        "summary_es": "Abrió una panadería en la esquina con su esposa Giulia; su hijo Nico tomó el relevo."
       }
     ],
     "news": [
@@ -419,10 +579,43 @@
         "url": "https://example.org/news/rossi-bakery-1971",
         "summary": "A short feature on the bakery and its queue around the block.",
         "confidence": "confirmed",
-        "source": "src_bakery_news"
+        "source": "src_bakery_news",
+        "title_es": "Panadería de barrio celebra 25 años de pan de domingo",
+        "summary_es": "Breve reportaje sobre la panadería y la fila alrededor de la manzana."
       }
     ],
-    "photo": "documents/portrait_marco_rossi.png"
+    "photo": "documents/portrait_marco_rossi.png",
+    "sex": "m",
+    "deathplace": "Brooklyn, New York, United States",
+    "buried": "Green-Wood Cemetery (fictional), Brooklyn, New York",
+    "notes_es": [
+      "Panadero en Brooklyn tras llegar desde Nápoles en 1938.",
+      "La tradición familiar cuenta que llevó su masa madre en un frasco de mermelada.",
+      "Mantuvo abierto el horno de la esquina cada domingo durante casi cuarenta años.",
+      "Solía saludar a los vecinos en italiano e inglés detrás del mostrador de madera."
+    ],
+    "migrations": [
+      {
+        "date": "1938",
+        "from": "Naples, Italy",
+        "to": "Brooklyn, New York, United States",
+        "status": "confirmed",
+        "basis": "1938 passenger manifest listing Naples departure and Brooklyn destination",
+        "sources": [
+          "src_rossi_manifest"
+        ]
+      }
+    ],
+    "public_notes": [
+      "Rossi & Son Bakery sketch archived in the fictional demo directory."
+    ],
+    "ev": [
+      {
+        "type": "Marriage",
+        "date": "1946",
+        "place": "Brooklyn, New York, United States"
+      }
+    ]
   },
   {
     "id": "giulia_ferrari",
@@ -453,7 +646,37 @@
     "sources": [
       "src_rossi_manifest"
     ],
-    "photo": "documents/portrait_giulia_ferrari.png"
+    "photo": "documents/portrait_giulia_ferrari.png",
+    "sex": "f",
+    "deathplace": "Brooklyn, New York, United States",
+    "notes_es": [
+      "Costurera y narradora de historias familiares."
+    ],
+    "migrations": [
+      {
+        "date": "c. 1940",
+        "from": "Florence, Italy",
+        "to": "Brooklyn, New York, United States",
+        "status": "inferred",
+        "basis": "Born in Florence; co-founded Brooklyn bakery and gave birth there in 1948",
+        "sources": [
+          "src_bakery_ad"
+        ]
+      }
+    ],
+    "careers": [
+      {
+        "role": "Seamstress",
+        "role_es": "Costurera",
+        "years": "1946–1980",
+        "place": "Brooklyn, New York, United States",
+        "summary": "Trained in Florence and co-founded the Brooklyn corner bakery.",
+        "summary_es": "Formada en Florencia; cofundó la panadería en Brooklyn.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_bakery_ad"
+      }
+    ]
   },
   {
     "id": "mateo_morales",
@@ -484,7 +707,25 @@
     "sources": [
       "src_morales_civil"
     ],
-    "photo": "documents/portrait_mateo_morales.png"
+    "photo": "documents/portrait_mateo_morales.png",
+    "sex": "m",
+    "deathplace": "Mexico City, Mexico",
+    "notes_es": [
+      "Impresor y encuadernador en Ciudad de México."
+    ],
+    "careers": [
+      {
+        "role": "Printer and Bookbinder",
+        "role_es": "Impresor y encuadernador",
+        "years": "1944–1986",
+        "place": "Mexico City, Mexico",
+        "summary": "Operated a small letterpress and bindery in Mexico City.",
+        "summary_es": "Operó una pequeña imprenta y taller de encuadernación en Ciudad de México.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_morales_civil"
+      }
+    ]
   },
   {
     "id": "friedrich_alder",
@@ -505,6 +746,11 @@
     ],
     "spouses": [
       {
+        "id": "klara_hofmann",
+        "status": "confirmed",
+        "divorced": true
+      },
+      {
         "id": "wilhelmina_brandt",
         "status": "confirmed"
       }
@@ -513,9 +759,15 @@
       "Recorded in Bavarian parish index."
     ],
     "sources": [
-      "src_sample_cert"
+      "src_sample_cert",
+      "src_alder_parish"
     ],
-    "photo": "documents/portrait_friedrich_alder.png"
+    "photo": "documents/portrait_friedrich_alder.png",
+    "sex": "m",
+    "deathplace": "Munich, Bavaria, Germany",
+    "notes_es": [
+      "Registrado en el índice parroquial de Baviera."
+    ]
   },
   {
     "id": "nora_alder",
@@ -533,14 +785,37 @@
         "status": "confirmed"
       }
     ],
-    "spouses": [],
+    "spouses": [
+      {
+        "id": "wei_chen",
+        "status": "confirmed",
+        "partner": true
+      }
+    ],
     "notes": [
       "High school science teacher."
     ],
     "sources": [
       "src_family_note"
     ],
-    "living": true
+    "living": true,
+    "sex": "f",
+    "notes_es": [
+      "Profesora de ciencias en secundaria."
+    ],
+    "careers": [
+      {
+        "role": "High School Science Teacher",
+        "role_es": "Profesora de ciencias de secundaria",
+        "years": "2005–present",
+        "place": "Illinois, United States",
+        "summary": "Teaches biology and earth science.",
+        "summary_es": "Enseña biología y ciencias de la tierra.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
+    ]
   },
   {
     "id": "ruth_alder",
@@ -566,7 +841,26 @@
     "sources": [
       "src_1950_census"
     ],
-    "photo": "documents/portrait_ruth_alder.png"
+    "photo": "documents/portrait_ruth_alder.png",
+    "sex": "f",
+    "deathplace": "Chicago, Illinois, United States",
+    "notes_es": [
+      "Enfermera y directora de coro."
+    ],
+    "careers": [
+      {
+        "role": "Registered Nurse",
+        "role_es": "Enfermera titulada",
+        "org": "Lakeshore Community Hospital",
+        "years": "1974–2012",
+        "place": "Chicago, Illinois, United States",
+        "summary": "Hospital nurse who also directed her neighborhood choir.",
+        "summary_es": "Enfermera de hospital que también dirigió el coro de su barrio.",
+        "category": "healthcare",
+        "confidence": "confirmed",
+        "source": "src_1950_census"
+      }
+    ]
   },
   {
     "id": "nico_rossi",
@@ -591,6 +885,25 @@
     ],
     "sources": [
       "src_bakery_ad"
+    ],
+    "sex": "m",
+    "deathplace": "Brooklyn, New York, United States",
+    "notes_es": [
+      "Se hizo cargo de la panadería familiar cuando su padre se retiró."
+    ],
+    "careers": [
+      {
+        "role": "Bakery Proprietor",
+        "role_es": "Propietario de panadería",
+        "org": "Rossi & Son Bakery",
+        "years": "1975–2008",
+        "place": "Brooklyn, New York, United States",
+        "summary": "Took over the family bakery ovens after his father retired.",
+        "summary_es": "Se hizo cargo de los hornos familiares cuando su padre se retiró.",
+        "category": "business",
+        "confidence": "confirmed",
+        "source": "src_bakery_ad"
+      }
     ]
   },
   {
@@ -613,7 +926,37 @@
     "sources": [
       "src_morales_civil"
     ],
-    "photo": "documents/portrait_pilar_ortega.png"
+    "photo": "documents/portrait_pilar_ortega.png",
+    "sex": "f",
+    "deathplace": "Mexico City, Mexico",
+    "notes_es": [
+      "Maestra de escuela en Ciudad de México."
+    ],
+    "migrations": [
+      {
+        "date": "c. 1946",
+        "from": "Veracruz, Mexico",
+        "to": "Mexico City, Mexico",
+        "status": "inferred",
+        "basis": "Born in Veracruz; later taught in Mexico City",
+        "sources": [
+          "src_morales_civil"
+        ]
+      }
+    ],
+    "careers": [
+      {
+        "role": "Schoolteacher",
+        "role_es": "Maestra de escuela",
+        "years": "1948–1988",
+        "place": "Mexico City, Mexico",
+        "summary": "Taught primary school in Mexico City.",
+        "summary_es": "Enseñó educación primaria en Ciudad de México.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_morales_civil"
+      }
+    ]
   },
   {
     "id": "rafael_vega",
@@ -642,9 +985,41 @@
       "Guitar maker with a shop near the Plaza Mayor."
     ],
     "sources": [
-      "src_vega_parish"
+      "src_vega_parish",
+      "src_ines_letter"
     ],
-    "photo": "documents/portrait_rafael_vega.png"
+    "photo": "documents/portrait_rafael_vega.png",
+    "sex": "m",
+    "deathplace": "Madrid, Spain",
+    "notes_es": [
+      "Guitarrero con un taller cerca de la Plaza Mayor."
+    ],
+    "migrations": [
+      {
+        "date": "c. 1948",
+        "from": "Seville, Spain",
+        "to": "Madrid, Spain",
+        "status": "probable",
+        "basis": "Born in Seville; letter confirms guitar shop in Madrid by 1954",
+        "sources": [
+          "src_vega_parish",
+          "src_ines_letter"
+        ]
+      }
+    ],
+    "careers": [
+      {
+        "role": "Guitar Maker and Luthier",
+        "role_es": "Guitarrero y lutier",
+        "years": "1940–1982",
+        "place": "Madrid, Spain",
+        "summary": "Trained in Triana, Seville before opening a guitar shop near Plaza Mayor.",
+        "summary_es": "Aprendió el oficio en Triana, Sevilla antes de abrir su tienda cerca de la Plaza Mayor.",
+        "category": "arts",
+        "confidence": "confirmed",
+        "source": "src_vega_parish"
+      }
+    ]
   },
   {
     "id": "ines_navarro",
@@ -669,7 +1044,13 @@
       "Kept the letters that started this tree."
     ],
     "sources": [
-      "src_vega_parish"
+      "src_vega_parish",
+      "src_ines_letter"
+    ],
+    "sex": "f",
+    "deathplace": "Madrid, Spain",
+    "notes_es": [
+      "Guardó las cartas que dieron origen a este árbol."
     ]
   },
   {
@@ -693,7 +1074,8 @@
     ],
     "sources": [
       "src_sample_cert"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "otto_klein",
@@ -719,6 +1101,20 @@
     ],
     "sources": [
       "src_klein_book"
+    ],
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Typesetter",
+        "role_es": "Tipógrafo",
+        "years": "1905–1945",
+        "place": "Frankfurt, Germany",
+        "summary": "Set metal type for books and civic notices in Frankfurt.",
+        "summary_es": "Compuso tipos de metal para libros y avisos en Fráncfort.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_klein_book"
+      }
     ]
   },
   {
@@ -737,7 +1133,8 @@
     ],
     "sources": [
       "src_klein_book"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "pietro_rossi",
@@ -768,6 +1165,21 @@
     "sources": [
       "src_rossi_marriage",
       "src_rossi_birth"
+    ],
+    "sex": "m",
+    "deathplace": "Naples, Italy",
+    "careers": [
+      {
+        "role": "Fisherman and Baker",
+        "role_es": "Pescador y panadero",
+        "years": "1908–1950",
+        "place": "Naples, Italy",
+        "summary": "Worked the Bay of Naples fishing boats before running a neighborhood oven.",
+        "summary_es": "Trabajó en barcos pesqueros de la bahía de Nápoles antes de atender un horno de barrio.",
+        "category": "farming",
+        "confidence": "confirmed",
+        "source": "src_rossi_marriage"
+      }
     ]
   },
   {
@@ -787,7 +1199,9 @@
     "sources": [
       "src_rossi_marriage"
     ],
-    "photo": "documents/portrait_carmela_bellini.png"
+    "photo": "documents/portrait_carmela_bellini.png",
+    "sex": "f",
+    "deathplace": "Naples, Italy"
   },
   {
     "id": "lorenzo_ferrari",
@@ -813,6 +1227,20 @@
     ],
     "sources": [
       "src_ferrari_civil"
+    ],
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Bookbinder",
+        "role_es": "Encuadernador",
+        "years": "1912–1948",
+        "place": "Florence, Italy",
+        "summary": "Bound ledgers and editions in Florence.",
+        "summary_es": "Encuadernó libros de registro y ediciones en Florencia.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_ferrari_civil"
+      }
     ]
   },
   {
@@ -831,7 +1259,8 @@
     ],
     "sources": [
       "src_ferrari_civil"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "ignacio_morales",
@@ -854,7 +1283,8 @@
     ],
     "sources": [
       "src_morales_civil"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "rosa_delgado",
@@ -872,7 +1302,8 @@
     ],
     "sources": [
       "src_morales_civil"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "tomas_vega",
@@ -895,7 +1326,8 @@
     ],
     "sources": [
       "src_vega_parish"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "dolores_romero",
@@ -913,7 +1345,8 @@
     ],
     "sources": [
       "src_vega_parish"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "andres_navarro",
@@ -926,7 +1359,8 @@
     "spouses": [],
     "sources": [
       "src_vega_parish"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "johann_alder",
@@ -956,6 +1390,20 @@
     ],
     "sources": [
       "src_alder_parish"
+    ],
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Miller",
+        "role_es": "Molinero",
+        "years": "1875–1918",
+        "place": "Munich, Bavaria, Germany",
+        "summary": "Operated a grain mill outside Munich.",
+        "summary_es": "Operó un molino de grano a las afueras de Múnich.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_alder_parish"
+      }
     ]
   },
   {
@@ -974,7 +1422,8 @@
     ],
     "sources": [
       "src_alder_parish"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "georg_brandt",
@@ -987,7 +1436,8 @@
     "spouses": [],
     "sources": [
       "src_alder_parish"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "august_klein",
@@ -1000,7 +1450,8 @@
     "spouses": [],
     "sources": [
       "src_klein_book"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "salvatore_rossi",
@@ -1023,7 +1474,8 @@
     ],
     "sources": [
       "src_rossi_birth"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "teresa_fontana",
@@ -1041,7 +1493,8 @@
     ],
     "sources": [
       "src_rossi_birth"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "cosimo_ferrari",
@@ -1054,7 +1507,8 @@
     "spouses": [],
     "sources": [
       "src_ferrari_civil"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "julian_morales",
@@ -1067,7 +1521,8 @@
     "spouses": [],
     "sources": [
       "src_morales_civil"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "manuel_vega",
@@ -1080,7 +1535,8 @@
     "spouses": [],
     "sources": [
       "src_vega_parish"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "matthias_alder",
@@ -1103,6 +1559,20 @@
     ],
     "sources": [
       "src_alder_parish"
+    ],
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Farmer",
+        "role_es": "Agricultor",
+        "years": "1845–1885",
+        "place": "Munich, Bavaria, Germany",
+        "summary": "Smallholder farmer recorded in Bavarian parish rolls.",
+        "summary_es": "Pequeño agricultor registrado en los libros parroquiales de Baviera.",
+        "category": "farming",
+        "confidence": "confirmed",
+        "source": "src_alder_parish"
+      }
     ]
   },
   {
@@ -1121,7 +1591,8 @@
     ],
     "sources": [
       "src_alder_parish"
-    ]
+    ],
+    "sex": "f"
   },
   {
     "id": "gennaro_rossi",
@@ -1134,7 +1605,8 @@
     "spouses": [],
     "sources": [
       "src_rossi_birth"
-    ]
+    ],
+    "sex": "m"
   },
   {
     "id": "conrad_alder",
@@ -1147,6 +1619,271 @@
     "spouses": [],
     "sources": [
       "src_alder_parish"
+    ],
+    "sex": "m"
+  },
+  {
+    "id": "walter_alder",
+    "name": "Walter Alder",
+    "gen": 2,
+    "sex": "m",
+    "born": "1945",
+    "birthplace": "Chicago, Illinois, United States",
+    "died": "2018",
+    "parents": [
+      {
+        "id": "heinrich_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "anna_klein",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Toolmaker and industrial manufacturing manager across five Great Lakes cities."
+    ],
+    "careers": [
+      {
+        "role": "Machinist Apprentice",
+        "org": "Midwest Manufacturing",
+        "years": "1967–1971",
+        "place": "Chicago, Illinois, United States",
+        "summary": "Trained in precision tooling in Chicago.",
+        "confidence": "confirmed",
+        "source": "src_walter_career",
+        "category": "craft",
+        "role_es": "Aprendiz de maquinista",
+        "summary_es": "Se formó en herramientas de precisión en Chicago."
+      },
+      {
+        "role": "Senior Toolmaker",
+        "org": "Badger Metalworks",
+        "years": "1971–1978",
+        "place": "Milwaukee, Wisconsin, United States",
+        "summary": "Built industrial stamping dies in Milwaukee.",
+        "confidence": "confirmed",
+        "source": "src_walter_career",
+        "category": "craft",
+        "role_es": "Matricero sénior",
+        "summary_es": "Fabricó matrices industriales de estampado en Milwaukee."
+      },
+      {
+        "role": "Plant Supervisor",
+        "org": "Great Lakes Stamping",
+        "years": "1978–1986",
+        "place": "Detroit, Michigan, United States",
+        "summary": "Supervised automotive die lines in Detroit.",
+        "confidence": "confirmed",
+        "source": "src_walter_career",
+        "category": "craft",
+        "role_es": "Supervisor de planta",
+        "summary_es": "Supervisó líneas automotrices de troquelado en Detroit."
+      },
+      {
+        "role": "Operations Manager",
+        "org": "Three Rivers Foundry",
+        "years": "1986–1995",
+        "place": "Pittsburgh, Pennsylvania, United States",
+        "summary": "Managed foundry operations in Pittsburgh.",
+        "confidence": "confirmed",
+        "source": "src_walter_career",
+        "category": "craft",
+        "role_es": "Gerente de operaciones",
+        "summary_es": "Dirigió operaciones de fundición en Pittsburgh."
+      },
+      {
+        "role": "Director of Quality",
+        "org": "Erie Precision Corp",
+        "years": "1995–2010",
+        "place": "Cleveland, Ohio, United States",
+        "summary": "Led quality engineering in Cleveland until retirement.",
+        "confidence": "confirmed",
+        "source": "src_walter_career",
+        "category": "craft",
+        "role_es": "Director de calidad",
+        "summary_es": "Lideró ingeniería de calidad en Cleveland hasta su jubilación."
+      }
+    ],
+    "sources": [
+      "src_walter_career",
+      "src_1950_census"
+    ],
+    "deathplace": "Cleveland, Ohio, United States",
+    "notes_es": [
+      "Matricero y gerente de manufactura industrial en cinco ciudades de los Grandes Lagos."
+    ],
+    "migrations": [
+      {
+        "date": "1971",
+        "from": "Chicago, Illinois, United States",
+        "to": "Milwaukee, Wisconsin, United States",
+        "status": "confirmed",
+        "basis": "Career transition in Great Lakes Manufacturing Guild directory",
+        "sources": [
+          "src_walter_career"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "johann_alder_jr",
+    "name": "Johann Alder",
+    "gen": 3,
+    "sex": "m",
+    "born": "1916",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1989",
+    "parents": [
+      {
+        "id": "friedrich_alder",
+        "status": "probable"
+      },
+      {
+        "id": "wilhelmina_brandt",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Younger brother of Heinrich Alder; named after grandfather Johann Alder."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ],
+    "deathplace": "Munich, Bavaria, Germany"
+  },
+  {
+    "id": "klara_hofmann",
+    "name": "Klara Hofmann",
+    "gen": 4,
+    "sex": "f",
+    "born": "1886",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1960",
+    "parents": [],
+    "spouses": [
+      {
+        "id": "friedrich_alder",
+        "status": "confirmed",
+        "divorced": true
+      }
+    ],
+    "notes": [
+      "First wife of Friedrich Alder; marriage ended in divorce before 1914."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ]
+  },
+  {
+    "id": "elsa_alder",
+    "name": "Elsa Alder",
+    "gen": 3,
+    "sex": "f",
+    "born": "1909",
+    "birthplace": "Munich, Bavaria, Germany",
+    "died": "1986",
+    "parents": [
+      {
+        "id": "friedrich_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "klara_hofmann",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Half-sister of Heinrich Alder through their father Friedrich Alder."
+    ],
+    "sources": [
+      "src_alder_parish"
+    ],
+    "deathplace": "Munich, Bavaria, Germany"
+  },
+  {
+    "id": "diego_vega",
+    "name": "Diego Vega",
+    "gen": 3,
+    "sex": "m",
+    "born": "1921",
+    "birthplace": "Triana, Seville, Andalusia, Spain",
+    "died": "1992",
+    "parents": [
+      {
+        "id": "tomas_vega",
+        "status": "confirmed"
+      },
+      {
+        "id": "dolores_romero",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Ceramicist from the Triana neighborhood of Seville."
+    ],
+    "sources": [
+      "src_vega_parish"
+    ],
+    "deathplace": "Seville, Spain",
+    "notes_es": [
+      "Ceramista del barrio de Triana en Sevilla."
+    ]
+  },
+  {
+    "id": "clara_alder_missing",
+    "name": "Clara Alder",
+    "gen": 0,
+    "sex": "f",
+    "born": "2004",
+    "birthplace": "Chicago, Illinois, United States",
+    "living": true,
+    "parents": [
+      {
+        "id": "nora_alder",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [],
+    "notes": [
+      "Fictional cousin branch illustrating missing-parent heritage math."
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "wei_chen",
+    "name": "Chen Wei",
+    "display_name": "Chen Wei",
+    "given_name": "Wei",
+    "surname": "Chen",
+    "name_order": "family-first",
+    "gen": 1,
+    "sex": "m",
+    "born": "1979",
+    "birthplace": "Oregon, United States",
+    "living": true,
+    "parents": [],
+    "spouses": [
+      {
+        "id": "nora_alder",
+        "status": "confirmed",
+        "partner": true
+      }
+    ],
+    "notes": [
+      "Architect and non-married partner of Nora Alder (illustrates partner links and family-first name ordering)."
+    ],
+    "notes_es": [
+      "Arquitecto y pareja no casada de Nora Alder (ilustra vínculos de pareja y orden de nombre con apellido primero)."
+    ],
+    "sources": [
+      "src_family_note"
     ]
   }
 ]

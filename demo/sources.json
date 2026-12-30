@@ -1,74 +1,110 @@
 {
   "src_family_note": {
-    "title": "Demo family tree notes (synthetic example data)"
+    "title": "Demo family tree notes (synthetic example data)",
+    "title_es": "Notas del árbol familiar demo (datos sintéticos de ejemplo)"
   },
   "src_child_photo": {
     "title": "Sample child photo (stripped at deploy time)",
+    "title_es": "Foto de ejemplo de menor (eliminada al desplegar)",
     "url": "documents/sample_child_photo.png",
     "shows_child": true
   },
   "src_arthur_obit": {
     "title": "Chicago Neighborhood Chronicle obituary (fictional example)",
+    "title_es": "Obituario de Chicago Neighborhood Chronicle (ejemplo ficticio)",
     "url": "https://example.org/obituary/arthur-alder"
   },
   "src_arthur_news": {
     "title": "Chicago Neighborhood Chronicle: Arthur Alder retirement feature (2013, example)",
+    "title_es": "Chicago Neighborhood Chronicle: perfil de jubilación de Arthur Alder (2013, ejemplo)",
     "url": "https://example.org/news/arthur-alder-2013"
+  },
+  "src_arthur_headstone": {
+    "title": "Oakwood Cemetery headstone photo: Arthur Alder, 1948–2019 (fictional example)",
+    "title_es": "Foto de lápida en el cementerio Oakwood: Arthur Alder, 1948–2019 (ejemplo ficticio)",
+    "url": "https://example.org/memorial/arthur-alder",
+    "local_file": "documents/sample_headstone_arthur.png"
   },
   "src_sam_profile": {
     "title": "Public engineering conference speaker bio (example)",
+    "title_es": "Biografía pública de ponente de ingeniería (ejemplo)",
     "url": "https://example.org/speakers/sam-alder"
   },
   "src_1940_census": {
     "title": "1940 United States Federal Census, Cook County, Illinois (example)",
+    "title_es": "Censo Federal de EE. UU. de 1940, condado de Cook, Illinois (ejemplo)",
     "url": "https://example.org/census/1940-alder"
   },
   "src_sample_cert": {
     "title": "Sample civil birth certificate: Heinrich Alder, 1915",
+    "title_es": "Acta civil de nacimiento de ejemplo: Heinrich Alder, 1915",
     "url": "documents/sample_birth_cert.png"
   },
   "src_rossi_manifest": {
     "title": "Sample ship manifest: Marco Rossi, Naples to New York, 1938",
+    "title_es": "Manifiesto de barco de ejemplo: Marco Rossi, Nápoles a Nueva York, 1938",
     "url": "documents/sample_manifest.png"
   },
   "src_morales_civil": {
     "title": "Mexico City Civil Registry Index (example)",
+    "title_es": "Índice del Registro Civil de Ciudad de México (ejemplo)",
     "url": "https://example.org/civil/mateo-morales"
   },
   "src_1950_census": {
     "title": "Sample 1950 census page: Alder household, Chicago",
+    "title_es": "Página del censo de 1950 de ejemplo: hogar Alder, Chicago",
     "url": "documents/sample_census.png"
   },
   "src_rossi_marriage": {
     "title": "Sample marriage record: Pietro Rossi and Carmela Bellini, 1914",
+    "title_es": "Acta de matrimonio de ejemplo: Pietro Rossi y Carmela Bellini, 1914",
     "url": "documents/sample_marriage.png"
   },
   "src_bakery_ad": {
     "title": "Rossi & Son Bakery business directory listing, 1952 (example)",
-    "url": "https://example.org/directory/rossi-bakery"
+    "title_es": "Anuncio comercial de Rossi & Son Bakery, 1952 (ejemplo)",
+    "url": "https://example.org/directory/rossi-bakery",
+    "local_file": "documents/sample_bakery_sketch.png"
   },
   "src_bakery_news": {
     "title": "Brooklyn Neighborhood Courier: Rossi bakery feature, 1971 (example)",
+    "title_es": "Brooklyn Neighborhood Courier: reportaje de la panadería Rossi, 1971 (ejemplo)",
     "url": "https://example.org/news/rossi-bakery-1971"
   },
   "src_rossi_birth": {
     "title": "Naples civil birth index (example)",
+    "title_es": "Índice civil de nacimientos de Nápoles (ejemplo)",
     "url": "https://example.org/civil/naples-rossi"
   },
   "src_klein_book": {
     "title": "Klein family book, Frankfurt (example)",
+    "title_es": "Libro familiar Klein, Fráncfort (ejemplo)",
     "url": "https://example.org/book/klein"
   },
   "src_ferrari_civil": {
     "title": "Florence civil records (example)",
+    "title_es": "Registros civiles de Florencia (ejemplo)",
     "url": "https://example.org/civil/florence-ferrari"
   },
   "src_vega_parish": {
     "title": "Seville and Madrid parish registers (example)",
+    "title_es": "Registros parroquiales de Sevilla y Madrid (ejemplo)",
     "url": "https://example.org/parish/vega"
+  },
+  "src_ines_letter": {
+    "title": "Family letter from Inés Navarro to Lucía Vega, Madrid, 1954 (fictional example)",
+    "title_es": "Carta familiar de Inés Navarro a Lucía Vega, Madrid, 1954 (ejemplo ficticio)",
+    "url": "https://example.org/archive/ines-navarro-letter-1954",
+    "local_file": "documents/sample_letter_ines.png"
   },
   "src_alder_parish": {
     "title": "Bavarian parish register (example)",
+    "title_es": "Registro parroquial de Baviera (ejemplo)",
     "url": "https://example.org/parish/alder"
+  },
+  "src_walter_career": {
+    "title": "Great Lakes Manufacturing Guild directory (example)",
+    "title_es": "Directorio del Gremio de Manufactura de los Grandes Lagos (ejemplo)",
+    "url": "https://example.org/directory/walter-alder"
   }
 }

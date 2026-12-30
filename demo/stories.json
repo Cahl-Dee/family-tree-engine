@@ -1,11 +1,11 @@
 {
   "title": {
-    "en": "The Alder–Rossi Demo Story",
-    "es": "La Historia Demo Alder–Rossi"
+    "en": "The Alder–Rossi–Vega Demo Story",
+    "es": "La Historia Demo Alder–Rossi–Vega"
   },
   "subtitle": {
-    "en": "Two fictional families who each started over in an American city.",
-    "es": "Dos familias ficticias que empezaron de nuevo en una ciudad estadounidense."
+    "en": "Fictional families connected by craft, migration, and saved letters.",
+    "es": "Familias ficticias unidas por el oficio, la migración y las cartas guardadas."
   },
   "chapters": [
     {
@@ -38,16 +38,23 @@
           "en": "In May 1938 [[marco_rossi|Marco Rossi]] walked aboard a ship at Naples. He was seventeen. In the column for his occupation he gave one word, baker, and for where he was going, Brooklyn.[^src_rossi_manifest]",
           "es": "En mayo de 1938, [[marco_rossi|Marco Rossi]] subió a un barco en Nápoles. Tenía diecisiete años. En la columna del oficio dio una sola palabra, panadero, y como destino, Brooklyn.[^src_rossi_manifest]"
         },
-        {"type": "scene", "url": "documents/places/demo_harbor.png", "caption": {"en": "A harbor like the one Marco sailed from", "es": "Un puerto como el que dejó Marco"}, "credit": "Illustration made for this demo", "source": "https://example.org/demo-harbor"},
+        {
+          "type": "scene",
+          "url": "documents/places/demo_harbor.png",
+          "caption": {
+            "en": "A harbor like the one Marco sailed from",
+            "es": "Un puerto como el que dejó Marco"
+          },
+          "credit": "Illustration made for this demo",
+          "source": "https://example.org/demo-harbor",
+          "place": "Naples, Italy",
+          "place_es": "Nápoles, Italia",
+          "medium": "photo"
+        },
         {
           "type": "crop",
           "url": "documents/sample_manifest.png",
-          "box": [
-            0.05,
-            0.25,
-            0.89,
-            0.22
-          ],
+          "box": [0.05, 0.25, 0.89, 0.22],
           "caption": {
             "en": "Marco's line on the 1938 passenger list",
             "es": "La línea de Marco en la lista de pasajeros de 1938"
@@ -69,6 +76,16 @@
           "es": "En 1946, él y su esposa [[giulia_ferrari|Giulia Ferrari]] abrieron una panadería en una esquina. Ella era una costurera de Florencia y quien contaba las historias en la familia. El letrero decía Rossi & Son, y en 1948 llegó un hijo, [[nico_rossi|Nico]].[^src_bakery_ad]"
         },
         {
+          "type": "scans",
+          "items": [
+            {
+              "u": "documents/sample_bakery_sketch.png",
+              "t": "Rossi & Son Bakery sketch, c. 1952",
+              "k": "doc"
+            }
+          ]
+        },
+        {
           "type": "p",
           "en": "Twenty-five years on, the neighborhood paper came to write about the Sunday bread and found people waiting around the block for it.[^src_bakery_news]",
           "es": "Veinticinco años después, el periódico del barrio fue a escribir sobre el pan del domingo y encontró gente esperando alrededor de la manzana.[^src_bakery_news]"
@@ -80,16 +97,8 @@
             "es": "Nápoles → Brooklyn"
           },
           "points": [
-            {
-              "label": "Naples",
-              "lat": 40.85,
-              "lon": 14.27
-            },
-            {
-              "label": "Brooklyn",
-              "lat": 40.68,
-              "lon": -73.94
-            }
+            {"label": "Naples", "lat": 40.85, "lon": 14.27},
+            {"label": "Brooklyn", "lat": 40.68, "lon": -73.94}
           ]
         },
         {
@@ -107,6 +116,13 @@
     },
     {
       "id": "demo-chicago",
+      "before": "demo-crossing",
+      "tree": true,
+      "tree_roles": {
+        "heinrich_alder": {"en": "Left Bavaria in 1936", "es": "Dejó Baviera en 1936"},
+        "anna_klein": {"en": "Typesetter's daughter", "es": "Hija de tipógrafo"},
+        "arthur_alder": {"en": "Master machinist", "es": "Maestro maquinista"}
+      },
       "num": 2,
       "years": "1915–2019",
       "title": {
@@ -119,6 +135,10 @@
       },
       "branch_person": "heinrich_alder",
       "map_region": "World",
+      "ask_prompt": {
+        "en": "Why do Heinrich Alder's records list two different birth years?",
+        "es": "¿Por qué los registros de Heinrich Alder indican dos años de nacimiento distintos?"
+      },
       "blocks": [
         {
           "type": "p",
@@ -128,12 +148,7 @@
         {
           "type": "crop",
           "url": "documents/sample_birth_cert.png",
-          "box": [
-            0.1,
-            0.2,
-            0.8,
-            0.22
-          ],
+          "box": [0.1, 0.2, 0.8, 0.22],
           "caption": {
             "en": "Heinrich's 1915 birth record",
             "es": "El acta de nacimiento de Heinrich, 1915"
@@ -145,22 +160,27 @@
           "es": "En Chicago se casó con [[anna_klein|Anna Klein]], hija de un tipógrafo de Fráncfort. Su hijo [[arthur_alder|Arthur]] fabricaba matrices de precisión, los moldes de acero duro que estampan piezas metálicas, y pasó cuatro décadas enseñando el oficio a aprendices.[^src_arthur_obit]"
         },
         {
+          "type": "scene",
+          "url": "documents/places/chicago_steel_district.png",
+          "caption": {
+            "en": "Chicago steelworks district along the river",
+            "es": "Distrito siderúrgico de Chicago junto al río"
+          },
+          "credit": "Illustration made for this demo",
+          "source": "https://example.org/demo-chicago-scene",
+          "place": "Chicago, Illinois, United States",
+          "place_es": "Chicago, Illinois, Estados Unidos",
+          "medium": "photo"
+        },
+        {
           "type": "map",
           "title": {
             "en": "Munich → Chicago",
             "es": "Múnich → Chicago"
           },
           "points": [
-            {
-              "label": "Munich",
-              "lat": 48.14,
-              "lon": 11.58
-            },
-            {
-              "label": "Chicago",
-              "lat": 41.88,
-              "lon": -87.63
-            }
+            {"label": "Munich", "lat": 48.14, "lon": 11.58},
+            {"label": "Chicago", "lat": 41.88, "lon": -87.63}
           ]
         }
       ],
@@ -168,6 +188,73 @@
         "src_1940_census",
         "src_sample_cert",
         "src_arthur_obit"
+      ]
+    },
+    {
+      "id": "demo-madrid",
+      "tree": true,
+      "tree_roles": {
+        "rafael_vega": {"en": "Guitar maker from Triana", "es": "Guitarrero de Triana"},
+        "ines_navarro": {"en": "Saved the family letters", "es": "Guardó las cartas"}
+      },
+      "num": 3,
+      "years": "1919–1954",
+      "title": {
+        "en": "The letters from Plaza Mayor",
+        "es": "Las cartas de la Plaza Mayor"
+      },
+      "subtitle": {
+        "en": "A Seville workshop remembered in ink",
+        "es": "Un taller sevillano recordado en tinta"
+      },
+      "branch_person": "rafael_vega",
+      "map_region": "Europe",
+      "ask_prompt": {
+        "en": "Where did Rafael Vega learn to build guitars?",
+        "es": "¿Dónde aprendió Rafael Vega a construir guitarras?"
+      },
+      "blocks": [
+        {
+          "type": "p",
+          "en": "[[rafael_vega|Rafael Vega]] learned guitar making in Triana, across the river from Seville's old center, before opening a small shop near Madrid's Plaza Mayor.[^src_vega_parish]",
+          "es": "[[rafael_vega|Rafael Vega]] aprendió a construir guitarras en Triana, al otro lado del río en Sevilla, antes de abrir una pequeña tienda cerca de la Plaza Mayor de Madrid.[^src_vega_parish]"
+        },
+        {
+          "type": "quote",
+          "en": "Always keep these letters for anyone who asks where we come from.",
+          "es": "Guarda siempre estas cartas para quienes pregunten de dónde venimos.",
+          "cite": "Inés Navarro, Madrid letter, 14 October 1954 (fictional demo)"
+        },
+        {
+          "type": "p",
+          "en": "In 1954 his wife [[ines_navarro|Inés Navarro]] folded that reminder into a letter to their daughter, linking Seville's workshops to the home they built in Madrid.[^src_ines_letter]",
+          "es": "En 1954, su esposa [[ines_navarro|Inés Navarro]] dejó ese recordatorio en una carta para su hija, uniendo los talleres de Sevilla con el hogar que levantaron en Madrid.[^src_ines_letter]"
+        },
+        {
+          "type": "scans",
+          "items": [
+            {
+              "u": "documents/sample_letter_ines.png",
+              "t": "Inés Navarro letter, Madrid, 1954",
+              "k": "doc"
+            }
+          ]
+        },
+        {
+          "type": "map",
+          "title": {
+            "en": "Seville → Madrid",
+            "es": "Sevilla → Madrid"
+          },
+          "points": [
+            {"label": "Seville", "lat": 37.39, "lon": -5.98},
+            {"label": "Madrid", "lat": 40.42, "lon": -3.70}
+          ]
+        }
+      ],
+      "sources": [
+        "src_vega_parish",
+        "src_ines_letter"
       ]
     }
   ],
@@ -182,10 +269,7 @@
         "en": "Recorded in 1915 as the son of Friedrich Alder (synthetic demo event).",
         "es": "Registrado en 1915 como hijo de Friedrich Alder (evento sintético de ejemplo)."
       },
-      "people": [
-        "heinrich_alder",
-        "friedrich_alder"
-      ],
+      "people": ["heinrich_alder", "friedrich_alder"],
       "image": "documents/sample_birth_cert.png",
       "chapter": "demo-chicago"
     },
@@ -199,11 +283,23 @@
         "en": "Marco Rossi sailed from Naples to New York in 1938 (synthetic demo event).",
         "es": "Marco Rossi zarpó de Nápoles hacia Nueva York en 1938 (evento sintético de ejemplo)."
       },
-      "people": [
-        "marco_rossi"
-      ],
+      "people": ["marco_rossi"],
       "image": "documents/sample_manifest.png",
       "chapter": "demo-crossing"
+    },
+    {
+      "year": 1954,
+      "title": {
+        "en": "Inés Navarro Writes From Madrid",
+        "es": "Inés Navarro escribe desde Madrid"
+      },
+      "body": {
+        "en": "A saved family letter recounts Rafael Vega's guitar workshop in Triana (synthetic demo event).",
+        "es": "Una carta familiar recuerda el taller de guitarras de Rafael Vega en Triana (evento sintético de ejemplo)."
+      },
+      "people": ["ines_navarro", "rafael_vega"],
+      "image": "documents/sample_letter_ines.png",
+      "chapter": "demo-madrid"
     }
   ]
 }

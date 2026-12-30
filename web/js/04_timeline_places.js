@@ -1592,7 +1592,7 @@ function renderPinBody(p,l,evs,pinStories){
     box.innerHTML=pinStories&&pinStories.length?`<div class="pstory-list">`+pinStories.map(ch=>`<button type="button" class="pstory-card" data-stch="${esc(ch.id)}"><div><b>${esc(locTxt(ch.title))}</b>${ch.subtitle||ch.years?`<small>${esc(ch.years||locTxt(ch.subtitle))}</small>`:''}</div><span>${tr('Read','Leer')} &rarr;</span></button>`).join('')+'</div>':`<p class="mut sm">${tr('No stories linked to this place.','No hay historias vinculadas a este lugar.')}</p>`;
   }else if(placeTab==='records'){
     box.innerHTML=placeMed.length?placeMed.map((m,idx)=>{
-      const mt=medTitle(m.t);
+      const mt=medTitle(m.t,m.te);
       const ann=ANNOT[m.u]?`<span class="doc-ann">${tr('Annotated','Anotado')}</span>`:'';
       return `<button type="button" class="doc-row" data-lb="pl:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span class="doc-row-b"><span class="doc-row-t">${esc(mt)}</span><span class="doc-row-m"><span>${esc(dispName(m.i))}</span>${ann}</span></span></button>`;
     }).join(''):`<p class="mut sm">${tr('No archive records linked here.','No hay registros de archivo aquí.')}</p>`;
@@ -1688,8 +1688,10 @@ function renderPinList(k,p=pins[k]){
     ?`${born.length} nacimiento${born.length===1?'':'s'} · ${l.length} persona${l.length===1?'':'s'}${span?` · ${span}`:''}`
     :`${born.length} born · ${l.length} ${l.length===1?'person':'people'}${span?` · ${span}`:''}`;
 
+  const askPlaceBtn=(askEnabled&&l.length>=2)?`<button type="button" class="pin-ask-row" data-ask-place="${esc(title)}"><span class="pin-ask-l">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about ${esc(title)}`,`Preguntar a ${esc(askName())} sobre ${esc(title)}`)}</span></span><span aria-hidden="true">&rarr;</span></button>`:'';
+
   el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}><div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(title)}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div><h2>${flag?flag+' ':''}${esc(title)}</h2><div class="mut">${esc(metaTxt)}</div>`+
-  subHtml+`<!-- Reserved slot: Places -> Ask handoff (owned by Ask UX pass) -->`+rcueHtml+facesHtml+
+  subHtml+askPlaceBtn+rcueHtml+facesHtml+
   `<div class="ptabs" role="tablist">${tabs.map(([tk,tl])=>`<button type="button" role="tab" aria-selected="${placeTab===tk}" data-plt="${tk}" class="${placeTab===tk?'on':''}">${esc(tl)}</button>`).join('')}</div>`+
   `${(placeTab==='people'||placeTab==='events')?`<input class="pl-filter" id="pl-q" value="${esc(placeQ)}" placeholder="${tr('Filter by name, year, or event…','Filtrar por nombre, año o evento…')}" autocomplete="off">`:''}<div id="pl-body"></div></div>`;
   renderPinBody(p,l,evs,pinStories);

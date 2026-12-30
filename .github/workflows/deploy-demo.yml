@@ -1,0 +1,57 @@
+name: Deploy Live Demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build fictional demo site
+        run: |
+          mkdir -p /tmp/demo-build
+          python3 check_integrity.py --data demo
+          python3 sync.py --data demo --out /tmp/demo-build
+          cp -r demo/documents /tmp/demo-build/documents
+          if [ -d demo/thumbs ]; then cp -r demo/thumbs /tmp/demo-build/thumbs; fi
+          (cd /tmp/demo-build && python3 vercel_build.py)
+          rm -f /tmp/demo-build/public/login.html
+          touch /tmp/demo-build/public/.nojekyll
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/demo-build/public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

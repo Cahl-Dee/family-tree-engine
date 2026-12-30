@@ -1,0 +1,77 @@
+[
+  {
+    "local_path": "documents/sample_birth_cert.png",
+    "kind": "doc",
+    "medium": "doc",
+    "title": "Sample civil birth certificate: Heinrich Alder, 1915",
+    "title_es": "Acta civil de nacimiento de ejemplo: Heinrich Alder, 1915",
+    "date": "3 Mar 1915",
+    "place": "Munich, Bavaria, Germany",
+    "place_es": "Múnich, Baviera, Alemania",
+    "person_ids": ["heinrich_alder", "friedrich_alder"],
+    "source_key": "src_sample_cert",
+    "url": "documents/sample_birth_cert.png",
+    "source_label": "Synthetic Demo Archive"
+  },
+  {
+    "local_path": "documents/sample_bakery_sketch.png",
+    "kind": "doc",
+    "medium": "drawing",
+    "title": "Rossi & Son Bakery storefront sketch, Brooklyn (c. 1952)",
+    "title_es": "Boceto de la fachada de Rossi & Son Bakery, Brooklyn (c. 1952)",
+    "date": "c. 1952",
+    "place": "Brooklyn, New York, United States",
+    "place_es": "Brooklyn, Nueva York, Estados Unidos",
+    "person_ids": ["marco_rossi", "giulia_ferrari", "nico_rossi"],
+    "source_key": "src_bakery_ad",
+    "url": "https://example.org/directory/rossi-bakery",
+    "source_label": "Demo illustration · Drawing"
+  },
+  {
+    "local_path": "documents/sample_letter_ines.png",
+    "kind": "doc",
+    "medium": "doc",
+    "title": "Family letter from Inés Navarro to Lucía Vega, Madrid (1954)",
+    "title_es": "Carta familiar de Inés Navarro a Lucía Vega, Madrid (1954)",
+    "date": "14 Oct 1954",
+    "place": "Madrid, Spain",
+    "place_es": "Madrid, España",
+    "person_ids": ["ines_navarro", "rafael_vega"],
+    "source_key": "src_ines_letter",
+    "url": "https://example.org/archive/ines-navarro-letter-1954",
+    "source_label": "Synthetic Demo Archive"
+  },
+  {
+    "local_path": "documents/places/demo_harbor.png",
+    "kind": "photo",
+    "medium": "photo",
+    "title": "Naples harbor waterfront illustration (1938)",
+    "title_es": "Ilustración del puerto de Nápoles (1938)",
+    "date": "1938",
+    "place": "Naples, Italy",
+    "place_es": "Nápoles, Italia",
+    "source_label": "Demo illustration · Place view"
+  },
+  {
+    "local_path": "documents/places/chicago_steel_district.png",
+    "kind": "photo",
+    "medium": "photo",
+    "title": "Chicago riverfront steelworks illustration (1950s)",
+    "title_es": "Ilustración del distrito siderúrgico de Chicago (años 50)",
+    "date": "1950s",
+    "place": "Chicago, Illinois, United States",
+    "place_es": "Chicago, Illinois, Estados Unidos",
+    "source_label": "Demo illustration · Place view"
+  },
+  {
+    "local_path": "documents/places/sample_naples_postcard.png",
+    "kind": "photo",
+    "medium": "postcard",
+    "title": "Saluti da Napoli vintage postcard illustration (1930s)",
+    "title_es": "Postal antigua Saluti da Napoli (años 30, ilustración)",
+    "date": "1930s",
+    "place": "Naples, Italy",
+    "place_es": "Nápoles, Italia",
+    "source_label": "Demo illustration · Postcard"
+  }
+]

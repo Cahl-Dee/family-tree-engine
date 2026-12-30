@@ -46,13 +46,17 @@ def main() -> None:
         ("story_check demo", [sys.executable, "story_check.py", "--data", "demo"]),
         ("auth.test.mjs", ["node", "tests/auth.test.mjs"]),
         ("ask.test.mjs", ["node", "tests/ask.test.mjs"]),
+        ("ask_regressions.test.mjs", ["node", "tests/ask_regressions.test.mjs"]),
+        ("tory_eval.test.mjs", ["node", "tests/tory_eval.test.mjs"]),
         ("connection.test.mjs", ["node", "tests/connection.test.mjs"]),
+        ("country_colors.test.mjs", ["node", "tests/country_colors.test.mjs"]),
         ("story_map.test.mjs", ["node", "tests/story_map.test.mjs"]),
         ("geocoder_test.py", [sys.executable, "tests/geocoder_test.py"]),
         ("name_format_test.py", [sys.executable, "tests/name_format_test.py"]),
         ("career_classify_test.py", [sys.executable, "tests/career_classify_test.py"]),
         ("migrations_test.py", [sys.executable, "tests/migrations_test.py"]),
         ("languages_test.py", [sys.executable, "tests/languages_test.py"]),
+        ("media_integrity_test.py", [sys.executable, "tests/media_integrity_test.py"]),
         ("research_tools_test.py", [sys.executable, "tests/research_tools_test.py"]),
     ]
 

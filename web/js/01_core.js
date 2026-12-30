@@ -1,8 +1,31 @@
-const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},ANNOT=D.A||{},STORY=D.ST||null,RQ=D.RQ||{},$=id=>document.getElementById(id),ids=Object.keys(N);
+const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},ANNOT=D.A||{},STORY=D.ST||null,RQ=D.RQ||{},PL=D.PL||{},$=id=>document.getElementById(id),ids=Object.keys(N);
 for(let _k=0;_k<ids.length;_k++){const _n=N[ids[_k]];if(!_n.pa)_n.pa=[];if(!_n.sp)_n.sp=[];if(!_n.no)_n.no=[];if(!_n.s)_n.s=[];if(_n.bp===undefined)_n.bp='';if(_n.bt===undefined)_n.bt='';if(_n.dt===undefined)_n.dt='';if(_n.bd===undefined)_n.bd='';if(_n.dd===undefined)_n.dd='';if(_n.bur===undefined)_n.bur='';if(_n.pl===undefined)_n.pl=null;if(_n.ll===undefined)_n.ll=null;if(_n.b===undefined)_n.b=null;if(_n.d===undefined)_n.d=null}
 for(const _sk in S){if(S[_sk].u===undefined)S[_sk].u=''}
 const th=u=>TH.has(u)?'thumbs/'+u.replace(/\.[^.]+$/i,'.jpg'):u;
 const safeHref=u=>/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(String(u||''))&&!String(u||'').includes('..')?String(u):'';
+const TORY_ICO='<svg class="ico ask-book-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z"/><path d="M16 3v6l2-1.2L20 9V3"/></svg>';
+const COPY_ICO='<svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const askName=()=>C.askName||'Tory';
+let askEnabled=false;
+async function copyPlainText(text){
+  const str=String(text||'');
+  if(!str)return false;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{await navigator.clipboard.writeText(str);return true}catch{}
+  }
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=str;
+    ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0,str.length);
+    const ok=document.execCommand('copy');
+    ta.remove();
+    return Boolean(ok);
+  }catch{return false}
+}
 const REDUCED=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const easeOut=t=>1-Math.pow(1-t,3);
 const _pillPos=new Map();
@@ -62,13 +85,24 @@ const tr=(en,es)=>lang==='es'?es:en;
 const stLbl=st=>lang!=='es'?({'public tree':'Unverified tree'}[st]||st):({confirmed:'confirmado',probable:'probable',inferred:'inferido','public tree':'árbol sin verificar',unproven:'sin confirmar'}[st]||st);
 const _medCache=new Map();
 const _MON_ES={january:'enero',february:'febrero',march:'marzo',april:'abril',may:'mayo',june:'junio',july:'julio',august:'agosto',september:'septiembre',october:'octubre',november:'noviembre',december:'diciembre',jan:'ene',feb:'feb',mar:'mar',apr:'abr',jun:'jun',jul:'jul',aug:'ago',sep:'sep',sept:'sep',oct:'oct',nov:'nov',dec:'dic'};
-function medTitle(t){
+function medTitle(t,tEs){
   const raw=String(t??'');
+  if(lang==='es'&&tEs)return String(tEs);
   if(lang!=='es'||!raw)return raw;
   if(_medCache.has(raw))return _medCache.get(raw);
   let s=raw
     .replace(/\s+[—–-]\s+Family portrait\b/gi,' — Retrato familiar')
     .replace(/\s+[—–-]\s+profile photo\b/gi,' — Foto de perfil')
+    .replace(/\s+[—–-]\s+Wedding Group Photo\b/gi,' — Foto grupal de boda')
+    .replace(/\s+[—–-]\s+Childhood Portrait\b/gi,' — Retrato de infancia')
+    .replace(/\s+[—–-]\s+Studio Portrait\b/gi,' — Retrato de estudio')
+    .replace(/\s+[—–-]\s+Outdoor Portrait\b/gi,' — Retrato al aire libre')
+    .replace(/\s+[—–-]\s+Portrait\b/gi,' — Retrato')
+    .replace(/\bVintage studio portrait\b/gi,'Retrato antiguo de estudio')
+    .replace(/\bVintage portrait\b/gi,'Retrato antiguo')
+    .replace(/\bVintage snapshot\b/gi,'Instantánea antigua')
+    .replace(/\bHeadstone:/g,'Lápida:')
+    .replace(/\[local photo\]/gi,'[foto local]')
     .replace(/\bmemorial portrait\b/gi,'retrato conmemorativo')
     .replace(/\byearbook portrait\b/gi,'retrato de anuario escolar')
     .replace(/\b(\d{4})\s+United States Federal Census\b/g,'Censo Federal de EE. UU. de $1')
@@ -520,6 +554,8 @@ function toggleMePop(on){
   const el=$('mepop'),btn=$('mebtn');
   const next=on===undefined?!el.classList.contains('on'):!!on;
   if(next)toggleFfPop(false);
+  el.style.left='';
+  el.style.top='';
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
   if(next){$('meq').value='';meHits();void el.offsetWidth;$('meq').focus();requestAnimationFrame(()=>{if(el.classList.contains('on')&&document.activeElement!==$('meq'))$('meq').focus();if(HAS_ES)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
 }
@@ -563,7 +599,8 @@ function setMe(id,persist=true){
   }
   toggleMePop(false);renderMeBtn();
   ffIdx=0;ffAll=false;renderFfBtn();if($('ffpop').classList.contains('on'))renderFfPop();
-  if($('askpanel').classList.contains('on'))renderAsk();
+  if(typeof onToryViewerChange==='function')onToryViewerChange(me);
+  else if($('askpanel').classList.contains('on'))renderAsk();
   built.t=0;built.o=0;built.s=0;
   storyFilter='mine';activeStoryCh=null;storyBookCh=null;
   if(N[id].pa.length){focus=id;treeExp=null;renderOpts()}
@@ -588,7 +625,8 @@ function applyAuthMe(pid){
   me=pid;ffTarget=null;
   renderMeBtn();
   ffIdx=0;ffAll=false;renderFfBtn();if($('ffpop').classList.contains('on'))renderFfPop();
-  if($('askpanel').classList.contains('on'))renderAsk();
+  if(typeof onToryViewerChange==='function')onToryViewerChange(me);
+  else if($('askpanel').classList.contains('on'))renderAsk();
   built.t=0;built.o=0;built.s=0;
   const moveFocus=!keepFocus&&N[pid].pa.length&&focus===ROOT;
   if(moveFocus){focus=pid;treeExp=null;renderOpts()}
@@ -785,30 +823,195 @@ function matchesLegFilter(id,st,branchCol,isNeutralParent){
   return cellLegKeys(id,st,branchCol,isNeutralParent).includes(legFilter);
 }
 const COUNTRIES={
-  us:['🇺🇸','United States','Estados Unidos'],it:['🇮🇹','Italy','Italia'],ch:['🇨🇭','Switzerland','Suiza'],de:['🇩🇪','Germany','Alemania'],
-  nl:['🇳🇱','Netherlands','Países Bajos'],fr:['🇫🇷','France','Francia'],pl:['🇵🇱','Poland','Polonia'],gb:['🇬🇧','United Kingdom','Reino Unido'],
-  pt:['🇵🇹','Portugal','Portugal'],ve:['🇻🇪','Venezuela','Venezuela'],at:['🇦🇹','Austria','Austria'],be:['🇧🇪','Belgium','Bélgica'],
-  es:['🇪🇸','Spain','España'],mx:['🇲🇽','Mexico','México'],unk:['','Unknown','Desconocido']
+  us:['🇺🇸','United States','Estados Unidos'],ca:['🇨🇦','Canada','Canadá'],mx:['🇲🇽','Mexico','México'],
+  cu:['🇨🇺','Cuba','Cuba'],pr:['🇵🇷','Puerto Rico','Puerto Rico'],do:['🇩🇴','Dominican Republic','República Dominicana'],
+  jm:['🇯🇲','Jamaica','Jamaica'],ht:['🇭🇹','Haiti','Haití'],
+  ve:['🇻🇪','Venezuela','Venezuela'],co:['🇨🇴','Colombia','Colombia'],br:['🇧🇷','Brazil','Brasil'],
+  ar:['🇦🇷','Argentina','Argentina'],pe:['🇵🇪','Peru','Perú'],cl:['🇨🇱','Chile','Chile'],
+  ec:['🇪🇨','Ecuador','Ecuador'],gt:['🇬🇹','Guatemala','Guatemala'],sv:['🇸🇻','El Salvador','El Salvador'],
+  hn:['🇭🇳','Honduras','Honduras'],cr:['🇨🇷','Costa Rica','Costa Rica'],pa:['🇵🇦','Panama','Panamá'],
+  uy:['🇺🇾','Uruguay','Uruguay'],bo:['🇧🇴','Bolivia','Bolivia'],py:['🇵🇾','Paraguay','Paraguay'],
+  ni:['🇳🇮','Nicaragua','Nicaragua'],
+  gb:['🇬🇧','United Kingdom','Reino Unido'],ie:['🇮🇪','Ireland','Irlanda'],it:['🇮🇹','Italy','Italia'],
+  de:['🇩🇪','Germany','Alemania'],ch:['🇨🇭','Switzerland','Suiza'],fr:['🇫🇷','France','Francia'],
+  es:['🇪🇸','Spain','España'],pt:['🇵🇹','Portugal','Portugal'],nl:['🇳🇱','Netherlands','Países Bajos'],
+  be:['🇧🇪','Belgium','Bélgica'],at:['🇦🇹','Austria','Austria'],lu:['🇱🇺','Luxembourg','Luxemburgo'],
+  se:['🇸🇪','Sweden','Suecia'],no:['🇳🇴','Norway','Noruega'],dk:['🇩🇰','Denmark','Dinamarca'],
+  fi:['🇫🇮','Finland','Finlandia'],is:['🇮🇸','Iceland','Islandia'],gr:['🇬🇷','Greece','Grecia'],
+  pl:['🇵🇱','Poland','Polonia'],ru:['🇷🇺','Russia','Rusia'],ua:['🇺🇦','Ukraine','Ucrania'],
+  cz:['🇨🇿','Czechia','Chequia'],sk:['🇸🇰','Slovakia','Eslovaquia'],hu:['🇭🇺','Hungary','Hungría'],
+  ro:['🇷🇴','Romania','Rumania'],hr:['🇭🇷','Croatia','Croacia'],rs:['🇷🇸','Serbia','Serbia'],
+  bg:['🇧🇬','Bulgaria','Bulgaria'],si:['🇸🇮','Slovenia','Eslovenia'],by:['🇧🇾','Belarus','Bielorrusia'],
+  lt:['🇱🇹','Lithuania','Lituania'],lv:['🇱🇻','Latvia','Letonia'],ee:['🇪🇪','Estonia','Estonia'],
+  cn:['🇨🇳','China','China'],tw:['🇹🇼','Taiwan','Taiwán'],jp:['🇯🇵','Japan','Japón'],
+  kr:['🇰🇷','South Korea','Corea del Sur'],vn:['🇻🇳','Vietnam','Vietnam'],ph:['🇵🇭','Philippines','Filipinas'],
+  in:['🇮🇳','India','India'],pk:['🇵🇰','Pakistan','Pakistán'],bd:['🇧🇩','Bangladesh','Bangladés'],
+  id:['🇮🇩','Indonesia','Indonesia'],th:['🇹🇭','Thailand','Tailandia'],my:['🇲🇾','Malaysia','Malasia'],
+  sg:['🇸🇬','Singapore','Singapur'],au:['🇦🇺','Australia','Australia'],nz:['🇳🇿','New Zealand','Nueva Zelanda'],
+  tr:['🇹🇷','Turkey','Turquía'],lb:['🇱🇧','Lebanon','Líbano'],sy:['🇸🇾','Syria','Siria'],
+  il:['🇮🇱','Israel','Israel'],ps:['🇵🇸','Palestine','Palestina'],ir:['🇮🇷','Iran','Irán'],
+  iq:['🇮🇶','Iraq','Irak'],am:['🇦🇲','Armenia','Armenia'],ge:['🇬🇪','Georgia','Georgia'],
+  eg:['🇪🇬','Egypt','Egipto'],ma:['🇲🇦','Morocco','Marruecos'],dz:['🇩🇿','Algeria','Argelia'],
+  tn:['🇹🇳','Tunisia','Túnez'],za:['🇿🇦','South Africa','Sudáfrica'],ng:['🇳🇬','Nigeria','Nigeria'],
+  gh:['🇬🇭','Ghana','Ghana'],et:['🇪🇹','Ethiopia','Etiopía'],ke:['🇰🇪','Kenya','Kenia'],
+  unk:['','Unknown','Desconocido']
 };
+const CO_EXPLICIT=new Set(['us','it','ch','de','nl','fr','pl','gb','pt','ve','at','be','es','mx','ie','ca']);
+const CO_PALETTE=[...CO_EXPLICIT].map(k=>`var(--co-${k})`);
+function countryColor(k){
+  if(!k||k==='unk')return 'var(--co-unk)';
+  if(CO_EXPLICIT.has(k))return `var(--co-${k})`;
+  let h=0;
+  for(let i=0;i<k.length;i++)h=((h*31)+k.charCodeAt(i))>>>0;
+  return CO_PALETTE[h%CO_PALETTE.length];
+}
+function countryMeta(k){
+  if(k&&COUNTRIES[k])return COUNTRIES[k];
+  if(k&&/^[a-z]{2}$/i.test(k)){
+    const u=k.toUpperCase();
+    const fl=String.fromCodePoint(0x1F1E6+u.charCodeAt(0)-65,0x1F1E6+u.charCodeAt(1)-65);
+    return [fl,u,u];
+  }
+  return COUNTRIES.unk;
+}
 const EXTRA_CO=Object.entries(C.extraCountries||{}).flatMap(([code,pat])=>{try{return [[code,new RegExp(pat,'i')]]}catch{return []}});
+const CO_EXACT_RX=[
+  ['us',/\b(united states(?: of america)?|usa|u\.s\.a?\.|estados unidos)\b/],
+  ['gb',/\b(united kingdom|great britain|britain|england|scotland|wales|northern ireland|reino unido)\b/],
+  ['ie',/\b(ireland|irlanda|eire)\b/],
+  ['ca',/\b(canada)\b/],
+  ['mx',/\b(mexico)\b/],
+  ['pr',/\b(puerto rico)\b/],
+  ['cu',/\b(cuba)\b/],
+  ['do',/\b(dominican republic|republica dominicana)\b/],
+  ['jm',/\b(jamaica)\b/],
+  ['ht',/\b(haiti)\b/],
+  ['ve',/\b(venezuela)\b/],
+  ['co',/\b(colombia)\b/],
+  ['br',/\b(brazil|brasil)\b/],
+  ['ar',/\b(argentina)\b/],
+  ['pe',/\b(peru)\b/],
+  ['cl',/\b(chile)\b/],
+  ['ec',/\b(ecuador)\b/],
+  ['gt',/\b(guatemala)\b/],
+  ['sv',/\b(el salvador)\b/],
+  ['hn',/\b(honduras)\b/],
+  ['cr',/\b(costa rica)\b/],
+  ['pa',/\b(panama)\b/],
+  ['uy',/\b(uruguay)\b/],
+  ['bo',/\b(bolivia)\b/],
+  ['py',/\b(paraguay)\b/],
+  ['ni',/\b(nicaragua)\b/],
+  ['it',/\b(italy|italia)\b/],
+  ['de',/\b(germany|deutschland|alemania|holy roman empire)\b/],
+  ['ch',/\b(switzerland|schweiz|suisse|suiza)\b/],
+  ['fr',/\b(france|francia)\b/],
+  ['es',/\b(spain|espana)\b/],
+  ['pt',/\b(portugal)\b/],
+  ['nl',/\b(netherlands|holland|paises bajos)\b/],
+  ['be',/\b(belgium|belgie|belgique|belgica)\b/],
+  ['at',/\b(austria|osterreich)\b/],
+  ['lu',/\b(luxembourg|luxemburgo)\b/],
+  ['se',/\b(sweden|sverige|suecia)\b/],
+  ['no',/\b(norway|norge|noruega)\b/],
+  ['dk',/\b(denmark|danmark|dinamarca)\b/],
+  ['fi',/\b(finland|suomi|finlandia)\b/],
+  ['is',/\b(iceland|islandia)\b/],
+  ['gr',/\b(greece|hellas|grecia)\b/],
+  ['pl',/\b(poland|polska|polonia)\b/],
+  ['ru',/\b(russia|russian empire|ussr|soviet union|rusia)\b/],
+  ['ua',/\b(ukraine|ucrania)\b/],
+  ['cz',/\b(czechia|czech republic|czechoslovakia|bohemia|moravia|chequia)\b/],
+  ['sk',/\b(slovakia|eslovaquia)\b/],
+  ['hu',/\b(hungary|magyarorszag|hungria)\b/],
+  ['ro',/\b(romania|rumania)\b/],
+  ['hr',/\b(croatia|croacia)\b/],
+  ['rs',/\b(serbia|yugoslavia)\b/],
+  ['bg',/\b(bulgaria)\b/],
+  ['si',/\b(slovenia|eslovenia)\b/],
+  ['by',/\b(belarus|byelorussia|bielorrusia)\b/],
+  ['lt',/\b(lithuania|lituania)\b/],
+  ['lv',/\b(latvia|letonia)\b/],
+  ['ee',/\b(estonia)\b/],
+  ['cn',/\b(china|hong kong|macau)\b/],
+  ['tw',/\b(taiwan|formosa)\b/],
+  ['jp',/\b(japan|japon)\b/],
+  ['kr',/\b(south korea|korea|corea)\b/],
+  ['vn',/\b(vietnam|viet nam)\b/],
+  ['ph',/\b(philippines|filipinas)\b/],
+  ['in',/\b(india)\b/],
+  ['pk',/\b(pakistan)\b/],
+  ['bd',/\b(bangladesh|banglades)\b/],
+  ['id',/\b(indonesia)\b/],
+  ['th',/\b(thailand|siam|tailandia)\b/],
+  ['my',/\b(malaysia|malasia)\b/],
+  ['sg',/\b(singapore|singapur)\b/],
+  ['au',/\b(australia)\b/],
+  ['nz',/\b(new zealand|nueva zelanda)\b/],
+  ['tr',/\b(turkey|turkiye|turquia|ottoman empire)\b/],
+  ['lb',/\b(lebanon|libano)\b/],
+  ['sy',/\b(syria|siria)\b/],
+  ['il',/\b(israel)\b/],
+  ['ps',/\b(palestine|palestina)\b/],
+  ['ir',/\b(iran|persia)\b/],
+  ['iq',/\b(iraq|irak)\b/],
+  ['am',/\b(armenia)\b/],
+  ['ge',/\b(georgia)\b/],
+  ['eg',/\b(egypt|egipto)\b/],
+  ['ma',/\b(morocco|marruecos)\b/],
+  ['dz',/\b(algeria|argelia)\b/],
+  ['tn',/\b(tunisia|tunez)\b/],
+  ['za',/\b(south africa|sudafrica)\b/],
+  ['ng',/\b(nigeria)\b/],
+  ['gh',/\b(ghana)\b/],
+  ['et',/\b(ethiopia|etiopia)\b/],
+  ['ke',/\b(kenya|kenia)\b/]
+];
+const CO_REGION_RX=[
+  ['us',/\b(new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|delaware|north dakota|south dakota|alabama|alaska|arizona|arkansas|hawaii|idaho|louisiana|mississippi|montana|nevada|new hampshire|new mexico|oklahoma|rhode island|utah|west virginia|wyoming|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|chicago|boston|philadelphia|atlanta|seattle|detroit|cleveland|pittsburgh|milwaukee)\b/],
+  ['it',/\b(campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|florence|firenze|lombardy|milan|milano|piedmont|turin|veneto|venice|venezia)\b/],
+  ['ch',/\b(bern|zurich|basel|geneva|aargau|lucerne)\b/],
+  ['de',/\b(hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|swabia|berlin|hamburg|munich|munchen|frankfurt|nuremberg|cologne)\b/],
+  ['at',/\b(styria|steiermark|tyrol|tirol|salzburg|vienna|wien|graz)\b/],
+  ['be',/\b(antwerp|brussels|bruxelles|ghent|bruges)\b/],
+  ['nl',/\b(dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/],
+  ['fr',/\b(french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille)\b/],
+  ['pl',/\b(polish|silesia|galicia|pomerania|warsaw|krakow|gdansk)\b/],
+  ['ie',/\b(dublin|cork|galway|limerick|kerry|mayo|donegal|tipperary|kilkenny)\b/],
+  ['gb',/\b(london|edinburgh|glasgow|manchester|liverpool|birmingham|belfast|cardiff|yorkshire|lancashire|cornwall|devon)\b/],
+  ['ca',/\b(ontario|quebec|nova scotia|new brunswick|british columbia|alberta|manitoba|saskatchewan|newfoundland|toronto|montreal|vancouver|ottawa)\b/],
+  ['pt',/\b(portuguese|lisbon|lisboa|porto|azores|madeira)\b/],
+  ['ve',/\b(caracas|maracaibo|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda|carabobo)\b/],
+  ['es',/\b(madrid|seville|sevilla|andalusia|andalucia|barcelona|catalonia|bilbao|granada|toledo|triana|castile|asturias)\b/],
+  ['mx',/\b(oaxaca|veracruz|jalisco|guadalajara|monterrey|puebla|yucatan|chihuahua|guanajuato|michoacan|sonora|sinaloa|chiapas)\b/],
+  ['au',/\b(new south wales|victoria|queensland|tasmania|sydney|melbourne|brisbane|perth|adelaide)\b/],
+  ['nz',/\b(auckland|wellington|christchurch|otago)\b/],
+  ['se',/\b(stockholm|gothenburg|malmo|smaland|skane)\b/],
+  ['no',/\b(oslo|bergen|trondheim|stavanger|telemark)\b/],
+  ['dk',/\b(copenhagen|kobenhavn|jutland|aarhus)\b/],
+  ['jp',/\b(tokyo|osaka|kyoto|yokohama|hiroshima|okinawa|hokkaido)\b/],
+  ['cn',/\b(beijing|shanghai|guangdong|canton|fujian|guangzhou|sichuan|zhejiang)\b/],
+  ['in',/\b(punjab|gujarat|mumbai|bombay|delhi|calcutta|kolkata|kerala|tamil nadu|bengal)\b/],
+  ['ph',/\b(manila|cebu|luzon|ilocos|mindanao)\b/],
+  ['br',/\b(sao paulo|rio de janeiro|bahia|minas gerais)\b/],
+  ['ar',/\b(buenos aires|cordoba|rosario|mendoza)\b/],
+  ['co',/\b(bogota|medellin|antioquia|cartagena|cali)\b/],
+  ['lb',/\b(beirut|mount lebanon|tripoli)\b/],
+  ['ru',/\b(moscow|st\.? petersburg|siberia)\b/],
+  ['ua',/\b(kyiv|kiev|odessa|lviv|kharkiv)\b/],
+  ['cz',/\b(prague|praha|brno)\b/],
+  ['hu',/\b(budapest|debrecen)\b/],
+  ['gr',/\b(athens|thessaloniki|crete|peloponnese)\b/]
+];
 function countryOfPlace(raw){
-  const s=fold(raw||'');
-  if(!s.trim())return 'unk';
+  const s=fold(raw||'').trim();
+  if(!s)return 'unk';
   for(const [code,rx] of EXTRA_CO){if(rx.test(s))return code}
-  if(/\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto)\b/.test(s))return 'it';
-  if(/\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|aargau|lucerne)\b/.test(s))return 'ch';
-  if(/\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|swabia|berlin|hamburg|munich)\b/.test(s))return 'de';
-  if(/\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|north dakota|south dakota|alabama|alaska|arizona|arkansas|hawaii|idaho|louisiana|mississippi|montana|nevada|new hampshire|new mexico|oklahoma|rhode island|utah|west virginia|wyoming|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska)\b/.test(s))return 'us';
-  if(/\b(austria|osterreich|styria|steiermark|tyrol|tirol|salzburg|vienna|wien|graz)\b/.test(s))return 'at';
-  if(/\b(belgium|belgie|belgique|antwerp|brussels|bruxelles|ghent|bruges)\b/.test(s))return 'be';
-  if(/\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/.test(s))return 'nl';
-  if(/\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille)\b/.test(s))return 'fr';
-  if(/\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/.test(s))return 'pl';
-  if(/\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin)\b/.test(s))return 'gb';
-  if(/\b(portugal|portuguese|lisbon|porto|azores)\b/.test(s))return 'pt';
-  if(/\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/.test(s))return 've';
-  if(/\b(spain|espana|madrid|seville|sevilla|andalusia|andalucia|barcelona|catalonia|galicia|valencia|bilbao|granada|toledo)\b/.test(s))return 'es';
-  if(/\b(mexico|oaxaca|veracruz|jalisco|guadalajara|monterrey|puebla|yucatan|chihuahua|guanajuato|michoacan|sonora)\b/.test(s))return 'mx';
+  const parts=s.split(',').map(p=>p.trim()).filter(Boolean);
+  const tail=parts[parts.length-1]||s;
+  for(const [code,rx] of CO_EXACT_RX){if(rx.test(tail))return code}
+  for(const [code,rx] of CO_EXACT_RX){if(rx.test(s))return code}
+  for(const [code,rx] of CO_REGION_RX){if(rx.test(s))return code}
   return 'unk';
 }
 function originOf(n){
@@ -887,7 +1090,7 @@ function cellFill(id,st,branchCol,isNeutralParent){
   if(colorBy==='confidence'){
     return k==='confirmed'?'var(--st-conf)':k==='probable'?'var(--st-prob)':k==='public'?'var(--st-pub)':'var(--st-unp)';
   }
-  if(colorBy==='country')return `var(--co-${k||'unk'})`;
+  if(colorBy==='country')return countryColor(k);
   if(colorBy==='media')return mediaColorOf(k);
   if(colorBy==='career'){
     if(legFilter==='none')return 'var(--cr-other)';
