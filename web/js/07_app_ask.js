@@ -1218,12 +1218,14 @@ function renderTorySourceChip(s){
   const isLoc=url&&/^(documents\/|ancestry\/media\/)/.test(url)&&/\.(jpe?g|png|webp)$/i.test(url);
   if(isLoc){
     const box=Array.isArray(s.box)&&s.box.length===4?` data-lbbox="${s.box.join(',')}"`:'';
-    return `<button type="button" class="src-chip" data-ask-lburl="${esc(url)}"${box}><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span><span class="src-badge">${tr('View scan','Ver acta')}</span></button>`;
+    const isPhoto=/\/(family_photos|portraits|karen_photos)\//i.test(url)||/\(family.*photo/i.test(title);
+    const badge=isPhoto?tr('View photo','Ver foto'):tr('View scan','Ver acta');
+    return `<button type="button" class="src-chip" data-ask-lburl="${esc(url)}"${box} title="${esc(title)}"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span><span class="src-badge">${badge}</span></button>`;
   }
   if(url){
-    return `<a class="src-chip" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span><span class="src-badge">&#8599;</span></a>`;
+    return `<a class="src-chip" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span><span class="src-badge" aria-hidden="true">&#8599;</span></a>`;
   }
-  return `<div class="src-chip"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span></div>`;
+  return `<div class="src-chip" title="${esc(title)}"><span class="src-l"><span class="src-t">${esc(title)}</span>${meta?`<span class="src-meta">${esc(meta)}</span>`:''}</span></div>`;
 }
 function buildCopyText(m){
   if(!m)return '';

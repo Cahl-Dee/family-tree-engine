@@ -2220,7 +2220,10 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
         if (res.id && !res.under13) {
           personToolIds.push(res.id);
           addPerson(res);
-          for (const s of res.sources || []) addSource(s);
+          const includePersonSources = mentionedIds.size === 0 || mentionedIds.has(res.id);
+          if (includePersonSources) {
+            for (const s of res.sources || []) addSource(s);
+          }
           for (const d of res.documents || []) {
             if (d.doc_key && !docSeen.has(d.doc_key)) {
               docSeen.add(d.doc_key);
