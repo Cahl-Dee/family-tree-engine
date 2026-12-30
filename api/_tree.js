@@ -2158,8 +2158,23 @@ function getResearchLedger({ person_id, branch, query, status, limit = 15 } = {}
   return out;
 }
 
-function collectRichCards(toolHistory, lang = 'en') {
+function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   const l = lang === 'es' ? 'es' : 'en';
+  const question = String((opts && opts.question) || '').trim();
+  const replyText = String((opts && opts.replyText) || '');
+  const mentionedIds = new Set();
+  const mRe = /\[\[([^\]|]+)\|[^\]]+\]\]/g;
+  let mm;
+  while ((mm = mRe.exec(replyText)) !== null) {
+    const id = mm[1];
+    if (N[id] && !N[id].u13) mentionedIds.add(id);
+  }
+
+  const wantsPhotos = /\b(look\s+like|looked\s+like|looks\s+like|photo|photos|picture|pictures|portrait|portraits|face|faces|appearance|see\s+them|see\s+him|see\s+her|foto|fotos|retrato|retratos|imagen|im[aá]genes|c[oó]mo\s+era|parec[ií]a)/i.test(question);
+  const wantsMap = /\b(migrat|immigrat|emigrat|move|moved|moving|sail|sailed|cross|crossed|ship|journey|where|origin|country|countries|town|towns|place|places|map|travel|emigr|viaj|mapa|lugar|origen|pa[ií]s|d[oó]nde)/i.test(question);
+  const explicitDocTool = (toolHistory || []).some((s) => s && (s.name === 'get_document' || s.name === 'search_documents'));
+  const wantsDoc = explicitDocTool || /\b(record|records|document|documents|cert|certificate|census|manifest|draft|scan|transcript|translat|archive|acta|registro|documento|censo|manifiesto)/i.test(question);
+
   const sourceMap = new Map();
   const docCards = [];
   const docSeen = new Set();
@@ -2167,6 +2182,7 @@ function collectRichCards(toolHistory, lang = 'en') {
   const migSeen = new Set();
   const peopleItems = [];
   const peopleSeen = new Set();
+  const personToolIds = [];
 
   const addSource = (s) => {
     if (!s || !s.id || sourceMap.has(s.id) || sourceMap.size >= 12) return;
@@ -2174,7 +2190,7 @@ function collectRichCards(toolHistory, lang = 'en') {
   };
 
   const addPerson = (p) => {
-    if (!p || !p.id || p.under13 || N[p.id]?.u13 || peopleSeen.has(p.id) || peopleItems.length >= 4) return;
+    if (!p || !p.id || p.under13 || N[p.id]?.u13 || peopleSeen.has(p.id) || peopleItems.length >= 6) return;
     peopleSeen.add(p.id);
     peopleItems.push({
       id: p.id,
@@ -2186,8 +2202,10 @@ function collectRichCards(toolHistory, lang = 'en') {
     });
   };
 
-  const addMig = (m) => {
+  const addMig = (m, fromStats = false) => {
     if (!m || !m.from || !m.to || m.status !== 'confirmed') return;
+    // Never pull unrelated viewer-branch migrations from get_stats when specific other people were discussed
+    if (fromStats && mentionedIds.size > 0 && m.id && !mentionedIds.has(m.id)) return;
     const key = `${m.id || ''}|${m.year || ''}|${m.from}|${m.to}`;
     if (migSeen.has(key) || migrations.length >= 6) return;
     migSeen.add(key);
@@ -2200,17 +2218,18 @@ function collectRichCards(toolHistory, lang = 'en') {
     switch (step.name) {
       case 'get_person':
         if (res.id && !res.under13) {
+          personToolIds.push(res.id);
           addPerson(res);
           for (const s of res.sources || []) addSource(s);
           for (const d of res.documents || []) {
             if (d.doc_key && !docSeen.has(d.doc_key)) {
               docSeen.add(d.doc_key);
-              docCards.push({ type: 'doc', doc_key: d.doc_key, title: d.title || '', date: d.date || '', archive: d.archive || '' });
+              docCards.push({ type: 'doc', doc_key: d.doc_key, title: d.title || '', date: d.date || '', archive: d.archive || '', person_id: res.id });
             }
           }
           for (const ev of res.life_events || []) {
             if ((ev.type === 'Migration' || ev.type === 'Arrival') && ev.origin && ev.location && ev.status === 'confirmed') {
-              addMig({ year: ev.year, id: res.id, name: res.name, from: ev.origin, to: ev.location, status: 'confirmed' });
+              addMig({ year: ev.year, id: res.id, name: res.name, from: ev.origin, to: ev.location, status: 'confirmed' }, false);
             }
           }
         }
@@ -2222,14 +2241,14 @@ function collectRichCards(toolHistory, lang = 'en') {
         for (const d of res.items || []) {
           if (d.id && !docSeen.has(d.id)) {
             docSeen.add(d.id);
-            docCards.push({ type: 'doc', doc_key: d.id, title: d.title || '', date: d.date || '', archive: d.archive || '' });
+            docCards.push({ type: 'doc', doc_key: d.id, title: d.title || '', date: d.date || '', archive: d.archive || '', explicit: true });
           }
         }
         break;
       case 'get_document':
         if (res.id && !docSeen.has(res.id)) {
           docSeen.add(res.id);
-          docCards.push({ type: 'doc', doc_key: res.id, title: res.title || '', date: res.date || '', archive: res.archive || '' });
+          docCards.unshift({ type: 'doc', doc_key: res.id, title: res.title || '', date: res.date || '', archive: res.archive || '', explicit: true });
         }
         break;
       case 'search_stories':
@@ -2238,7 +2257,9 @@ function collectRichCards(toolHistory, lang = 'en') {
         }
         break;
       case 'get_stats':
-        for (const m of res.documented_migrations || []) addMig(m);
+        if (wantsMap) {
+          for (const m of res.documented_migrations || []) addMig(m, true);
+        }
         break;
       case 'get_ancestors':
         for (const a of (res.ancestors || []).slice(0, 4)) addPerson(a);
@@ -2254,19 +2275,49 @@ function collectRichCards(toolHistory, lang = 'en') {
   }
 
   const cards = [];
-  if (docCards.length) cards.push(docCards[0]);
-  if (migrations.length && cards.length < 2) {
-    cards.push({
-      type: 'map',
-      title: l === 'es' ? 'Migraciones documentadas' : 'Documented migrations',
-      migrations,
-    });
+  if (wantsPhotos) {
+    const photoIds = [];
+    const seenP = new Set();
+    for (const id of [...mentionedIds, ...personToolIds, ...peopleItems.map((p) => p.id)]) {
+      if (!id || seenP.has(id) || !N[id] || N[id].u13) continue;
+      if (N[id].hasImg || (N[id].medCnt || 0) > 0) {
+        seenP.add(id);
+        photoIds.push(id);
+        if (photoIds.length >= 4) break;
+      }
+    }
+    if (photoIds.length) {
+      cards.push({ type: 'photos', ids: photoIds });
+    }
   }
-  if (peopleItems.length && cards.length < 2) {
-    cards.push({
-      type: 'people',
-      items: peopleItems,
-    });
+
+  if (wantsDoc && docCards.length && cards.length < 2) {
+    const bestDoc = docCards.find((d) => d.explicit)
+      || (mentionedIds.size ? docCards.find((d) => d.person_id && mentionedIds.has(d.person_id)) : null)
+      || docCards[0];
+    if (bestDoc) cards.push(bestDoc);
+  }
+
+  if (wantsMap && migrations.length && cards.length < 2) {
+    const relMigs = mentionedIds.size ? migrations.filter((m) => !m.id || mentionedIds.has(m.id)) : migrations;
+    if (relMigs.length) {
+      cards.push({
+        type: 'map',
+        title: l === 'es' ? 'Migraciones documentadas' : 'Documented migrations',
+        migrations: relMigs,
+      });
+    }
+  }
+
+  if (!wantsPhotos && peopleItems.length >= 2 && cards.length < 2) {
+    const relPeople = mentionedIds.size ? peopleItems.filter((p) => mentionedIds.has(p.id)) : peopleItems;
+    const finalPeople = (relPeople.length ? relPeople : peopleItems).slice(0, 4);
+    if (finalPeople.length >= 2) {
+      cards.push({
+        type: 'people',
+        items: finalPeople,
+      });
+    }
   }
 
   return {

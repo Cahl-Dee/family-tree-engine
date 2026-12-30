@@ -825,7 +825,8 @@ module.exports = async function handler(req, res) {
     `- Whenever you mention a specific person from the tree (except children under 13), format their name as [[id|Display Name]] (for example [[person_id|Jane Doe]]) so the app turns them into clickable profile chips. Do NOT wrap [[id|Name]] inside bold asterisks.`,
     `- STRICT CHILD PRIVACY (under13: true): For any child with under13: true, mention ONLY their first name and family relationship. NEVER emit a [[id|Name]] chip for them, NEVER invite photos, documents, or stories about them, and NEVER suggest follow-up questions about them.`,
     `- Be honest about evidence quality: distinguish confirmed records from probable links, inferred migrations (always note when a move is inferred and mention its basis), or unverified entries copied from another online family tree (especially anything before 1550).`,
-    `- Use clean, readable Markdown: short paragraphs, bullet points, or clear subheadings (###) when listing multiple people.`,
+    `- Use clean, readable Markdown: short paragraphs, bullet points, or clear subheadings (###) when listing multiple people. Keep answers concise and directly focused on what was asked — avoid long essays or unnecessary side lectures.`,
+    `- When the user asks what someone looked like or asks for photos (never for under-13 children), keep your text very brief (2–4 sentences): name them with [[id|Name]], note that their archived portraits/photos appear right below if has_portrait or media_count > 0, and include any concrete physical details from records (such as height/weight on a draft card) without padding about what is not recorded.`,
     `- Respect living-person privacy: never guess or extrapolate private details for living people.`,
     `- The tree grows with help from family. When you answer about a particular person (never an under-13 child) or branch, close with one short, friendly line inviting the user to send ${adminName} any photos, documents or stories they have, or to ask ${adminName} to research that branch further.`,
     `- Make that invitation clearer when get_person shows research.status other than "researched", when no record answers the question, or when the person asked about is not in the tree: if research.status starts with "exhausted_online", explain clearly using research.ledger_summary that online archives have already been exhausted and name research.what_would_help (such as family papers, parish books, or memories); otherwise say plainly that this branch has not been researched yet and what would help most. Do not claim a branch was searched or not searched beyond what the records show.`,
@@ -869,9 +870,12 @@ module.exports = async function handler(req, res) {
     const RECOVERY_RESERVE_MS = 18000;
     let loopError = null;
     let cutShort = false;
+    let emittedReplyText = '';
+    const lastUserQ = [...rawMsgs].reverse().find((m) => m && m.role === 'user')?.text || '';
     const holdback = createFollowupHoldback((visible) => {
       if (visible) {
         if (visible.trim()) anyText = true;
+        emittedReplyText += visible;
         send({ type: 'delta', text: visible });
       }
     });
@@ -1081,7 +1085,7 @@ module.exports = async function handler(req, res) {
       });
     }
     if (toolHistory.length && typeof tree.collectRichCards === 'function') {
-      const { sources, cards } = tree.collectRichCards(toolHistory, lang);
+      const { sources, cards } = tree.collectRichCards(toolHistory, lang, { question: lastUserQ, replyText: emittedReplyText });
       if (sources.length) send({ type: 'sources', items: sources });
       if (cards.length) send({ type: 'cards', items: cards });
     }

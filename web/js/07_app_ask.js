@@ -1134,6 +1134,27 @@ function renderRichCards(cards){
   if(!cards||!cards.length)return '';
   const html=cards.map(c=>{
     if(!c||!c.type)return '';
+    if(c.type==='photos'){
+      const pids=(Array.isArray(c.ids)?c.ids:[]).filter(id=>id&&N[id]&&!N[id].u13);
+      const photos=[];
+      const seenU=new Set();
+      for(const id of pids){
+        const n=N[id];
+        if(n.img&&!seenU.has(n.img)){
+          seenU.add(n.img);
+          photos.push({u:n.img,id,name:dispName(id),sub:span(id)});
+        }
+        for(const m of (n.med||[])){
+          if(m&&m.k==='photo'&&m.u&&!seenU.has(m.u)&&photos.length<6){
+            seenU.add(m.u);
+            photos.push({u:m.u,id,name:dispName(id),sub:m.t?medTitle(m.t):span(id)});
+          }
+        }
+        if(photos.length>=6)break;
+      }
+      if(!photos.length)return '';
+      return `<div class="rich-photos-grid${photos.length===1?' single':''}">${photos.map(ph=>`<figure class="rich-photo-card"><button type="button" class="rich-photo-btn" data-ask-lburl="${esc(ph.u)}" aria-label="${esc(ph.name)}"><img src="${esc(th(ph.u))}" alt="${esc(ph.name)}" loading="lazy" decoding="async"></button><figcaption class="rich-photo-cap"><button type="button" class="rich-photo-name" data-go="${esc(ph.id)}">${esc(ph.name)}</button>${ph.sub?`<span>${esc(ph.sub)}</span>`:''}</figcaption></figure>`).join('')}</div>`;
+    }
     if(c.type==='map'){
       const m0=Array.isArray(c.migrations)&&c.migrations[0]?c.migrations[0]:c;
       const from=m0.from||m0.origin||'',to=m0.to||m0.destination||'';
