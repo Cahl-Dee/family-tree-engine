@@ -178,6 +178,9 @@ HIGH_LEVEL_SHOTS = [
 ]
 
 DETAIL_SHOTS = [
+    ("tree-color-country", "tree?cb=country", (1360, 860), False, "off", "en", "layout:radial"),
+    ("tree-color-career", "tree?cb=career", (1360, 860), False, "off", "en", "layout:radial"),
+    ("careers-drawer", "tree?cb=career", (1360, 960), False, "off", "en", "careers-drawer"),
     ("story-book", "story?ch=demo-crossing", (1360, 920), False, "off", "en", "story-book"),
     ("document-reader", "overview?tab=records", (1360, 1060), False, "off", "en", "doc-birth-cert"),
     ("lightbox-headstone", "overview?tab=records", (1360, 900), False, "off", "en", "doc-headstone"),
@@ -242,6 +245,17 @@ def run_action(page, action: str):
             btn.evaluate("e => e.click()")
         page.wait_for_timeout(450)
         page.evaluate("() => { if (typeof showFam !== 'undefined') { showFam = true; treeExp = null; treeDirty = true; drawTree(true); } }")
+    elif action == "careers-drawer":
+        btn = page.locator('[data-ly="radial"]').first
+        if btn.count():
+            btn.evaluate("e => e.click()")
+        page.wait_for_timeout(300)
+        browse = page.locator('#legend [data-flist^="careers"]').first
+        if browse.count():
+            browse.click()
+        else:
+            page.evaluate("() => openFactList('careers', typeof focus !== 'undefined' ? focus : 'maya_alder')")
+        page.wait_for_selector("#panel.on")
     elif action == "story-scroll":
         btn = page.locator('#st-seg [data-stv="scroll"]').first
         if btn.count():

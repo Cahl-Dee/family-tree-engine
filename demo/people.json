@@ -148,6 +148,20 @@
     "sex": "f",
     "notes_es": [
       "Botánica e ilustradora."
+    ],
+    "careers": [
+      {
+        "role": "Botanist and scientific illustrator",
+        "role_es": "Botánica e ilustradora científica",
+        "org": "Regional Herbarium",
+        "years": "2008–present",
+        "place": "Texas, United States",
+        "summary": "Documents native flora and draws botanical plates.",
+        "summary_es": "Documenta flora nativa y dibuja láminas botánicas.",
+        "category": "stem",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
     ]
   },
   {
@@ -254,6 +268,20 @@
     "sex": "f",
     "notes_es": [
       "Bibliotecaria jubilada."
+    ],
+    "careers": [
+      {
+        "role": "Public Librarian",
+        "role_es": "Bibliotecaria pública",
+        "org": "Municipal Library System",
+        "years": "1976–2016",
+        "place": "New York, United States",
+        "summary": "Managed local history and reference collections before retiring.",
+        "summary_es": "Dirigió colecciones de historia local y referencia antes de jubilarse.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
     ]
   },
   {
@@ -289,6 +317,20 @@
     "sex": "m",
     "notes_es": [
       "Ingeniero civil."
+    ],
+    "careers": [
+      {
+        "role": "Civil Engineer",
+        "role_es": "Ingeniero civil",
+        "org": "Estudio Morales Ingeniería",
+        "years": "1975–2015",
+        "place": "Mexico",
+        "summary": "Designed bridges and municipal water systems.",
+        "summary_es": "Diseñó puentes y sistemas municipales de agua.",
+        "category": "stem",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
     ]
   },
   {
@@ -326,7 +368,21 @@
       "Profesora de música."
     ],
     "given_name": "Lucía",
-    "surname": "Vega"
+    "surname": "Vega",
+    "careers": [
+      {
+        "role": "Music Teacher",
+        "role_es": "Profesora de música",
+        "org": "Conservatorio Municipal",
+        "years": "1976–2017",
+        "place": "Spain",
+        "summary": "Taught classical guitar and music theory.",
+        "summary_es": "Enseñó guitarra clásica y teoría musical.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
+    ]
   },
   {
     "id": "heinrich_alder",
@@ -607,6 +663,19 @@
           "src_bakery_ad"
         ]
       }
+    ],
+    "careers": [
+      {
+        "role": "Seamstress",
+        "role_es": "Costurera",
+        "years": "1946–1980",
+        "place": "Brooklyn, New York, United States",
+        "summary": "Trained in Florence and co-founded the Brooklyn corner bakery.",
+        "summary_es": "Formada en Florencia; cofundó la panadería en Brooklyn.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_bakery_ad"
+      }
     ]
   },
   {
@@ -643,6 +712,19 @@
     "deathplace": "Mexico City, Mexico",
     "notes_es": [
       "Impresor y encuadernador en Ciudad de México."
+    ],
+    "careers": [
+      {
+        "role": "Printer and Bookbinder",
+        "role_es": "Impresor y encuadernador",
+        "years": "1944–1986",
+        "place": "Mexico City, Mexico",
+        "summary": "Operated a small letterpress and bindery in Mexico City.",
+        "summary_es": "Operó una pequeña imprenta y taller de encuadernación en Ciudad de México.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_morales_civil"
+      }
     ]
   },
   {
@@ -720,6 +802,19 @@
     "sex": "f",
     "notes_es": [
       "Profesora de ciencias en secundaria."
+    ],
+    "careers": [
+      {
+        "role": "High School Science Teacher",
+        "role_es": "Profesora de ciencias de secundaria",
+        "years": "2005–present",
+        "place": "Illinois, United States",
+        "summary": "Teaches biology and earth science.",
+        "summary_es": "Enseña biología y ciencias de la tierra.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_family_note"
+      }
     ]
   },
   {
@@ -751,6 +846,20 @@
     "deathplace": "Chicago, Illinois, United States",
     "notes_es": [
       "Enfermera y directora de coro."
+    ],
+    "careers": [
+      {
+        "role": "Registered Nurse",
+        "role_es": "Enfermera titulada",
+        "org": "Lakeshore Community Hospital",
+        "years": "1974–2012",
+        "place": "Chicago, Illinois, United States",
+        "summary": "Hospital nurse who also directed her neighborhood choir.",
+        "summary_es": "Enfermera de hospital que también dirigió el coro de su barrio.",
+        "category": "healthcare",
+        "confidence": "confirmed",
+        "source": "src_1950_census"
+      }
     ]
   },
   {
@@ -781,6 +890,20 @@
     "deathplace": "Brooklyn, New York, United States",
     "notes_es": [
       "Se hizo cargo de la panadería familiar cuando su padre se retiró."
+    ],
+    "careers": [
+      {
+        "role": "Bakery Proprietor",
+        "role_es": "Propietario de panadería",
+        "org": "Rossi & Son Bakery",
+        "years": "1975–2008",
+        "place": "Brooklyn, New York, United States",
+        "summary": "Took over the family bakery ovens after his father retired.",
+        "summary_es": "Se hizo cargo de los hornos familiares cuando su padre se retiró.",
+        "category": "business",
+        "confidence": "confirmed",
+        "source": "src_bakery_ad"
+      }
     ]
   },
   {
@@ -819,6 +942,19 @@
         "sources": [
           "src_morales_civil"
         ]
+      }
+    ],
+    "careers": [
+      {
+        "role": "Schoolteacher",
+        "role_es": "Maestra de escuela",
+        "years": "1948–1988",
+        "place": "Mexico City, Mexico",
+        "summary": "Taught primary school in Mexico City.",
+        "summary_es": "Enseñó educación primaria en Ciudad de México.",
+        "category": "education",
+        "confidence": "confirmed",
+        "source": "src_morales_civil"
       }
     ]
   },
@@ -869,6 +1005,19 @@
           "src_vega_parish",
           "src_ines_letter"
         ]
+      }
+    ],
+    "careers": [
+      {
+        "role": "Guitar Maker and Luthier",
+        "role_es": "Guitarrero y lutier",
+        "years": "1940–1982",
+        "place": "Madrid, Spain",
+        "summary": "Trained in Triana, Seville before opening a guitar shop near Plaza Mayor.",
+        "summary_es": "Aprendió el oficio en Triana, Sevilla antes de abrir su tienda cerca de la Plaza Mayor.",
+        "category": "arts",
+        "confidence": "confirmed",
+        "source": "src_vega_parish"
       }
     ]
   },
@@ -953,7 +1102,20 @@
     "sources": [
       "src_klein_book"
     ],
-    "sex": "m"
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Typesetter",
+        "role_es": "Tipógrafo",
+        "years": "1905–1945",
+        "place": "Frankfurt, Germany",
+        "summary": "Set metal type for books and civic notices in Frankfurt.",
+        "summary_es": "Compuso tipos de metal para libros y avisos en Fráncfort.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_klein_book"
+      }
+    ]
   },
   {
     "id": "helene_vogt",
@@ -1005,7 +1167,20 @@
       "src_rossi_birth"
     ],
     "sex": "m",
-    "deathplace": "Naples, Italy"
+    "deathplace": "Naples, Italy",
+    "careers": [
+      {
+        "role": "Fisherman and Baker",
+        "role_es": "Pescador y panadero",
+        "years": "1908–1950",
+        "place": "Naples, Italy",
+        "summary": "Worked the Bay of Naples fishing boats before running a neighborhood oven.",
+        "summary_es": "Trabajó en barcos pesqueros de la bahía de Nápoles antes de atender un horno de barrio.",
+        "category": "farming",
+        "confidence": "confirmed",
+        "source": "src_rossi_marriage"
+      }
+    ]
   },
   {
     "id": "carmela_bellini",
@@ -1053,7 +1228,20 @@
     "sources": [
       "src_ferrari_civil"
     ],
-    "sex": "m"
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Bookbinder",
+        "role_es": "Encuadernador",
+        "years": "1912–1948",
+        "place": "Florence, Italy",
+        "summary": "Bound ledgers and editions in Florence.",
+        "summary_es": "Encuadernó libros de registro y ediciones en Florencia.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_ferrari_civil"
+      }
+    ]
   },
   {
     "id": "bianca_conti",
@@ -1203,7 +1391,20 @@
     "sources": [
       "src_alder_parish"
     ],
-    "sex": "m"
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Miller",
+        "role_es": "Molinero",
+        "years": "1875–1918",
+        "place": "Munich, Bavaria, Germany",
+        "summary": "Operated a grain mill outside Munich.",
+        "summary_es": "Operó un molino de grano a las afueras de Múnich.",
+        "category": "craft",
+        "confidence": "confirmed",
+        "source": "src_alder_parish"
+      }
+    ]
   },
   {
     "id": "katharina_lang",
@@ -1359,7 +1560,20 @@
     "sources": [
       "src_alder_parish"
     ],
-    "sex": "m"
+    "sex": "m",
+    "careers": [
+      {
+        "role": "Farmer",
+        "role_es": "Agricultor",
+        "years": "1845–1885",
+        "place": "Munich, Bavaria, Germany",
+        "summary": "Smallholder farmer recorded in Bavarian parish rolls.",
+        "summary_es": "Pequeño agricultor registrado en los libros parroquiales de Baviera.",
+        "category": "farming",
+        "confidence": "confirmed",
+        "source": "src_alder_parish"
+      }
+    ]
   },
   {
     "id": "barbara_huber",
