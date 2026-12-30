@@ -323,8 +323,8 @@ function buildFacts(baseId){
   ancList.forEach(([i])=>{const c=originOf(N[i]);if(c!=='unk')coCnt.set(c,(coCnt.get(c)||0)+1)});
   if(coCnt.size>=2){
     const sorted=[...coCnt.entries()].sort((a,b)=>b[1]-a[1]);
-    const flags=sorted.map(([c])=>COUNTRIES[c][0]).filter(Boolean).join(' ');
-    const [topC,topN]=sorted[0],topNm=tr(COUNTRIES[topC][1],COUNTRIES[topC][2]);
+    const flags=sorted.map(([c])=>countryMeta(c)[0]).filter(Boolean).join(' ');
+    const [topC,topN]=sorted[0],topM=countryMeta(topC),topNm=tr(topM[1],topM[2]);
     const topCoPids=ancList.map(([i])=>i).filter(i=>originOf(N[i])===topC);
     out.push({
       k:'countries',ico:'🌍',tag:tr('Global passport','Pasaporte ancestral'),stch:_storyChapterFor(topCoPids,target),

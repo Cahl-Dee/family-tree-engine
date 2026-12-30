@@ -11,6 +11,10 @@
       "en": "Synthetic demo civil birth record for Heinrich Alder, illustrating interactive region callouts, transcription/translation, and cross-document comparisons.",
       "es": "Acta civil sintética de ejemplo para Heinrich Alder, que ilustra las anotaciones interactivas, transcripción/traducción y comparación entre documentos."
     },
+    "notes": {
+      "en": "The 1940 U.S. Census lists age 26 (c. 1914), whereas this primary civil birth act records 3 March 1915.",
+      "es": "El censo de EE. UU. de 1940 indica 26 años (c. 1914), mientras que esta acta civil primaria registra el 3 de marzo de 1915."
+    },
     "people": ["heinrich_alder", "friedrich_alder"],
     "callouts": [
       {
@@ -18,7 +22,7 @@
         "label": {"en": "Heinrich Alder (born 3 Mar 1915)", "es": "Heinrich Alder (nacido el 3 mar 1915)"},
         "detail": {"en": "Birth entry for Heinrich Alder, son of Friedrich Alder.", "es": "Asiento de nacimiento de Heinrich Alder, hijo de Friedrich Alder."},
         "person": "heinrich_alder",
-        "box": [0.12, 0.22, 0.76, 0.18]
+        "box": [0.075, 0.22, 0.85, 0.19]
       },
       {
         "id": "signature",
@@ -50,6 +54,10 @@
     "summary": {
       "en": "Synthetic demo transatlantic passenger manifest for Marco Rossi sailing from Naples to New York.",
       "es": "Manifiesto transatlántico sintético de ejemplo para Marco Rossi viajando de Nápoles a Nueva York."
+    },
+    "notes": {
+      "en": "Passenger line 12 gives occupation 'Baker' and destination 'Brooklyn', matching family stories of the corner bakery.",
+      "es": "La línea 12 indica la ocupación 'Baker' (panadero) y destino 'Brooklyn', en línea con los relatos familiares sobre la panadería."
     },
     "people": ["marco_rossi"],
     "callouts": [
@@ -85,6 +93,10 @@
       "en": "Synthetic 1950 census sheet enumerating Heinrich Alder (listed as Henry Alder, age 35), wife Anna Klein, and daughter Ruth Alder in Chicago.",
       "es": "Hoja sintética del censo de 1950 que registra a Heinrich Alder (como Henry Alder, 35 años), su esposa Anna Klein y su hija Ruth Alder en Chicago."
     },
+    "notes": {
+      "en": "Illustrates anglicized given name usage ('Henry' for 'Heinrich') common in mid-century U.S. census records.",
+      "es": "Ilustra la anglicización del nombre ('Henry' por 'Heinrich') habitual en los censos estadounidenses de mediados de siglo."
+    },
     "people": ["heinrich_alder", "anna_klein", "ruth_alder"],
     "callouts": [
       {
@@ -113,6 +125,10 @@
       "en": "Synthetic 1914 civil marriage extract recording the wedding of Pietro Rossi and Carmela Bellini in Naples.",
       "es": "Extracto sintético de matrimonio civil de 1914 entre Pietro Rossi y Carmela Bellini en Nápoles."
     },
+    "notes": {
+      "en": "Carmela Bellini's parents are not named on this extract; related civil indexes are exhausted online (see Research tab).",
+      "es": "Los padres de Carmela Bellini no figuran en este extracto; los índices civiles en línea están agotados (ver pestaña Investigación)."
+    },
     "people": ["pietro_rossi", "carmela_bellini"],
     "callouts": [
       {
@@ -128,5 +144,50 @@
       "en": "1914 Marriage — Pietro Rossi and Carmela Bellini, Naples.",
       "es": "Matrimonio de 1914 — Pietro Rossi y Carmela Bellini, Nápoles."
     }
+  },
+  "documents/sample_letter_ines.png": {
+    "title": {
+      "en": "1954 Family Letter — Inés Navarro (Madrid)",
+      "es": "Carta familiar de 1954 — Inés Navarro (Madrid)"
+    },
+    "date": "14 Oct 1954",
+    "archive": "Synthetic Demo Archive, Vega Family Correspondence",
+    "lang": "Spanish",
+    "summary": {
+      "en": "Synthetic Spanish-language family letter written by Inés Navarro in Madrid recalling Rafael Vega's guitar workshop in Triana and Plaza Mayor.",
+      "es": "Carta familiar sintética en español escrita por Inés Navarro en Madrid sobre el taller de guitarras de Rafael Vega en Triana y la Plaza Mayor."
+    },
+    "notes": {
+      "en": "Demonstrates Spanish-to-English transcription/translation and quote excerpts in Family Stories.",
+      "es": "Demuestra la transcripción y traducción español-inglés y las citas directas en Historias Familiares."
+    },
+    "people": ["ines_navarro", "rafael_vega"],
+    "callouts": [
+      {
+        "id": "dateline",
+        "label": {"en": "Madrid, 14 October 1954", "es": "Madrid, 14 de octubre de 1954"},
+        "detail": {"en": "Places Inés Navarro in Madrid after moving from Seville.", "es": "Sitúa a Inés Navarro en Madrid tras mudarse desde Sevilla."},
+        "person": "ines_navarro",
+        "box": [0.52, 0.19, 0.38, 0.06]
+      },
+      {
+        "id": "workshop",
+        "label": {"en": "Rafael Vega's guitar shop", "es": "Taller de guitarras de Rafael Vega"},
+        "detail": {"en": "Notes Rafael trained in Triana, Seville before opening near Plaza Mayor.", "es": "Indica que Rafael aprendió el oficio en Triana, Sevilla antes de abrir cerca de la Plaza Mayor."},
+        "person": "rafael_vega",
+        "box": [0.11, 0.35, 0.78, 0.23]
+      }
+    ],
+    "transcription": "Madrid, 14 de octubre de 1954 — Querida Lucía, te envío esta nota para que guardes la historia del taller de tu padre, Rafael Vega. Antes de mudarnos a Madrid aprendió el oficio en Triana, Sevilla, y aquí abrió su pequeña tienda de guitarras cerca de la Plaza Mayor. Guarda siempre estas cartas para quienes pregunten de dónde venimos. Con todo mi cariño, Inés Navarro.",
+    "translation": {
+      "en": "Madrid, 14 October 1954 — Dear Lucía, I am sending you this note so you keep the story of your father Rafael Vega's workshop. Before we moved to Madrid he learned the craft in Triana, Seville, and here he opened his small guitar shop near Plaza Mayor. Always keep these letters for anyone who asks where we come from. With all my love, Inés Navarro.",
+      "es": "Madrid, 14 de octubre de 1954 — Querida Lucía, te envío esta nota para que guardes la historia del taller de tu padre, Rafael Vega. Antes de mudarnos a Madrid aprendió el oficio en Triana, Sevilla, y aquí abrió su pequeña tienda de guitarras cerca de la Plaza Mayor. Guarda siempre estas cartas para quienes pregunten de dónde venimos. Con todo mi cariño, Inés Navarro."
+    },
+    "compare": [
+      {
+        "url": "documents/sample_manifest.png",
+        "label": {"en": "Compare: 1938 Ship Manifest (Marco Rossi)", "es": "Comparar: Manifiesto marítimo de 1938 (Marco Rossi)"}
+      }
+    ]
   }
 }

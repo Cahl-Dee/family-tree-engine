@@ -1,7 +1,7 @@
 :root{color-scheme:light dark;--bg:#f8f7f2;--card:#fffefb;--ink:#1f211d;--mut:#6b6d65;--line:#1f211d1f;--ac:#2e4a46;--aci:#fff;--err:#a8442a;--err-bg:#fbeee9;--land:#fbfaf6;--sea:#e3ecea;
 --c0:#e3d8c6;--c1:#cfe4cd;--c2:#ccdce8;--c3:#eccfce;--c4:#ddd5ea;--edge:#4b4a42;
 --st-conf:#bfe2d0;--st-prob:#ebd7a7;--st-pub:#d7dbe2;--st-unp:#ecc5bc;
---co-us:#ccdce8;--co-it:#cfe4cd;--co-ch:#eccfce;--co-de:#e5d7b8;--co-nl:#f2d1b3;--co-fr:#d6d4ec;--co-pl:#ebd0dc;--co-gb:#c6e2df;--co-pt:#d9e2be;--co-ve:#f0dfb8;--co-at:#e6d4d8;--co-be:#e8dcb9;--co-unk:#e7e5de;
+--co-us:#ccdce8;--co-it:#cfe4cd;--co-ch:#eccfce;--co-de:#e5d7b8;--co-nl:#f2d1b3;--co-fr:#d6d4ec;--co-pl:#ebd0dc;--co-gb:#c6e2df;--co-pt:#d9e2be;--co-ve:#f0dfb8;--co-at:#e6d4d8;--co-be:#e8dcb9;--co-es:#f0cfc2;--co-mx:#dcd1ea;--co-ie:#c5e4d2;--co-ca:#f1cfd4;--co-unk:#e7e5de;
 --md-photo:#f0c49b;--md-scan:#bfe2d0;--md-grave:#d9d4e6;--md-rec:#ccdce8;--md-tree:#e4e2db;
 --cr-farming:#cfe4cd;--cr-craft:#e5d3b3;--cr-business:#ccdce8;--cr-military:#ecc5bc;--cr-education:#ddd2ec;--cr-healthcare:#bee3dc;--cr-stem:#c6d9ee;--cr-arts:#f2d1b3;--cr-other:#dcdad0;--cr-none:#efede6;
 --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Source Serif 4",Georgia,serif;
@@ -10,7 +10,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#141513;--card:#1e201d;--ink:#ecebe4;--mut:#a2a49b;--line:#ecebe426;--ac:#a9cfc6;--aci:#10201d;--err:#f09a82;--err-bg:rgba(240,154,130,.12);--land:#222420;--sea:#172022;
 --c0:#4d4435;--c1:#304a33;--c2:#2e4355;--c3:#543535;--c4:#41385a;--edge:#d5d3c8;
 --st-conf:#255343;--st-prob:#634d22;--st-pub:#2b313a;--st-unp:#613029;
---co-us:#2c455c;--co-it:#2d4d35;--co-ch:#5a3335;--co-de:#574829;--co-nl:#694225;--co-fr:#3d3a61;--co-pl:#5c3347;--co-gb:#264f4c;--co-pt:#43502b;--co-ve:#5e4e26;--co-at:#55353d;--co-be:#594b28;--co-unk:#272925;
+--co-us:#2c455c;--co-it:#2d4d35;--co-ch:#5a3335;--co-de:#574829;--co-nl:#694225;--co-fr:#3d3a61;--co-pl:#5c3347;--co-gb:#264f4c;--co-pt:#43502b;--co-ve:#5e4e26;--co-at:#55353d;--co-be:#594b28;--co-es:#63392e;--co-mx:#48385e;--co-ie:#24523c;--co-ca:#63343c;--co-unk:#272925;
 --md-photo:#7c4a22;--md-scan:#255343;--md-grave:#443b57;--md-rec:#2c455c;--md-tree:#282a26;
 --cr-farming:#2c4d35;--cr-craft:#594626;--cr-business:#2b445b;--cr-military:#5f332d;--cr-education:#443760;--cr-healthcare:#24524c;--cr-stem:#284160;--cr-arts:#694225;--cr-other:#3b3d37;--cr-none:#20221f}}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}

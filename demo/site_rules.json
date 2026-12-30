@@ -1,96 +1,81 @@
 {
+  "living_cutoff_year": 1917,
   "geocoder": [
-    [
-      "Munich",
-      48.135,
-      11.582
-    ],
-    [
-      "Chicago",
-      41.878,
-      -87.63
-    ],
-    [
-      "Naples",
-      40.852,
-      14.268
-    ],
-    [
-      "Florence",
-      43.77,
-      11.256
-    ],
-    [
-      "Frankfurt",
-      50.111,
-      8.682
-    ],
-    [
-      "Hamburg",
-      53.551,
-      9.994
-    ],
-    [
-      "Madrid",
-      40.417,
-      -3.704
-    ],
-    [
-      "Mexico City",
-      19.433,
-      -99.133
-    ],
-    [
-      "Brooklyn",
-      40.678,
-      -73.944
-    ],
-    [
-      "Seville",
-      37.389,
-      -5.984
-    ],
-    [
-      "Triana",
-      37.383,
-      -6.005
-    ],
-    [
-      "Oaxaca",
-      17.073,
-      -96.727
-    ],
-    [
-      "Veracruz",
-      19.174,
-      -96.134
-    ],
-    [
-      "Nuremberg",
-      49.452,
-      11.077
-    ],
-    [
-      "Milwaukee",
-      43.039,
-      -87.907
-    ],
-    [
-      "Detroit",
-      42.331,
-      -83.046
-    ],
-    [
-      "Pittsburgh",
-      40.441,
-      -79.996
-    ],
-    [
-      "Cleveland",
-      41.499,
-      -81.694
-    ]
+    ["Munich", 48.135, 11.582],
+    ["Chicago", 41.878, -87.63],
+    ["Naples", 40.852, 14.268],
+    ["Florence", 43.77, 11.256],
+    ["Frankfurt", 50.111, 8.682],
+    ["Hamburg", 53.551, 9.994],
+    ["Madrid", 40.417, -3.704],
+    ["Mexico City", 19.433, -99.133],
+    ["Brooklyn", 40.678, -73.944],
+    ["Seville", 37.389, -5.984],
+    ["Triana", 37.383, -6.005],
+    ["Oaxaca", 17.073, -96.727],
+    ["Veracruz", 19.174, -96.134],
+    ["Nuremberg", 49.452, 11.077],
+    ["Milwaukee", 43.039, -87.907],
+    ["Detroit", 42.331, -83.046],
+    ["Pittsburgh", 40.441, -79.996],
+    ["Cleveland", 41.499, -81.694]
   ],
+  "place_context": {
+    "Naples": {
+      "en": "a major port in southern Italy",
+      "es": "un gran puerto del sur de Italia",
+      "about": {
+        "en": "In the 1930s, Naples was one of the busiest departure ports for Italian families sailing to New York.",
+        "es": "En los años treinta, Nápoles era uno de los puertos más concurridos para las familias italianas que zarpaban hacia Nueva York."
+      },
+      "cue": "harbor",
+      "source": "https://example.org/place/naples",
+      "photo": {
+        "url": "documents/places/sample_naples_postcard.png",
+        "caption": {
+          "en": "Bay of Naples, 1930s postcard (demo illustration)",
+          "es": "Bahía de Nápoles, postal de los años 30 (ilustración demo)"
+        },
+        "credit": "Illustration made for this demo",
+        "source": "https://example.org/place/naples-postcard",
+        "place": "Naples, Italy",
+        "place_es": "Nápoles, Italia",
+        "medium": "postcard"
+      }
+    },
+    "Munich": {
+      "en": "the capital of Bavaria in southern Germany",
+      "es": "la capital de Baviera en el sur de Alemania",
+      "about": {
+        "en": "Parish registers and civil birth offices in Munich document many 19th-century artisan households.",
+        "es": "Los registros parroquiales y civiles de Múnich documentan numerosos hogares artesanales del siglo XIX."
+      },
+      "cue": "Bavaria",
+      "source": "https://example.org/place/munich"
+    },
+    "Seville": {
+      "en": "in Andalusia in southern Spain",
+      "es": "en Andalucía, en el sur de España",
+      "about": {
+        "en": "Across the river from Seville's center, the Triana neighborhood was long known for potters and guitar makers.",
+        "es": "Al otro lado del río en Sevilla, el barrio de Triana fue célebre durante siglos por sus ceramistas y guitarreros."
+      },
+      "cue": "Triana",
+      "source": "https://example.org/place/seville"
+    },
+    "Florence": {
+      "en": "in Tuscany in central Italy",
+      "es": "en la Toscana, en el centro de Italia"
+    },
+    "Oaxaca": {
+      "en": "in southern Mexico",
+      "es": "en el sur de México"
+    }
+  },
+  "crossing_note": {
+    "en": "Between the 1880s and the 1930s, millions crossed the Atlantic in steamships; a voyage from Naples to New York usually took about two weeks.",
+    "es": "Entre las décadas de 1880 y 1930, millones cruzaron el Atlántico en barcos de vapor; un viaje de Nápoles a Nueva York solía durar unas dos semanas."
+  },
   "maternal_snapshot": {
     "file": "maternal_ancestors.json"
   }

@@ -1,6 +1,6 @@
 {
   "description": "Fictional demo research ledger for the Alder & Morales sample family tree.",
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "exhausted_searches": [
     {
       "target": "Carmela Bellini (Montefalco / Umbria civil registers)",
@@ -65,5 +65,32 @@
       "status": "EXHAUSTED_NEGATIVE",
       "gap_or_next": "No online cemetery index entry found."
     }
-  ]
+  ],
+  "ruled_out": [
+    {
+      "name": "Marco Rossi (1884, Milan)",
+      "branch": "rossi",
+      "reason": "Too old to be the 17-year-old Naples baker arriving in 1938; different parents listed on civil birth index.",
+      "keywords": ["Marco Rossi", "Milan", "1884"]
+    },
+    {
+      "name": "Henry Alder (1910, Ohio)",
+      "branch": "alder",
+      "reason": "Born in Ohio to unrelated parents; ruled out as Heinrich Alder of Munich.",
+      "keywords": ["Henry Alder", "Ohio", "1910"]
+    }
+  ],
+  "spelling_variants": {
+    "Alder": ["Alder", "Aldner", "Alther", "Alter"],
+    "Rossi": ["Rossi", "Rosso", "Rosi"],
+    "Klein": ["Klein", "Kleine", "Kline"]
+  },
+  "checked_news_careers": {
+    "matthias_alder": {
+      "checked": "2026-12-30",
+      "tier": "online_press",
+      "status": "no_hits",
+      "notes": "No digitized newspaper obituaries located in online Bavarian press indexes."
+    }
+  }
 }

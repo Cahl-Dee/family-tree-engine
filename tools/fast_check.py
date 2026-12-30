@@ -49,6 +49,7 @@ def main() -> None:
         ("ask_regressions.test.mjs", ["node", "tests/ask_regressions.test.mjs"]),
         ("tory_eval.test.mjs", ["node", "tests/tory_eval.test.mjs"]),
         ("connection.test.mjs", ["node", "tests/connection.test.mjs"]),
+        ("country_colors.test.mjs", ["node", "tests/country_colors.test.mjs"]),
         ("story_map.test.mjs", ["node", "tests/story_map.test.mjs"]),
         ("geocoder_test.py", [sys.executable, "tests/geocoder_test.py"]),
         ("name_format_test.py", [sys.executable, "tests/name_format_test.py"]),
