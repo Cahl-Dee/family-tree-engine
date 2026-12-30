@@ -691,6 +691,15 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .lb-sfoot a{font-size:12.5px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;text-decoration:none;transition:background-color 140ms ease}
 .lb-sfoot a:hover{background:rgba(255,255,255,.2)}
 .lb-smeta{font-size:12px;color:rgba(255,255,255,.62);line-height:1.45;margin-top:4px}
+.lb-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lb-med{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#f3f2ed}
+.lb-loc{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.lb-loc-name{font-size:13.5px;font-weight:500;color:#fff;display:flex;align-items:center;gap:5px}
+.lb-map-box{border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:#141e22;line-height:0}
+.lb-map-box svg{width:100%;height:auto;display:block}
+.lb-loc-link{font-size:12px;color:#f7dfa0;text-decoration:none;align-self:flex-start}
+.lb-loc-link:hover{text-decoration:underline}
+.st-med{font-weight:600;opacity:.85}
 .lb-sh{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:rgba(255,255,255,.52);font-weight:600;margin-top:4px}
 .lb-callouts{display:flex;flex-direction:column;gap:7px}
 .lb-co{display:flex;flex-direction:column;gap:2px;text-align:left;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;transition:border-color 150ms ease,background-color 150ms ease,transform 120ms var(--ease-out)}

@@ -1688,10 +1688,136 @@ def _compile_research_status():
 
 RESEARCH_STATUS = _compile_research_status()
 
+def _detect_media_kind(text, explicit=''):
+    if explicit in ('photo', 'drawing', 'engraving', 'painting', 'postcard', 'doc', 'headstone'):
+        return explicit
+    s = (text or '').lower()
+    if re.search(r'\b(engraving|grabado|etching|woodcut|lithograph|litograf[ií]a)\b', s):
+        return 'engraving'
+    if re.search(r'\b(pastel|painting|oil on|watercolor|pintura|acuarela)\b', s):
+        return 'painting'
+    if re.search(r'\b(drawing|sketch|illustration|dibujo|ilustraci[oó]n)\b', s):
+        return 'drawing'
+    if re.search(r'\b(postcard|photochrom|postal)\b', s):
+        return 'postcard'
+    return 'photo'
+
+_COUNTRY_ES = {
+    'Italy': 'Italia', 'United States': 'Estados Unidos', 'USA': 'Estados Unidos',
+    'Switzerland': 'Suiza', 'Germany': 'Alemania', 'France': 'Francia',
+    'Spain': 'España', 'Portugal': 'Portugal', 'Poland': 'Polonia',
+    'United Kingdom': 'Reino Unido', 'England': 'Inglaterra', 'Ireland': 'Irlanda',
+    'Netherlands': 'Países Bajos', 'Belgium': 'Bélgica', 'Austria': 'Austria',
+    'Lebanon': 'Líbano', 'Syria': 'Siria', 'Venezuela': 'Venezuela', 'Canada': 'Canadá',
+}
+def _loc_place_es(pl):
+    if not pl: return ''
+    parts = [x.strip() for x in pl.split(',')]
+    if parts and parts[-1] in _COUNTRY_ES:
+        parts[-1] = _COUNTRY_ES[parts[-1]]
+    return ', '.join(parts)
+
+def _compile_place_media():
+    pm = {}
+    _pc_keys = sorted((RULES.get('place_context') or {}).keys(), key=len, reverse=True)
+    # Build town -> full "Town, Region, Country" lookup from people's birthplaces/deathplaces
+    _full_place_by_town = {}
+    for _n in N.values():
+        for _pf in (_n.get('bp') or '', _n.get('dp') or ''):
+            if ',' not in _pf: continue
+            _t0 = _pf.split(',')[0].strip().lower()
+            if _t0 and (len(_pf) > len(_full_place_by_town.get(_t0, ''))):
+                _full_place_by_town[_t0] = _pf
+    def _ensure_country(pl):
+        if not pl: return ''
+        if ',' in pl:
+            parts = [x.strip() for x in pl.split(',') if x.strip()]
+            # If last part is a US state, append United States
+            if parts and parts[-1] in US_ST:
+                return pl + ', United States'
+            return pl
+        hit = _full_place_by_town.get(pl.strip().lower())
+        if hit: return hit
+        # Check place_context hint
+        pc_en = ((RULES.get('place_context') or {}).get(pl) or {}).get('en', '')
+        for co in _COUNTRY_ES:
+            if co.lower() in pc_en.lower():
+                return f'{pl}, {co}'
+        return pl
+    def _infer_place(text, hint=''):
+        if hint:
+            full_h = _ensure_country(hint)
+            ll, pl = geo(full_h)
+            if not ll: ll, pl = geo(hint)
+            if ll: return ll, _ensure_country(full_h if ',' in full_h else (pl or hint))
+        raw = (text or '').strip()
+        low = raw.lower()
+        for k in _pc_keys:
+            if k.lower() in low:
+                full_k = _ensure_country(k)
+                ll, pl = geo(full_k)
+                if not ll: ll, pl = geo(k)
+                if ll: return ll, _ensure_country(full_k if ',' in full_k else (pl or k))
+        cleaned = re.sub(r'\s*\([^)]*\)\s*$', '', raw)
+        cleaned = re.sub(r',\s*(?:today|hoy|c\.\s*\d{4}.*|\d{4}.*|19th c\..*|18\d\ds|19\d\ds|in the \d{4}s.*)$', '', cleaned, flags=re.I).strip()
+        segs = [s.strip() for s in cleaned.split(',') if s.strip()]
+        for n_seg in (3, 2, 1):
+            if len(segs) >= n_seg:
+                cand = ', '.join(segs[-n_seg:])
+                full_c = _ensure_country(cand)
+                ll, pl = geo(full_c)
+                if not ll: ll, pl = geo(cand)
+                if ll: return ll, _ensure_country(full_c if ',' in full_c else (pl or cand))
+        return None, ''
+
+    def _reg(url, text, place_hint='', explicit_med='', place_es=''):
+        if not url or not _safe_local(url): return
+        md = _detect_media_kind(text, explicit_med)
+        ll, pl = _infer_place(text, place_hint)
+        if not ll and not explicit_med and md == 'photo':
+            return
+        cur = pm.get(url, {})
+        if ll and not cur.get('ll'):
+            cur['ll'] = [round(ll[0], 4), round(ll[1], 4)]
+            cur['p'] = _ensure_country(pl or place_hint)
+            cur['pe'] = place_es or _loc_place_es(cur['p'])
+        if md and (not cur.get('md') or explicit_med):
+            cur['md'] = md
+        if cur:
+            pm[url] = cur
+
+    # 1. place_context photos in site_rules.json
+    for town, cfg in (RULES.get('place_context') or {}).items():
+        ph = cfg.get('photo') if isinstance(cfg, dict) else None
+        if isinstance(ph, dict) and ph.get('url'):
+            cap_en = ph.get('caption', {}).get('en', '') if isinstance(ph.get('caption'), dict) else str(ph.get('caption') or '')
+            _reg(ph['url'], cap_en, ph.get('place') or town, ph.get('medium', ''), ph.get('place_es', ''))
+
+    # 2. stories.json scene blocks
+    if STORIES and isinstance(STORIES, dict):
+        for ch in STORIES.get('chapters') or []:
+            for blk in ch.get('blocks') or []:
+                if isinstance(blk, dict) and blk.get('type') == 'scene' and blk.get('url'):
+                    cap_en = blk.get('caption', {}).get('en', '') if isinstance(blk.get('caption'), dict) else str(blk.get('caption') or '')
+                    _reg(blk['url'], cap_en, blk.get('place', ''), blk.get('medium', ''), blk.get('place_es', ''))
+
+    # 3. documents/external_manifest.json place photos / illustrations
+    em_p = DATA / 'documents' / 'external_manifest.json'
+    if em_p.exists():
+        for it in json.loads(em_p.read_text(encoding='utf-8')):
+            u = it.get('local_path', '')
+            if not u: continue
+            if u.startswith('documents/places/') or it.get('place') or it.get('medium'):
+                _reg(u, it.get('title', ''), it.get('place', ''), it.get('medium', ''), it.get('place_es', ''))
+    return pm
+
+PLACE_MEDIA = _compile_place_media()
+
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
 if STORIES: _payload['ST'] = STORIES
 if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS
+if PLACE_MEDIA: _payload['PL'] = PLACE_MEDIA
 data = _js_json(_payload)
 
 def _load_web_template():
