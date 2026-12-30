@@ -215,7 +215,7 @@ function renderLbSide(it){
   const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   const topBar=lbHistory.length?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`:'';
   const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
-  const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3><div class="lb-badges">${mediumBadge(md)}</div>${meta?`<div class="lb-smeta">${meta}</div>`:''}</div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
+  const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3><div class="lb-badges">${mediumBadge(md)}</div></div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
   const hasTxt=Boolean(ann&&(ann.transcription||ann.translation));
   if(lbTab==='text'&&!hasTxt)lbTab='inspect';
   const tabs=hasTxt?`<div class="lb-stabs" role="tablist">
@@ -224,15 +224,6 @@ function renderLbSide(it){
   </div>`:'';
   let body='';
   if(lbTab==='inspect'){
-    if(ann&&ann.summary)body+=`<div>${esc(locTxt(ann.summary))}</div>`;
-    if(ann&&ann.callouts&&ann.callouts.length){
-      body+=`<div class="lb-sh">${tr('Click to zoom into record','Toca para acercar en el acta')}</div><div class="lb-callouts">`+
-        ann.callouts.map((c,ix)=>{
-          const cid=c.id||String(ix);
-          const on=lbActiveCo===cid?' on':'';
-          return `<button type="button" class="lb-co${on}" data-co="${esc(cid)}" data-cobox="${c.box?c.box.join(','):''}"><b><span>${esc(locTxt(c.label))}</span><span style="opacity:.6;font-size:11px">&#8981;</span></b>${c.detail?`<small>${esc(locTxt(c.detail))}</small>`:''}</button>`;
-        }).join('')+'</div>';
-    }
     const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
     const photoYrs=isPhoto?parsePhotoYears(it,ann):null;
     const dateLbl=fmtPhotoDateLabel(it,ann,photoYrs);
@@ -241,12 +232,15 @@ function renderLbSide(it){
     const targetPid=ppl[0]||(it&&it.i)||'__STORY__';
     const isHeadstone=((it.k||(g&&g.k))==='headstone');
     const isVisualPhoto=isPhoto||isHeadstone;
-    // Structured Photo/Record Details block (Date, Location, Source)
+    // Structured Photo/Record Details block right at the top (Date, Language, Location, Source)
     const metaRows=[];
     if(dateLbl){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><span>${esc(dateLbl)}</span></div>`);
     }else if(isVisualPhoto&&!isPlacePhoto){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know the year?','Desconocida — ¿sabes el año?')}</button></div>`);
+    }
+    if(ann&&ann.lang){
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Language','Idioma')}</span><span>${esc(ann.lang)}</span></div>`);
     }
     if(isPlacePhoto){
       const plLbl=(lang==='es'&&loc.pe?loc.pe:loc.p)||'';
@@ -258,6 +252,15 @@ function renderLbSide(it){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Source','Fuente')}</span>${srcInfo.href?`<a href="${esc(srcInfo.href)}" target="_blank" rel="noopener noreferrer">${esc(srcInfo.label)} &#8599;</a>`:`<span>${esc(srcInfo.label)}</span>`}</div>`);
     }
     if(metaRows.length)body+=`<div class="lb-meta-grid">${metaRows.join('')}</div>`;
+    if(ann&&ann.summary)body+=`<div>${esc(locTxt(ann.summary))}</div>`;
+    if(ann&&ann.callouts&&ann.callouts.length){
+      body+=`<div class="lb-sh">${tr('Click to zoom into record','Toca para acercar en el acta')}</div><div class="lb-callouts">`+
+        ann.callouts.map((c,ix)=>{
+          const cid=c.id||String(ix);
+          const on=lbActiveCo===cid?' on':'';
+          return `<button type="button" class="lb-co${on}" data-co="${esc(cid)}" data-cobox="${c.box?c.box.join(','):''}"><b><span>${esc(locTxt(c.label))}</span><span style="opacity:.6;font-size:11px">&#8981;</span></b>${c.detail?`<small>${esc(locTxt(c.detail))}</small>`:''}</button>`;
+        }).join('')+'</div>';
+    }
     if(ppl.length){
       body+=`<div class="lb-sh">${isPhoto?tr('People in this photo','Personas en esta foto'):tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
         ppl.map(pid=>{
