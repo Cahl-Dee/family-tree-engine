@@ -1668,28 +1668,39 @@ def _compile_research_status():
     unique_shorts.sort(key=lambda x: -len(x[0]))
     match_patterns = [(nm, pid, re.compile(r'(?<![a-z0-9])' + re.escape(nm) + r'(?![a-z0-9])')) for nm, pid in full_names + unique_shorts]
 
+    _BLOCKED_STATUS_RE = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed)\b', re.I)
+    _BLOCKED_TEXT_RE = re.compile(
+        r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b|registro civil[^.;]{0,40}offline)\b',
+        re.I,
+    )
+
     entries = []
     for e in (rl.get('exhausted_searches') or []):
         if isinstance(e, dict):
+            st_low = str(e.get('status') or '').lower()
+            is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(f"{e.get('archive') or ''} {e.get('result') or ''} {e.get('gap_or_next') or ''}"))
             entries.append((
                 str(e.get('target') or ''),
                 str(e.get('archive') or ''),
                 str(e.get('result') or ''),
                 str(e.get('gap_or_next') or ''),
+                is_blk,
             ))
     for e in (rl.get('negative_archives') or []):
         if isinstance(e, dict):
             st_low = str(e.get('status') or '').lower()
-            if st_low.startswith('exhausted') or st_low.startswith('catalog_gap'):
+            if st_low.startswith('exhausted') or _BLOCKED_STATUS_RE.search(st_low):
+                is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(f"{e.get('archive') or ''} {e.get('gap_or_next') or ''}"))
                 entries.append((
                     str(e.get('target') or ''),
                     str(e.get('archive') or ''),
                     '',
                     str(e.get('gap_or_next') or ''),
+                    is_blk,
                 ))
 
     per_pid = {}
-    for target, archive, result, gap_next in entries:
+    for target, archive, result, gap_next, is_blk in entries:
         ft = _fold(target)
         if not ft:
             continue
@@ -1718,6 +1729,7 @@ def _compile_research_status():
                 'sum': sum_txt,
                 'next': nxt_txt,
                 'burial_only': is_burial_only,
+                'blocked': is_blk,
             })
 
     rq = {}
@@ -1734,7 +1746,11 @@ def _compile_research_status():
         best_next = latest['next'] or next((x['next'] for x in reversed(use) if x['next']), '')
         if cnt > 1 and best_sum:
             best_sum = _clean_prose(f'{cnt} archive sweeps exhausted — latest: {best_sum}', pid, 1200)
-        rq[pid] = {'st': 'exh', 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
+        is_blocked = bool(latest.get('blocked'))
+        rq_entry = {'st': 'exh', 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
+        if is_blocked:
+            rq_entry['blk'] = 1
+        rq[pid] = rq_entry
     return rq
 
 RESEARCH_STATUS = _compile_research_status()
@@ -2218,6 +2234,11 @@ if api_dir.exists():
                 return s
 
             _neg_list = []
+            _api_blk_st_re = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed)\b', re.I)
+            _api_blk_txt_re = re.compile(
+                r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b)\b',
+                re.I,
+            )
             for _src_key in ('negative_archives', 'exhausted_searches'):
                 for _item in (_rl_raw.get(_src_key) or []):
                     if not isinstance(_item, dict):
@@ -2230,7 +2251,8 @@ if api_dir.exists():
                     _st = _scrub_rl_str(_item.get('status') or ('exhausted_negative' if _src_key == 'exhausted_searches' else ''), f'research.{_src_key}.status', 80).lower()
                     if not (_t or _a or _r or _g):
                         continue
-                    _row = {'category': _src_key}
+                    _is_blk = bool(_api_blk_st_re.search(_st) or _api_blk_txt_re.search(f'{_a} {_r} {_g}'))
+                    _row = {'category': _src_key, 'bucket': 'blocked' if _is_blk else 'checked'}
                     if _br: _row['branch'] = _br
                     if _st: _row['status'] = _st
                     if _t: _row['target'] = _t
