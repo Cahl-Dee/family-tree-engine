@@ -1,0 +1,16 @@
+[
+  {
+    "local_path": "documents/sample_headstone_arthur.png",
+    "kind": "headstone",
+    "medium": "headstone",
+    "title": "Headstone of Arthur Alder (1948–2019), Oakwood Cemetery",
+    "title_es": "Lápida de Arthur Alder (1948–2019), Cementerio Oakwood",
+    "date": "14 Jun 2021",
+    "place": "Oakwood Cemetery, Chicago, Illinois, United States",
+    "place_es": "Cementerio Oakwood, Chicago, Illinois, Estados Unidos",
+    "person_ids": ["arthur_alder"],
+    "source_key": "src_arthur_headstone",
+    "url": "https://example.org/memorial/arthur-alder",
+    "source_label": "Find a Grave (fictional example)"
+  }
+]

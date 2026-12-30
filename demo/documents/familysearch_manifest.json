@@ -1,0 +1,16 @@
+[
+  {
+    "local_path": "documents/sample_marriage.png",
+    "kind": "doc",
+    "medium": "doc",
+    "title": "1914 Marriage Record: Pietro Rossi & Carmela Bellini",
+    "title_es": "Acta de Matrimonio 1914: Pietro Rossi y Carmela Bellini",
+    "date": "1914",
+    "place": "Naples, Italy",
+    "place_es": "Nápoles, Italia",
+    "person_ids": ["pietro_rossi", "carmela_bellini"],
+    "source_key": "src_rossi_marriage",
+    "url": "https://example.org/familysearch/rossi-marriage-1914",
+    "source_label": "FamilySearch (fictional example)"
+  }
+]
