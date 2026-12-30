@@ -95,7 +95,7 @@ function normalizeFixtureDoc(raw) {
 function extractLatestUserPrompt(messages) {
   if (!Array.isArray(messages)) return { prompt: '', userIdx: -1 };
   const isInternalLimit = (txt) =>
-    /reached the record-lookup limit|Ya consultaste suficientes registros/i.test(String(txt || ''));
+    /reached the record-lookup limit|Ya consultaste suficientes registros|Using only these family tree records already retrieved|Con base únicamente en estos registros/i.test(String(txt || ''));
 
   let userIdx = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -229,6 +229,21 @@ export async function startMockAiServer(fixturePath) {
       } else if (Array.isArray(fx.tool_calls) && fx.tool_calls.length && roundIdx === 0) {
         turnToolCalls = fx.tool_calls;
       }
+    }
+
+    // Support simulating empty initial synthesis (e.g. finish_reason: 'stop' with content: '')
+    // followed by normal recovery synthesis when api/ask.js retries without tools schema.
+    const isRecoveryCall = !Array.isArray(body.tools) || body.tools.length === 0;
+    if (fx.empty_initial_stop && !turnToolCalls && !isRecoveryCall) {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: '' }, finish_reason: 'stop' }] })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
     }
 
     if (turnContent === null && !turnToolCalls) {

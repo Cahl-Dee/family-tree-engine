@@ -19,6 +19,7 @@ try {
 const N = DATA.N || {};
 const S = DATA.S || {};
 const RQ = DATA.RQ || RESEARCH.rq || {};
+const PLACE_LL = DATA.place_ll || {};
 const EMPTY_ARR = Object.freeze([]);
 
 function pickLang(val, lang = 'en') {
@@ -44,6 +45,18 @@ function getUnder13Names() {
     }
   }
   return names;
+}
+
+function getUnder13Entries() {
+  const out = [];
+  const ids = getIds();
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    if (N[id] && N[id].u13) {
+      out.push({ id, first: first(id), full: cleanName(id) });
+    }
+  }
+  return out;
 }
 
 let _personDocsCache = null;
@@ -350,10 +363,29 @@ const COUSIN_DEG = ['', 'first', 'second', 'third'];
 
 const bloodRelCache = new Map();
 // Kinship words stay neutral unless the records state the relative's sex
-const GENDERED = { 'aunt or uncle': ['aunt', 'uncle'], 'niece or nephew': ['niece', 'nephew'], sibling: ['sister', 'brother'], parent: ['mother', 'father'], child: ['daughter', 'son'] };
+const GENDERED = {
+  'half-sibling': ['half-sister', 'half-brother'],
+  'step-parent': ['step-mother', 'step-father'],
+  'step-child': ['step-daughter', 'step-son'],
+  'step-sibling': ['step-sister', 'step-brother'],
+  'aunt or uncle': ['aunt', 'uncle'],
+  'niece or nephew': ['niece', 'nephew'],
+  sibling: ['sister', 'brother'],
+  parent: ['mother', 'father'],
+  child: ['daughter', 'son'],
+};
 const gendered = (w, x) => (w && (x === 'f' || x === 'm')
-  ? w.replace(/aunt or uncle|niece or nephew|sibling|parent|child/, (m) => GENDERED[m][x === 'f' ? 0 : 1]) : w);
+  ? w.replace(/half-sibling|step-parent|step-child|step-sibling|aunt or uncle|niece or nephew|sibling|parent|child/, (m) => GENDERED[m][x === 'f' ? 0 : 1]) : w);
 const relationLabelCache = new Map();
+
+function isHalfSiblingPair(a, b) {
+  const paA = (N[a]?.pa || []).map(([p]) => p);
+  const paB = (N[b]?.pa || []).map(([p]) => p);
+  if (!paA.length || !paB.length) return false;
+  const setB = new Set(paB);
+  const shared = paA.filter((p) => setB.has(p));
+  return shared.length === 1 && (paA.length > 1 || paB.length > 1);
+}
 
 function bloodRel(i, r) {
   if (i === r) return 'self';
@@ -381,7 +413,7 @@ function bloodRel(i, r) {
   }
   let res = null;
   if (bestSum !== Infinity) {
-    if (bestA === 1 && bestB === 1) res = 'sibling';
+    if (bestA === 1 && bestB === 1) res = isHalfSiblingPair(i, r) ? 'half-sibling' : 'sibling';
     else if (bestB === 1) res = (bestA > 2 ? 'great-'.repeat(bestA - 2) : '') + 'aunt or uncle';
     else if (bestA === 1) res = (bestB > 2 ? 'great-'.repeat(bestB - 2) : '') + 'niece or nephew';
     else {
@@ -422,6 +454,49 @@ function relationLabel(i, base) {
     res = `${first(base)}'s ${b}`;
     return cacheSet(relationLabelCache, key, res, 8192);
   }
+  // Step-relations (step-parent, step-child, step-sibling) via remarriages/partnerships
+  const basePa = N[base].pa || EMPTY_ARR;
+  const basePaSet = new Set(basePa.map(([p]) => p));
+  const iPa = N[i].pa || EMPTY_ARR;
+  const iPaSet = new Set(iPa.map(([p]) => p));
+  for (let j = 0; j < basePa.length; j++) {
+    const p = basePa[j][0];
+    const pSp = N[p]?.sp || EMPTY_ARR;
+    for (let k = 0; k < pSp.length; k++) {
+      const [spId, , tie] = pSp[k];
+      if (spId === i && !basePaSet.has(i)) {
+        const prefix = tie === 'divorced' ? 'former ' : '';
+        res = `${first(base)}'s ${prefix}${gendered('step-parent', N[i]?.x)}`;
+        return cacheSet(relationLabelCache, key, res, 8192);
+      }
+    }
+  }
+  for (let j = 0; j < iPa.length; j++) {
+    const p = iPa[j][0];
+    const pSp = N[p]?.sp || EMPTY_ARR;
+    for (let k = 0; k < pSp.length; k++) {
+      const [spId, , tie] = pSp[k];
+      if (spId === base && !iPaSet.has(base)) {
+        const prefix = tie === 'divorced' ? 'former ' : '';
+        res = `${first(base)}'s ${prefix}${gendered('step-child', N[i]?.x)}`;
+        return cacheSet(relationLabelCache, key, res, 8192);
+      }
+    }
+  }
+  const sharesParent = [...basePaSet].some((p) => iPaSet.has(p));
+  if (!sharesParent && basePa.length && iPa.length) {
+    for (let j = 0; j < basePa.length; j++) {
+      const pSp = N[basePa[j][0]]?.sp || EMPTY_ARR;
+      for (let k = 0; k < pSp.length; k++) {
+        const [spId, , tie] = pSp[k];
+        if (iPaSet.has(spId)) {
+          const prefix = tie === 'divorced' ? 'former ' : '';
+          res = `${first(base)}'s ${prefix}${gendered('step-sibling', N[i]?.x)}`;
+          return cacheSet(relationLabelCache, key, res, 8192);
+        }
+      }
+    }
+  }
   if (baseSp && baseSp.length) {
     for (let j = 0; j < baseSp.length; j++) {
       const sp = baseSp[j][0];
@@ -433,10 +508,10 @@ function relationLabel(i, base) {
     }
   }
   const iSp = N[i].sp;
-  if (iSp && iSp.length) {
+  if (iSp && iSp.length && !N[i].u13) {
     for (let j = 0; j < iSp.length; j++) {
       const spId = iSp[j][0];
-      if (spId !== i && N[spId]) {
+      if (spId !== i && N[spId] && !N[spId].u13) {
         res = tieLabel(iSp[j], cleanName(spId), 'married to');
         return cacheSet(relationLabelCache, key, res, 8192);
       }
@@ -508,9 +583,25 @@ function shortestPath(fromId, toId) {
       for (let j = 0; j < sb.length; j++) {
         const nx = sb[j];
         if (N[nx] && !prev.has(nx)) {
-          prev.set(nx, [k, 'sibling']);
+          prev.set(nx, [k, isHalfSiblingPair(k, nx) ? 'half-sibling' : 'sibling']);
           if (nx === toId) { found = true; break; }
           q.push(nx);
+        }
+      }
+      if (found) break;
+    }
+
+    if (pa && pa.length) {
+      for (let j = 0; j < pa.length && !found; j++) {
+        const pkids = kids.get(pa[j][0]);
+        if (!pkids) continue;
+        for (let m = 0; m < pkids.length; m++) {
+          const nx = pkids[m][0];
+          if (nx !== k && N[nx] && !prev.has(nx)) {
+            prev.set(nx, [k, isHalfSiblingPair(k, nx) ? 'half-sibling' : 'sibling']);
+            if (nx === toId) { found = true; break; }
+            q.push(nx);
+          }
         }
       }
     }
@@ -520,7 +611,15 @@ function shortestPath(fromId, toId) {
   const steps = [];
   for (let cur = toId; prev.get(cur); cur = prev.get(cur)[0]) {
     const [from, edge] = prev.get(cur);
-    steps.push({ from, from_name: cleanName(from), relation: edge, to: cur, to_name: cleanName(cur) });
+    const fromU13 = Boolean(N[from]?.u13);
+    const toU13 = Boolean(N[cur]?.u13);
+    steps.push({
+      from: fromU13 ? null : from,
+      from_name: fromU13 ? first(from) : cleanName(from),
+      relation: edge,
+      to: toU13 ? null : cur,
+      to_name: toU13 ? first(cur) : cleanName(cur),
+    });
   }
   steps.reverse();
   return cacheSet(shortestPathCache, cacheKey, steps, 512);
@@ -1178,6 +1277,21 @@ function formatLinkedRelative(cid, fallbackRel, status, viewer) {
   return out;
 }
 
+function formatLinkedSibling(cid, selfPaSet, viewer) {
+  const out = formatLinkedRelative(cid, 'sibling', undefined, viewer);
+  const sPa = (N[cid]?.pa || EMPTY_ARR).map(([p]) => p);
+  if (selfPaSet && selfPaSet.size > 0 && sPa.length > 0) {
+    const shared = sPa.filter((p) => selfPaSet.has(p));
+    if (shared.length === 1 && (selfPaSet.size > 1 || sPa.length > 1)) {
+      out.half = true;
+      out.shared_parents = shared.map((p) =>
+        N[p]?.u13 ? { id: null, name: first(p), under13: true } : { id: p, name: cleanName(p) }
+      );
+    }
+  }
+  return out;
+}
+
 function getPerson({ id }, viewer, lang = 'en') {
   const pid = resolveId(id);
   if (!pid || !N[pid]) return { error: `Person not found: ${id}` };
@@ -1186,6 +1300,7 @@ function getPerson({ id }, viewer, lang = 'en') {
   const kids = getKids();
   const sibSet = new Set(n.sb || EMPTY_ARR);
   const pa = n.pa || EMPTY_ARR;
+  const selfPaSet = new Set(pa.map(([p]) => p));
   for (let i = 0; i < pa.length; i++) {
     const pkids = kids.get(pa[i][0]);
     if (pkids) {
@@ -1202,7 +1317,7 @@ function getPerson({ id }, viewer, lang = 'en') {
       under13: true,
       relation_to_viewer: viewer ? relationLabel(pid, viewer) : '',
       parents: pa.map(([p, st]) => formatLinkedRelative(p, 'parent', st, viewer)),
-      siblings: [...sibSet].map((s) => formatLinkedRelative(s, 'sibling', undefined, viewer)),
+      siblings: [...sibSet].map((s) => formatLinkedSibling(s, selfPaSet, viewer)),
     };
   }
   const sourceIds = new Set();
@@ -1233,10 +1348,19 @@ function getPerson({ id }, viewer, lang = 'en') {
       if (st) out.story = st;
       else delete out.story;
     }
+    if (!out.confidence) out.confidence = n.pub ? 'public tree' : 'confirmed';
     return out;
   });
-  const education = (n.ed || EMPTY_ARR).map((e) => enrichEntrySource(e));
-  const news = (n.nw || EMPTY_ARR).map((w) => enrichEntrySource(w));
+  const education = (n.ed || EMPTY_ARR).map((e) => {
+    const out = enrichEntrySource(e);
+    if (!out.confidence) out.confidence = n.pub ? 'public tree' : 'confirmed';
+    return out;
+  });
+  const news = (n.nw || EMPTY_ARR).map((w) => {
+    const out = enrichEntrySource(w);
+    if (!out.confidence) out.confidence = n.pub ? 'public tree' : 'confirmed';
+    return out;
+  });
   const docs = !n.lv ? getPersonDocs(l).get(pid) || [] : [];
 
   return {
@@ -1269,7 +1393,7 @@ function getPerson({ id }, viewer, lang = 'en') {
         tie: tie === 'partner' ? 'partner' : tie === 'divorced' ? 'divorced' : 'spouse',
       };
     }),
-    siblings: [...sibSet].map((s) => formatLinkedRelative(s, 'sibling', undefined, viewer)),
+    siblings: [...sibSet].map((s) => formatLinkedSibling(s, selfPaSet, viewer)),
     children: (kids.get(pid) || EMPTY_ARR).map(([c, st]) => formatLinkedRelative(c, 'child', st, viewer)),
     life_events: n.lv
       ? []
@@ -1303,9 +1427,13 @@ function getRelationship({ person_a, person_b }) {
   if (!a || !b) return { error: `Could not resolve ${!a ? person_a : person_b}` };
   const path = shortestPath(a, b);
   const fallback = path ? 'connected through extended family' : 'no recorded family link in the tree';
+  const formatEndpoint = (pid) =>
+    N[pid]?.u13
+      ? { id: null, name: first(pid), under13: true }
+      : { id: pid, name: cleanName(pid) };
   return {
-    person_a: { id: a, name: cleanName(a) },
-    person_b: { id: b, name: cleanName(b) },
+    person_a: formatEndpoint(a),
+    person_b: formatEndpoint(b),
     b_relative_to_a: relationLabel(b, a) || fallback,
     a_relative_to_b: relationLabel(a, b) || fallback,
     path_a_to_b: path,
@@ -1779,17 +1907,17 @@ function getStats({ id }, viewer) {
     if (!node || depth > 12) return addHeritage('Unknown', weight);
     const co = originOf(node) || '';
     const parents = (node.pa || []).map(([p]) => p).filter((p) => p && N[p] && !N[p].pub);
-    if (depth > 0 && co && (!viewerCountry || co !== viewerCountry)) {
+    if (depth > 0 && co && co !== 'Unknown' && (!viewerCountry || co !== viewerCountry)) {
       return addHeritage(co, weight);
     }
     if (!parents.length) {
-      return addHeritage(co || 'Unknown', weight);
+      return addHeritage(depth > 0 && co === viewerCountry ? 'Unknown' : (co || 'Unknown'), weight);
     }
     for (const p of parents.slice(0, 2)) {
       walkHeritage(p, weight / 2, depth + 1);
     }
     if (parents.length === 1) {
-      addHeritage(co && co !== viewerCountry ? co : 'Unknown', weight / 2);
+      addHeritage(co && co !== 'Unknown' && co !== viewerCountry ? co : 'Unknown', weight / 2);
     }
   };
   walkHeritage(pid, 1.0, 0);
@@ -1797,6 +1925,43 @@ function getStats({ id }, viewer) {
     .map(([country, w]) => ({ country, pct: Math.round(w * 1000) / 10 }))
     .filter((x) => x.pct > 0)
     .sort((a, b) => b.pct - a.pct);
+
+  const heritageLines = (() => {
+    const parents = [];
+    const pa1 = (N[pid].pa || []).map(([p]) => p).filter((p) => p && N[p] && !N[p].pub).slice(0, 2);
+    for (const p1 of pa1) {
+      const n1 = N[p1];
+      const co1 = originOf(n1);
+      const isImmigrant1 = Boolean(co1 && co1 !== 'Unknown' && (!viewerCountry || co1 !== viewerCountry));
+      const pa2 = (n1.pa || []).map(([p]) => p).filter((p) => p && N[p] && !N[p].pub).slice(0, 2);
+      const line = {
+        id: n1.u13 ? null : p1,
+        name: n1.u13 ? first(p1) : cleanName(p1),
+        country: co1,
+        weight_pct: 50,
+      };
+      if (!isImmigrant1) {
+        line.grandparents = pa2.map((p2) => ({
+          id: N[p2]?.u13 ? null : p2,
+          name: N[p2]?.u13 ? first(p2) : cleanName(p2),
+          country: originOf(N[p2]),
+          weight_pct: 25,
+        }));
+        const miss2 = Math.max(0, 2 - pa2.length);
+        if (miss2 > 0) {
+          line.missing_grandparent_slots = miss2;
+          line.missing_grandparent_pct = miss2 * 25;
+        }
+      }
+      parents.push(line);
+    }
+    const miss1 = Math.max(0, 2 - pa1.length);
+    return {
+      parents,
+      missing_parent_slots: miss1,
+      missing_parent_pct: miss1 * 50,
+    };
+  })();
 
   const res = {
     person: { id: pid, name: cleanName(pid) },
@@ -1807,7 +1972,8 @@ function getStats({ id }, viewer) {
     max_generations: maxG,
     date_coverage: coverage,
     heritage_breakdown: heritageBreakdown,
-    heritage_note: 'Generation-weighted paper-trail ancestry (each generation weighted 1/2^g across grandparent/great-grandparent lines). Use this — NOT raw ancestor counts in countries — for heritage proportions.',
+    heritage_lines: heritageLines,
+    heritage_note: 'Generation-weighted paper-trail ancestry (each generation weighted 1/2^g: 50% per parent, 25% per grandparent, 12.5% per great-grandparent). Use this — NOT raw ancestor counts in countries — for heritage proportions.',
     countries: Object.entries(countries).sort((a, b) => b[1] - a[1]),
     top_towns: Object.entries(towns).sort((a, b) => b[1] - a[1]).slice(0, 8),
     top_first_names: Object.entries(firstNames).sort((a, b) => b[1] - a[1]).slice(0, 8),
@@ -1918,7 +2084,11 @@ function searchSources({ query, limit = 12 }, viewer) {
     const people = new Array(pLim);
     for (let j = 0; j < pLim; j++) {
       const pid = linked[j];
-      people[j] = { id: pid, name: cleanName(pid), relation: viewer ? relationLabel(pid, viewer) : '' };
+      if (N[pid]?.u13) {
+        people[j] = { id: null, name: first(pid), under13: true, relation: viewer ? relationLabel(pid, viewer) : '' };
+      } else {
+        people[j] = { id: pid, name: cleanName(pid), relation: viewer ? relationLabel(pid, viewer) : '' };
+      }
     }
     sources[i] = {
       id: k,
@@ -1982,6 +2152,15 @@ function searchDocuments({ query, person_id, doc_type, year_from, year_to, lang 
       const hay = fold(`${docKey} ${title} ${doc.date || ''} ${doc.archive || ''} ${summary} ${notes} ${calloutText} ${doc.transcription || ''} ${translation} ${peopleNames}`);
       if (!qWords.every((w) => wordMatches(hay, w))) continue;
     }
+    const calloutCount = Array.isArray(doc.callouts) ? doc.callouts.length : 0;
+    let relScore = docKey.startsWith('documents/') ? 20 : 0;
+    relScore += Math.min(5, calloutCount);
+    if (qWords.length) {
+      const titleFold = fold(`${docKey} ${title}`);
+      for (const w of qWords) {
+        if (wordMatches(titleFold, w)) relScore += 10;
+      }
+    }
     const people = [...pids]
       .filter((p) => N[p] && !N[p].lv && !N[p].u13)
       .map((p) => ({ id: p, name: cleanName(p), ...(viewer ? { relation: relationLabel(p, viewer) } : {}) }));
@@ -1993,12 +2172,15 @@ function searchDocuments({ query, person_id, doc_type, year_from, year_to, lang 
       doc_lang: doc.lang || '',
       people,
       summary: summary.length > 280 ? summary.slice(0, 277) + '...' : summary,
+      _score: relScore,
     });
   }
+  matches.sort((a, b) => b._score - a._score);
+  const items = matches.slice(0, lim).map(({ _score, ...rest }) => rest);
   return {
     total_matches: matches.length,
-    showing: Math.min(matches.length, lim),
-    items: matches.slice(0, lim),
+    showing: items.length,
+    items,
   };
 }
 
@@ -2030,7 +2212,17 @@ function getDocument({ id, lang = 'en' } = {}, viewer) {
   }
   const people = [...pids]
     .filter((p) => N[p] && !N[p].lv && !N[p].u13)
-    .map((p) => ({ id: p, name: cleanName(p), ...(viewer ? { relation: relationLabel(p, viewer) } : {}) }));
+    .map((p) => {
+      const pa = N[p].pa || EMPTY_ARR;
+      const hasProbable = pa.some(([, st]) => st === 'probable');
+      const hasPublic = Boolean(N[p].pub) || pa.some(([, st]) => st === 'public tree');
+      return {
+        id: p,
+        name: cleanName(p),
+        ...(viewer ? { relation: relationLabel(p, viewer) } : {}),
+        ...(hasProbable ? { parent_link_confidence: 'probable' } : hasPublic ? { parent_link_confidence: 'public tree' } : { parent_link_confidence: 'confirmed' }),
+      };
+    });
   const callouts = Array.isArray(doc.callouts)
     ? doc.callouts.map((c) => ({
         label: pickLang(c.label, l),
@@ -2042,6 +2234,13 @@ function getDocument({ id, lang = 'en' } = {}, viewer) {
   const transcription = cap(doc.transcription || '', 3500);
   const translation = cap(pickLang(doc.translation, l), 3500);
   const notes = Array.isArray(doc.notes) ? doc.notes : pickLang(doc.notes, l) || undefined;
+  const caveats = [];
+  if (people.some((p) => p.parent_link_confidence === 'probable')) {
+    caveats.push('One or more linked parent relationships are marked probable (not fully confirmed); state only facts explicitly printed on this document.');
+  }
+  if (people.some((p) => p.parent_link_confidence === 'public tree')) {
+    caveats.push('One or more linked profiles include unverified public-tree entries.');
+  }
   return {
     id: docKey,
     title: pickLang(doc.title, l),
@@ -2050,6 +2249,7 @@ function getDocument({ id, lang = 'en' } = {}, viewer) {
     doc_lang: doc.lang || '',
     people,
     summary: pickLang(doc.summary, l),
+    ...(caveats.length ? { caveat: caveats.join(' ') } : {}),
     ...(notes ? { notes } : {}),
     ...(callouts.length ? { callouts } : {}),
     ...(transcription ? { transcription } : {}),
@@ -2192,6 +2392,61 @@ function getResearchLedger({ person_id, branch, query, status, limit = 15 } = {}
   return out;
 }
 
+function formatPlaceLabel(placeStr) {
+  const segs = String(placeStr || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!segs.length) return '';
+  if (segs.length === 1) return segs[0];
+  return `${segs[0]}, ${segs[1]}`;
+}
+
+function resolvePlaceLL(placeStr, pid) {
+  const s = String(placeStr || '').trim();
+  if (pid && N[pid]?.u13) return null;
+  if (s && Array.isArray(PLACE_LL[s]) && PLACE_LL[s].length === 2) return PLACE_LL[s];
+  if (pid && N[pid] && Array.isArray(N[pid].ll) && N[pid].ll.length === 2) {
+    const bp = String(N[pid].bp || N[pid].pl || '').toLowerCase();
+    const s0 = s.split(',')[0].trim().toLowerCase();
+    if (!s || (bp && s0 && bp.includes(s0))) return N[pid].ll;
+  }
+  return null;
+}
+
+function resolveCandidates(raw, limit = 6) {
+  if (!raw) return [];
+  const s = String(raw).trim();
+  if (N[s] && !N[s].u13) return [s];
+  const idx = getResolveIndex();
+  const q = fold(s);
+  const words = tokenize(s);
+  const out = [];
+  const seen = new Set();
+  const addHit = (id) => {
+    if (!id || seen.has(id) || !N[id] || N[id].u13) return;
+    seen.add(id);
+    out.push(id);
+  };
+  const { ranked, foldedNames, foldedAliases } = idx;
+  for (let i = 0; i < ranked.length && out.length < limit; i++) {
+    const id = ranked[i];
+    if (fold(cleanName(id)) === q || foldedNames[i] === q) addHit(id);
+    else if (foldedAliases[i] && foldedAliases[i].some((a) => a === q)) addHit(id);
+  }
+  if (!out.length) {
+    for (let i = 0; i < ranked.length && out.length < limit; i++) {
+      if (foldedNames[i].indexOf(q) !== -1) addHit(ranked[i]);
+      else if (foldedAliases[i] && foldedAliases[i].some((a) => a.indexOf(q) !== -1)) addHit(ranked[i]);
+    }
+  }
+  if (!out.length && words.length >= 2) {
+    for (let i = 0; i < ranked.length && out.length < limit; i++) {
+      const al = foldedAliases[i];
+      const hay = al ? `${foldedNames[i]} ${al.join(' ')}` : foldedNames[i];
+      if (words.every((w) => hay.indexOf(w) !== -1)) addHit(ranked[i]);
+    }
+  }
+  return out;
+}
+
 function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   const l = lang === 'es' ? 'es' : 'en';
   const question = String((opts && opts.question) || '').trim();
@@ -2204,16 +2459,82 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     if (N[id] && !N[id].u13) mentionedIds.add(id);
   }
 
+  let isU13Query = Boolean(opts && opts.isU13Query);
+  const qFoldU13 = fold(question);
+  for (const step of toolHistory || []) {
+    const res = step && step.result;
+    if (!res || res.error) continue;
+    if (step.name === 'get_person' && res.under13) isU13Query = true;
+    if (step.name === 'get_relationship' && (res.person_a?.under13 || res.person_b?.under13)) isU13Query = true;
+    if (step.name === 'search_people' && Array.isArray(res.people) && res.people.length) {
+      const u13Hits = res.people.filter((p) => p && p.under13);
+      if (u13Hits.length) {
+        if (u13Hits.length === res.people.length) isU13Query = true;
+        else if (question) {
+          const adultFirstsInHits = new Set(
+            res.people
+              .filter((p) => p && !p.under13)
+              .map((p) => fold(String(p.name || '').split(/\s+/)[0]))
+              .filter(Boolean)
+          );
+          for (const uh of u13Hits) {
+            const fn = fold(String(uh.first || uh.name || '').split(/\s+/)[0]);
+            const fnEsc = fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (fn && fn.length >= 2 && !adultFirstsInHits.has(fn) && new RegExp(`\\b${fnEsc}\\b`).test(qFoldU13)) {
+              isU13Query = true;
+            }
+          }
+        }
+      }
+    }
+  }
+  if (isU13Query) {
+    return { sources: [], cards: [] };
+  }
+
   const wantsPhotos = /\b(look\s+like|looked\s+like|looks\s+like|photo|photos|picture|pictures|portrait|portraits|face|faces|appearance|see\s+them|see\s+him|see\s+her|foto|fotos|retrato|retratos|imagen|im[aá]genes|c[oó]mo\s+era|parec[ií]a)/i.test(question);
-  const wantsMap = /\b(migrat|immigrat|emigrat|move|moved|moving|sail|sailed|cross|crossed|ship|journey|where|origin|country|countries|town|towns|place|places|map|travel|school|college|university|work|worked|born|buried|lived|emigr|viaj|mapa|lugar|origen|pa[ií]s|d[oó]nde)/i.test(question);
+  const isHeritageQ = /\b(heritage|ancestry|percent|percentage|por\s+ciento|ascendencia)\b/i.test(question);
+  const hasExplicitPlaceWord = /\b(where|d[oó]nde|ad[oó]nde|migrat|immigrat|emigrat|emigr|inmigr|sail|sailed|cross|crossed|ship|journey|route|map|mapa|place|places|lugar|lugares|town|towns|city|cities|village|hamlet|pueblo|ciudad|municip|birthplace|hometown|buried|cemetery|grave|tumba|enterrad|lived|live|settle|settled|resided|resid|travel|viaj|came\s+from|from\s+where|stationed|based)\b/i.test(question);
   const wantsEdu = /\b(school|college|university|study|studied|graduat|educat|degree|escuela|universidad|estudi)/i.test(question);
   const wantsWork = /\b(work|worked|job|career|coach|employ|company|business|trabajo|carrera|oficio)/i.test(question);
+  const wantsDeathBurial = /\b(buried|cemetery|grave|headstone|died|deathplace|enterrad|tumba|cementerio|falleci[oó]|muri[oó])\b/i.test(question);
+  const hasSpatialVerb = /\b(where|d[oó]nde|ad[oó]nde|migrat|immigrat|emigrat|emigr|inmigr|sail|sailed|cross|crossed|ship|journey|route|map|mapa|place|places|lugar|lugares|town|towns|city|cities|village|hamlet|pueblo|ciudad|municip|birthplace|hometown|buried|cemetery|grave|tumba|enterrad|lived|live|settle|settled|resided|resid|travel|viaj|came\s+from|from\s+where|stationed|based)\b/i.test(question);
+  const wantsMap = isHeritageQ
+    ? hasExplicitPlaceWord
+    : hasSpatialVerb || (/\b(origin|origen)\b/i.test(question) && /\b(family|from|country|town|place|d[oó]nde)\b/i.test(question));
   const explicitDocTool = (toolHistory || []).some((s) => s && (s.name === 'get_document' || s.name === 'search_documents'));
-  const wantsDoc = explicitDocTool || /\b(record|records|document|documents|cert|certificate|census|manifest|draft|scan|transcript|translat|archive|acta|registro|documento|censo|manifiesto)/i.test(question);
+  const wantsDoc = explicitDocTool || /\b(record|records|document|documents|cert|certificate|census|manifest|draft|scan|transcript|translat|archive|license|extract|acta|registro|documento|censo|manifiesto)/i.test(question);
+
+  // Build reverse index S[sid].u -> sid and sourceOwners map sid -> Set(pid)
+  const docKeyToSourceId = new Map();
+  for (const [sid, sObj] of Object.entries(S)) {
+    if (sObj && sObj.u && !docKeyToSourceId.has(sObj.u)) {
+      docKeyToSourceId.set(sObj.u, sid);
+    }
+  }
+  const sourceOwners = new Map();
+  const regSourceOwner = (sid, pid) => {
+    if (!sid || !pid || N[pid]?.u13) return;
+    let set = sourceOwners.get(sid);
+    if (!set) {
+      set = new Set();
+      sourceOwners.set(sid, set);
+    }
+    set.add(pid);
+  };
+  for (const pid of getIds()) {
+    const n = N[pid];
+    if (!n || n.u13) continue;
+    for (const sid of n.s || []) regSourceOwner(sid, pid);
+    for (const arr of [n.cr, n.ed, n.nw]) {
+      for (const item of arr || []) {
+        if (item && item.source) regSourceOwner(item.source, pid);
+      }
+    }
+  }
 
   const sourceMap = new Map();
-  const docCards = [];
-  const docSeen = new Set();
+  const docMap = new Map();
   const migrations = [];
   const migSeen = new Set();
   const placePins = [];
@@ -2221,18 +2542,92 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
   const peopleItems = [];
   const peopleSeen = new Set();
   const personToolIds = [];
+  const docPeopleIds = [];
 
   const addPin = (pin) => {
-    if (!pin || !pin.place) return;
+    if (!pin || !pin.place || (pin.personId && N[pin.personId]?.u13)) return;
     const key = `${pin.personId || ''}|${pin.kind || ''}|${pin.label || ''}|${pin.place}`;
-    if (pinSeen.has(key) || placePins.length >= 6) return;
+    if (pinSeen.has(key) || placePins.length >= 24) return;
     pinSeen.add(key);
-    placePins.push(pin);
+    const ll = resolvePlaceLL(pin.place, pin.personId);
+    placePins.push(ll ? { ...pin, ll } : pin);
   };
 
-  const addSource = (s) => {
-    if (!s || !s.id || sourceMap.has(s.id) || sourceMap.size >= 12) return;
-    sourceMap.set(s.id, { id: s.id, title: s.title || S[s.id]?.t || '', url: s.url || S[s.id]?.u || '' });
+  let sourceOrder = 0;
+  const addSource = (s, viaTool = false) => {
+    if (!s || !s.id) return;
+    const cur = sourceMap.get(s.id);
+    if (cur) {
+      if (viaTool || s.viaTool) cur.viaTool = true;
+      return;
+    }
+    if (sourceMap.size >= 64) return;
+    sourceMap.set(s.id, {
+      id: s.id,
+      title: s.title || S[s.id]?.t || '',
+      url: s.url || S[s.id]?.u || '',
+      viaTool: Boolean(viaTool || s.viaTool),
+      order: sourceOrder++,
+    });
+  };
+
+  const addPersonSources = (pid) => {
+    const n = N[pid];
+    if (!n || n.u13) return;
+    for (const sid of n.s || []) {
+      if (S[sid]) addSource({ id: sid, title: S[sid].t || '', url: S[sid].u || '' });
+    }
+    for (const arr of [n.cr, n.ed, n.nw]) {
+      for (const item of arr || []) {
+        if (item && item.source && S[item.source]) {
+          addSource({ id: item.source, title: S[item.source].t || '', url: S[item.source].u || '' });
+        }
+      }
+    }
+  };
+
+  const addDocSource = (docKey, docTitle, viaTool = false) => {
+    if (!docKey) return;
+    const linkedSid = docKeyToSourceId.get(docKey);
+    if (linkedSid && S[linkedSid]) {
+      addSource({ id: linkedSid, title: S[linkedSid].t || docTitle || docKey, url: S[linkedSid].u || docKey }, viaTool);
+      return;
+    }
+    const ann = ANNOTATIONS[docKey];
+    if (ann) {
+      addSource({ id: docKey, title: docTitle || pickLang(ann.title, l) || docKey, url: docKey }, viaTool);
+    }
+  };
+
+  const upsertDoc = (d, extra = {}) => {
+    if (!d || !d.doc_key) return;
+    const cur = docMap.get(d.doc_key);
+    const pidSet = new Set(cur ? cur.people : []);
+    for (const p of d.people || []) if (p && !N[p]?.u13) pidSet.add(p);
+    if (d.person_id && !N[d.person_id]?.u13) pidSet.add(d.person_id);
+    if (cur) {
+      cur.title = d.title || cur.title;
+      cur.date = d.date || cur.date;
+      cur.archive = d.archive || cur.archive;
+      cur.summary = d.summary || cur.summary;
+      cur.explicit = Boolean(cur.explicit || extra.explicit);
+      cur.viaGetDoc = Boolean(cur.viaGetDoc || extra.viaGetDoc);
+      cur.people = [...pidSet];
+      if (!cur.person_id && d.person_id) cur.person_id = d.person_id;
+    } else {
+      docMap.set(d.doc_key, {
+        type: 'doc',
+        doc_key: d.doc_key,
+        title: d.title || '',
+        date: d.date || '',
+        archive: d.archive || '',
+        summary: d.summary || '',
+        person_id: d.person_id || null,
+        people: [...pidSet],
+        explicit: Boolean(extra.explicit),
+        viaGetDoc: Boolean(extra.viaGetDoc),
+      });
+    }
   };
 
   const addPerson = (p) => {
@@ -2248,37 +2643,136 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     });
   };
 
-  const addMig = (m, fromStats = false) => {
+  const addMig = (m, fromStats = false, relSet = null) => {
     if (!m || !m.from || !m.to || m.status !== 'confirmed') return;
-    // Never pull unrelated viewer-branch migrations from get_stats when specific other people were discussed
-    if (fromStats && mentionedIds.size > 0 && m.id && !mentionedIds.has(m.id)) return;
+    if (fromStats && relSet && relSet.size > 0 && m.id && !relSet.has(m.id)) return;
     const key = `${m.id || ''}|${m.year || ''}|${m.from}|${m.to}`;
     if (migSeen.has(key) || migrations.length >= 6) return;
     migSeen.add(key);
     migrations.push({ year: m.year || null, name: m.name || '', id: m.id || null, from: m.from, to: m.to });
   };
 
+  // Pre-collect tool person IDs to determine effective scope when model omits chips for target
+  for (const step of toolHistory || []) {
+    const res = step && step.result;
+    if (!res || res.error) continue;
+    if (step.name === 'get_person' && res.id && !res.under13) personToolIds.push(res.id);
+    if (step.name === 'get_document' && Array.isArray(res.people)) {
+      for (const p of res.people) if (p?.id && !N[p.id]?.u13) docPeopleIds.push(p.id);
+    }
+    if (step.name === 'search_documents' && Array.isArray(res.items)) {
+      for (const it of res.items.slice(0, 3)) {
+        for (const p of it.people || []) if (p?.id && !N[p.id]?.u13) docPeopleIds.push(p.id);
+      }
+    }
+    if (step.name === 'get_relationship') {
+      if (res.person_a?.id && !res.person_a.under13) personToolIds.push(res.person_a.id);
+      if (res.person_b?.id && !res.person_b.under13) personToolIds.push(res.person_b.id);
+    }
+    if (step.name === 'get_research_ledger' && res.person?.id && !N[res.person.id]?.u13) {
+      personToolIds.push(res.person.id);
+    }
+  }
+
+  const effectiveIds = new Set(mentionedIds);
+  const replyFold = fold(replyText);
+  const questionFold = fold(question);
+  const isPossessiveSubjectOnly = (pid) => {
+    const nm = fold(cleanName(pid));
+    const fn = fold(first(pid));
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(`\\b(?:${esc(nm)}|${esc(fn)})(?:'s|’s|\\s+de)?\\s+(?:parents|mother|father|grandparents|siblings|children|ancestors|padres|abuelos)\\b`, 'i');
+    return rx.test(questionFold);
+  };
+  for (const pid of personToolIds) {
+    if (effectiveIds.has(pid) || N[pid]?.u13) continue;
+    const cnFold = fold(cleanName(pid));
+    const fnFold = fold(first(pid));
+    const namedInReply = (cnFold.length >= 4 && replyFold.includes(cnFold)) || (fnFold.length >= 3 && new RegExp(`\\b${fnFold.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(replyFold));
+    if (namedInReply && (mentionedIds.size === 0 || !isPossessiveSubjectOnly(pid))) {
+      effectiveIds.add(pid);
+    }
+  }
+  if (effectiveIds.size > 1) {
+    for (const eid of [...effectiveIds]) {
+      if (isPossessiveSubjectOnly(eid) && (N[eid]?.pa?.length || 0) > 0) effectiveIds.delete(eid);
+    }
+  }
+  if (effectiveIds.size === 0) {
+    for (const pid of personToolIds) effectiveIds.add(pid);
+    for (const pid of docPeopleIds) effectiveIds.add(pid);
+  }
+  if (Array.isArray(opts?.targetPersonIds)) {
+    for (const pid of opts.targetPersonIds) {
+      if (pid && N[pid] && !N[pid].u13 && (mentionedIds.size === 0 || !isPossessiveSubjectOnly(pid))) {
+        effectiveIds.add(pid);
+      }
+    }
+  }
+
+  // Primary asked subject(s) from @mentions, targetPersonIds, and unambiguous question names
+  const askedSubjectIds = new Set();
+  const addAskedSubject = (pid) => {
+    if (!pid || !N[pid] || N[pid].u13) return;
+    if (isPossessiveSubjectOnly(pid) && (N[pid].pa?.length || 0) > 0) return;
+    askedSubjectIds.add(pid);
+  };
+  for (const pid of opts?.targetPersonIds || []) addAskedSubject(pid);
+  const NAME_TOK = String.raw`(?:[A-Z\u00C0-\u017F]\.?|(?:Sr|Jr|II|III|IV)\.?|[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'’-]{1,})`;
+  const qNameCands = question.match(new RegExp(`\\b${NAME_TOK}(?:\\s+${NAME_TOK}){1,4}(?:['’]s)?`, 'g')) || [];
+  for (const rawCand of qNameCands) {
+    const cand = rawCand
+      .replace(/^(?:who|what|where|when|why|how|did|does|was|were|is|are|tell|show|dime|muestra|donde|d[oó]nde|quien|qui[eé]n|que|qu[eé])\s+/i, '')
+      .replace(/['’]s$/i, '')
+      .replace(/[,!?;:]+$/g, '')
+      .trim();
+    if (!cand || !/\s/.test(cand)) continue;
+    const hits = resolveCandidates(cand, 3);
+    if (hits.length === 1) addAskedSubject(hits[0]);
+  }
+  const isFamilyOrRelQuery = /\b(parents?|mother|father|wife|husband|spouse|marriage|married|children|kids|siblings?|related|relationship|between|look\s+like|ancestors?|grandparents?|padres|madre|padre|espos[oa]|hijos?|hermanos?|parentesco|parec[ií]a)\b/i.test(questionFold);
+  const uniquePersonToolIds = [...new Set(personToolIds)];
+  if (askedSubjectIds.size === 0 && uniquePersonToolIds.length === 1 && !isFamilyOrRelQuery) {
+    addAskedSubject(uniquePersonToolIds[0]);
+  }
+  for (const pid of askedSubjectIds) {
+    if (
+      pid &&
+      N[pid] &&
+      !N[pid].u13 &&
+      personToolIds.includes(pid) &&
+      !(isPossessiveSubjectOnly(pid) && (N[pid].pa?.length || 0) > 0)
+    ) {
+      effectiveIds.add(pid);
+    }
+  }
+  const strictPrimaryScoping =
+    askedSubjectIds.size > 0 &&
+    (!isFamilyOrRelQuery || [...askedSubjectIds].every((pid) => (N[pid]?.pa?.length || 0) === 0));
+  const sourceScopeIds = strictPrimaryScoping ? askedSubjectIds : effectiveIds;
+
+  // Pass over toolHistory to collect people, pins, migrations, docs, and scoped sources
   for (const step of toolHistory || []) {
     const res = step && step.result;
     if (!res || res.error) continue;
     switch (step.name) {
       case 'get_person':
         if (res.id && !res.under13) {
-          personToolIds.push(res.id);
           addPerson(res);
-          const includePersonSources = mentionedIds.size === 0 || mentionedIds.has(res.id);
+          const includePersonSources = sourceScopeIds.size === 0 || sourceScopeIds.has(res.id);
           if (includePersonSources) {
             for (const s of res.sources || []) addSource(s);
           }
           for (const d of res.documents || []) {
-            if (d.doc_key && !docSeen.has(d.doc_key)) {
-              docSeen.add(d.doc_key);
-              docCards.push({ type: 'doc', doc_key: d.doc_key, title: d.title || '', date: d.date || '', archive: d.archive || '', person_id: res.id });
+            if (d.doc_key) {
+              upsertDoc({ doc_key: d.doc_key, title: d.title || '', date: d.date || '', archive: d.archive || '', person_id: res.id });
             }
           }
           for (const ev of res.life_events || []) {
             if ((ev.type === 'Migration' || ev.type === 'Arrival') && ev.origin && ev.location && ev.status === 'confirmed') {
-              addMig({ year: ev.year, id: res.id, name: res.name, from: ev.origin, to: ev.location, status: 'confirmed' }, false);
+              addMig({ year: ev.year, id: res.id, name: res.name, from: ev.origin, to: ev.location, status: 'confirmed' }, false, effectiveIds);
+            } else if (ev.type === 'Residence' && ev.location) {
+              addPin({ kind: 'work', personId: res.id, label: formatPlaceLabel(ev.location), place: ev.location, years: ev.date || (ev.year ? String(ev.year) : '') });
             }
           }
           for (const ed of res.education || []) {
@@ -2292,53 +2786,147 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
             }
           }
           if (res.birthplace) {
-            addPin({ kind: 'birth', personId: res.id, label: res.birthplace.split(',')[0].trim() || res.birthplace, place: res.birthplace, years: res.born || '' });
+            addPin({ kind: 'birth', personId: res.id, label: formatPlaceLabel(res.birthplace), place: res.birthplace, years: res.born || '' });
+          }
+          if (wantsDeathBurial && res.buried) {
+            addPin({ kind: 'burial', personId: res.id, label: formatPlaceLabel(res.buried), place: res.buried, years: res.died || '' });
+          } else if (wantsDeathBurial && res.deathplace) {
+            addPin({ kind: 'death', personId: res.id, label: formatPlaceLabel(res.deathplace), place: res.deathplace, years: res.died || '' });
           }
         }
         break;
       case 'search_sources':
-        for (const s of res.sources || []) addSource(s);
+        for (const s of res.sources || []) {
+          const sPeople = Array.isArray(s.people) ? s.people : [];
+          const sOwners = sourceOwners.get(s.id);
+          const allowed =
+            sourceScopeIds.size === 0 ||
+            sPeople.some((p) => p?.id && sourceScopeIds.has(p.id)) ||
+            (sOwners && sOwners.size > 0 && [...sOwners].some((pid) => sourceScopeIds.has(pid))) ||
+            (!sPeople.length && (!sOwners || sOwners.size === 0));
+          if (allowed) addSource(s, true);
+        }
         break;
       case 'search_documents':
         for (const d of res.items || []) {
-          if (d.id && !docSeen.has(d.id)) {
-            docSeen.add(d.id);
-            docCards.push({ type: 'doc', doc_key: d.id, title: d.title || '', date: d.date || '', archive: d.archive || '', explicit: true });
+          if (!d.id) continue;
+          const dPids = (d.people || []).map((p) => p?.id).filter(Boolean);
+          upsertDoc(
+            { doc_key: d.id, title: d.title || '', date: d.date || '', archive: d.archive || '', summary: d.summary || '', people: dPids },
+            { explicit: true }
+          );
+          if (sourceScopeIds.size === 0 || dPids.some((pid) => sourceScopeIds.has(pid))) {
+            addDocSource(d.id, d.title, true);
           }
         }
         break;
       case 'get_document':
-        if (res.id && !docSeen.has(res.id)) {
-          docSeen.add(res.id);
-          docCards.unshift({ type: 'doc', doc_key: res.id, title: res.title || '', date: res.date || '', archive: res.archive || '', explicit: true });
+        if (res.id) {
+          const dPids = (res.people || []).map((p) => p?.id).filter(Boolean);
+          upsertDoc(
+            { doc_key: res.id, title: res.title || '', date: res.date || '', archive: res.archive || '', summary: res.summary || '', people: dPids },
+            { explicit: true, viaGetDoc: true }
+          );
+          if (sourceScopeIds.size === 0 || dPids.some((pid) => sourceScopeIds.has(pid))) {
+            addDocSource(res.id, res.title, true);
+          }
         }
         break;
       case 'search_stories':
         for (const ch of res.items || []) {
-          for (const s of ch.sources || []) addSource(s);
+          const chIds = new Set();
+          if (ch.branch_person?.id) chIds.add(ch.branch_person.id);
+          if (ch.tree_roles && typeof ch.tree_roles === 'object') {
+            for (const rid of Object.keys(ch.tree_roles)) chIds.add(rid);
+          }
+          const chBody = String(ch.text || ch.excerpt || '');
+          for (const eid of sourceScopeIds) {
+            if (chBody.includes(`[[${eid}|`)) chIds.add(eid);
+          }
+          const relevant = sourceScopeIds.size === 0 || [...chIds].some((id) => sourceScopeIds.has(id));
+          if (relevant) {
+            for (const s of ch.sources || []) {
+              if (sourceScopeIds.size === 0) {
+                addSource(s);
+                continue;
+              }
+              const owners = sourceOwners.get(s.id);
+              if (
+                (ch.branch_person?.id && sourceScopeIds.has(ch.branch_person.id)) ||
+                !owners ||
+                !owners.size ||
+                [...owners].some((pid) => sourceScopeIds.has(pid))
+              ) {
+                addSource(s);
+              }
+            }
+          }
         }
         break;
       case 'get_stats':
         if (wantsMap) {
-          for (const m of res.documented_migrations || []) addMig(m, true);
+          for (const m of res.documented_migrations || []) addMig(m, true, effectiveIds);
         }
         break;
       case 'get_ancestors':
         for (const a of (res.ancestors || []).slice(0, 4)) addPerson(a);
+        for (const a of res.ancestors || []) {
+          if (a?.id && !a.under13 && !N[a.id]?.u13 && sourceScopeIds.has(a.id)) {
+            addPersonSources(a.id);
+          }
+        }
+        break;
+      case 'get_descendants':
+        for (const d of res.descendants || []) {
+          if (d?.id && !d.under13 && !N[d.id]?.u13 && sourceScopeIds.has(d.id)) {
+            addPersonSources(d.id);
+          }
+        }
         break;
       case 'search_people':
         for (const p of (res.people || []).slice(0, 4)) addPerson(p);
+        for (const p of res.people || []) {
+          if (!p?.id || p.under13 || N[p.id]?.u13) continue;
+          const inScope = sourceScopeIds.has(p.id) || (sourceScopeIds.size === 0 && (res.people || []).length <= 3);
+          if (inScope) {
+            if (personToolIds.length === 0 || askedSubjectIds.has(p.id)) {
+              addPersonSources(p.id);
+            }
+            if (p.birthplace) {
+              addPin({ kind: 'birth', personId: p.id, label: formatPlaceLabel(p.birthplace), place: p.birthplace, years: p.born || '' });
+            }
+          }
+        }
         break;
       case 'get_relationship':
-        if (res.person_a) addPerson(res.person_a);
-        if (res.person_b) addPerson(res.person_b);
+        if (res.person_a && !res.person_a.under13) {
+          addPerson(res.person_a);
+          if (sourceScopeIds.size === 0 || sourceScopeIds.has(res.person_a.id)) addPersonSources(res.person_a.id);
+        }
+        if (res.person_b && !res.person_b.under13) {
+          addPerson(res.person_b);
+          if (sourceScopeIds.size === 0 || sourceScopeIds.has(res.person_b.id)) addPersonSources(res.person_b.id);
+        }
+        break;
+      case 'get_research_ledger':
+        if (res.person?.id && !N[res.person.id]?.u13 && (sourceScopeIds.size === 0 || sourceScopeIds.has(res.person.id))) {
+          addPersonSources(res.person.id);
+        }
         break;
     }
   }
 
-  const cards = [];
-  const photoCandidates = mentionedIds.size > 0
-    ? [...mentionedIds]
+  // Fallback: if strictPrimaryScoping yielded 0 sources, fall back to effectiveIds; else addPersonSources for effectiveIds
+  if (sourceMap.size === 0 && strictPrimaryScoping) {
+    for (const eid of effectiveIds) addPersonSources(eid);
+  }
+  if (sourceMap.size === 0 && effectiveIds.size > 0) {
+    for (const eid of effectiveIds) addPersonSources(eid);
+  }
+
+  // Photo card
+  const photoCandidates = effectiveIds.size > 0
+    ? [...effectiveIds]
     : (wantsPhotos ? [...personToolIds, ...peopleItems.map((p) => p.id)] : []);
   const photoIds = [];
   const seenP = new Set();
@@ -2351,65 +2939,255 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
       if (photoIds.length >= 4) break;
     }
   }
-  if (photoIds.length) {
-    cards.push({ type: 'photos', ids: photoIds, compact: !wantsPhotos });
+  const photoCard = photoIds.length ? { type: 'photos', ids: photoIds, compact: !wantsPhotos } : null;
+
+  // Scored doc card selection
+  let docCard = null;
+  if (wantsDoc && docMap.size > 0) {
+    const qYears = [...questionFold.matchAll(/\b(1[6-9]\d{2}|20\d{2})\b/g)].map((m) => m[1]);
+    const qTokens = tokenize(question, true).filter((t) => !new Set(['show', 'tell', 'what', 'does', 'say', 'record', 'records', 'document', 'documents', 'scan', 'archive']).has(t));
+    const wantsMemorial = /\b(findagrave|find\s+a\s+grave|grave|headstone|memorial|tombstone|burial|cemetery|tumba|l[aá]pida)\b/i.test(questionFold);
+    const DOC_TYPE_GROUPS = [
+      ['birth', 'baptism', 'extract', 'certificate', 'cert', 'acta', 'nacimiento', 'bautismo'],
+      ['marriage', 'wedding', 'license', 'matrimonio', 'licencia', 'boda'],
+      ['manifest', 'ship', 'passenger', 'arrival', 'ellis', 'manifiesto', 'barco', 'pasajero'],
+      ['census', 'censo'],
+      ['draft', 'military', 'wwii', 'wwi', 'enlistment', 'militar'],
+    ];
+    const requestedTypes = DOC_TYPE_GROUPS.filter((grp) => grp.some((kw) => wordMatches(questionFold, kw)));
+
+    const hasMatchingCuratedDoc = [...docMap.values()].some((d) => {
+      if (!d.doc_key.startsWith('documents/')) return false;
+      const dMeta = fold(`${d.doc_key} ${d.title} ${d.date}`);
+      const dh = fold(`${d.doc_key} ${d.title} ${d.date} ${d.archive} ${d.summary || ''}`);
+      const yrHit = qYears.some((y) => dMeta.includes(y));
+      const tpHit = requestedTypes.some((grp) => grp.some((kw) => wordMatches(dh, kw)));
+      return yrHit || tpHit;
+    });
+
+    const scoredDocs = [...docMap.values()].map((d) => {
+      const docKeyTitle = fold(`${d.doc_key} ${d.title}`);
+      const keyTitleYears = [...docKeyTitle.matchAll(/\b(1[6-9]\d{2}|20\d{2})\b/g)].map((m) => m[1]);
+      const docMetaHay = fold(`${d.doc_key} ${d.title} ${d.date}`);
+      const docDateStr = String(d.date || '');
+      const docHay = fold(`${d.doc_key} ${d.title} ${d.date} ${d.archive} ${d.summary || ''}`);
+      let score = 0;
+      if (d.viaGetDoc) score += 50;
+      if (d.explicit) score += 30;
+      if (d.doc_key.startsWith('documents/')) score += 20;
+      else if (hasMatchingCuratedDoc && d.doc_key.startsWith('ancestry/media/records/')) score -= 35;
+      if (effectiveIds.size > 0 && d.people.some((pid) => effectiveIds.has(pid))) score += 25;
+      for (const y of qYears) {
+        if (docMetaHay.includes(y)) score += 55;
+        else if (/\b(1[6-9]\d{2}|20\d{2})\b/.test(docDateStr)) score -= 25;
+        if (docKeyTitle.includes(y)) score += 25;
+        if (keyTitleYears.some((ky) => !qYears.includes(ky))) score -= 25;
+      }
+      for (const grp of requestedTypes) {
+        if (grp.some((kw) => wordMatches(docHay, kw))) score += 28;
+      }
+      for (const tok of qTokens) {
+        if (wordMatches(docHay, tok)) score += 12;
+      }
+      if (!wantsMemorial && /\b(findagrave|find\s+a\s+grave|memorial|headstone)\b/i.test(docHay)) {
+        score -= 45;
+      }
+      if (d.title && replyFold.includes(fold(d.title))) score += 10;
+      return { d, score };
+    });
+    scoredDocs.sort((a, b) => b.score - a.score);
+    const best = scoredDocs[0]?.d;
+    if (best) {
+      addDocSource(best.doc_key, best.title, true);
+      docCard = {
+        type: 'doc',
+        doc_key: best.doc_key,
+        title: best.title,
+        date: best.date,
+        archive: best.archive,
+      };
+    }
   }
 
-  if (wantsDoc && docCards.length && cards.length < 2) {
-    const bestDoc = docCards.find((d) => d.explicit)
-      || (mentionedIds.size ? docCards.find((d) => d.person_id && mentionedIds.has(d.person_id)) : null)
-      || docCards[0];
-    if (bestDoc) cards.push(bestDoc);
-  }
+  // Map card (unified mode: 'places' + migrations, multi-stop retention, Hamlet+Municipality labels)
+  // Ignore fine-grained sub-city address/neighborhood disclaimers when matching negative-location phrases
+  const noLocationRecorded = /\b(?:do\s+not|don['’]t|does\s+not|doesn['’]t|did\s+not|didn['’]t|never|not)\s+(?:actually\s+)?(?:name|record|list|mention|specify|show|state|say|indicate|include)(?:\s+(?:or|and)\s+(?:name|record|list|mention|specify|show|state|say|indicate|include))?\s+(?:where\b|(?:a|any|the)\s+(?:(?:specific|exact|duty|particular|confirmed|recorded)\s+){0,2}(?:location|place|port|city|town|base|station|posting|camp|post)\b)|\bno\s+(?:duty\s+|specific\s+)?(?:location|port\s+call|patrol\s+area|place|base|station|posting|camp)\s+(?:is|are|was|were)\s+(?:recorded|named|listed|mentioned|specified|known|documented)\b|\bno\s+record\s+of\s+where\b|\bno\s+(?:duty\s+|specific\s+)?(?:location|port\s+call|patrol\s+area|base|station|posting)\b|\bcan['’]?t\s+(?:actually\s+)?tell\s+you\s+where\b|\bcannot\s+(?:actually\s+)?tell\s+you\s+where\b|(?:not|never)\s+(?:actually\s+)?(?:recorded|named|listed|documented|mentioned|specified)\s+in\s+(?:the\s+)?records|\b(?:no\s+hay\s+(?:registro|datos)\s+del\s+lugar|no\s+mencionan\s+(?:un|el)\s+(?:lugar|sitio|base)|no\s+se\s+(?:indica|menciona|registra)\s+d[oó]nde)\b/i.test(replyText);
 
-  const noLocationRecorded = /\b(don['’]t\s+(?:actually\s+)?(?:name|record|list|mention|specify|show)\s+(?:a|any)\s+(?:\w+\s+)?(?:location|place|port|city|town|where)|no\s+(?:\w+\s+)?(?:location|port\s+call|patrol\s+area|place)\b|not\s+(?:actually\s+)?(?:recorded|named|listed|documented|mentioned)\s+in\s+(?:the\s+)?records|no\s+hay\s+(?:registro|datos)\s+del\s+lugar|no\s+mencionan\s+(?:un|el)\s+lugar)/i.test(replyText);
-
-  if (wantsMap && !noLocationRecorded && cards.length < 2) {
-    const replyLower = replyText.toLowerCase();
+  let mapCard = null;
+  if (wantsMap) {
     const pinMentioned = (p) => {
-      const lbl = String(p.label || '').toLowerCase().trim();
-      const plFirst = String(p.place || '').split(',')[0].toLowerCase().trim();
-      return (lbl.length >= 3 && replyLower.includes(lbl)) || (plFirst.length >= 3 && replyLower.includes(plFirst));
+      const lbl = fold(p.label || '').trim();
+      const segs = fold(p.place || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (lbl.length >= 3 && replyFold.includes(lbl)) return true;
+      if (segs[0] && segs[0].length >= 3 && replyFold.includes(segs[0])) return true;
+      if (segs[1] && segs[1].length >= 3 && replyFold.includes(segs[1])) return true;
+      return false;
     };
-    const relMigs = mentionedIds.size ? migrations.filter((m) => !m.id || mentionedIds.has(m.id)) : migrations;
-    const relPins = (mentionedIds.size ? placePins.filter((p) => !p.personId || mentionedIds.has(p.personId)) : placePins).filter(pinMentioned);
-    const birthPins = relPins.filter((p) => p.kind === 'birth');
-    const eduPins = relPins.filter((p) => p.kind === 'edu');
-    const workPins = relPins.filter((p) => p.kind === 'work');
-    const chosenPins = wantsEdu && eduPins.length
-      ? eduPins
-      : wantsWork && workPins.length
-      ? workPins
-      : (!relMigs.length ? (birthPins.length ? birthPins : workPins.length ? workPins : eduPins) : []);
-    if (chosenPins.length && (wantsEdu || wantsWork || !relMigs.length)) {
-      cards.push({
+    const relMigs = effectiveIds.size ? migrations.filter((m) => !m.id || effectiveIds.has(m.id)) : migrations;
+    const scopedPins = effectiveIds.size ? placePins.filter((p) => !p.personId || effectiveIds.has(p.personId)) : placePins;
+    const mentionedPins = scopedPins.filter(pinMentioned);
+    const activePins = mentionedPins.length ? mentionedPins : scopedPins;
+    const birthPins = activePins.filter((p) => p.kind === 'birth');
+    const eduPins = scopedPins.filter((p) => p.kind === 'edu' && (effectiveIds.has(p.personId) || pinMentioned(p)));
+    const workPins = scopedPins.filter((p) => p.kind === 'work' && (effectiveIds.has(p.personId) || pinMentioned(p)));
+    const burialPins = activePins.filter((p) => p.kind === 'burial' || p.kind === 'death');
+
+    let chosenPins = [];
+    if (wantsEdu && eduPins.length) chosenPins = eduPins;
+    else if (wantsWork && workPins.length) chosenPins = workPins;
+    else if (wantsDeathBurial && burialPins.length) chosenPins = burialPins;
+    else if (!relMigs.length) {
+      chosenPins = birthPins.length ? birthPins : workPins.length ? workPins : eduPins.length ? eduPins : burialPins;
+    }
+
+    if (chosenPins.length > 6) {
+      // Retain mentioned stops + latest stops (so stop #5/#6 are never dropped)
+      const keepIdx = new Set();
+      chosenPins.forEach((p, idx) => {
+        if (pinMentioned(p) && keepIdx.size < 4) keepIdx.add(idx);
+      });
+      for (let idx = chosenPins.length - 1; idx >= 0 && keepIdx.size < 6; idx--) {
+        keepIdx.add(idx);
+      }
+      chosenPins = chosenPins.filter((_, idx) => keepIdx.has(idx)).slice(0, 6);
+    }
+
+    if (chosenPins.length && (wantsEdu || wantsWork || wantsDeathBurial || !relMigs.length)) {
+      mapCard = {
         type: 'map',
         mode: 'places',
-        title: chosenPins[0].label || chosenPins[0].place,
-        places: chosenPins.slice(0, 4),
-      });
+        title: chosenPins[0].label || formatPlaceLabel(chosenPins[0].place),
+        places: chosenPins.map(({ personId, kind, label, place, years, ll }) => ({
+          kind,
+          personId,
+          label,
+          place,
+          years,
+          ...(personId && N[personId]?.lv ? { privacy_scope: 'state' } : {}),
+          ...(ll ? { ll } : {}),
+        })),
+      };
     } else if (relMigs.length) {
-      cards.push({
+      const migPlaces = [];
+      const seenMp = new Set();
+      const pushMigPin = (kind, pid, rawPl, years) => {
+        if (!rawPl) return;
+        let effPl = rawPl;
+        if (kind === 'origin' && pid && N[pid]?.bp) {
+          const bp = N[pid].bp;
+          const r0 = fold(String(rawPl).split(',')[0].trim());
+          const b0 = fold(String(bp).split(',')[0].trim());
+          if (r0 && r0 === b0 && bp.length > rawPl.length) {
+            effPl = bp;
+          }
+        }
+        const lbl = formatPlaceLabel(effPl);
+        const k = fold(lbl || effPl);
+        if (seenMp.has(k) || migPlaces.length >= 6) return;
+        seenMp.add(k);
+        const ll = resolvePlaceLL(effPl, pid);
+        migPlaces.push({
+          kind,
+          personId: pid || null,
+          label: lbl,
+          place: effPl,
+          years: years || '',
+          ...(pid && N[pid]?.lv ? { privacy_scope: 'state' } : {}),
+          ...(ll ? { ll } : {}),
+        });
+      };
+      for (const m of relMigs) {
+        const yr = m.year ? String(m.year) : '';
+        pushMigPin('origin', m.id, m.from, yr);
+        pushMigPin('settlement', m.id, m.to, yr);
+      }
+      for (const p of workPins) {
+        if (migPlaces.length < 6 && !seenMp.has(fold(formatPlaceLabel(p.place)))) {
+          pushMigPin('work', p.personId, p.place, p.years);
+        }
+      }
+      const m0 = relMigs[0];
+      mapCard = {
         type: 'map',
-        title: l === 'es' ? 'Migraciones documentadas' : 'Documented migrations',
+        mode: 'places',
+        title: relMigs.length === 1
+          ? `${formatPlaceLabel(m0.from)} → ${formatPlaceLabel(m0.to)}`
+          : (l === 'es' ? 'Migraciones documentadas' : 'Documented migrations'),
+        places: migPlaces,
         migrations: relMigs,
-      });
+      };
+    }
+
+    if (noLocationRecorded && mapCard) {
+      const asksStationGap = /\b(stationed|duty\s+station|posting|base|unit|regiment|port\s+call|patrol\s+area|camp|destacado|estacionado|regimiento)\b/i.test(question);
+      const hasConfirmedPin =
+        Array.isArray(mapCard.places) &&
+        mapCard.places.some((p) => {
+          if (asksStationGap && p.kind !== 'work') return false;
+          return pinMentioned(p);
+        });
+      if (!hasConfirmedPin) mapCard = null;
     }
   }
 
-  if (!photoIds.length && peopleItems.length >= 2 && cards.length < 2) {
-    const relPeople = mentionedIds.size ? peopleItems.filter((p) => mentionedIds.has(p.id)) : peopleItems;
-    const finalPeople = (relPeople.length ? relPeople : peopleItems).slice(0, 4);
+  let peopleCard = null;
+  if (!photoCard && peopleItems.length >= 2) {
+    const relPeople = effectiveIds.size ? peopleItems.filter((p) => effectiveIds.has(p.id)) : peopleItems;
+    const finalPeople = (relPeople.length >= 2 ? relPeople : peopleItems).slice(0, 4);
     if (finalPeople.length >= 2) {
-      cards.push({
-        type: 'people',
-        items: finalPeople,
-      });
+      peopleCard = { type: 'people', items: finalPeople };
     }
+  }
+
+  // Slot allocator: never starve map behind unsolicited compact photos + doc
+  const cards = [];
+  if (wantsPhotos && photoCard) {
+    cards.push(photoCard);
+    if (mapCard) cards.push(mapCard);
+    else if (docCard) cards.push(docCard);
+  } else if (wantsMap && mapCard) {
+    cards.push(mapCard);
+    if (wantsDoc && docCard) cards.push(docCard);
+    else if (photoCard) cards.push(photoCard);
+    else if (peopleCard) cards.push(peopleCard);
+  } else if (wantsDoc && docCard) {
+    cards.push(docCard);
+    if (photoCard) cards.push(photoCard);
+    else if (peopleCard) cards.push(peopleCard);
+  } else {
+    if (photoCard) cards.push(photoCard);
+    if (docCard && cards.length < 2) cards.push(docCard);
+    if (peopleCard && cards.length < 2 && !photoCard) cards.push(peopleCard);
+  }
+
+  const SOURCE_STOPWORDS = new Set([
+    'the', 'and', 'for', 'was', 'were', 'from', 'that', 'this', 'with', 'about',
+    'what', 'where', 'when', 'who', 'how', 'does', 'did', 'have', 'has', 'had',
+    'his', 'her', 'they', 'their', 'not', 'but', 'she', 'him', 'are', 'you',
+    'family', 'tree', 'record', 'records', 'source', 'sources', 'note', 'notes',
+  ]);
+  let finalSources = [...sourceMap.values()];
+  if (finalSources.length > 12) {
+    const replyPlain = replyText.replace(/\[\[[^\]|]+\|/g, ' ').replace(/\]\]/g, ' ');
+    const qYearList = [...new Set((questionFold.match(/\b(1[6-9]\d{2}|20\d{2})\b/g)) || [])];
+    const rYearList = [...new Set((fold(replyPlain).match(/\b(1[6-9]\d{2}|20\d{2})\b/g)) || [])];
+    const qWords = tokenize(question, true).filter((w) => !SOURCE_STOPWORDS.has(w));
+    const rWords = tokenize(replyPlain, true).filter((w) => !SOURCE_STOPWORDS.has(w));
+    const scoredSources = finalSources.map((src) => {
+      const hay = fold(`${src.title} ${src.url}`);
+      let score = src.viaTool ? 30 : 0;
+      for (const y of qYearList) if (hay.includes(y)) score += 60;
+      for (const y of rYearList) if (hay.includes(y) && !qYearList.includes(y)) score += 35;
+      for (const w of qWords) if (wordMatches(hay, w)) score += 18;
+      for (const w of rWords) if (wordMatches(hay, w)) score += 10;
+      return { src, score };
+    });
+    scoredSources.sort((a, b) => (b.score - a.score) || (a.src.order - b.src.order));
+    finalSources = scoredSources.slice(0, 12).map((x) => x.src);
   }
 
   return {
-    sources: [...sourceMap.values()],
+    sources: finalSources.map(({ id, title, url }) => ({ id, title, url })),
     cards: cards.slice(0, 2),
   };
 }
@@ -2419,9 +3197,11 @@ module.exports = {
   S,
   DEFAULT_ROOT,
   resolveId,
+  resolveCandidates,
   cleanName,
   first,
   getUnder13Names,
+  getUnder13Entries,
   searchPeople,
   getPerson,
   getRelationship,

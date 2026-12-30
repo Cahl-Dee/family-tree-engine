@@ -72,5 +72,61 @@
         "label": {"en": "Compare: 1915 Birth Certificate (Heinrich Alder)", "es": "Comparar: Certificado de nacimiento de 1915 (Heinrich Alder)"}
       }
     ]
+  },
+  "documents/sample_census.png": {
+    "title": {
+      "en": "1950 U.S. Federal Census — Heinrich Alder Household",
+      "es": "Censo Federal de EE. UU. 1950 — Hogar de Heinrich Alder"
+    },
+    "date": "1950",
+    "archive": "Synthetic Demo Archive, 1950 Census, Cook County, Illinois",
+    "lang": "English",
+    "summary": {
+      "en": "Synthetic 1950 census sheet enumerating Heinrich Alder (listed as Henry Alder, age 35), wife Anna Klein, and daughter Ruth Alder in Chicago.",
+      "es": "Hoja sintética del censo de 1950 que registra a Heinrich Alder (como Henry Alder, 35 años), su esposa Anna Klein y su hija Ruth Alder en Chicago."
+    },
+    "people": ["heinrich_alder", "anna_klein", "ruth_alder"],
+    "callouts": [
+      {
+        "id": "household",
+        "label": {"en": "Alder household entry (1950)", "es": "Registro del hogar Alder (1950)"},
+        "detail": {"en": "Lists Henry Alder, age 35, with Anna and Ruth Alder.", "es": "Registra a Henry Alder, 35 años, con Anna y Ruth Alder."},
+        "person": "heinrich_alder",
+        "box": [0.1, 0.28, 0.8, 0.16]
+      }
+    ],
+    "transcription": "1950 Census — Chicago, Cook County, IL: Alder, Henry (35, Germany); Anna (32, Germany).",
+    "translation": {
+      "en": "1950 Census — Chicago, Cook County, IL: Henry Alder (35, Germany); Anna (32, Germany).",
+      "es": "Censo de 1950 — Chicago, Cook County, IL: Henry Alder (35, Alemania); Anna (32, Alemania)."
+    }
+  },
+  "documents/sample_marriage.png": {
+    "title": {
+      "en": "1914 Marriage Record — Pietro Rossi & Carmela Bellini",
+      "es": "Acta de Matrimonio 1914 — Pietro Rossi y Carmela Bellini"
+    },
+    "date": "1914",
+    "archive": "Synthetic Demo Archive, Naples Civil Marriage Register, 1914",
+    "lang": "Italian",
+    "summary": {
+      "en": "Synthetic 1914 civil marriage extract recording the wedding of Pietro Rossi and Carmela Bellini in Naples.",
+      "es": "Extracto sintético de matrimonio civil de 1914 entre Pietro Rossi y Carmela Bellini en Nápoles."
+    },
+    "people": ["pietro_rossi", "carmela_bellini"],
+    "callouts": [
+      {
+        "id": "couple",
+        "label": {"en": "Bride & groom: Pietro Rossi and Carmela Bellini", "es": "Contrayentes: Pietro Rossi y Carmela Bellini"},
+        "detail": {"en": "Recorded in Naples civil register in 1914.", "es": "Registrado en el registro civil de Nápoles en 1914."},
+        "person": "pietro_rossi",
+        "box": [0.14, 0.25, 0.72, 0.18]
+      }
+    ],
+    "transcription": "Matrimonio 1914 — Pietro Rossi e Carmela Bellini, Napoli.",
+    "translation": {
+      "en": "1914 Marriage — Pietro Rossi and Carmela Bellini, Naples.",
+      "es": "Matrimonio de 1914 — Pietro Rossi y Carmela Bellini, Nápoles."
+    }
   }
 }

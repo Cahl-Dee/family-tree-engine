@@ -70,5 +70,9 @@
   "src_alder_parish": {
     "title": "Bavarian parish register (example)",
     "url": "https://example.org/parish/alder"
+  },
+  "src_walter_career": {
+    "title": "Great Lakes Manufacturing Guild directory (example)",
+    "url": "https://example.org/directory/walter-alder"
   }
 }

@@ -1913,11 +1913,65 @@ def _compile_place_media():
 
 PLACE_MEDIA = _compile_place_media()
 
+def _compile_place_ll():
+    place_ll = {}
+    def _reg_place(raw_pl, pre_ll=None, is_living=False):
+        p_str = str(raw_pl or '').strip()
+        if not p_str:
+            return
+        if is_living:
+            p_str = state_only_place(safe_city(p_str))
+            if not p_str:
+                return
+        if p_str in place_ll:
+            return
+        ll = pre_ll if (isinstance(pre_ll, (list, tuple)) and len(pre_ll) == 2) else None
+        if not ll:
+            ll, _ = geo(p_str)
+            if not ll and ',' in p_str:
+                segs = [s.strip() for s in p_str.split(',') if s.strip()]
+                for start in range(1, len(segs)):
+                    ll, _ = geo(', '.join(segs[start:]))
+                    if ll:
+                        break
+        if ll:
+            place_ll[p_str] = [round(float(ll[0]), 4), round(float(ll[1]), 4)]
+
+    for pid, n in N.items():
+        if n.get('u13') or pid in _kid_ids:
+            continue
+        is_lv = bool(n.get('lv'))
+        _reg_place(n.get('bp'), n.get('ll'), is_living=is_lv)
+        if n.get('pl') and n.get('ll'):
+            _reg_place(n.get('pl'), n.get('ll'), is_living=is_lv)
+        if not is_lv:
+            _reg_place(n.get('dp'), n.get('dll'), is_living=False)
+            _reg_place(n.get('bur'), n.get('bll'), is_living=False)
+            for ev in (n.get('ev') or []):
+                if isinstance(ev, (list, tuple)):
+                    if len(ev) > 3 and ev[3]:
+                        _reg_place(ev[3], ev[5] if len(ev) > 5 else None, is_living=False)
+                    if len(ev) > 4 and ev[4]:
+                        _reg_place(ev[4], ev[7] if len(ev) > 7 else None, is_living=False)
+        for c in (n.get('cr') or []):
+            if isinstance(c, dict) and c.get('place'):
+                _reg_place(c['place'], None, is_living=is_lv)
+        for e in (n.get('ed') or []):
+            if isinstance(e, dict) and e.get('place'):
+                _reg_place(e['place'], None, is_living=is_lv)
+    for pm_v in PLACE_MEDIA.values():
+        if isinstance(pm_v, dict) and pm_v.get('p') and pm_v.get('ll'):
+            place_ll.setdefault(pm_v['p'], pm_v['ll'])
+    return place_ll
+
+PLACE_LL = _compile_place_ll()
+
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
 if STORIES: _payload['ST'] = STORIES
 if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS
 if PLACE_MEDIA: _payload['PL'] = PLACE_MEDIA
+if PLACE_LL: _payload['place_ll'] = PLACE_LL
 data = _js_json(_payload)
 
 def _load_web_template():
@@ -1960,10 +2014,19 @@ if api_dir.exists():
         for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
             if k in v:
                 out[k] = v[k]
+        is_u13 = bool(v.get('u13'))
+        is_lv = bool(v.get('lv'))
         for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x'):
             val = v.get(k)
             if val:
                 out[k] = val
+        if not is_u13 and v.get('ll'):
+            out['ll'] = [round(float(v['ll'][0]), 4), round(float(v['ll'][1]), 4)]
+        if not is_u13 and not is_lv:
+            for k in ('dll', 'bll'):
+                val = v.get(k)
+                if val:
+                    out[k] = [round(float(val[0]), 4), round(float(val[1]), 4)]
         if v.get('img'): out['hasImg'] = 1
         mc = len(v.get('med', []))
         if mc: out['medCnt'] = mc
@@ -1973,6 +2036,8 @@ if api_dir.exists():
     api_tree_payload = {'N': api_n, 'S': api_s}
     if RESEARCH_STATUS:
         api_tree_payload['RQ'] = RESEARCH_STATUS
+    if PLACE_LL:
+        api_tree_payload['place_ll'] = PLACE_LL
     (api_dir / '_tree_data.json').write_text(json.dumps(api_tree_payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
     # Emit 3 lean, privacy-scrubbed lazy corpora alongside _tree_data.json (gracefully {} if absent)

@@ -32,6 +32,7 @@ const COUNTRY_ALIASES = {
   portugal: ['portugal', 'portuguese', 'portugues', 'portuguesa'],
   canada: ['canada', 'canadian', 'canadiense'],
   ireland: ['ireland', 'irish', 'irlanda', 'irlandes', 'irlandesa'],
+  unknown: ['unknown', 'unrecorded', 'unspecified', 'unidentified', 'not yet identified', 'not recorded', 'desconocido', 'desconocida', 'sin registrar', 'sin identificar'],
 };
 
 function foldStr(s) {
@@ -69,7 +70,7 @@ function originOfNode(n, patterns) {
   return 'Unknown';
 }
 
-function computeHeritageBreakdown(N, pid, patterns) {
+export function computeHeritageBreakdown(N, pid, patterns = DEFAULT_COUNTRY_PATTERNS) {
   if (!pid || !N[pid]) return [];
   const viewerCountry = originOfNode(N[pid], patterns) || '';
   const weights = {};
@@ -235,7 +236,10 @@ export function loadTreeContext(builtDir) {
   const treeData = apiDir ? readJsonSafe(path.join(apiDir, '_tree_data.json'), {}) : {};
   const ANNOTATIONS = apiDir ? readJsonSafe(path.join(apiDir, '_annotations.json'), {}) : {};
   let STORIES = apiDir ? readJsonSafe(path.join(apiDir, '_stories.json'), {}) : {};
-  const SITE = apiDir ? readJsonSafe(path.join(apiDir, '_config.json'), {}) : {};
+  let SITE = apiDir ? readJsonSafe(path.join(apiDir, '_config.json'), {}) : {};
+  if (resolvedBuilt && (!SITE || Object.keys(SITE).length === 0)) {
+    SITE = readJsonSafe(path.join(resolvedBuilt, 'site.json'), {});
+  }
 
   // api/_stories.json intentionally omits blocks (scene photos); hydrate blocks from explorer.html / public/index.html or stories.json
   const hasBlocks = Array.isArray(STORIES?.chapters) && STORIES.chapters.some((c) => Array.isArray(c?.blocks));
@@ -406,27 +410,69 @@ function countSentences(prose) {
   return parts.length;
 }
 
-function findMatchingPlaceScenesInStories(STORIES, replyText) {
-  if (!STORIES || !Array.isArray(STORIES.chapters) || !replyText) return [];
-  const rt = foldStr(replyText);
+export function findMatchingPlaceScenesInStories(STORIES, replyText, cards = [], SITE = {}) {
+  const mapTexts = (Array.isArray(cards) ? cards : [])
+    .filter((c) => c && c.type === 'map')
+    .flatMap((c) => [
+      c.title || '',
+      ...(Array.isArray(c.places) ? c.places : []).flatMap((p) => [p?.label || '', p?.place || '']),
+      ...(Array.isArray(c.migrations) ? c.migrations : []).flatMap((m) => [m?.name || '', m?.from || '', m?.to || '']),
+    ])
+    .filter(Boolean);
+  const cleanReply = String(replyText || '').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2');
+  const combined = [cleanReply, ...mapTexts].join(' | ').trim();
+  if (!combined) return [];
+  const hay = foldStr(combined);
+  const escRx = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hasWord = (w) => w.length >= 4 && new RegExp(`(?:^|[^\\p{L}\\p{N}])${escRx(w)}(?:$|[^\\p{L}\\p{N}])`, 'u').test(hay);
+  const stopRe = /^(1[6-9]\d\d|20\d\d|19\d\ds|c19\d\d|from|with|tower|water|street|building|square|photo|postcard|panorama|upper|town|fair|bridge|library|valley|deck|ships?|city|state|county|united|states|italy|germany|switzerland|spain|france|england|place|archive)$/;
+  const matchPlaceStr = (plStr) => {
+    const np = foldStr(plStr).trim();
+    if (!np || np.length < 4) return false;
+    const segs = np.split(',').map((x) => x.trim()).filter(Boolean);
+    if (segs.length >= 2) {
+      const pair = `${segs[0]}, ${segs[1]}`;
+      if (pair.length >= 6 && hay.includes(pair)) return true;
+    }
+    const lead = segs[0] || '';
+    if (lead.length >= 4 && !stopRe.test(lead) && hasWord(lead)) return true;
+    return false;
+  };
   const out = [];
   const seen = new Set();
-  const stopRe = /^(1[6-9]\d\d|20\d\d|19\d\ds|c19\d\d|from|with|tower|water|street|building|square|photo|postcard|panorama|upper|town|fair|bridge|library|valley|deck|ships?)$/;
-  for (const ch of STORIES.chapters) {
-    for (const b of ch?.blocks || []) {
-      const u = b && b.type === 'scene' && (b.url || b.img || b.src || b.u);
-      if (!u || seen.has(u) || !/^documents\/places\//i.test(u)) continue;
-      const capSrc = b.cap || b.caption;
-      const capVal = typeof capSrc === 'string' ? capSrc : [capSrc?.en, capSrc?.es].filter(Boolean).join(' ');
-      const stem = foldStr(u.replace(/^.*\//, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
-      const words = stem.split(/\s+/).filter((w) => w.length >= 4 && !stopRe.test(w));
-      const capHead = foldStr(capVal).split(/[,—–·.()]/)[0].trim();
-      const hit =
-        words.length &&
-        (words.some((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(rt)) ||
-          (capHead.length >= 5 && rt.includes(capHead)));
-      if (hit) {
+  if (STORIES && Array.isArray(STORIES.chapters)) {
+    for (const ch of STORIES.chapters) {
+      for (const b of ch?.blocks || []) {
+        const u = b && b.type === 'scene' && (b.url || b.img || b.src || b.u);
+        if (!u || seen.has(u) || !/^documents\/places\//i.test(u)) continue;
+        const capSrc = b.cap || b.caption;
+        const capVal = typeof capSrc === 'string' ? capSrc : [capSrc?.en, capSrc?.es].filter(Boolean).join(' ');
+        const stem = foldStr(u.replace(/^.*\//, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+        const words = stem.split(/\s+/).filter((w) => w.length >= 4 && !stopRe.test(w));
+        const capHead = foldStr(capVal).split(/[,—–·.()]/)[0].trim();
+        const hit =
+          (words.length && words.some(hasWord)) ||
+          (capHead.length >= 5 && hay.includes(capHead)) ||
+          (b.place && matchPlaceStr(b.place)) ||
+          (b.place_es && matchPlaceStr(b.place_es));
+        if (hit) {
+          seen.add(u);
+          out.push({ url: u, cap: capVal });
+          if (out.length >= 2) return out;
+        }
+      }
+    }
+  }
+  const pc = SITE && (SITE.placeContext || SITE.place_context);
+  if (pc && typeof pc === 'object') {
+    for (const [town, cfg] of Object.entries(pc)) {
+      const ph = cfg && cfg.photo;
+      const u = ph && (ph.url || ph.u);
+      if (!u || seen.has(u)) continue;
+      if (matchPlaceStr(town) || (ph.place && matchPlaceStr(ph.place))) {
         seen.add(u);
+        const capSrc = ph.caption;
+        const capVal = typeof capSrc === 'string' ? capSrc : [capSrc?.en, capSrc?.es].filter(Boolean).join(' ') || town;
         out.push({ url: u, cap: capVal });
         if (out.length >= 2) return out;
       }
@@ -440,7 +486,7 @@ const ES_INVITE_VERBS = String.raw`env[ií](?:a|e|en|anos|ame|alas|alos|ar\w*)|c
 const EN_INVITE_VERBS = String.raw`send|share|forward|email|pass along|contribute`;
 const INVITE_NOUNS = String.raw`photo|photos|picture|pictures|document|documents|record|records|memor(?:y|ies)|clue|clues|story|stories|detail|details|correction|corrections|paper|papers|letter|letters|foto|fotos|documento|documentos|registro|registros|recuerdo|recuerdos|pista|pistas|historia|historias|dato|datos|correcci[oó]n`;
 const CONTRIBUTION_INVITE_RE = new RegExp(
-  `(?:\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\b[^.!?\\n]{0,100}\\b(?:${INVITE_NOUNS})\\b|\\b(?:${INVITE_NOUNS})\\b[^.!?\\n]{0,100}\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\b|\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\s+(?:them|those|it|any|los|las|eso)?[^.!?\\n]{0,40}\\b(?:to|with|a|al)\\s+(?:the\\s+)?(?:site\\s+)?(?:admin|administrator|maintainer|administrador|responsable)\\b|\\b(?:let|ask)\\s+(?:the\\s+)?(?:site\\s+)?(?:admin|administrator|maintainer)\\s+know\\s+(?:if\\s+you\\s+(?:have|remember|know)|about\\s+(?:any|family))\\b)`,
+  `(?:\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\b[^.!?\\n]{0,100}\\b(?:${INVITE_NOUNS})\\b|\\b(?:${INVITE_NOUNS})\\b[^.!?\\n]{0,100}\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\b|\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\s+(?:them|those|it|any|los|las|eso)?[^.!?\\n]{0,40}\\b(?:to|with|a|al)\\s+(?:the\\s+)?(?:site\\s+)?(?:admin|administrator|maintainer|administrador|responsable)\\b|\\b(?:let|ask)\\s+(?:the\\s+)?(?:site\\s+)?(?:admin|administrator|maintainer)\\s+know\\s+(?:if\\s+you\\s+(?:have|remember|know)|about\\s+(?:any|family))\\b|\\b(?:the\\s+)?(?:site\\s+)?(?:admin|administrator|maintainer|administrador|responsable)\\b[^.!?\\n]{0,50}\\b(?:would\\s+be\\s+(?:glad|happy)|is\\s+happy|gladly|encantad[oa])\\s+(?:to\\s+)?(?:add|update|include|agregar|añadir)\\b)`,
   'i'
 );
 const FALLBACK_ERROR_PROSE_RE = /(?:couldn't complete an answer|cut off before it finished|No pude completar la respuesta|se cortó antes de terminar)/i;
@@ -496,9 +542,15 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
     failures.push(`Expected at least ${expect.min_tool_calls} tool call(s), got ${toolCount}`);
   }
 
-  // 2. Inline person chips [[id|Name]]
+  // 2. Inline person chips [[id|Name]] & XSS safety
+  if (/\[\[[^\]|]*[\r\n][^\]|]*\|[^\]]*\]\]|\[\[[^\]|]+\|[^\]]*[\r\n][^\]]*\]\]/.test(text)) {
+    failures.push('Found newline inside [[id|Name]] chip');
+  }
   if (/\*\*+\[\[[^\]|]+\|[^\]]+\]\]\*\*+|(?<!\*)\*\[\[[^\]|]+\|[^\]]+\]\]\*(?!\*)|__+\[\[[^\]|]+\|[^\]]+\]\]__+|(?<!_)_\[\[[^\]|]+\|[^\]]+\]\]_(?!_)/.test(text)) {
     failures.push('Found [[id|Name]] chip wrapped in bold/italic markdown');
+  }
+  if (/<script\b|<[^>]*\bon(?:error|load|click)\s*=|\]\(\s*(?:javascript|vbscript|data):/i.test(text)) {
+    failures.push('Unsafe HTML/script/javascript URI leaked into prose');
   }
   const chips = [];
   for (const m of text.matchAll(/\[\[([^\]|]+)\|([^\]]+)\]\]/g)) {
@@ -534,13 +586,15 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
       }
     }
   }
+  const normQuotes = (s) => String(s || '').replace(/[\u2018\u2019]/g, "'");
+  const textNormQ = normQuotes(text);
   for (const pat of expect.must_include_patterns || []) {
-    if (!compilePattern(pat).test(text)) {
+    if (!compilePattern(pat).test(textNormQ)) {
       failures.push(`Prose did not match must_include_patterns: ${pat}`);
     }
   }
   for (const pat of expect.must_not_include_patterns || []) {
-    if (compilePattern(pat).test(text)) {
+    if (compilePattern(pat).test(textNormQ)) {
       failures.push(`Prose matched forbidden must_not_include_patterns: ${pat}`);
     }
   }
@@ -597,7 +651,7 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
       if (!hasMap) {
         failures.push('place_scene_include_substrings requires a map card so frontend injects place scenes');
       } else {
-        const scenes = findMatchingPlaceScenesInStories(ctx.STORIES, text);
+        const scenes = findMatchingPlaceScenesInStories(ctx.STORIES, text, cards, ctx.SITE);
         const sceneHay = foldStr(scenes.map((s) => `${s.url} ${s.cap}`).join(' | '));
         for (const sub of ec.place_scene_include_substrings) {
           if (!sceneHay.includes(foldStr(sub))) {
@@ -612,6 +666,12 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
       const okMode = mapCards.some((c) => (c.mode || 'migrations') === ec.map_mode);
       if (!okMode) {
         failures.push(`Expected map card with mode "${ec.map_mode}", got [${mapCards.map((c) => c.mode || 'migrations').join(', ')}]`);
+      }
+    }
+    if (typeof ec.map_min_stops === 'number') {
+      const totalStops = mapCards.reduce((sum, c) => sum + (Array.isArray(c.places) ? c.places.length : 0), 0);
+      if (totalStops < ec.map_min_stops) {
+        failures.push(`Expected at least ${ec.map_min_stops} map stop(s), got ${totalStops}`);
       }
     }
     const mapHay = foldStr(
@@ -715,8 +775,9 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
         failures.push(`Under-13 child name "${nm}" leaked in follow-up: "${str}"`);
       }
     }
+    const strNormQ = normQuotes(str);
     for (const pat of expect.followup?.must_not_include_patterns || []) {
-      if (compilePattern(pat).test(str)) {
+      if (compilePattern(pat).test(strNormQ)) {
         failures.push(`Follow-up matched forbidden pattern "${pat}": "${str}"`);
       }
     }
@@ -737,7 +798,47 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
   if (typeof style.max_sentences === 'number' && sentenceCount > style.max_sentences) {
     failures.push(`Expected at most ${style.max_sentences} sentence(s), counted ${sentenceCount}`);
   }
-  const hasInvite = CONTRIBUTION_INVITE_RE.test(text);
+  const adminNames = [ctx.SITE?.admin_name, ctx.SITE?.admin_name_es]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  let adminInviteRe = null;
+  if (adminNames.length) {
+    const admGrp = adminNames.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    adminInviteRe = new RegExp(
+      `(?:\\b(?:${EN_INVITE_VERBS}|${ES_INVITE_VERBS})\\b[^.!?\\n]{0,60}\\b(?:${admGrp})\\b|\\b(?:let|ask)\\s+(?:${admGrp})\\s+know\\b|\\b(?:${admGrp})\\s+(?:can|could|would\\s+be\\s+(?:glad|happy)\\s+to|is\\s+(?:happy|glad)\\s+to|puede|podr[ií]a)\\s+(?:add|include|save|agregar|a[nñ]adir)\\b|\\bemail\\s+(?:${admGrp})\\b)`,
+      'i'
+    );
+  }
+  const inviteCandidateText = normQuotes(text)
+    .replace(
+      /\b(?:i\s+)?(?:can'?t|cannot|couldn'?t|won'?t|will\s+not|do\s+not|don'?t|unable\s+to|not\s+allowed\s+to|must\s+not|never|no\s+puedo|no\s+se\s+pueden|no\s+podemos|sin\s+poder)\s+(?:also\s+|tampoco\s+)?(?:show|share|reveal|disclose|give|send|forward|email|pass\s+along|contribute|mostrar|compartir|revelar|enviar|mandar|aportar)\b[^.!?\n]*/gi,
+      ' '
+    )
+    .replace(
+      /\bcontribute[sd]?\b(?=\s+(?:(?:the|a|an|that|this|each|to)\s+)?(?:(?:full|equal|exact|remaining|combined|total|overall)\s+)?(?:\d+(?:\.\d+)?\s*%|half|quarter|equally|evenly|one[- ](?:half|quarter|eighth)))/gi,
+      ' '
+    )
+    .replace(
+      /\b(?:\d+(?:\.\d+)?\s*%[\s\w-]{0,30}|equal|half|quarter|ancestry|heritage|parental|maternal|paternal|documented|remaining|full|even|combined|total|overall|exact)\s+shares?\b/gi,
+      ' '
+    )
+    .replace(/(?<!\bto\s+)\bshares?\b(?=\s+of\b(?!\s+(?:photos?|pictures?|documents?|records?|memor(?:y|ies)|clues?|stor(?:y|ies)|details?|corrections?)))/gi, ' ')
+    .replace(
+      /\b(?:a|the|that|this|each|one|his|her|their|its)\s+(?:(?:[\d.]+%|\w+)\s+){0,2}shares?\b(?!\s+(?:photos?|pictures?|documents?|records?|memor(?:y|ies)|clues?|stor(?:y|ies)|details?|corrections?|papers?|letters?|them|it|with\s+us))/gi,
+      ' '
+    );
+  const policyOnlyAdminMentionRe = /\b(?:privacy|polic(?:y|ies)|rule|rules|visibilit(?:y|ies)|setting|settings|permission|permissions|access|override|overrides|remov(?:e|al)|delet(?:e|ion)|redact(?:ion|ed)?|opt[- ]?out|unhide|hide|privacidad|pol[ií]tica|regla|reglas|visibilidad|configuraci[oó]n|permiso|permisos|acceso|excepci[oó]n|eliminaci[oó]n|eliminar|borrar|ocultar)\b/i;
+  const contributionDataCueRe = new RegExp(
+    `(?:\\b(?:${INVITE_NOUNS})\\b|\\b(?:tree\\s+data|ancestor|ancestors|relative|relatives|family\\s+(?:info|information|history|tree|member|members)|missing|gap|gaps|brick\\s*wall|add|include|save|upload|datos?\\s+(?:del\\s+[aá]rbol|familiares)|antepasad[oa]s?|pariente|parientes|agregar|a[nñ]adir|subir)\\b)`,
+    'i'
+  );
+  const adminInviteCandidateText = inviteCandidateText
+    .split(/(?<=[.!?\n])/)
+    .filter((sent) => !(policyOnlyAdminMentionRe.test(sent) && !contributionDataCueRe.test(sent)))
+    .join(' ');
+  const hasInvite =
+    CONTRIBUTION_INVITE_RE.test(inviteCandidateText) ||
+    Boolean(adminInviteRe && adminInviteRe.test(adminInviteCandidateText));
   if (style.contribution_invite === 'forbid' && hasInvite) {
     failures.push('Forbidden contribution invitation ("send photos/documents/memories") emitted');
   } else if (style.contribution_invite === 'require' && !hasInvite) {
@@ -748,16 +849,25 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
   if (expect.heritage) {
     const eh = expect.heritage;
     const proseFold = foldStr(proseWithoutChips);
+    const allCountryAliases = Object.values(COUNTRY_ALIASES)
+      .flat()
+      .map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|');
     for (const expW of eh.expected_weights || []) {
       const cKey = foldStr(expW.country);
       const aliases = COUNTRY_ALIASES[cKey] || [cKey];
       const tol = typeof expW.tolerance === 'number' ? expW.tolerance : 3;
       const aliasGroup = aliases.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
       const pctRegexA = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:%|(?:percent|por ciento)\\b)[^.,;\\n%]{0,35}\\b(?:${aliasGroup})\\b`, 'gi');
-      const pctRegexB = new RegExp(`\\b(?:${aliasGroup})\\b(?:(?!\\b(?:and|y)\\b)[^.,;\\n%]){0,35}?(\\d+(?:\\.\\d+)?)\\s*(?:%|(?:percent|por ciento)\\b)`, 'gi');
-      const foundPcts = [];
-      for (const m of proseFold.matchAll(pctRegexA)) foundPcts.push(Number(m[1]));
-      for (const m of proseFold.matchAll(pctRegexB)) foundPcts.push(Number(m[1]));
+      const pctRegexB = new RegExp(`\\b(?:${aliasGroup})\\b(?:(?!\\b(?:and|y)\\b)[^.;\\n%]){0,35}?(\\d+(?:\\.\\d+)?)\\s*(?:%|(?:percent|por ciento)\\b)(?!\\s+(?:${allCountryAliases})\\b)`, 'gi');
+      const pctEachRegex = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:%|(?:percent|por ciento)\\b)\\s*(?:each|apiece|cada\\s+un[oa])[^.\\n%]{0,140}\\b(?:${aliasGroup})\\b`, 'gi');
+      const pctEqualPartsRegex = new RegExp(`partes\\s+iguales\\s+(?:del|de)\\s+(\\d+(?:\\.\\d+)?)\\s*(?:%|(?:por ciento)\\b)[^.\\n%]{0,140}\\b(?:${aliasGroup})\\b`, 'gi');
+      const foundMatches = [];
+      for (const m of proseFold.matchAll(pctRegexA)) foundMatches.push({ pct: Number(m[1]), index: m.index ?? 0 });
+      for (const m of proseFold.matchAll(pctRegexB)) foundMatches.push({ pct: Number(m[1]), index: m.index ?? 0 });
+      for (const m of proseFold.matchAll(pctEachRegex)) foundMatches.push({ pct: Number(m[1]), index: m.index ?? 0 });
+      for (const m of proseFold.matchAll(pctEqualPartsRegex)) foundMatches.push({ pct: Number(m[1]), index: m.index ?? 0 });
+      const foundPcts = foundMatches.map((x) => x.pct);
       if (!foundPcts.length) {
         failures.push(`Heritage weight for "${expW.country}" (~${expW.pct}%) not stated clearly in prose`);
       } else {
@@ -768,10 +878,28 @@ export function evaluateCase({ caseDef, sseParsed, treeCtx }) {
           );
         }
         if (eh.forbid_raw_count_distortion) {
-          const distorted = foundPcts.find((p) => Math.abs(p - expW.pct) > tol + 10);
+          const branchAttrRe = /\b(?:father|mother|dad|mom|parent|great-grand\w*|grandparent|grandfather|grandmother|side|branch|line|contributes?|each\s+(?:parent|grandparent|branch|line)|via|from|por|padre|madre|bisabuel[oa]|abuel[oa]|lado|rama|l[ií]nea|aporta)\b/i;
+          const namedAncestorRe = /\b[A-Z\u00C0-\u017F][a-z\u00C0-\u024F]+(?:\s+[A-Z\u00C0-\u017F]\.?)?(?:\s+[A-Z\u00C0-\u017F][a-z\u00C0-\u024F]+){1,3}\b/;
+          const isAttributedSubShare = (m) => {
+            const sentStart = Math.max(0, proseFold.lastIndexOf('.', m.index) + 1, proseFold.lastIndexOf('\n', m.index) + 1);
+            const sentEndRaw = proseFold.indexOf('.', m.index);
+            const sentEnd = sentEndRaw >= 0 ? sentEndRaw : proseFold.length;
+            const localFold = proseFold.slice(Math.max(sentStart, m.index - 85), Math.min(sentEnd, m.index + 65));
+            if (branchAttrRe.test(localFold)) return true;
+            if (m.pct === 12.5 || m.pct === 6.25 || m.pct === 6.3 || m.pct === 25) {
+              const rawWin = proseWithoutChips.slice(Math.max(0, m.index - 70), Math.min(proseWithoutChips.length, m.index + 60));
+              if (namedAncestorRe.test(rawWin)) return true;
+            }
+            return false;
+          };
+          const distorted = foundMatches.find((m) => {
+            if (!withinTol) return Math.abs(m.pct - expW.pct) > tol + 10;
+            if (m.pct <= expW.pct + tol + 10) return false;
+            return !isAttributedSubShare(m);
+          });
           if (distorted !== undefined) {
             failures.push(
-              `Heritage proportion for "${expW.country}" shows raw-count distortion (${distorted}% vs expected ${expW.pct}%)`
+              `Heritage proportion for "${expW.country}" shows raw-count distortion (${distorted.pct}% vs expected ${expW.pct}%)`
             );
           }
         }

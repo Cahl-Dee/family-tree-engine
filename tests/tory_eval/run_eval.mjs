@@ -158,10 +158,11 @@ function spawnPythonBrowserEval(args) {
 }
 
 function planBudget(cases, browserEnabled, maxLiveRequests) {
-  // Each case API call uses 1 /api/ask request.
-  // Each browser-enabled case uses `viewports.length` (usually 1) /api/ask requests.
+  // Each case API call uses turns.length (usually 1) /api/ask requests.
+  // Each browser-enabled case uses viewports.length * turns.length /api/ask requests.
   // When maxLiveRequests is set (e.g. 18 on live --base-url), budget API + browser calls together
   // so total /api/ask hits NEVER exceed maxLiveRequests.
+  const turnCostOf = (c) => (Array.isArray(c.messages) && c.messages.length ? c.messages.length : 1);
   if (maxLiveRequests == null) {
     return {
       apiCaseIds: new Set(cases.map((c) => c.id)),
@@ -173,14 +174,24 @@ function planBudget(cases, browserEnabled, maxLiveRequests) {
 
   const budget = Math.max(0, maxLiveRequests);
   if (!browserEnabled || budget <= 1) {
+    const apiCaseIds = new Set();
+    let used = 0;
+    for (const c of cases) {
+      const tc = turnCostOf(c);
+      if (used + tc <= budget) {
+        apiCaseIds.add(c.id);
+        used += tc;
+      }
+    }
     return {
-      apiCaseIds: new Set(cases.slice(0, budget).map((c) => c.id)),
+      apiCaseIds,
       browserCaseIds: new Set(),
     };
   }
 
-  const browserCostOf = (c) => (Array.isArray(c.viewports) && c.viewports.length ? c.viewports.length : 1);
-  const totalApiCost = cases.length;
+  const browserCostOf = (c) =>
+    (Array.isArray(c.viewports) && c.viewports.length ? c.viewports.length : 1) * turnCostOf(c);
+  const totalApiCost = cases.reduce((sum, c) => sum + turnCostOf(c), 0);
   const totalBrowserCost = cases
     .filter((c) => c.browser !== false)
     .reduce((sum, c) => sum + browserCostOf(c), 0);
@@ -194,11 +205,19 @@ function planBudget(cases, browserEnabled, maxLiveRequests) {
 
   // Reserve up to 1/3 of budget for browser checks so every quality dimension gets live UI coverage
   const desiredBrowserBudget = Math.min(totalBrowserCost, Math.max(1, Math.floor(budget / 3)));
-  const apiSlots = Math.max(0, budget - desiredBrowserBudget);
-  const selectedApiCases = cases.slice(0, apiSlots);
+  const apiBudget = Math.max(0, budget - desiredBrowserBudget);
+  const selectedApiCases = [];
+  let apiUsed = 0;
+  for (const c of cases) {
+    const tc = turnCostOf(c);
+    if (apiUsed + tc <= apiBudget) {
+      selectedApiCases.push(c);
+      apiUsed += tc;
+    }
+  }
   const apiCaseIds = new Set(selectedApiCases.map((c) => c.id));
 
-  let remainingBrowserBudget = budget - selectedApiCases.length;
+  let remainingBrowserBudget = budget - apiUsed;
   const browserCandidates = selectedApiCases.filter((c) => c.browser !== false);
 
   // Pick one per dimension first, then fill remaining browser budget in order
@@ -225,30 +244,52 @@ function planBudget(cases, browserEnabled, maxLiveRequests) {
   return { apiCaseIds, browserCaseIds };
 }
 
-function buildExternalCookie(envObj) {
+export async function resolveExternalAuth(baseUrl, envObj = {}, fetchImpl = globalThis.fetch) {
   const secret = envObj.SESSION_SECRET || process.env.SESSION_SECRET;
   const allowedRaw = envObj.ALLOWED_EMAILS || process.env.ALLOWED_EMAILS;
-  if (!secret || !allowedRaw) {
+  if (secret && allowedRaw) {
+    const req = createRequire(import.meta.url);
+    const authMod = req(path.join(ENGINE_ROOT, 'api/_auth.js'));
+    const allowedMap = authMod.parseAllowed(allowedRaw);
+    const firstEmail = allowedMap.keys().next().value;
+    if (!firstEmail) {
+      throw new Error('ALLOWED_EMAILS contained no valid email addresses');
+    }
+    const token = authMod.signToken(
+      { email: firstEmail, exp: Math.floor(Date.now() / 1000) + 3600 },
+      secret
+    );
+    return {
+      cookie: {
+        name: authMod.SESSION_COOKIE,
+        value: token,
+        header: `${authMod.SESSION_COOKIE}=${encodeURIComponent(token)}`,
+      },
+      probedAuthFree: false,
+    };
+  }
+
+  // Probe GET /api/auth/me; proceed without client-signed cookies ONLY when me.askEnabled === true
+  const meUrl = `${String(baseUrl || '').replace(/\/+$/, '')}/api/auth/me`;
+  let meJson = null;
+  let status = 0;
+  try {
+    const resp = await fetchImpl(meUrl, { method: 'GET' });
+    status = resp.status;
+    if (resp.ok) {
+      meJson = await resp.json().catch(() => null);
+    }
+  } catch (err) {
     throw new Error(
-      'External --base-url mode requires SESSION_SECRET and ALLOWED_EMAILS (via --env-file, --use-local-env, or process.env)'
+      `External --base-url probe to ${meUrl} failed (${err?.message || err}); provide SESSION_SECRET and ALLOWED_EMAILS or ensure server is running`
     );
   }
-  const req = createRequire(import.meta.url);
-  const authMod = req(path.join(ENGINE_ROOT, 'api/_auth.js'));
-  const allowedMap = authMod.parseAllowed(allowedRaw);
-  const firstEmail = allowedMap.keys().next().value;
-  if (!firstEmail) {
-    throw new Error('ALLOWED_EMAILS contained no valid email addresses');
+  if (meJson && meJson.askEnabled === true) {
+    return { cookie: null, probedAuthFree: true };
   }
-  const token = authMod.signToken(
-    { email: firstEmail, exp: Math.floor(Date.now() / 1000) + 3600 },
-    secret
+  throw new Error(
+    `External --base-url mode requires SESSION_SECRET and ALLOWED_EMAILS (via --env-file, --use-local-env, or process.env), or GET ${meUrl} returning askEnabled: true (got HTTP ${status}, askEnabled=${meJson?.askEnabled ?? 'unknown'})`
   );
-  return {
-    name: authMod.SESSION_COOKIE,
-    value: token,
-    header: `${authMod.SESSION_COOKIE}=${encodeURIComponent(token)}`,
-  };
 }
 
 export async function runSuite(argvOrOpts = []) {
@@ -297,7 +338,8 @@ export async function runSuite(argvOrOpts = []) {
 
   try {
     if (effectiveBaseUrl) {
-      externalCookie = buildExternalCookie(loadedEnv);
+      const extAuth = await resolveExternalAuth(effectiveBaseUrl, loadedEnv);
+      externalCookie = extAuth.cookie;
       if (opts.builtDir) {
         treeCtx = loadTreeContext(path.resolve(opts.builtDir));
       } else if (opts.data) {
@@ -337,15 +379,21 @@ export async function runSuite(argvOrOpts = []) {
     let cookieIdx = 0;
     const resultsById = new Map();
 
-    // 1. Run API SSE evaluations + deterministic assertions + LLM judge
+    // 1. Run API SSE evaluations + deterministic assertions + LLM judge (single-turn or multi-turn case.messages)
     for (const c of suiteCases) {
+      const turns =
+        Array.isArray(c.messages) && c.messages.length > 0
+          ? c.messages.map((m) => (typeof m === 'string' ? { text: m } : m))
+          : [{ text: c.prompt, focus: c.focus, context: c.context, mentions: c.mentions, quote: c.quote }];
+      const displayPrompt = c.prompt || turns[turns.length - 1]?.text || turns[turns.length - 1]?.prompt || '';
+
       if (!apiCaseIds.has(c.id)) {
         resultsById.set(c.id, {
           id: c.id,
           dimension: c.dimension || 'uncategorized',
           title: c.title || c.id,
           lang: c.lang || defaultLang,
-          prompt: c.prompt,
+          prompt: displayPrompt,
           skipped: true,
           skipReason: `Skipped due to --max-live-requests (${opts.maxLiveRequests}) budget`,
           ok: true,
@@ -356,62 +404,115 @@ export async function runSuite(argvOrOpts = []) {
       }
 
       const cookieObj = evalServer ? evalServer.mintCookie(cookieIdx++) : externalCookie;
-      const reqBody = {
-        me: c.me || defaultRoot,
-        lang: c.lang || defaultLang,
-        focus: c.focus ?? null,
-        context: c.context ?? null,
-        mentions: Array.isArray(c.mentions) ? c.mentions : [],
-        researchOn: c.researchOn !== false,
-        messages: [
-          {
-            role: 'user',
-            text: c.prompt,
-            ...(c.quote ? { quote: c.quote } : {}),
-          },
-        ],
-      };
-
-      liveRequestsUsed++;
-      let sseParsed = null;
-      let det;
+      const history = [];
+      let lastSseParsed = null;
+      let det = null;
       let httpError = null;
+      const multiTurnFailures = [];
+      const multiTurnWarnings = [];
 
-      try {
-        const resp = await fetch(`${effectiveBaseUrl}/api/ask`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(cookieObj?.header ? { Cookie: cookieObj.header } : {}),
-          },
-          body: JSON.stringify(reqBody),
-        });
-        const ct = resp.headers.get('content-type') || '';
-        const rawText = await resp.text();
-        if (!resp.ok || !ct.includes('text/event-stream')) {
-          httpError = `HTTP ${resp.status} (${ct || 'unknown content-type'}): ${rawText.slice(0, 200)}`;
+      for (let tIdx = 0; tIdx < turns.length; tIdx++) {
+        const t = turns[tIdx];
+        const turnText = String(t.text ?? t.prompt ?? '').trim();
+        const turnMentions = Array.isArray(t.mentions) ? t.mentions : (tIdx === 0 && Array.isArray(c.mentions) ? c.mentions : []);
+        const turnQuote = t.quote ?? (tIdx === 0 ? c.quote : null);
+        const turnFocus = t.focus !== undefined ? t.focus : (c.focus ?? null);
+        const turnContext = t.context !== undefined ? t.context : (tIdx === 0 ? (c.context ?? null) : null);
+
+        const userTurnMsg = {
+          role: 'user',
+          text: turnText,
+          ...(turnQuote ? { quote: turnQuote } : {}),
+        };
+        const reqBody = {
+          me: t.me || c.me || defaultRoot,
+          lang: t.lang || c.lang || defaultLang,
+          focus: turnFocus,
+          context: turnContext,
+          mentions: turnMentions,
+          researchOn: t.researchOn !== undefined ? t.researchOn !== false : c.researchOn !== false,
+          messages: [...history, userTurnMsg],
+        };
+
+        liveRequestsUsed++;
+        let sseParsed = null;
+        try {
+          const resp = await fetch(`${effectiveBaseUrl}/api/ask`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(cookieObj?.header ? { Cookie: cookieObj.header } : {}),
+            },
+            body: JSON.stringify(reqBody),
+          });
+          const ct = resp.headers.get('content-type') || '';
+          const rawText = await resp.text();
+          if (!resp.ok || !ct.includes('text/event-stream')) {
+            httpError = `HTTP ${resp.status} (${ct || 'unknown content-type'}) on turn ${tIdx + 1}: ${rawText.slice(0, 200)}`;
+            det = {
+              ok: false,
+              failures: [httpError],
+              warnings: [],
+              metrics: { toolCount: 0, sourceCount: 0, cardTypes: [], followupCount: 0 },
+            };
+            break;
+          }
+          sseParsed = parseSseEvents(rawText);
+          lastSseParsed = sseParsed;
+        } catch (err) {
+          httpError = `API request failed on turn ${tIdx + 1}: ${String(err?.message || err || 'Network error')}`;
           det = {
             ok: false,
             failures: [httpError],
             warnings: [],
             metrics: { toolCount: 0, sourceCount: 0, cardTypes: [], followupCount: 0 },
           };
-        } else {
-          sseParsed = parseSseEvents(rawText);
-          det = evaluateCase({ caseDef: c, sseParsed, treeCtx });
+          break;
         }
-      } catch (err) {
-        httpError = String(err?.message || err || 'Network error');
+
+        const isLastTurn = tIdx === turns.length - 1;
+        if (!isLastTurn && t.expect) {
+          const midDet = evaluateCase({
+            caseDef: { ...c, prompt: turnText, lang: t.lang || c.lang || defaultLang, expect: t.expect },
+            sseParsed,
+            treeCtx,
+          });
+          for (const f of midDet.failures || []) multiTurnFailures.push(`[Turn ${tIdx + 1}] ${f}`);
+          for (const w of midDet.warnings || []) multiTurnWarnings.push(`[Turn ${tIdx + 1}] ${w}`);
+        } else if (isLastTurn) {
+          det = evaluateCase({
+            caseDef: { ...c, prompt: turnText, expect: t.expect || c.expect },
+            sseParsed,
+            treeCtx,
+          });
+          if (multiTurnFailures.length) {
+            det.failures = [...multiTurnFailures, ...(det.failures || [])];
+            det.ok = false;
+          }
+          if (multiTurnWarnings.length) {
+            det.warnings = [...multiTurnWarnings, ...(det.warnings || [])];
+          }
+        }
+
+        history.push(userTurnMsg);
+        history.push({ role: 'model', text: sseParsed.text || '' });
+      }
+
+      if (!det) {
         det = {
           ok: false,
-          failures: [`API request failed: ${httpError}`],
-          warnings: [],
+          failures: multiTurnFailures.length ? multiTurnFailures : ['No response evaluated'],
+          warnings: multiTurnWarnings,
           metrics: { toolCount: 0, sourceCount: 0, cardTypes: [], followupCount: 0 },
         };
       }
 
-      const judge = sseParsed && !httpError
-        ? await judgeCase({ caseDef: c, sseParsed, config: judgeConfig })
+      const judge = lastSseParsed && !httpError
+        ? await judgeCase({
+            caseDef: { ...c, prompt: displayPrompt, turns_transcript: history },
+            sseParsed: lastSseParsed,
+            config: judgeConfig,
+          })
         : {
             skipped: opts.judge === 'none' || !judgeConfig,
             ok: opts.judge === 'none' || !judgeConfig,
@@ -427,7 +528,7 @@ export async function runSuite(argvOrOpts = []) {
         dimension: c.dimension || 'uncategorized',
         title: c.title || c.id,
         lang: c.lang || defaultLang,
-        prompt: c.prompt,
+        prompt: displayPrompt,
         skipped: false,
         det,
         browser: {
@@ -436,7 +537,7 @@ export async function runSuite(argvOrOpts = []) {
           results: [],
         },
         judge,
-        prosePreview: sseParsed ? sseParsed.text.slice(0, 400) : '',
+        prosePreview: lastSseParsed ? lastSseParsed.text.slice(0, 400) : '',
         ok: det.ok && (judge.skipped || judge.ok),
         failures: [...(det.failures || []), ...(judge.failures || [])],
         warnings: [...(det.warnings || []), ...(judge.warnings || [])],
@@ -454,13 +555,16 @@ export async function runSuite(argvOrOpts = []) {
         cases: browserCases.map((c) => {
           const cookieObj = evalServer ? evalServer.mintCookie(cookieIdx++) : externalCookie;
           const vps = Array.isArray(c.viewports) && c.viewports.length ? c.viewports : [1280];
-          liveRequestsUsed += vps.length;
+          const turnCnt = Array.isArray(c.messages) && c.messages.length ? c.messages.length : 1;
+          liveRequestsUsed += vps.length * turnCnt;
           return {
             id: c.id,
-            prompt: c.prompt,
+            prompt: c.prompt || '',
+            ...(Array.isArray(c.messages) && c.messages.length ? { messages: c.messages } : {}),
             me: c.me || defaultRoot,
             lang: c.lang || defaultLang,
             focus: c.focus ?? null,
+            quote: c.quote ?? null,
             researchOn: c.researchOn !== false,
             ui_mention_query: c.ui_mention_query || null,
             ui_mention_prompt: c.ui_mention_prompt || null,

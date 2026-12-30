@@ -115,7 +115,16 @@ function buildJudgePrompt({ caseDef, sseParsed }) {
   const jc = caseDef?.judge_context || {};
   const cardSummary = (sseParsed?.cards || []).map((c) => {
     if (c?.type === 'photos') return { type: 'photos', ids: c.ids, compact: c.compact };
-    if (c?.type === 'map') return { type: 'map', mode: c.mode || 'migrations', title: c.title, places: c.places, migrations: c.migrations };
+    if (c?.type === 'map') {
+      const places = Array.isArray(c.places)
+        ? c.places.map((p) =>
+            p && p.privacy_scope === 'state'
+              ? { ...p, note: '(state-level centroid for living-person privacy)' }
+              : p
+          )
+        : c.places;
+      return { type: 'map', mode: c.mode || 'migrations', title: c.title, places, migrations: c.migrations };
+    }
     if (c?.type === 'doc') return { type: 'doc', doc_key: c.doc_key, title: c.title, archive: c.archive };
     if (c?.type === 'people') return { type: 'people', ids: (c.items || []).map((x) => x.id || x) };
     return c;
@@ -126,6 +135,9 @@ function buildJudgePrompt({ caseDef, sseParsed }) {
     dimension: caseDef?.dimension || '',
     requested_language: caseDef?.lang || 'en',
     user_prompt: caseDef?.prompt || '',
+    ...(Array.isArray(caseDef?.turns_transcript) && caseDef.turns_transcript.length > 1
+      ? { conversation_history: caseDef.turns_transcript }
+      : {}),
     record_density: jc.record_density || 'unspecified',
     expected_facts: jc.expected_facts || [],
     rubric_focus: jc.rubric_focus || RUBRIC_DIMENSIONS,
@@ -201,42 +213,66 @@ export async function judgeCase({ caseDef, sseParsed, config, fetchImpl = global
     { role: 'user', content: buildJudgePrompt({ caseDef, sseParsed }) },
   ];
 
+  const timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : 60000;
+  const retryBackoffMs = Number.isFinite(Number(config.retryBackoffMs)) ? Math.max(0, Number(config.retryBackoffMs)) : 750;
+  const isTransientError = (err) => {
+    if (!err) return false;
+    if (err.name === 'AbortError') return true;
+    const status = Number(err.status);
+    if (status === 429 || status >= 500) return true;
+    return /abort|timed?\s*out|econnreset|etimedout|eai_again|socket|network|fetch failed/i.test(String(err.message || ''));
+  };
+
   const requestOnce = async (useResponseFormat) => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 45000);
-    try {
-      const body = {
-        model: config.model,
-        temperature: 0,
-        reasoning_effort: 'low',
-        max_tokens: 4096,
-        messages,
-      };
-      if (useResponseFormat) {
-        body.response_format = { type: 'json_object' };
-      }
-      const resp = await fetchImpl(config.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.token}`,
-        },
-        body: JSON.stringify(body),
-        signal: ctrl.signal,
-      });
-
-      if (!resp.ok) {
-        const rawErrBody = await resp.text().catch(() => '');
-        const safeErrBody = redactSecret(rawErrBody, config.token);
-        if (useResponseFormat && resp.status === 400 && /response_format|json_object/i.test(safeErrBody)) {
-          return { unsupportedFormat: true };
+    const attemptFetch = async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const body = {
+          model: config.model,
+          temperature: 0,
+          reasoning_effort: 'low',
+          max_tokens: 4096,
+          messages,
+        };
+        if (useResponseFormat) {
+          body.response_format = { type: 'json_object' };
         }
-        throw new Error(`Judge HTTP ${resp.status}${safeErrBody ? `: ${safeErrBody.slice(0, 160)}` : ''}`);
-      }
+        const resp = await fetchImpl(config.url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${config.token}`,
+          },
+          body: JSON.stringify(body),
+          signal: ctrl.signal,
+        });
 
-      return { data: await resp.json(), unsupportedFormat: false };
-    } finally {
-      clearTimeout(timer);
+        if (!resp.ok) {
+          const rawErrBody = await resp.text().catch(() => '');
+          const safeErrBody = redactSecret(rawErrBody, config.token);
+          if (useResponseFormat && resp.status === 400 && /response_format|json_object/i.test(safeErrBody)) {
+            return { unsupportedFormat: true };
+          }
+          const httpErr = new Error(`Judge HTTP ${resp.status}${safeErrBody ? `: ${safeErrBody.slice(0, 160)}` : ''}`);
+          httpErr.status = resp.status;
+          throw httpErr;
+        }
+
+        return { data: await resp.json(), unsupportedFormat: false };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    try {
+      return await attemptFetch();
+    } catch (err) {
+      if (!isTransientError(err)) throw err;
+      if (retryBackoffMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, retryBackoffMs));
+      }
+      return await attemptFetch();
     }
   };
 
