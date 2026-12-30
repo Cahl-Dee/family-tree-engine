@@ -311,6 +311,7 @@ function render(){
     activePlace=null;activeFlist=null;activeGap=null;activePt=null;
     $('panel').classList.remove('on');document.body.classList.remove('place-open');sel=null;mark();
   }
+  if($('askpanel')&&$('askpanel').classList.contains('on'))renderSuggestBar();
   const qDoc=qs.get('doc');
   if(qDoc&&safeHref(qDoc)){
     const curU=$('lb').classList.contains('on')&&lbList[lbIdx]?lbList[lbIdx].u:null;
@@ -365,7 +366,7 @@ document.addEventListener('click',e=>{
   if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
   if(d.lang){if(!HAS_ES&&d.lang!=='en')return;lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
   if(t.id==='askbtn'){askFocus=null;askOffer=false;askAttach=null;askReturn=null;return toggleAsk()}
-  if(t.id==='ask-viewer-link'){toggleMePop(undefined,t);return}
+  if(t.id==='ask-viewer-link'){toggleMePop();return}
   if(t.id==='ask-expand'){askWide=!askWide;syncToryLayout();const lbl=askWide?tr('Standard width','Ancho estándar'):tr('Widen reading panel','Ampliar panel de lectura');t.title=lbl;t.setAttribute('aria-label',lbl);return}
   if(t.id==='ask-latest'){scrollAskBottom(true);return}
   if(d.askBack){returnFromTory();return}
@@ -988,14 +989,45 @@ function buildDynamicStarters(){
     if(getToryFacts().length&&pills.length<3)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
     return pills;
   }
-  // Fresh open: 1 deterministic fun fact trigger + 2 dynamic tree-aware starters (NO hardcoded U.S. immigration!)
+  // Fresh open: 1 deterministic fun fact trigger + 2 context-specific starters for the active view/panel
   if(getToryFacts().length)pills.push({kind:'fact',label:tr('Show me another fun fact','Cuéntame otro dato curioso')});
-  if(isResearchOn()){
-    pills.push({kind:'q',label:tr(`Which ancestor lines for ${nm} still have open leads?`,`¿Qué líneas de ${nm} aún tienen pistas abiertas?`)});
-    pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
+  if(sel&&N[sel]&&!N[sel].u13){
+    const pn=first(sel);
+    pills.push({kind:'q',label:tr(`Tell me ${pn}'s life story`,`Cuéntame la historia de ${pn}`)});
+    pills.push({kind:'q',label:tr(`How is ${pn} related to ${nm}?`,`¿Qué parentesco tiene ${pn} con ${nm}?`)});
+    return pills.slice(0,3);
+  }
+  if(view==='places'){
+    if(activePlace){
+      pills.push({kind:'q',label:tr(`Who in our family lived in ${activePlace}?`,`¿Quiénes en nuestra familia vivieron en ${activePlace}?`)});
+      pills.push({kind:'q',label:tr(`When did relatives leave ${activePlace}?`,`¿Cuándo salieron familiares de ${activePlace}?`)});
+    }else{
+      pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
+      pills.push({kind:'q',label:tr(`Which relatives in ${nm}'s line migrated across borders?`,`¿Qué familiares de ${nm} emigraron a otro país?`)});
+    }
+  }else if(view==='story'){
+    const chObj=(typeof STORY!=='undefined'&&STORY&&STORY.chapters)?STORY.chapters.find(c=>c.id===(activeStoryCh||storyBookCh)):null;
+    if(chObj&&chObj.title){
+      pills.push({kind:'q',label:tr(`What original records back up "${locTxt(chObj.title)}"?`,`¿Qué registros originales respaldan «${locTxt(chObj.title)}»?`)});
+    }else{
+      pills.push({kind:'q',label:tr(`Summarize the main chapters of ${nm}'s family story`,`Resume los capítulos principales de la historia de ${nm}`)});
+    }
+    pills.push({kind:'q',label:tr(`Which stories have original documents attached?`,`¿Qué historias tienen documentos originales?`)});
+  }else if(view==='timeline'){
+    pills.push({kind:'q',label:tr(`What were the biggest migration eras in ${nm}'s family?`,`¿Cuáles fueron las grandes épocas de migración en la familia de ${nm}?`)});
+    pills.push({kind:'q',label:tr(`Which relatives in ${nm}'s line lived the longest?`,`¿Qué familiares de ${nm} vivieron más años?`)});
+  }else if(view==='tree'){
+    if(isResearchOn()){
+      pills.push({kind:'q',label:tr(`Which branches of ${nm}'s tree still have open leads?`,`¿Qué ramas del árbol de ${nm} aún tienen pistas abiertas?`)});
+    }else{
+      pills.push({kind:'q',label:tr(`Who is ${nm}'s oldest confirmed ancestor?`,`¿Quién es el antepasado confirmado más antiguo de ${nm}?`)});
+    }
+    pills.push({kind:'q',label:tr(`How many generations back does ${nm}'s tree go?`,`¿Cuántas generaciones atrás llega el árbol de ${nm}?`)});
   }else{
     pills.push({kind:'q',label:tr(`Where in the world do ${nm}'s ancestors come from?`,`¿De qué países y pueblos vienen los antepasados de ${nm}?`)});
-    pills.push({kind:'q',label:tr(`Who is ${nm}'s oldest confirmed ancestor?`,`¿Quién es el antepasado confirmado más antiguo de ${nm}?`)});
+    pills.push({kind:'q',label:isResearchOn()
+      ?tr(`Which ancestor lines for ${nm} still have open leads?`,`¿Qué líneas de ${nm} aún tienen pistas abiertas?`)
+      :tr(`What's the oldest photo or scan in ${nm}'s line?`,`¿Cuál es la foto o documento más antiguo en la línea de ${nm}?`)});
   }
   return pills.slice(0,3);
 }

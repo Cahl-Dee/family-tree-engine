@@ -550,24 +550,12 @@ function rel(i,baseOverride){const base=baseOverride||me||ROOT,ck=lang+':'+base+
       if(!t)for(const x of N[i].sp){if(x[0]!==i&&N[x[0]]){t=tieLabel(x,dispName(x[0]));break}}
     }
   }return relCache[ck]=t}
-function toggleMePop(on,anchorEl){
+function toggleMePop(on){
   const el=$('mepop'),btn=$('mebtn');
   const next=on===undefined?!el.classList.contains('on'):!!on;
-  if(next){
-    toggleFfPop(false);
-    if(anchorEl&&anchorEl.getBoundingClientRect){
-      const r=anchorEl.getBoundingClientRect();
-      const left=Math.min(innerWidth-332,Math.max(12,r.left));
-      el.style.left=left+'px';
-      el.style.top=Math.min(innerHeight-180,r.bottom+8)+'px';
-    }else{
-      el.style.left='';
-      el.style.top='';
-    }
-  }else{
-    el.style.left='';
-    el.style.top='';
-  }
+  if(next)toggleFfPop(false);
+  el.style.left='';
+  el.style.top='';
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
   if(next){$('meq').value='';meHits();void el.offsetWidth;$('meq').focus();requestAnimationFrame(()=>{if(el.classList.contains('on')&&document.activeElement!==$('meq'))$('meq').focus();if(HAS_ES)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
 }
