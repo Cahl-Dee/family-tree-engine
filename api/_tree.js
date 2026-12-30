@@ -2328,9 +2328,17 @@ function collectRichCards(toolHistory, lang = 'en', opts = {}) {
     if (bestDoc) cards.push(bestDoc);
   }
 
-  if (wantsMap && cards.length < 2) {
+  const noLocationRecorded = /\b(don['’]t\s+(?:actually\s+)?(?:name|record|list|mention|specify|show)\s+(?:a|any)\s+(?:\w+\s+)?(?:location|place|port|city|town|where)|no\s+(?:\w+\s+)?(?:location|port\s+call|patrol\s+area|place)\b|not\s+(?:actually\s+)?(?:recorded|named|listed|documented|mentioned)\s+in\s+(?:the\s+)?records|no\s+hay\s+(?:registro|datos)\s+del\s+lugar|no\s+mencionan\s+(?:un|el)\s+lugar)/i.test(replyText);
+
+  if (wantsMap && !noLocationRecorded && cards.length < 2) {
+    const replyLower = replyText.toLowerCase();
+    const pinMentioned = (p) => {
+      const lbl = String(p.label || '').toLowerCase().trim();
+      const plFirst = String(p.place || '').split(',')[0].toLowerCase().trim();
+      return (lbl.length >= 3 && replyLower.includes(lbl)) || (plFirst.length >= 3 && replyLower.includes(plFirst));
+    };
     const relMigs = mentionedIds.size ? migrations.filter((m) => !m.id || mentionedIds.has(m.id)) : migrations;
-    const relPins = mentionedIds.size ? placePins.filter((p) => !p.personId || mentionedIds.has(p.personId)) : placePins;
+    const relPins = (mentionedIds.size ? placePins.filter((p) => !p.personId || mentionedIds.has(p.personId)) : placePins).filter(pinMentioned);
     const eduPins = relPins.filter((p) => p.kind === 'edu');
     const workPins = relPins.filter((p) => p.kind === 'work');
     const chosenPins = wantsEdu && eduPins.length
