@@ -747,7 +747,7 @@ if(location.protocol.startsWith('http')){
 }else{maybeShowWelcome()}
 /* ---------- Tory (Family Historian + Unified Fun Facts) ---------- */
 let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null,askQuote=null,askAttach=null;
-let askWide=false,askFactTarget=null,askFactCursor=1,askUserScrolledUp=false,askReturn=null,lbReturn=false,lastClearedMsgs=null;
+let askWide=false,askFactTarget=null,askFactOpenIdx=-1,askFactCursor=1,askUserScrolledUp=false,askReturn=null,lbReturn=false,lastClearedMsgs=null;
 const askMentions=new Map();
 let askMentionList=[],askMentionIdx=0,askMentionRange=null;
 let askSlowTimer=null,askLiveNode=null,askToastTimer=null;
@@ -790,8 +790,16 @@ function returnFromTory(){
   else if(ret.kind==='person'&&ret.id&&N[ret.id]){go(view||'tree',ret.id)}
   else if(ret.kind==='place'&&ret.name){go('places',null,{place:ret.name})}
 }
+function pickRandomToryFact(){
+  const facts=getToryFacts();
+  if(!facts.length){askFactOpenIdx=0;askFactCursor=0;return}
+  let idx=Math.floor(Math.random()*facts.length);
+  if(facts.length>1&&idx===askFactOpenIdx)idx=(idx+1+Math.floor(Math.random()*(facts.length-1)))%facts.length;
+  askFactOpenIdx=idx;
+  askFactCursor=(idx+1)%facts.length;
+}
 function onToryViewerChange(newMe){
-  askFactTarget=null;askFactCursor=1;
+  askFactTarget=null;askFactOpenIdx=-1;pickRandomToryFact();
   if(askMsgs.length>0){
     askMsgs.push({role:'divider',viewerName:first(newMe),anim:true});
   }
@@ -799,7 +807,7 @@ function onToryViewerChange(newMe){
 }
 function openToryFacts(forId){
   askFactTarget=(forId&&N[forId])?forId:null;
-  askFactCursor=1;
+  pickRandomToryFact();
   askFocus=null;askOffer=false;askQuote=null;askAttach=null;
   if(askMsgs.length){
     pushNextToryFact();
@@ -848,7 +856,7 @@ function clearToryConversation(){
       askMsgs=prev;lastClearedMsgs=null;renderAsk();scrollAskBottom(true);
     });
   }
-  askMsgs=[];askFocus=null;askOffer=false;askQuote=null;askAttach=null;askReturn=null;askFactCursor=1;
+  askMsgs=[];askFocus=null;askOffer=false;askQuote=null;askAttach=null;askReturn=null;pickRandomToryFact();
   renderAsk();
   if(askEnabled&&matchMedia('(pointer:fine)').matches)$('ask-in').focus();
 }
@@ -1044,6 +1052,7 @@ function toggleAsk(on){
   if(next){
     toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleFfPop(false);search(false);toggleMePop(false);
     if(innerWidth<1360&&$('panel').classList.contains('on'))go(view);
+    if(!askMsgs.length)pickRandomToryFact();
     renderAsk();
     if(askEnabled&&matchMedia('(pointer:fine)').matches)setTimeout(()=>{$('ask-in')&&$('ask-in').focus()},40);
   }
@@ -1347,7 +1356,8 @@ function renderAsk(){
   let html='';
   if(!askMsgs.length){
     const facts=getToryFacts();
-    const openFacts=facts.slice(0,1);
+    if(facts.length&&(askFactOpenIdx<0||askFactOpenIdx>=facts.length))pickRandomToryFact();
+    const openFacts=facts.length?[facts[askFactOpenIdx]]:[];
     const greet=askAttach
       ?tr(`I have <strong>${esc(askAttach.title)}</strong> ready. Pick a question below or ask anything you'd like to know.`,`Tengo <strong>${esc(askAttach.title)}</strong> a mano. Elige una pregunta abajo o pregúntame lo que quieras.`)
       :tr(`Hi! I'm ${esc(askName())}, your family historian. Here ${openFacts.length===1?'is a highlight':'are a couple of highlights'} from ${esc(first(askFactTarget||me))}'s tree:`,
