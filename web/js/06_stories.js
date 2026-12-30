@@ -1736,10 +1736,12 @@ function renderStoryReader(scrollCh=null){
       if(blk.type==='scene'&&blk.url){
         const cap=locTxt(blk.caption),src=/^https:\/\//.test(blk.source||'')?blk.source:'';
         const credit=esc(blk.credit||'');
-        // Opens in the lightbox like any other picture, keeping its credit and source link there
+        const md=detectMedium({u:blk.url,k:'photo',t:cap,md:blk.medium},null);
+        const mdLbl=md==='engraving'?tr('Engraving / Drawing','Grabado / Dibujo'):md==='painting'?tr('Painting / Pastel','Pintura / Pastel'):md==='drawing'?tr('Drawing','Dibujo'):md==='postcard'?tr('Historical postcard','Postal histórica'):tr('Photo','Foto');
+        // Opens in the lightbox like any other picture, keeping its credit, medium, and location map there
         const idx=storyMed.length;
-        storyMed.push({u:blk.url,k:'photo',t:[cap,blk.credit].filter(Boolean).join(' · '),eu:src});
-        return `<figure class="st-scene"><button type="button" data-lb="st:${idx}"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"></button><figcaption>${esc(cap)}<small>${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}</small></figcaption></figure>`;
+        storyMed.push({u:blk.url,k:'photo',t:[cap,blk.credit].filter(Boolean).join(' · '),eu:src,md});
+        return `<figure class="st-scene"><button type="button" data-lb="st:${idx}"><img src="${esc(blk.url)}" alt="${esc(cap)}" loading="lazy" decoding="async"></button><figcaption>${esc(cap)}<small><span class="st-med">${esc(mdLbl)}</span>${credit?` · ${src?`<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${credit}</a>`:credit}`:''}</small></figcaption></figure>`;
       }
       if(blk.type==='famgrid'){
         return `<div class="st-fam">`+(blk.groups||[]).map(([lbl,pids])=>`<div class="st-fgrp"><h4>${esc(lbl)}</h4><div class="chips">${pids.map(pid=>ppChip(pid)).join('')}</div></div>`).join('')+`</div>`;

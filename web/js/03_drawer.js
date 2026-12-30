@@ -1,3 +1,166 @@
+const _REF_CITIES=[
+  ['Rome','Roma',12.4964,41.9028],['Naples','Nápoles',14.2681,40.8518],['Palermo','Palermo',13.3615,38.1157],
+  ['Bari','Bari',16.8719,41.1171],['Reggio Calabria','Reggio Calabria',15.6512,38.1113],['Florence','Florencia',11.2558,43.7696],
+  ['Milan','Milán',9.19,45.4642],['Venice','Venecia',12.3155,45.4408],['Salerno','Salerno',14.7681,40.6824],
+  ['Cosenza','Cosenza',16.2537,39.2983],['Agrigento','Agrigento',13.5833,37.3111],['Campobasso','Campobasso',14.6628,41.5603],
+  ['Caracas','Caracas',-66.9036,10.4806],['Maracaibo','Maracaibo',-71.6125,10.6427],['Valencia','Valencia',-68.0077,10.162],
+  ['Maracay','Maracay',-67.5958,10.2469],['Barcelona','Barcelona',-64.6862,10.1362],['Cumaná','Cumaná',-64.1826,10.454],
+  ['Porlamar','Porlamar',-63.8491,10.9577],['Ciudad Bolívar','Ciudad Bolívar',-63.5497,8.1292],['Maturín','Maturín',-63.1833,9.7457],
+  ['Barquisimeto','Barquisimeto',-69.3228,10.0647],['San Cristóbal','San Cristóbal',-72.225,7.7669],['Mérida','Mérida',-71.145,8.5897],
+  ['Bern','Berna',7.4474,46.948],['Zurich','Zúrich',8.5417,47.3769],['Geneva','Ginebra',6.1432,46.2044],
+  ['Berlin','Berlín',13.405,52.52],['Magdeburg','Magdeburgo',11.6276,52.1205],['Frankfurt','Fráncfort',8.6821,50.1109],
+  ['Munich','Múnich',11.582,48.1351],['Paris','París',2.3522,48.8566],['London','Londres',-0.1276,51.5072],
+  ['Madrid','Madrid',-3.7038,40.4168],['New York City','Nueva York',-74.006,40.7128],['Boston','Boston',-71.0589,42.3601],
+  ['Philadelphia','Filadelfia',-75.1652,39.9526],['Washington, D.C.','Washington D. C.',-77.0369,38.9072],
+  ['Chicago','Chicago',-87.6298,41.8781],['St. Louis','San Luis',-90.1994,38.627],['Indianapolis','Indianápolis',-86.1581,39.7684],
+  ['Cincinnati','Cincinnati',-84.512,39.1031],['Columbus','Columbus',-82.9988,39.9612],['Omaha','Omaha',-95.9345,41.2565],
+  ['Los Angeles','Los Ángeles',-118.2437,34.0522],['San Francisco','San Francisco',-122.4194,37.7749],['Miami','Miami',-80.1918,25.7617],
+  ['Beirut','Beirut',35.5018,33.8938],['Damascus','Damasco',36.2765,33.5138]
+];
+function detectMedium(it,ann){
+  const pm=it&&PL[it.u];
+  const raw=(it&&it.md)||(pm&&pm.md)||'';
+  if(raw)return raw;
+  const g=it&&GAL.find(x=>x.u===it.u);
+  const k=(it&&it.k)||(g&&g.k)||'';
+  if(ann)return 'doc';
+  if(k==='headstone')return 'headstone';
+  if(k==='doc')return 'doc';
+  const s=String((it&&it.t)||'')+' '+String((it&&it.te)||'');
+  if(/\b(engraving|grabado|etching|woodcut|lithograph|litograf[ií]a)\b/i.test(s))return 'engraving';
+  if(/\b(pastel|painting|oil on|watercolor|pintura|acuarela)\b/i.test(s))return 'painting';
+  if(/\b(drawing|sketch|illustration|dibujo|ilustraci[oó]n)\b/i.test(s))return 'drawing';
+  if(/\b(postcard|photochrom|postal)\b/i.test(s))return 'postcard';
+  return 'photo';
+}
+function mediumBadge(md){
+  const map={
+    photo:['📷',tr('Photograph','Fotografía')],
+    engraving:['✏️',tr('Engraving / Drawing','Grabado / Dibujo')],
+    drawing:['✏️',tr('Drawing / Illustration','Dibujo / Ilustración')],
+    painting:['🎨',tr('Painting / Pastel','Pintura / Pastel')],
+    postcard:['✉️',tr('Historical Postcard','Postal histórica')],
+    headstone:['🪦',tr('Headstone Photo','Foto de lápida')],
+    doc:['📄',tr('Archival Record','Documento de archivo')]
+  };
+  const v=map[md]||map.photo;
+  return `<span class="lb-med">${v[0]} ${esc(v[1])}</span>`;
+}
+function parsePhotoYears(it,ann){
+  if(!it)return null;
+  if(PL[it.u]||it.loc)return null;
+  const g=GAL.find(x=>x.u===it.u);
+  const k=(it.k||(g&&g.k))||'';
+  if(k==='headstone'||k==='doc')return null;
+  const rawTitle=String(it.t||'');
+  if(/\b(headstone|gravestone|memorial portrait|l[áa]pida)\b/i.test(rawTitle))return null;
+  // Strip lifespan ranges like (1894-1950) or (1928–2016) so they are never mistaken for photo dates
+  const s=String(it.yr||(ann&&ann.date)||rawTitle).replace(/\(\s*(?:1[789]\d\d|20\d\d)\s*[-–]\s*(?:1[789]\d\d|20\d\d)\s*\)/g,' ').replace(/#\d+/g,' ');
+  let m=s.match(/\b((?:18|19|20)\d0)s\s*[-–]\s*((?:18|19|20)\d0)s\b/i);
+  if(m)return {min:+m[1],max:+m[2]+9,approx:true};
+  m=s.match(/\b(?:c\.?\s*|~)?((?:18|19|20)\d\d)\s*[-–]\s*((?:18|19|20)\d\d)\b/);
+  if(m&&+m[2]>=+m[1]&&+m[2]-+m[1]<=25)return {min:+m[1],max:+m[2],approx:true};
+  m=s.match(/\b(?:c\.?\s*|~)?((?:18|19|20)\d0)s\b/i);
+  if(m)return {min:+m[1],max:+m[1]+9,approx:true};
+  m=s.match(/\b(c\.?\s*|~)?((?:18|19|20)\d\d)\b/);
+  if(m)return {min:+m[2],max:+m[2],approx:Boolean(m[1])};
+  return null;
+}
+function ageAtPhoto(pid,py){
+  const n=N[pid];
+  if(!py||!n||!n.b||n.u13)return '';
+  const b=n.b,d=n.d;
+  if(py.min<b||py.max-b>115)return '';
+  if(d&&py.min>d+1)return '';
+  if(py.min===py.max){
+    const a=py.min-b;
+    if(a===0)return tr('infant (<1)','<1 año');
+    return tr(`age ~${a}`,`~${a} años`);
+  }
+  const a1=Math.max(0,py.min-b),a2=Math.min(d?d-b:115,py.max-b);
+  if(a2<a1)return '';
+  return a1===a2?tr(`age ~${a1}`,`~${a1} años`):tr(`age ~${a1}–${a2}`,`~${a1}–${a2} años`);
+}
+function renderLbMiniMap(loc){
+  if(!loc||!loc.ll||loc.ll.length<2)return '';
+  const [lat,lon]=loc.ll;
+  const W=360,H=185,cosLat=Math.max(0.3,Math.cos(lat*Math.PI/180));
+  const dLat=4.2,dLon=(dLat*(W/H))/cosLat;
+  const minLon=lon-dLon,maxLon=lon+dLon,minLat=lat-dLat,maxLat=lat+dLat;
+  const px=x=>((x-minLon)/(maxLon-minLon))*W;
+  const py=y=>((maxLat-y)/(maxLat-minLat))*H;
+  const rings=D.R||[],borders=D.B||[];
+  const decodeLL=item=>{
+    const pts=[];
+    if(typeof item==='string'){
+      let idx=0,x=0,y=0,n=item.length;
+      while(idx<n){
+        let b,sh=0,res=0;
+        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+        x+=(res&1)?~(res>>1):(res>>1);
+        sh=0;res=0;
+        do{b=item.charCodeAt(idx++)-63;res|=(b&31)<<sh;sh+=5}while(b>=32);
+        y+=(res&1)?~(res>>1):(res>>1);
+        pts.push([x*0.01,y*0.01]);
+      }
+    }else if(Array.isArray(item)){
+      for(let j=0;j<item.length;j++)pts.push(item[j]);
+    }
+    return pts;
+  };
+  const polyPaths=(arr,close)=>{
+    let out='';
+    for(let i=0;i<arr.length;i++){
+      const r=decodeLL(arr[i]);if(!r||r.length<2)continue;
+      let hit=false;
+      for(let j=0;j<r.length;j++){const x=r[j][0],y=r[j][1];if(x>=minLon-2&&x<=maxLon+2&&y>=minLat-2&&y<=maxLat+2){hit=true;break}}
+      if(!hit)continue;
+      let d='';
+      for(let j=0;j<r.length;j++){
+        d+=(j?'L':'M')+px(r[j][0]).toFixed(1)+','+py(r[j][1]).toFixed(1);
+      }
+      out+=d+(close?'Z':'');
+    }
+    return out;
+  };
+  const landD=polyPaths(rings,true);
+  const bordD=polyPaths(borders,false);
+  const pinX=px(lon),pinY=py(lat);
+  const mainLabel=(lang==='es'&&loc.pe?loc.pe:loc.p)||'';
+  const shortPin=mainLabel.split(',')[0].trim();
+  // Pick up to 4 nearby reference cities inside the frame, avoiding overlap with pin or each other
+  const placed=[[pinX,pinY]];
+  const refs=[];
+  const cands=_REF_CITIES.map(([en,es,cx,cy])=>({
+    lbl:lang==='es'?es:en,x:px(cx),y:py(cy),
+    dist:Math.hypot((cx-lon)*cosLat,cy-lat)
+  })).filter(c=>c.dist>0.28&&c.x>22&&c.x<W-22&&c.y>16&&c.y<H-14&&c.lbl.toLowerCase()!==shortPin.toLowerCase())
+    .sort((a,b)=>a.dist-b.dist);
+  for(const c of cands){
+    if(refs.length>=4)break;
+    if(placed.some(([ox,oy])=>Math.abs(c.x-ox)<68&&Math.abs(c.y-oy)<20))continue;
+    placed.push([c.x,c.y]);
+    refs.push(c);
+  }
+  const refSvg=refs.map(c=>`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.4" fill="rgba(255,255,255,.55)"/><text x="${(c.x+5).toFixed(1)}" y="${(c.y+3.5).toFixed(1)}" font-size="10" fill="rgba(255,255,255,.68)" font-family="system-ui,sans-serif">${esc(c.lbl)}</text>`).join('');
+  const gmaps=`https://www.google.com/maps?q=${lat.toFixed(4)},${lon.toFixed(4)}`;
+  return `<div class="lb-loc">
+    <div class="lb-sh">${tr('Location','Ubicación')}</div>
+    <div class="lb-loc-name"><span aria-hidden="true">📍</span> ${esc(mainLabel)}</div>
+    <div class="lb-map-box">
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(mainLabel)}">
+        <rect width="${W}" height="${H}" fill="#141e22"/>
+        ${landD?`<path d="${landD}" fill="#262c27" stroke="#4d5c55" stroke-width="0.9"/>`:''}
+        ${bordD?`<path d="${bordD}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="0.6"/>`:''}
+        ${refSvg}
+        <circle cx="${pinX.toFixed(1)}" cy="${pinY.toFixed(1)}" r="10" fill="rgba(244,201,93,.22)"/>
+        <circle cx="${pinX.toFixed(1)}" cy="${pinY.toFixed(1)}" r="4.2" fill="#f4c95d" stroke="#181916" stroke-width="1.4"/>
+        <text x="${(pinX+8).toFixed(1)}" y="${(pinY+4).toFixed(1)}" font-size="11.5" font-weight="600" fill="#fff" stroke="#141e22" stroke-width="3" paint-order="stroke" font-family="system-ui,sans-serif">${esc(shortPin)}</text>
+      </svg>
+    </div>
+    <a class="lb-loc-link" href="${gmaps}" target="_blank" rel="noopener noreferrer">${tr('Open in Google Maps','Abrir en Google Maps')} &#8599;</a>
+  </div>`;
+}
 function renderLbSide(it){
   const lb=$('lb'),side=$('lb-side');
   const ann=it&&ANNOT[it.u];
@@ -5,10 +168,12 @@ function renderLbSide(it){
   lb.classList.add('has-doc');side.hidden=false;
   const g=GAL.find(x=>x.u===it.u);
   const isPhoto=!ann&&((it.k||(g&&g.k))==='photo');
+  const md=detectMedium(it,ann);
+  const loc=(it&&it.loc)||(it&&PL[it.u])||null;
   const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   const topBar=lbHistory.length?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`:'';
   const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
-  const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3>${meta?`<div class="lb-smeta">${meta}</div>`:''}</div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
+  const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3><div class="lb-badges">${mediumBadge(md)}</div>${meta?`<div class="lb-smeta">${meta}</div>`:''}</div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
   const hasTxt=Boolean(ann&&(ann.transcription||ann.translation));
   if(lbTab==='text'&&!hasTxt)lbTab='inspect';
   const tabs=hasTxt?`<div class="lb-stabs" role="tablist">
@@ -27,13 +192,17 @@ function renderLbSide(it){
         }).join('')+'</div>';
     }
     const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
+    const photoYrs=isPhoto?parsePhotoYears(it,ann):null;
     if(ppl.length){
       body+=`<div class="lb-sh">${isPhoto?tr('People in this photo','Personas en esta foto'):tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
         ppl.map(pid=>{
           const r=rel(pid);
-          return ppChip(pid,{cls:'lb-chip',extra:r?`<span style="opacity:.65">· ${esc(r)}</span>`:''});
+          const ag=photoYrs?ageAtPhoto(pid,photoYrs):'';
+          const bits=[ag,r].filter(Boolean).join(' · ');
+          return ppChip(pid,{cls:'lb-chip',extra:bits?`<span style="opacity:.72">· ${esc(bits)}</span>`:''});
         }).join('')+'</div>';
     }
+    if(loc&&loc.ll)body+=renderLbMiniMap(loc);
     if(ann&&ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
     if(ann&&ann.compare&&ann.compare.length){
       body+=`<div class="lb-sh">${tr('Related records','Registros relacionados')}</div><div class="lb-cmp">`+
