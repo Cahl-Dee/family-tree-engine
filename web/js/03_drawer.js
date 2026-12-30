@@ -239,17 +239,19 @@ function renderLbSide(it){
     const srcInfo=resolveSourceInfo(it,ann);
     const isPlacePhoto=Boolean(loc&&loc.ll);
     const targetPid=ppl[0]||(it&&it.i)||'__STORY__';
+    const isHeadstone=((it.k||(g&&g.k))==='headstone');
+    const isVisualPhoto=isPhoto||isHeadstone;
     // Structured Photo/Record Details block (Date, Location, Source)
     const metaRows=[];
     if(dateLbl){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><span>${esc(dateLbl)}</span></div>`);
-    }else if(isPhoto&&!isPlacePhoto){
+    }else if(isVisualPhoto&&!isPlacePhoto){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know the year?','Desconocida — ¿sabes el año?')}</button></div>`);
     }
     if(isPlacePhoto){
       const plLbl=(lang==='es'&&loc.pe?loc.pe:loc.p)||'';
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><span>${esc(plLbl)}</span></div>`);
-    }else if(isPhoto&&!String(it.u||'').startsWith('documents/portraits/')){
+    }else if(isVisualPhoto){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know where?','Desconocida — ¿sabes dónde?')}</button></div>`);
     }
     if(srcInfo&&srcInfo.label){
