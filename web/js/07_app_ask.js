@@ -748,6 +748,8 @@ if(location.protocol.startsWith('http')){
 /* ---------- Tory (Family Historian + Unified Fun Facts) ---------- */
 let askMsgs=[],askBusy=false,askFocus=null,askOffer=false,askAbort=null,askQuote=null,askAttach=null;
 let askWide=false,askFactTarget=null,askFactCursor=1,askUserScrolledUp=false,askReturn=null,lbReturn=false,lastClearedMsgs=null;
+const askMentions=new Map();
+let askMentionList=[],askMentionIdx=0,askMentionRange=null;
 let askSlowTimer=null,askLiveNode=null,askToastTimer=null;
 
 function showAskToast(msg,undoFn){
@@ -1337,7 +1339,16 @@ function renderAsk(){
     const animCls=m.anim?' msg-enter':'';
     m.anim=false;
     if(m.role==='divider')return `<div class="msg-divider${animCls}"><span>${tr(`Now framed for ${esc(m.viewerName)}`,`Ahora desde ${esc(m.viewerName)}`)}</span></div>`;
-    if(m.role==='user')return `<div class="msg-user${animCls}">${m.quote&&!m.quote.whole?`<div class="ask-q"><b>${esc(m.quote.label||'')}</b><span>&ldquo;${esc(m.quote.text)}&rdquo;</span></div>`:''}${esc(m.text)}</div>`;
+    if(m.role==='user'){
+      let uTxt=esc(m.text);
+      if(m.mentions&&m.mentions.length){
+        for(const mn of m.mentions){
+          const tok='@'+esc(mn.name);
+          if(uTxt.includes(tok))uTxt=uTxt.split(tok).join(`<span class="u-mention">${tok}</span>`);
+        }
+      }
+      return `<div class="msg-user${animCls}">${m.quote&&!m.quote.whole?`<div class="ask-q"><b>${esc(m.quote.label||'')}</b><span>&ldquo;${esc(m.quote.text)}&rdquo;</span></div>`:''}${uTxt}</div>`;
+    }
     return `<div class="msg-hist${m.err&&!m.err401?' err':''}${animCls}" data-msg-idx="${idx}">${renderHistInner(m,idx)}</div>`;
   }).join('');
   askLiveNode=askBusy?thread.querySelector(`[data-msg-idx="${askMsgs.length-1}"]`):null;
@@ -1346,6 +1357,14 @@ function renderAsk(){
 async function sendAsk(text,quote){
   const q=String(text||'').trim();
   if(!q||askBusy||!askEnabled)return;
+  hideAskMentions();
+  const usedMentions=[];
+  for(const [mName,mId] of askMentions.entries()){
+    if(q.includes('@'+mName)&&N[mId]&&!N[mId].u13)usedMentions.push({id:mId,name:mName});
+    if(usedMentions.length>=6)break;
+  }
+  askMentions.clear();
+  const sentCtx=askAttach?{kind:askAttach.kind,id:askAttach.id||'',label:askAttach.title||'',meta:askAttach.sub||''}:null;
   if(quote===undefined){quote=askQuote;askQuote=null;askAttach=null}
   const turn=(m,max)=>({role:'user',text:m.text.slice(0,2000),...(m.quote?{quote:{label:m.quote.label,text:m.quote.text.slice(0,max)}}:{})});
   // Build clean history skipping failed, stopped, or offline-fact turns
@@ -1360,7 +1379,7 @@ async function sendAsk(text,quote){
       }
     }
   }
-  const asked={role:'user',text:q,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null,anim:true};
+  const asked={role:'user',text:q,mentions:usedMentions,quote:quote?{text:quote.text,label:quote.label,whole:quote.whole}:null,anim:true};
   history.push(turn(asked,6000));
   askMsgs.push(asked);
   const live={role:'model',text:'',steps:[],sources:[],cards:[],followups:[],thinking:'',streaming:true,slow:false,anim:true};
@@ -1377,7 +1396,7 @@ async function sendAsk(text,quote){
     const resp=await fetch('/api/ask',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({me,lang,focus:askFocus,researchOn:isResearchOn(),messages:history.slice(-12)}),
+      body:JSON.stringify({me,lang,focus:askFocus,context:sentCtx,mentions:usedMentions,researchOn:isResearchOn(),messages:history.slice(-12)}),
       signal:ctrl.signal
     });
     const ct=resp.headers.get('content-type')||'';
@@ -1452,9 +1471,87 @@ async function sendAsk(text,quote){
     }
   }
 }
+function hideAskMentions(){
+  const box=$('ask-mentions');
+  if(box){box.hidden=true;box.innerHTML=''}
+  askMentionList=[];askMentionIdx=0;askMentionRange=null;
+}
+function pickAskMention(pid){
+  const inp=$('ask-in');
+  if(!inp||!N[pid]||N[pid].u13||!askMentionRange)return hideAskMentions();
+  const nm=dispName(pid);
+  const before=inp.value.slice(0,askMentionRange.start);
+  const after=inp.value.slice(askMentionRange.end);
+  const inserted='@'+nm+' ';
+  inp.value=before+inserted+after;
+  askMentions.set(nm,pid);
+  const pos=before.length+inserted.length;
+  inp.setSelectionRange(pos,pos);
+  inp.style.height='auto';inp.style.height=Math.min(110,inp.scrollHeight)+'px';
+  hideAskMentions();
+  inp.focus();
+}
+function renderAskMentions(){
+  const box=$('ask-mentions');if(!box)return;
+  if(!askMentionList.length){hideAskMentions();return}
+  box.hidden=false;
+  box.innerHTML=`<div class="ask-mentions-h">${tr('Tag a person','Etiquetar a una persona')}</div>`+askMentionList.map((pid,idx)=>{
+    const n=N[pid],ava=n.img?`<img class="am-ava" src="${esc(th(n.img))}" alt="">`:`<span class="am-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
+    const sub=[span(pid),rel(pid)].filter(Boolean).join(' · ');
+    return `<button type="button" class="am-item${idx===askMentionIdx?' on':''}" role="option" aria-selected="${idx===askMentionIdx}" data-am-id="${esc(pid)}">${ava}<span class="am-meta"><span class="am-name">${esc(dispName(pid))}</span>${sub?`<span class="am-sub">${esc(sub)}</span>`:''}</span></button>`;
+  }).join('');
+  const active=box.querySelector('.am-item.on');
+  if(active)active.scrollIntoView({block:'nearest'});
+}
+function updateAskMentions(){
+  const inp=$('ask-in');
+  if(!inp||!askEnabled||askBusy)return hideAskMentions();
+  const pos=inp.selectionStart??inp.value.length;
+  const before=inp.value.slice(0,pos);
+  const m=before.match(/(?:^|\s)@([^\n@]{0,32})$/);
+  if(!m)return hideAskMentions();
+  const atPos=before.lastIndexOf('@');
+  const q=m[1].trim().toLowerCase();
+  const scored=[];
+  for(const pid of ids){
+    const n=N[pid];
+    if(!n||n.u13)continue;
+    const dn=dispName(pid).toLowerCase();
+    const aliases=(n.on||[]).map(a=>String(a.name||'').toLowerCase());
+    if(!q){
+      const isClose=pid===me||pid===sel||(N[me]&&((N[me].pa||[]).some(x=>x[0]===pid)||(N[me].sp||[]).some(x=>x[0]===pid)));
+      scored.push([isClose?0:1,pid]);
+      continue;
+    }
+    if(dn.startsWith(q))scored.push([0,pid]);
+    else if(dn.split(/\s+/).some(w=>w.startsWith(q)))scored.push([1,pid]);
+    else if(dn.includes(q)||aliases.some(a=>a.includes(q)))scored.push([2,pid]);
+  }
+  scored.sort((a,b)=>a[0]-b[0]||dispName(a[1]).localeCompare(dispName(b[1])));
+  askMentionList=scored.slice(0,7).map(x=>x[1]);
+  askMentionIdx=0;
+  askMentionRange={start:atPos,end:pos};
+  renderAskMentions();
+}
+if($('ask-mentions')){
+  $('ask-mentions').addEventListener('mousedown',e=>{
+    const b=e.target.closest('[data-am-id]');
+    if(b){e.preventDefault();pickAskMention(b.dataset.amId)}
+  });
+}
 $('ask-form').onsubmit=e=>{e.preventDefault();if(askBusy)return stopAsk();sendAsk($('ask-in').value)};
-$('ask-in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAsk($('ask-in').value)}};
-$('ask-in').oninput=e=>{e.target.style.height='auto';e.target.style.height=Math.min(110,e.target.scrollHeight)+'px'};
+$('ask-in').onkeydown=e=>{
+  if(askMentionList.length){
+    if(e.key==='ArrowDown'){e.preventDefault();askMentionIdx=(askMentionIdx+1)%askMentionList.length;return renderAskMentions()}
+    if(e.key==='ArrowUp'){e.preventDefault();askMentionIdx=(askMentionIdx-1+askMentionList.length)%askMentionList.length;return renderAskMentions()}
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();return pickAskMention(askMentionList[askMentionIdx])}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();return hideAskMentions()}
+  }
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAsk($('ask-in').value)}
+};
+$('ask-in').oninput=e=>{e.target.style.height='auto';e.target.style.height=Math.min(110,e.target.scrollHeight)+'px';updateAskMentions()};
+$('ask-in').addEventListener('click',updateAskMentions);
+$('ask-in').addEventListener('blur',()=>setTimeout(hideAskMentions,150));
 
 /* ---------- highlight text, then Ask Tory about it ---------- */
 const selBtn=document.createElement('button');

@@ -790,6 +790,24 @@ module.exports = async function handler(req, res) {
     contextLines.push(`- Current page context: ${desc}. Use this to resolve references like "this chapter", "this document", "this place", or "here".`);
   }
 
+  const rawMentions = Array.isArray(body.mentions) ? body.mentions : [];
+  const validMentions = [];
+  const seenMentionIds = new Set();
+  for (const m of rawMentions.slice(0, 6)) {
+    const mid = m && typeof m.id === 'string' ? tree.resolveId(m.id) : null;
+    if (!mid || seenMentionIds.has(mid)) continue;
+    const p = tree.getPerson({ id: mid }, viewerId, lang);
+    if (!p || p.error || p.under13) continue;
+    seenMentionIds.add(mid);
+    validMentions.push({ id: mid, name: tree.cleanName(mid) });
+  }
+  if (validMentions.length) {
+    const list = validMentions.map((m) => `${m.name} (id: "${m.id}")`).join(', ');
+    contextLines.push(
+      `- The user explicitly tagged these people with @: ${list}. Always use these exact person IDs when calling tools or answering about them.`
+    );
+  }
+
   const systemText = [
     `You are ${ASK_NAME}, a warm, knowledgeable family historian for the ${familyName}.`,
     `Write in plain, natural, human language as a trusted relative who knows the family archive well. Never use AI or developer jargon (never mention tools, JSON, APIs, databases, prompts, or models).`,
@@ -814,7 +832,7 @@ module.exports = async function handler(req, res) {
     `- If the user offers information or a correction, thank them and ask them to send it to ${adminName}. You cannot save it, change the tree or contact ${adminName} yourself, so never say that you have. Treat what they tell you as unverified.`,
     `- Skip the invitation for privacy, app or small-talk questions, and do not repeat it if you gave it in your previous reply.`,
     ...contextLines,
-    `- At the very end of your reply (after everything else, on its own line), you may optionally emit 2–3 short, natural follow-up questions in the active language as an HTML comment in this exact format: <!--FOLLOWUPS:["Question 1?","Question 2?"]-->. Never suggest follow-ups about under-13 children.`,
+    `- At the very end of your reply (after everything else, on its own line), you may optionally emit 1 short, natural follow-up question (under 45 characters) in the active language as an HTML comment in this exact format: <!--FOLLOWUPS:["Short follow-up?"]-->. Never suggest follow-ups about under-13 children.`,
     `- For questions about data privacy, security, who can see the tree, data sources, or removing information, answer from the privacy statement below without looking up records. Do not add promises or claims beyond it. Point people to ${adminName} for removals, and mention the full page is under the "As:" menu, "${privacy.link}".`,
     `Privacy statement:\n${privacyText}`,
   ].join('\n');
