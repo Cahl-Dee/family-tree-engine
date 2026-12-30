@@ -161,6 +161,48 @@ function renderLbMiniMap(loc){
     <a class="lb-loc-link" href="${gmaps}" target="_blank" rel="noopener noreferrer">${tr('Open in Google Maps','Abrir en Google Maps')} &#8599;</a>
   </div>`;
 }
+function resolveSourceInfo(it,ann){
+  const g=it&&GAL.find(x=>x.u===it.u);
+  const eu=(it&&it.eu)||(g&&g.eu)||'';
+  const href=/^https?:\/\//.test(eu)?safeHref(eu):'';
+  if(ann&&ann.archive)return {label:ann.archive,href};
+  const explicit=(it&&it.src)||(g&&g.src)||'';
+  if(explicit)return {label:explicit,href};
+  const u=String((it&&it.u)||'').toLowerCase(),eul=String(eu||'').toLowerCase();
+  if(eul.includes('commons.wikimedia.org')||eul.includes('wikimedia.org'))return {label:'Wikimedia Commons',href};
+  if(eul.includes('1940s.nyc'))return {label:'NYC Municipal Archives (1940s.nyc)',href};
+  if(eul.includes('loc.gov'))return {label:'Library of Congress',href};
+  if(eul.includes('findagrave.com'))return {label:'Find a Grave',href};
+  if(eul.includes('familysearch.org'))return {label:'FamilySearch',href};
+  if(eul.includes('antenati.cultura.gov.it'))return {label:'Portale Antenati',href};
+  if(u.startsWith('ancestry/media/termotto/'))return {label:'Ancestry (Robert Termotto tree)',href};
+  if(u.startsWith('ancestry/media/diclementi_dambrosio/'))return {label:"Ancestry (DiClementi–D'Ambrosio tree)",href};
+  if(u.startsWith('ancestry/media/'))return {label:'Ancestry',href};
+  if(u.startsWith('documents/portraits/')||u.startsWith('documents/family_photos/'))return {label:tr('Family photo collection','Colección de fotos familiares'),href};
+  if(u.startsWith('documents/places/'))return {label:tr('Historical / public archive','Archivo histórico / público'),href};
+  const srcs=it?sourcesForDoc(it.u):[];
+  if(srcs.length){
+    const s0=srcs[0];
+    const su=s0.u&&/^https?:\/\//.test(s0.u)?safeHref(s0.u):href;
+    // Keep source label concise (first clause before long narrative)
+    const shortT=String(s0.t||'').split(/\s+[—–]\s+|:\s+/)[0].slice(0,90);
+    return {label:shortT||s0.t,href:su};
+  }
+  return {label:tr('Family archive','Archivo familiar'),href};
+}
+function fmtPhotoDateLabel(it,ann,py){
+  if(ann&&ann.date)return fmtLocDate(ann.date);
+  const g=it&&GAL.find(x=>x.u===it.u);
+  const rawYr=(it&&it.yr)||(g&&g.yr)||'';
+  if(rawYr)return fmtLocDate(rawYr);
+  if(py){
+    if(py.min===py.max)return (py.approx?tr('c. ','hacia '):'')+py.min;
+    if(py.min%10===0&&py.max===py.min+9)return tr(`${py.min}s`,`años ${py.min}`);
+    return (py.approx?tr('c. ','hacia '):'')+`${py.min}–${py.max}`;
+  }
+  if(/\b(today|hoy|recent times|tiempos recientes)\b/i.test(String((it&&it.t)||'')))return tr('Modern view (today)','Vista actual (hoy)');
+  return '';
+}
 function renderLbSide(it){
   const lb=$('lb'),side=$('lb-side');
   const ann=it&&ANNOT[it.u];
@@ -193,6 +235,27 @@ function renderLbSide(it){
     }
     const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
     const photoYrs=isPhoto?parsePhotoYears(it,ann):null;
+    const dateLbl=fmtPhotoDateLabel(it,ann,photoYrs);
+    const srcInfo=resolveSourceInfo(it,ann);
+    const isPlacePhoto=Boolean(loc&&loc.ll);
+    const targetPid=ppl[0]||(it&&it.i)||'__STORY__';
+    // Structured Photo/Record Details block (Date, Location, Source)
+    const metaRows=[];
+    if(dateLbl){
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><span>${esc(dateLbl)}</span></div>`);
+    }else if(isPhoto&&!isPlacePhoto){
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know the year?','Desconocida — ¿sabes el año?')}</button></div>`);
+    }
+    if(isPlacePhoto){
+      const plLbl=(lang==='es'&&loc.pe?loc.pe:loc.p)||'';
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><span>${esc(plLbl)}</span></div>`);
+    }else if(isPhoto&&!String(it.u||'').startsWith('documents/portraits/')){
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know where?','Desconocida — ¿sabes dónde?')}</button></div>`);
+    }
+    if(srcInfo&&srcInfo.label){
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Source','Fuente')}</span>${srcInfo.href?`<a href="${esc(srcInfo.href)}" target="_blank" rel="noopener noreferrer">${esc(srcInfo.label)} &#8599;</a>`:`<span>${esc(srcInfo.label)}</span>`}</div>`);
+    }
+    if(metaRows.length)body+=`<div class="lb-meta-grid">${metaRows.join('')}</div>`;
     if(ppl.length){
       body+=`<div class="lb-sh">${isPhoto?tr('People in this photo','Personas en esta foto'):tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
         ppl.map(pid=>{
@@ -211,7 +274,7 @@ function renderLbSide(it){
           return `<button type="button" data-lbcmp="${esc(cm.url)}"><span>${esc(lbl)}</span><span>&rarr;</span></button>`;
         }).join('')+'</div>';
     }
-    if(!ann){
+    if(!ann&&!srcInfo){
       const srcs=sourcesForDoc(it.u);
       if(srcs.length){
         body+=`<div class="lb-sh">${tr('Source citation','Cita de fuente')}</div>`+srcs.map(s=>{
@@ -268,10 +331,45 @@ function popLbHistory(){
 }
 function resetLb(){lbZ=1;lbX=0;lbY=0;hideLbBox();applyLb()}
 function openLb(list,idx){if(!list||!list.length)return;clearTimeout(lbTimer);lbHistory=[];lbList=list;lbIdx=((idx%list.length)+list.length)%list.length;lbTab='inspect';showLb(0);$('lb').classList.add('on');syncUrl()}
-function showLb(dir=0){resetLb();lbPendingBox=null;const it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
+let lbLoadSeq=0;
+const _lbPreload=new Map();
+function preloadLbAround(){
+  if(!lbList||lbList.length<2)return;
+  for(const off of [1,2,3,-1]){
+    const idx=((lbIdx+off)%lbList.length+lbList.length)%lbList.length;
+    const u=lbList[idx]&&lbList[idx].u;
+    if(!u||_lbPreload.has(u))continue;
+    const pre=new Image();
+    pre.decoding='async';
+    pre.src=u;
+    _lbPreload.set(u,pre);
+    if(_lbPreload.size>40)_lbPreload.delete(_lbPreload.keys().next().value);
+  }
+}
+function showLb(dir=0){resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('lb'),it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   img.classList.remove('lb-pop','lb-next','lb-prev');
-  img.src=it.u;img.alt=ttl;
-  if(!REDUCED()){void img.offsetWidth;img.classList.add(dir>0?'lb-next':dir<0?'lb-prev':'lb-pop')}
+  img.alt=ttl;
+  const cached=_lbPreload.get(it.u);
+  if(cached&&cached.complete&&cached.naturalWidth>0){
+    lb.classList.remove('loading');
+    img.src=it.u;
+    if(!REDUCED()){void img.offsetWidth;img.classList.add(dir>0?'lb-next':dir<0?'lb-prev':'lb-pop')}
+  }else{
+    lb.classList.add('loading');
+    const thumbU=th(it.u);
+    if(thumbU&&thumbU!==it.u){img.src=thumbU}else{img.removeAttribute('src')}
+    const loader=cached||new Image();
+    if(!cached){loader.decoding='async';loader.src=it.u;_lbPreload.set(it.u,loader)}
+    const finish=()=>{
+      if(seq!==lbLoadSeq)return;
+      lb.classList.remove('loading');
+      img.src=it.u;
+      if(!REDUCED()){void img.offsetWidth;img.classList.add(dir>0?'lb-next':dir<0?'lb-prev':'lb-pop')}
+      if(lbPendingBox){const pb=lbPendingBox;lbPendingBox=null;focusLbBox(pb.box,pb.coId)}
+    };
+    if(loader.complete&&loader.naturalWidth>0)finish();
+    else{loader.addEventListener('load',finish,{once:true});loader.addEventListener('error',()=>{if(seq===lbLoadSeq){lb.classList.remove('loading');img.src=it.u}},{once:true})}
+  }
   $('lb-title').textContent=ttl;
   $('lb-cnt').textContent=lbList.length>1?tr(`${lbIdx+1} of ${lbList.length}`,`${lbIdx+1} de ${lbList.length}`):'';
   $('lb-prev').hidden=lbList.length<2;$('lb-next').hidden=lbList.length<2;
@@ -280,9 +378,10 @@ function showLb(dir=0){resetLb();lbPendingBox=null;const it=lbList[lbIdx],img=$(
   const extEl=$('lb-ext'),eu=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
   if(eu){extEl.href=eu;extEl.hidden=false;extEl.innerHTML=tr('Original archive','Archivo original')+' &#8599;'}else{extEl.hidden=true;extEl.removeAttribute('href')}
   const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+dispName(it.i);w.dataset.go=it.i}else w.hidden=true;
-  renderLbSide(it)}
+  renderLbSide(it);
+  preloadLbAround()}
 $('lb-img').addEventListener('load',()=>{if(lbPendingBox){const pb=lbPendingBox;lbPendingBox=null;focusLbBox(pb.box,pb.coId)}});
-function closeLb(){lbHistory=[];$('lb').classList.remove('on','zoomed','dragging','live','has-doc');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
+function closeLb(){lbLoadSeq++;lbHistory=[];$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
 function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d);syncUrl()}
 (()=>{
   const lb=$('lb'),st=$('lb-stage'),img=$('lb-img'),pts=new Map();let start=null,moved=0,gScale=1;
