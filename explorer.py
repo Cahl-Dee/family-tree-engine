@@ -1041,6 +1041,16 @@ _MON=r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*'
 _YEAR_ONLY_RE=re.compile(r'\b\d{1,2} '+_MON+r' ((?:19|20)\d\d)\b')
 def _year_only(s): return _YEAR_ONLY_RE.sub(r'\1',s)
 
+_FG_URL_DATE_RE = re.compile(r'images\.findagrave\.com/photos/(\d{4})/(\d{1,3})/')
+def _fg_url_date(url):
+    m = _FG_URL_DATE_RE.search(url or '')
+    if not m: return ''
+    try:
+        dt = datetime.date(int(m.group(1)), 1, 1) + datetime.timedelta(days=int(m.group(2)) - 1)
+        return f"{dt.day} {dt.strftime('%b')} {dt.year}"
+    except Exception:
+        return m.group(1)
+
 # Wire external portraits/scans, FamilySearch primary scans, and Find a Grave headstone/memorial photos
 _manifest_photo_urls = set()
 for mf_rel in ('documents/external_manifest.json','documents/familysearch_manifest.json','documents/findagrave_manifest.json'):
@@ -1053,7 +1063,7 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         if k not in ('photo','doc','headstone'): k='doc'
         t=it.get('title','') or pathlib.Path(u).stem
         te=it.get('title_es','')
-        yr_lbl=str(it.get('date') or it.get('year') or '').strip()
+        yr_lbl=str(it.get('date') or it.get('year') or '').strip() or _fg_url_date(it.get('url', ''))
         allow_lv=bool(it.get('allow_living')) and k in ('photo','doc')
         raw_pids=it.get('person_ids') or []
         if k=='photo' and raw_pids:
@@ -1846,6 +1856,55 @@ def _compile_place_media():
             if not u: continue
             if u.startswith('documents/places/') or it.get('place') or it.get('medium'):
                 _reg(u, it.get('title', ''), it.get('place', ''), it.get('medium', ''), it.get('place_es', ''))
+
+    # 4. Headstone photos: automatically tag burial location from person's buried/deathplace
+    _hs_re = re.compile(r'\b(headstone|gravestone)\b', re.I)
+    for g in GALLERY:
+        u = g.get('u', '')
+        if not u or u in pm: continue
+        is_hs = g.get('k') == 'headstone' or _hs_re.search(g.get('t', '') + ' ' + u)
+        if not is_hs: continue
+        # Collect candidate people (primary + any person holding this media)
+        cands = []
+        if g.get('i') and g['i'] in N: cands.append(g['i'])
+        for pid, n in N.items():
+            if pid not in cands and any(m.get('u') == u for m in n.get('med', [])):
+                cands.append(pid)
+        bur_pl, bur_ll = '', None
+        for pid in cands:
+            n = N[pid]
+            if n.get('lv'): continue
+            if n.get('bur'):
+                bur_pl = n['bur']
+                bur_ll = n.get('bll')
+                if not bur_ll:
+                    bur_ll, _ = geo(bur_pl)
+                if not bur_ll:
+                    # Strip cemetery/section/plot prefixes and retry geocoding the town/state
+                    _bc = re.sub(r'\b(?:Sec\.|Section|Plot|Grave|Lot|Row|Site)\b.*$', '', bur_pl, flags=re.I).strip(' ,;—–-')
+                    _segs = [s.strip() for s in _bc.split(',') if s.strip()]
+                    for _k in (3, 2, 1):
+                        if len(_segs) >= _k:
+                            bur_ll, _ = geo(', '.join(_segs[-_k:]))
+                            if bur_ll: break
+                if bur_ll: break
+            if not bur_pl and n.get('dp'):
+                bur_pl = n['dp']
+                bur_ll = n.get('dll')
+                if not bur_ll:
+                    bur_ll, _ = geo(bur_pl)
+        if not bur_ll and 'calverton' in (bur_pl + ' ' + g.get('t', '') + ' ' + u).lower():
+            bur_ll, _ = geo('Calverton, New York, United States')
+            if not bur_pl or ',' not in bur_pl or 'new york' not in bur_pl.lower():
+                bur_pl = 'Calverton National Cemetery, Calverton, New York, United States'
+        if bur_ll and bur_pl:
+            full_p = _ensure_country(bur_pl)
+            pm[u] = {
+                'll': [round(bur_ll[0], 4), round(bur_ll[1], 4)],
+                'p': full_p,
+                'pe': _loc_place_es(full_p),
+                'md': 'headstone',
+            }
     return pm
 
 PLACE_MEDIA = _compile_place_media()
