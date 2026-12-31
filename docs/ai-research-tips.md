@@ -4,6 +4,8 @@ The tree, sources and search history live in plain files, so you can stop with o
 
 ## Which agent to use
 
+**Make sure your agent has both local file/terminal access and web search (or browsing) enabled.** The engine stores your tree in plain files — it does not scrape records by itself; your AI agent does the research using its web tools and writes verified citations into `people.json` and `sources.json`. If an agent only asks you to enter details manually, check that web search is enabled and point it to [docs/FIRST_RUN.md](FIRST_RUN.md).
+
 **For researching a whole tree, start with something other than Claude, such as Gemini or ChatGPT.** Claude's safety checks can flag ordinary ancestor research and switch you to a different model partway through. The workarounds mean small sessions and frequent restarts, which is slow across a whole tree. This recommendation comes from the maintainer's own experience, not a formal comparison.
 
 This is about researching ancestors, not about working on the site or the engine code.

@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Scaffold a privacy-safe, integrity-clean private family tree repository in one command.
+
+Usage:
+  python3 engine/tools/init_tree.py --out . --family "Alder" --root "Sam Alder" \\
+    --root-born 1982 --root-place "Illinois, United States" \\
+    --parent "Arthur Alder|1948|2019|Chicago, Illinois, United States" \\
+    --ancestor "Heinrich Alder|1920|1995|Munich, Germany"
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import pathlib
+import re
+import sys
+import unicodedata
+
+ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ENGINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(ENGINE_ROOT))
+
+from privacy_rules import extract_year, living_place
+
+DEFAULT_GITIGNORE = """# Family Tree Engine generated / local artifacts
+__pycache__/
+*.pyc
+research.db
+.env*
+public/
+"""
+
+
+def slugify_id(name: str, existing: set[str]) -> str:
+    """Return a unique ASCII lowercase snake_case person ID."""
+    norm = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "_", norm.lower()).strip("_") or "person"
+    if base not in existing:
+        existing.add(base)
+        return base
+    i = 2
+    while f"{base}_{i}" in existing:
+        i += 1
+    cid = f"{base}_{i}"
+    existing.add(cid)
+    return cid
+
+
+def _parse_person_spec(spec: str) -> tuple[str, str, str, str]:
+    """Parse 'Name|born|died|birthplace' (fields after Name optional)."""
+    parts = [p.strip() for p in spec.split("|")]
+    while len(parts) < 4:
+        parts.append("")
+    name, born, died, birthplace = parts[0], parts[1], parts[2], parts[3]
+    if not name:
+        raise ValueError(f"Person spec missing name: {spec!r}")
+    return name, born, died, birthplace
+
+
+def _sanitize_living_born(born: str) -> str:
+    """Keep birth year only for living people (privacy invariant)."""
+    if not born:
+        return ""
+    yr = extract_year(born)
+    return str(yr) if yr else ""
+
+
+def _sanitize_living_place(place: str) -> str:
+    """Reduce a living person's birthplace to state/country only."""
+    if not place:
+        return ""
+    cleaned = living_place(place)
+    if cleaned:
+        return cleaned
+    # Fallback: take the last two comma-separated segments if 3+ parts (town, state, country)
+    parts = [p.strip() for p in place.split(",") if p.strip()]
+    if len(parts) >= 3:
+        return ", ".join(parts[-2:])
+    return place.strip()
+
+
+def scaffold_tree(
+    out_dir: pathlib.Path,
+    family: str,
+    root_name: str,
+    root_born: str = "",
+    root_place: str = "",
+    parents: list[str] | None = None,
+    ancestors: list[str] | None = None,
+    overwrite: bool = False,
+) -> dict:
+    """Create starter site.json, people.json, sources.json, research_ledger.json, documents/, .gitignore."""
+    out_dir = pathlib.Path(out_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    protected = [out_dir / "site.json", out_dir / "people.json", out_dir / "sources.json"]
+    if not overwrite:
+        existing_files = [p.name for p in protected if p.exists()]
+        if existing_files:
+            raise FileExistsError(
+                f"Refusing to overwrite existing files in {out_dir}: {', '.join(existing_files)} "
+                "(pass --overwrite to replace)"
+            )
+
+    used_ids: set[str] = set()
+    root_id = slugify_id(root_name, used_ids)
+    first_name = root_name.strip().split()[0] if root_name.strip() else "Your"
+
+    family_clean = family.strip() or (root_name.strip().split()[-1] if root_name.strip() else "My")
+    title = family_clean if family_clean.lower().endswith("family tree") else f"{family_clean} Family Tree"
+    family_name = family_clean if family_clean.lower().endswith("family tree") else f"{family_clean} family tree"
+
+    people: list[dict] = []
+    root_person: dict = {
+        "id": root_id,
+        "name": root_name.strip(),
+        "gen": 0,
+        "living": True,
+        "adult": True,
+        "sources": ["src_family_seed"],
+    }
+    clean_root_born = _sanitize_living_born(root_born)
+    if clean_root_born:
+        root_person["born"] = clean_root_born
+    clean_root_place = _sanitize_living_place(root_place)
+    if clean_root_place:
+        root_person["birthplace"] = clean_root_place
+
+    parent_links: list[dict] = []
+    parent_records: list[dict] = []
+    for spec in parents or []:
+        name, born, died, birthplace = _parse_person_spec(spec)
+        pid = slugify_id(name, used_ids)
+        is_living = not bool(died)
+        rec: dict = {
+            "id": pid,
+            "name": name,
+            "gen": 1,
+            "living": is_living,
+            "sources": ["src_family_seed"],
+        }
+        if is_living:
+            rec["adult"] = True
+            cb = _sanitize_living_born(born)
+            if cb:
+                rec["born"] = cb
+            cp = _sanitize_living_place(birthplace)
+            if cp:
+                rec["birthplace"] = cp
+        else:
+            if born:
+                rec["born"] = born
+            if died:
+                rec["died"] = died
+            if birthplace:
+                rec["birthplace"] = birthplace
+        parent_records.append(rec)
+        parent_links.append({"id": pid, "status": "confirmed"})
+
+    if parent_links:
+        root_person["parents"] = parent_links
+
+    people.append(root_person)
+    people.extend(parent_records)
+
+    ancestor_ids: list[str] = []
+    for spec in ancestors or []:
+        name, born, died, birthplace = _parse_person_spec(spec)
+        aid = slugify_id(name, used_ids)
+        rec = {
+            "id": aid,
+            "name": name,
+            "gen": 2,
+            "living": False,
+            "sources": ["src_family_seed"],
+        }
+        if born:
+            rec["born"] = born
+        if died:
+            rec["died"] = died
+        if birthplace:
+            rec["birthplace"] = birthplace
+        people.append(rec)
+        ancestor_ids.append(aid)
+
+    site = {
+        "languages": ["en"],
+        "title": title,
+        "family_name": family_name,
+        "admin_name": first_name,
+        "root_ids": [root_id],
+        "overview_subtitle_en": "Explore {first}'s family history, migrations, and cited records.",
+        "default_region": "World",
+    }
+
+    sources = {
+        "src_family_seed": {
+            "title": "Initial family seed notes",
+        }
+    }
+
+    today = datetime.date.today().isoformat()
+    ledger = {
+        "description": f"Research ledger for {title}.",
+        "updated": today,
+        "exhausted_searches": [],
+        "negative_archives": [],
+        "ruled_out": [],
+        "spelling_variants": {},
+        "checked_news_careers": {},
+    }
+
+    (out_dir / "site.json").write_text(json.dumps(site, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "people.json").write_text(json.dumps(people, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "sources.json").write_text(json.dumps(sources, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "research_ledger.json").write_text(
+        json.dumps(ledger, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (out_dir / "documents").mkdir(parents=True, exist_ok=True)
+
+    gitignore_path = out_dir / ".gitignore"
+    if not gitignore_path.exists():
+        gitignore_path.write_text(DEFAULT_GITIGNORE, encoding="utf-8")
+
+    return {
+        "out_dir": str(out_dir),
+        "root_id": root_id,
+        "parent_ids": [p["id"] for p in parent_records],
+        "ancestor_ids": ancestor_ids,
+        "people_count": len(people),
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Scaffold a privacy-safe private family tree repo.")
+    ap.add_argument("--out", default=".", help="Target family data repo directory (default: .)")
+    ap.add_argument("--family", required=True, help="Family name (e.g. 'Alder')")
+    ap.add_argument("--root", required=True, help="Root person's full name (e.g. 'Sam Alder')")
+    ap.add_argument("--root-born", default="", help="Root person's birth year (year only; exact dates stripped)")
+    ap.add_argument("--root-place", default="", help="Root person's state/country (towns automatically stripped)")
+    ap.add_argument(
+        "--parent",
+        action="append",
+        default=[],
+        help="Parent spec 'Name|born|died|birthplace' (repeatable; living if died is empty)",
+    )
+    ap.add_argument(
+        "--ancestor",
+        action="append",
+        default=[],
+        help="Deceased ancestor spec 'Name|born|died|birthplace' (repeatable; gen=2)",
+    )
+    ap.add_argument("--overwrite", action="store_true", help="Overwrite existing starter files")
+    args = ap.parse_args()
+
+    res = scaffold_tree(
+        out_dir=pathlib.Path(args.out),
+        family=args.family,
+        root_name=args.root,
+        root_born=args.root_born,
+        root_place=args.root_place,
+        parents=args.parent,
+        ancestors=args.ancestor,
+        overwrite=args.overwrite,
+    )
+    print(f"Initialized family tree in {res['out_dir']} ({res['people_count']} people)")
+    print(f"  root_id:      {res['root_id']}")
+    if res["parent_ids"]:
+        print(f"  parent_ids:   {', '.join(res['parent_ids'])}")
+    if res["ancestor_ids"]:
+        print(f"  ancestor_ids: {', '.join(res['ancestor_ids'])}")
+    print("Next: research deceased ancestors, add verified facts/citations, then run:")
+    print("  python3 engine/sync.py --data . --out . && python3 engine/check_integrity.py --data .")
+
+
+if __name__ == "__main__":
+    main()

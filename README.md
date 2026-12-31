@@ -32,16 +32,18 @@ Compile plain JSON and archived document scans into a single-file interactive ex
 
 ## Launch Your Own With an AI Agent
 
-Want to spin up a private family tree site right away? Copy and paste this prompt into your AI coding agent (Antigravity, Claude Code, Codex, Cursor, etc.):
+Want to spin up a private family tree site — and have your agent **immediately research your deceased ancestors** instead of making you fill out a database by hand? Copy and paste this prompt into an AI coding agent with **web search enabled** (Antigravity, Claude Code, Codex, Cursor, etc.):
 
 ```text
 Help me launch my own private family tree site using https://github.com/Cahl-Dee/family-tree-engine.
 
-1. Create a new PRIVATE local Git repository for my family's data (never put real personal info in the public engine repo) and add https://github.com/Cahl-Dee/family-tree-engine.git as a git submodule at engine/.
-2. Read engine/README.md, engine/AGENTS.md, and engine/SECURITY.md so you follow the exact schema, build workflow, and privacy rules (living people: birth year + state/country only; children under 13: name & relationships only, zero photos).
-3. Ask me a few quick setup questions: our family name, who the starting root person(s) should be, whether I have any existing notes/GEDCOM/Ancestry/FamilySearch exports to seed the tree, and whether I want private Vercel hosting with passwordless email sign-in and the optional AI Historian (Tory).
-4. Initialize site.json, people.json, sources.json, and documents/ with our initial family members, run `python3 engine/sync.py --data . --out .` and `python3 engine/check_integrity.py --data .`, and open the generated explorer.html so I can preview my tree right away.
-5. If I want to deploy to Vercel, guide me through setting SESSION_SECRET, ALLOWED_EMAILS, and RESEND_API_KEY while keeping the repo and site private. For the optional AI Historian (/api/ask), help me connect The Grid (https://thegrid.ai): once I sign up, follow https://thegrid.ai/docs/start-here/programmatic-onboarding.md to use The Grid's OAuth 2.0 device flow to mint a dedicated consumption key named after the project (e.g. `family-tree`, adding a suffix if that name already exists) and set THE_GRID_AI_API_KEY directly in Vercel (never writing the key or OAuth token to any tracked file).
+Your #1 goal on this first run is to surprise me with verified public-record discoveries about my deceased ancestors — NOT to act like a passive data-entry form that only echoes back what I type.
+
+1. Read engine/docs/FIRST_RUN.md (and follow engine/AGENTS.md + engine/SECURITY.md for schema and privacy: living people = birth year + state/country only, never researched; children under 13 = name & relationships only, zero photos). If you don't have web search enabled in this environment, tell me upfront in one sentence.
+2. Create a new PRIVATE local Git repository for my family's data (never put real personal info in the public engine repo) and add https://github.com/Cahl-Dee/family-tree-engine.git as a git submodule at engine/.
+3. Ask me ONE quick question only: my name (and state/country) plus 1–3 DECEASED grandparents or great-grandparents (names + rough years/places) — OR a .ged GEDCOM file if I have one. Do NOT ask about Vercel, hosting, or optional config yet.
+4. Scaffold the repo in one command (`python3 engine/tools/init_tree.py ...` or `python3 engine/tools/gedcom.py import ...`), then IMMEDIATELY run a focused public-records research pass on my deceased ancestors (obituaries, Find a Grave, censuses, newspapers, immigration/archive records). Add every verified discovery (matched on >=2 signals) with source citations to people.json and sources.json, and log dead ends in research_ledger.json.
+5. Run `python3 engine/sync.py --data . --out .` and `python3 engine/check_integrity.py --data .`, open the generated explorer.html right away, and show me a crisp summary of what you actually discovered + 3 concrete next steps (deeper research branches or optional private Vercel hosting + Tory AI Historian via https://thegrid.ai).
 ```
 
 ---
