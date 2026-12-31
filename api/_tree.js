@@ -122,7 +122,7 @@ const fold = (s) => {
   if (!s) return '';
   const str = typeof s === 'string' ? s : String(s);
   return NON_ASCII_RE.test(str)
-    ? str.normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
+    ? str.replace(/[łŁ]/g, 'l').replace(/[ßẞ]/g, 'ss').normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
     : str.toLowerCase();
 };
 

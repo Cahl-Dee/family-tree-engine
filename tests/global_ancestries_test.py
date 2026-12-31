@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Regression tests covering global ancestry backgrounds (UK, DACH, Italy, South Asia,
+China/Diaspora, Poland/EE, France/Quebec, Brazil/Portugal, Philippines, Africa/Caribbean).
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+import unittest
+
+ENGINE_ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(ENGINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(ENGINE_ROOT))
+
+import geocoder
+import privacy_rules as pr
+import research
+import research_index as ri
+from tools.init_tree import slugify_id
+
+
+class GlobalAncestriesTest(unittest.TestCase):
+    def test_unicode_folding_polish_german_scandinavian(self) -> None:
+        self.assertEqual(pr.fold("Władysław Żółkowski"), "wladyslaw zolkowski")
+        self.assertEqual(pr.fold("Johann Weiß"), "johann weiss")
+        self.assertEqual(ri.fold("Łódź, Poland"), "lodz, poland")
+        self.assertEqual(ri.fold("Breslau, Preußen"), "breslau, preussen")
+        self.assertEqual(geocoder.norm_key("Łódź"), "lodz")
+        self.assertEqual(slugify_id("Władysław Żółkowski", set()), "wladyslaw_zolkowski")
+        self.assertEqual(slugify_id("Johann Weiß", set()), "johann_weiss")
+
+    def test_bare_countries_and_living_place_global(self) -> None:
+        for country in (
+            "Nigeria", "Ghana", "Jamaica", "Barbados", "Philippines",
+            "Taiwan", "Hong Kong", "Singapore", "Malaysia",
+            "Pakistan", "Bangladesh", "Sri Lanka", "Nepal",
+            "Ukraine", "Poland", "Austria", "Deutschland", "Österreich", "Schweiz",
+        ):
+            self.assertEqual(pr.living_place(country), country, f"living_place({country!r})")
+            self.assertTrue(pr.validate_living_career_place(country), f"career_place({country!r})")
+
+        # UK constituent nations align between living_place and validate_living_career_place
+        self.assertEqual(pr.living_place("Manchester, Lancashire, England"), "England")
+        self.assertEqual(pr.living_place("Cardiff, Glamorgan, Wales"), "Wales")
+        self.assertTrue(pr.validate_living_career_place("England"))
+        self.assertTrue(pr.validate_living_career_place("Wales"))
+        # International admin1 regions validate globally via gazetteer.json
+        self.assertTrue(pr.validate_living_career_place("São Paulo, Brazil"))
+        self.assertTrue(pr.validate_living_career_place("Azores, Portugal"))
+
+    def test_infer_country_global_and_edge_cases(self) -> None:
+        cases = [
+            ("Barletta, Puglia", "Italy"),
+            ("Messina, Two Sicilies", "Italy"),
+            ("Jaro, Iloilo", "Philippines"),
+            ("Bacoor, Cavite", "Philippines"),
+            ("Manila, Philippine Islands", "Philippines"),
+            ("Port of Spain, Trinidad and Tobago", "Trinidad and Tobago"),
+            ("Charleston, South Carolina", "USA"),
+            ("Lwów, Galicia, Austria-Hungary", "Austria"),
+            ("Kraków, Galicia", "Poland"),
+            ("Vienna, Austria", "Austria"),
+            ("Wien, Österreich", "Austria"),
+            ("Trois-Rivières, Nouvelle-France", "Canada"),
+            ("Porto Alegre, RS", "Brazil"),
+            ("Ponta Delgada, Açores", "Portugal"),
+            ("Lahore, Pakistan", "Pakistan"),
+            ("Dhaka, East Pakistan", "Bangladesh"),
+            ("Colombo, Ceylon", "Sri Lanka"),
+            ("Taipei, Taiwan", "Taiwan"),
+            ("Singapore", "Singapore"),
+            ("Penang, Malaysia", "Malaysia"),
+        ]
+        for place, expected in cases:
+            self.assertEqual(ri.infer_country(place), expected, f"infer_country({place!r})")
+
+    def test_offline_geocoding_global_places(self) -> None:
+        gc = geocoder.Geocoder()
+        must_resolve = [
+            ("Cardiff, Wales", "Cardiff"),
+            ("Wales", None),
+            ("Bridgetown, Barbados", None),
+            ("Singapore", None),
+            ("Hong Kong", None),
+            ("Barletta, Puglia, Italy", "Puglia"),
+            ("Ponta Delgada, Açores, Portugal", "Açores"),
+            ("Manila, Philippine Islands", None),
+            ("Québec, Nouvelle-France", "Québec"),
+            ("Montréal, Québec, Canada", "Montreal"),
+            ("Amritsar, Punjab, British India", "Punjab"),
+            ("Dacca, East Bengal, British India", "Dhaka"),
+            ("Accra, Gold Coast", None),
+            ("Lwów, Galicia, Austria-Hungary", None),
+            ("Łódź, Poland", None),
+        ]
+        for place, expected_label in must_resolve:
+            ll, label, level, src = gc.resolve(place)
+            self.assertIsNotNone(ll, f"Failed to geocode {place!r}")
+            if expected_label is not None:
+                self.assertEqual(label, expected_label, f"Unexpected label for {place!r}: got {label!r}")
+
+    def test_split_name_and_short_surname_variants(self) -> None:
+        self.assertEqual(research.split_name("Giuseppe Di Marco"), ("Giuseppe", "Di Marco"))
+        self.assertEqual(research.split_name("Juan de la Cruz"), ("Juan", "de la Cruz"))
+        self.assertEqual(research.split_name("José Ferreira da Silva Filho"), ("José", "da Silva"))
+        self.assertEqual(research.split_name("Filemón Sotto y Yap"), ("Filemón", "Sotto"))
+        self.assertEqual(research.split_name("Marcelino Antonio de Sotto y Legazpi"), ("Marcelino", "de Sotto"))
+        self.assertEqual(research.split_name("Jean-Baptiste Gagnon dit Belzile"), ("Jean-Baptiste", "Gagnon"))
+        self.assertEqual(research.split_name("黃金山"), ("金山", "黃"))
+        self.assertEqual(research.split_name("歐陽修"), ("修", "歐陽"))
+        self.assertEqual(research.split_name("Wong Kim Ark", name_order="family-first"), ("Kim Ark", "Wong"))
+
+        # Short surname variant expansion (e.g. Wu/Ng/Goh, Li/Lee)
+        expanded = research.expand_terms("Ng", folded_groups=[["wu", "ng", "goh"]])
+        self.assertIn("wu", expanded)
+        self.assertIn("goh", expanded)
+
+
+if __name__ == "__main__":
+    unittest.main()

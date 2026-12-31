@@ -54,13 +54,42 @@ CA_PROVS_FOLD = {
     "northwest territories", "nt", "nunavut", "nu", "yukon", "yt",
 }
 UK_REGIONS_FOLD = {"england", "scotland", "wales", "northern ireland"}
-BARE_COUNTRIES_FOLD = US_COUNTRIES_FOLD | {
-    "venezuela", "canada", "united kingdom", "uk", "england", "scotland", "wales",
-    "northern ireland", "ireland", "italy", "spain", "france", "germany", "switzerland",
-    "netherlands", "portugal", "mexico", "colombia", "argentina", "chile", "brazil",
-    "panama", "dominican republic", "puerto rico", "costa rica", "peru", "ecuador",
-    "australia", "new zealand", "japan", "china", "india", "israel", "poland",
-    "austria", "belgium", "sweden", "norway", "denmark",
+def _load_gazetteer_places() -> tuple[frozenset[str], dict[str, frozenset[str]]]:
+    """Load world country names/aliases and admin1 regions from gazetteer.json once."""
+    gz_path = pathlib.Path(__file__).resolve().parent / "gazetteer.json"
+    if not gz_path.exists():
+        return frozenset(), {}
+    try:
+        raw = json.loads(gz_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset(), {}
+    def _f(s: str) -> str:
+        s2 = s.casefold().translate(str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"}))
+        return "".join(c for c in unicodedata.normalize("NFKD", s2) if not unicodedata.combining(c))
+    countries: set[str] = set()
+    for name in raw.get("countries", ()):
+        countries.add(_f(name))
+    for alias in raw.get("country_aliases", ()):
+        countries.add(_f(alias))
+    admin1: dict[str, frozenset[str]] = {}
+    for c_name, regs in (raw.get("admin1") or {}).items():
+        ck = _f(c_name)
+        countries.add(ck)
+        if isinstance(regs, dict):
+            admin1[ck] = frozenset(_f(r) for r in regs)
+    return frozenset(countries), admin1
+
+
+_GZ_COUNTRIES_FOLD, _GZ_ADMIN1_FOLD = _load_gazetteer_places()
+
+BARE_COUNTRIES_FOLD = US_COUNTRIES_FOLD | UK_REGIONS_FOLD | _GZ_COUNTRIES_FOLD | {
+    "uk", "taiwan", "hong kong", "macau", "macao", "singapore", "malaysia",
+    "philippines", "pakistan", "bangladesh", "sri lanka", "nepal",
+    "deutschland", "osterreich", "schweiz", "italia", "espana", "brasil", "polska",
+    "ukraine", "belarus", "lithuania", "russia", "hungary", "czech republic", "czechia",
+    "slovakia", "romania", "latvia", "estonia", "moldova",
+    "nigeria", "ghana", "kenya", "south africa", "ethiopia", "jamaica", "barbados",
+    "trinidad and tobago", "haiti", "guyana", "puerto rico",
 }
 
 DEFAULT_HIDDEN_PREFIXES = ("own_", "email_", "drive_")
@@ -68,15 +97,23 @@ DEFAULT_HIDDEN_TITLE_SUBS = ("(private", "private)", "family email", "google dri
 
 _MON_NAMES = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 MONTH_DAY_RE = re.compile(rf"\b(?:\d{{1,2}}\s+{_MON_NAMES}\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b)", re.I)
-NUMERIC_DOB_RE = re.compile(r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{2}\b")
+NUMERIC_DOB_RE = re.compile(
+    r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{2}\b"
+    r"|\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2}\b"
+    r"|\b(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12]\d|3[01])\b"
+)
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
-ZIP_RE = re.compile(r"(?<![$,.\d])\b\d{5}(?:-\d{4})?\b(?![,\d])")
+ZIP_RE = re.compile(
+    r"(?<![$,.\d])\b\d{5}(?:-\d{4})?\b(?![,\d])"
+    r"|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b"
+)
 PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)\s*|\b\d{3,4}[\s.-])\d{3,4}[\s.-]\d{4}\b|\b\d{3}-\d{4}\b")
 STREET_RE = re.compile(
     r"\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9.'-]*(?:\s+[A-Z0-9][A-Za-z0-9.'-]*){0,3}\s+"
     r"(?:St(?:reet)?|Ave(?:nue)?|Rd|Road|Blvd|Boulevard|Dr(?:ive)?|Ln|Lane|Ct|Court|Pl(?:ace)?|Way|Pkwy|Parkway|Cir(?:cle)?|Ter(?:race)?|Hwy|Highway)\b\.?"
     r"|\bP\.?\s*O\.?\s*Box\s+\d+\b"
-    r"|\b(?:Calle|Avenida)\s+(?:\d+|[A-Z][\w.-]+)\s*(?:#|No\.?|N°|n\.º)?\s*\d+\b",
+    r"|\b(?:Calle|Avenida|Rua|Rue)\s+(?:\d+|[A-ZÀ-ÖØ-Þ][\w.'-]+)\s*(?:#|No\.?|N°|n\.º)?\s*\d+\b"
+    r"|\b[A-ZÄÖÜ][A-Za-zäöüß-]+(?:straße|strasse|str\.|gasse)\s+\d+[a-z]?\b",
     re.I,
 )
 HEALTH_RE = re.compile(
@@ -103,9 +140,18 @@ _KNOWN_REGION_MAPS = {
 }
 
 
+_FOLD_EXTRA = str.maketrans({
+    "ł": "l", "Ł": "l",
+    "đ": "d", "Đ": "d",
+    "ø": "o", "Ø": "o",
+})
+
+
 @lru_cache(maxsize=4096)
 def _fold_non_ascii(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower()
+    # casefold() turns ß/ẞ -> ss; _FOLD_EXTRA handles non-decomposing Latin letters (ł, đ, ø).
+    s = s.casefold().translate(_FOLD_EXTRA)
+    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
 def fold(text: str | None) -> str:
@@ -157,7 +203,7 @@ class _CompiledRules:
             st_fold = frozenset(fold(st) for st in states)
             extra_states[fold(ctry_orig)] = st_fold
             rx = re.compile(
-                rf"\b([A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+(?:\s+[A-Za-záéíóúñ]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"
+                rf"\b([^\W\d_][\w'-]+(?:\s+[^\W\d_][\w'-]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"
             )
             extra_regexes.append((ctry_orig, st_fold, rx))
         self.extra_region_states = extra_states
@@ -296,6 +342,9 @@ def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
         st_set = extra.get(ctry)
         if st_set is not None and reg in st_set:
             return True
+        gz_regs = _GZ_ADMIN1_FOLD.get(ctry)
+        if gz_regs is not None and reg in gz_regs:
+            return True
     return False
 
 
@@ -320,6 +369,8 @@ def living_place(place: str | None, rules: dict | None = None) -> str:
     if len(parts) == 1:
         return country if fold(country) in BARE_COUNTRIES_FOLD else ""
     ctry, region = fold(country), parts[-2]
+    if ctry in UK_REGIONS_FOLD:
+        return country
     cr = _get_compiled_rules(rules)
     cities = cr.strip_cities_by_country.get(ctry)
     if cities and fold(region) in cities:

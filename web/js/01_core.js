@@ -959,7 +959,7 @@ const CO_EXACT_RX=[
   ['jp',/\b(japan|japon)\b/],
   ['kr',/\b(south korea|korea|corea)\b/],
   ['vn',/\b(vietnam|viet nam)\b/],
-  ['ph',/\b(philippines|filipinas)\b/],
+  ['ph',/\b(philippines|philippine islands|filipinas)\b/],
   ['in',/\b(india)\b/],
   ['pk',/\b(pakistan)\b/],
   ['bd',/\b(bangladesh|banglades)\b/],

@@ -304,7 +304,7 @@ pidof = {p['id']: p['id'] for p in P if 'fs_' + p['id'] in p.get('sources', [])}
 pidof.update(_msnap.get('links') or {})
 back = {v: k for k, v in pidof.items()}
 N={}
-_EXACT_ALPHA_RE = re.compile(r'[A-Za-z]{3,}')
+_EXACT_ALPHA_RE = re.compile(r'[^\W\d_]{3,}')
 _EXACT_QUAL_RE = re.compile(r'^(?:c\.|about|abt|circa|before|after|between|from)\b', re.I)
 def exact_date(s):
     s=(s or '').strip()
@@ -315,10 +315,10 @@ def exact_date(s):
     return s if s.lower()!=y.lower() and _EXACT_ALPHA_RE.search(s) and not _EXACT_QUAL_RE.match(s) else ''
 
 _ROMAN_NUMS={'I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'}
-_LOWER_PARTICLES={'von','van','de','del','della','dello','degli','di','da','do','dos','das','la','las','los','y','zu','zum','zur','den','der','ter','ten','le','du','des'}
+_LOWER_PARTICLES={'von','van','de','del','della','dello','degli','di','da','do','dos','das','la','las','los','y','zu','zum','zur','den','der','ter','ten','le','du','des','dit','dite'}
 _SURNAME_PARTICLES={'de','del','della','dello','degli','di','da','do','dos','das','von','van','zu','zum','zur','la','le','lo','du','des','san','santa','st.','al','el','bin','ibn','ben','bint','abu','mac','mc','ap','ab'}
 _TWO_WORD_PARTICLES={('van','der'),('van','den'),('van','de'),('van','het'),("van","'t"),('de','la'),('de','los'),('de','las'),('de','lo'),('del','la'),('de','le'),('da','silva')}
-_SUFFIX_RE=re.compile(r'^(Jr\.?|Sr\.?|II|III|IV|V)$',re.I)
+_SUFFIX_RE=re.compile(r'^(Jr\.?|Sr\.?|II|III|IV|V|Filho|Neto|Sobrinho|J[uú]nior)$',re.I)
 # Destinations where married women traditionally adopt spouse's surname (common-law English-speaking countries, excluding Quebec)
 _MARRIED_DEST_RE=re.compile(
     r'\b(new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|ohio|indiana|'
@@ -388,8 +388,11 @@ _COMMON_GIVEN_FOLDED={
     'joao','paulo','lucas','mateus','gabriel','beatriz','camila','fernanda','juliana','mariana',
 }
 
+_FOLD_EXTRA_NAME = str.maketrans({'ł': 'l', 'Ł': 'l', 'đ': 'd', 'Đ': 'd', 'ø': 'o', 'Ø': 'o'})
+
 def _fold_name(s):
-    return unicodedata.normalize('NFD', s or '').encode('ascii', 'ignore').decode('ascii').lower()
+    s2 = (s or '').casefold().translate(_FOLD_EXTRA_NAME)
+    return unicodedata.normalize('NFD', s2).encode('ascii', 'ignore').decode('ascii')
 
 def _slavic_stem(tok):
     """Normalize Slavic feminine surname endings (Ivanova->ivanov, Kowalska->kowalski, Novakova->novak) for graph matching."""
@@ -411,7 +414,10 @@ def norm_allcaps_name(name):
     for idx,tok in enumerate(tokens):
         bare=tok.rstrip('.,')
         punct=tok[len(bare):]
-        if len(bare)>=2 and bare.isalpha() and bare==bare.upper() and bare not in _ROMAN_NUMS:
+        if '-' in bare and all(p.isalpha() and p==p.upper() and len(p)>=2 for p in bare.split('-') if p):
+            parts=[p[0]+p[1:].lower() if p else '' for p in bare.split('-')]
+            out.append('-'.join(parts)+punct)
+        elif len(bare)>=2 and bare.isalpha() and bare==bare.upper() and bare not in _ROMAN_NUMS:
             low=bare.lower()
             out.append((low if (low in _LOWER_PARTICLES and idx>0) else bare[0]+bare[1:].lower())+punct)
         else:
@@ -530,9 +536,9 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             elif re.match(r'^formerly\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
                 ns=ns or ['formerly',re.sub(r'^formerly\s+','',inner,flags=re.I).strip()]
-            elif re.match(r'^n[eé]e\s+',inner,re.I):
+            elif re.match(r'^(?:n[eé]e|geb\.?|geborene)\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
-                ns=ns or ['born',re.sub(r'^n[eé]e\s+','',inner,flags=re.I).strip()]
+                ns=ns or ['born',re.sub(r'^(?:n[eé]e|geb\.?|geborene)\s+','',inner,flags=re.I).strip()]
             elif re.match(r'^de\s+',inner,re.I) and not after:
                 dn=before
                 ns=ns or ['married_de',inner]
@@ -620,8 +626,17 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
                 suffix=ws.pop()
             is_port=_loc_culture(pid,_PORTUGUESE_LOC_RE) and not _loc_culture(pid,_SPANISH_LOC_RE)
             is_span=_loc_culture(pid,_SPANISH_LOC_RE)
-            if len(ws)>=4 and ws[-2]=='de' and _fold_name(ws[-3]) not in _COMMON_GIVEN_FOLDED:
-                fn=ws[0]; ln=' '.join(ws[-3:]); ps=ws[-3]
+            if len(ws)>=4 and ws[-2].lower() in ('dit','dite'):
+                fn=ws[0]; base_ln=' '.join(ws[-3:]); ln=base_ln+(f' {suffix}' if suffix else ''); ps=ws[-3]
+            elif len(ws)>=4 and ws[-2].lower()=='y' and _fold_name(ws[-3]) not in _COMMON_GIVEN_FOLDED:
+                fn=ws[0]
+                if len(ws)>=5 and ws[-4].lower() in _SURNAME_PARTICLES:
+                    base_ln=' '.join(ws[-4:]); ps=f'{ws[-4]} {ws[-3]}'
+                else:
+                    base_ln=' '.join(ws[-3:]); ps=ws[-3]
+                ln=base_ln+(f' {suffix}' if suffix else '')
+            elif len(ws)>=4 and ws[-2]=='de' and _fold_name(ws[-3]) not in _COMMON_GIVEN_FOLDED:
+                fn=ws[0]; ln=' '.join(ws[-3:]); ps=(f'{ws[-2]} {ws[-1]}' if is_port else ws[-3])
             elif len(ws)>=4 and (ws[-3].lower(),ws[-2].lower()) in _TWO_WORD_PARTICLES:
                 fn=ws[0]; base_ln=' '.join(ws[-3:]); ln=base_ln+(f' {suffix}' if suffix else ''); ps=base_ln
             elif len(ws)>=3 and ws[-2].lower() in _SURNAME_PARTICLES:
@@ -1859,7 +1874,7 @@ _COUNTRY_ES = {
     'Italy': 'Italia', 'United States': 'Estados Unidos', 'USA': 'Estados Unidos',
     'Switzerland': 'Suiza', 'Germany': 'Alemania', 'France': 'Francia',
     'Spain': 'España', 'Portugal': 'Portugal', 'Poland': 'Polonia',
-    'United Kingdom': 'Reino Unido', 'England': 'Inglaterra', 'Ireland': 'Irlanda',
+    'United Kingdom': 'Reino Unido', 'England': 'Inglaterra', 'Scotland': 'Escocia', 'Wales': 'Gales', 'Ireland': 'Irlanda',
     'Netherlands': 'Países Bajos', 'Belgium': 'Bélgica', 'Austria': 'Austria',
     'Lebanon': 'Líbano', 'Syria': 'Siria', 'Venezuela': 'Venezuela', 'Canada': 'Canadá',
 }
