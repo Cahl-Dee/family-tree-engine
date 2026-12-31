@@ -79,7 +79,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MD_LINK=/\[([^\]]+)\]\(((?:https?:\/\/|documents\/|ancestry\/media\/)(?:[^\s()]+|\([^\s()]*\))+)\)/g;
 function fmtNote(s){const raw=String(s??'');let out='',last=0,m;MD_LINK.lastIndex=0;while((m=MD_LINK.exec(raw))){out+=esc(raw.slice(last,m.index))+`<a class="nlink" href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(m[1])} &#8599;</a>`;last=MD_LINK.lastIndex}return out+esc(raw.slice(last))}
 function fmtPlain(s){return esc(String(s??'').replace(MD_LINK,(_,lbl)=>lbl))}
-const fold=s=>String(s||'').replace(/[łŁ]/g,'l').replace(/[ßẞ]/g,'ss').replace(/[đĐðÐ]/g,'d').replace(/[øØ]/g,'o').replace(/[æÆ]/g,'ae').replace(/[þÞ]/g,'th').replace(/ı/g,'i').replace(/[\u064b-\u065f\u0670]/g,'').replace(/[أإآ]/g,'ا').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ς/g,'σ');
+const fold=s=>String(s||'').replace(/[łŁ]/g,'l').replace(/[ßẞ]/g,'ss').replace(/[đĐðÐ]/g,'d').replace(/[øØ]/g,'o').replace(/[æÆ]/g,'ae').replace(/[þÞ]/g,'th').replace(/ı/g,'i').replace(/[\u064b-\u065f\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ی/g,'ي').replace(/ک/g,'ك').normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC').toLowerCase().replace(/ς/g,'σ');
 const HAS_ES=Boolean(C.es);
 /* Locale registry: English and Spanish are written inline as tr(en,es). Other languages come from
    locales/<code>.json, keyed by the English text; anything missing shows in English. */
@@ -867,14 +867,14 @@ const COUNTRIES={
   bg:['🇧🇬','Bulgaria','Bulgaria'],si:['🇸🇮','Slovenia','Eslovenia'],by:['🇧🇾','Belarus','Bielorrusia'],
   lt:['🇱🇹','Lithuania','Lituania'],lv:['🇱🇻','Latvia','Letonia'],ee:['🇪🇪','Estonia','Estonia'],
   cn:['🇨🇳','China','China'],tw:['🇹🇼','Taiwan','Taiwán'],jp:['🇯🇵','Japan','Japón'],
-  kr:['🇰🇷','South Korea','Corea del Sur'],vn:['🇻🇳','Vietnam','Vietnam'],ph:['🇵🇭','Philippines','Filipinas'],
+  kr:['🇰🇷','South Korea','Corea del Sur'],kp:['🇰🇵','North Korea','Corea del Norte'],vn:['🇻🇳','Vietnam','Vietnam'],ph:['🇵🇭','Philippines','Filipinas'],
   in:['🇮🇳','India','India'],pk:['🇵🇰','Pakistan','Pakistán'],bd:['🇧🇩','Bangladesh','Bangladés'],
   lk:['🇱🇰','Sri Lanka','Sri Lanka'],np:['🇳🇵','Nepal','Nepal'],
   id:['🇮🇩','Indonesia','Indonesia'],th:['🇹🇭','Thailand','Tailandia'],my:['🇲🇾','Malaysia','Malasia'],
   sg:['🇸🇬','Singapore','Singapur'],au:['🇦🇺','Australia','Australia'],nz:['🇳🇿','New Zealand','Nueva Zelanda'],
   tr:['🇹🇷','Turkey','Turquía'],lb:['🇱🇧','Lebanon','Líbano'],sy:['🇸🇾','Syria','Siria'],
   il:['🇮🇱','Israel','Israel'],ps:['🇵🇸','Palestine','Palestina'],ir:['🇮🇷','Iran','Irán'],
-  iq:['🇮🇶','Iraq','Irak'],am:['🇦🇲','Armenia','Armenia'],ge:['🇬🇪','Georgia','Georgia'],
+  iq:['🇮🇶','Iraq','Irak'],jo:['🇯🇴','Jordan','Jordania'],sa:['🇸🇦','Saudi Arabia','Arabia Saudita'],am:['🇦🇲','Armenia','Armenia'],ge:['🇬🇪','Georgia','Georgia'],
   eg:['🇪🇬','Egypt','Egipto'],ma:['🇲🇦','Morocco','Marruecos'],dz:['🇩🇿','Algeria','Argelia'],
   tn:['🇹🇳','Tunisia','Túnez'],za:['🇿🇦','South Africa','Sudáfrica'],ng:['🇳🇬','Nigeria','Nigeria'],
   gh:['🇬🇭','Ghana','Ghana'],et:['🇪🇹','Ethiopia','Etiopía'],ke:['🇰🇪','Kenya','Kenia'],
@@ -968,8 +968,9 @@ const CO_EXACT_RX=[
   ['cn',/\b(china|hong kong|macau)\b/],
   ['tw',/\b(taiwan|formosa)\b/],
   ['jp',/\b(japan|japon)\b/],
-  ['kr',/\b(south korea|korea|corea)\b/],
-  ['vn',/\b(vietnam|viet nam)\b/],
+  ['kp',/\b(north korea|pyongyang|hwanghae)\b|(?:^|[\s,،;(])(?:평양|조선)(?:$|[\s,،;)])/],
+  ['kr',/\b(south korea|korea|corea|joseon)\b|(?:^|[\s,،;(])(?:한국|대한민국|서울|부산)(?:$|[\s,،;)])/],
+  ['vn',/\b(vietnam|viet nam|french indochina|indochina|cochinchina|annam|tonkin|saigon|sai gon)\b/],
   ['ph',/\b(philippines|philippine islands|filipinas)\b/],
   ['in',/\b(india)\b/],
   ['bd',/\b(bangladesh|banglades|east pakistan)\b/],
@@ -982,17 +983,19 @@ const CO_EXACT_RX=[
   ['sg',/\b(singapore|singapur)\b/],
   ['au',/\b(australia)\b/],
   ['nz',/\b(new zealand|nueva zelanda)\b/],
-  ['tr',/\b(turkey|turkiye|turquia|ottoman empire)\b/],
-  ['lb',/\b(lebanon|libano)\b/],
-  ['sy',/\b(syria|siria)\b/],
+  ['tr',/\b(turkey|turkiye|turquia)\b/],
+  ['lb',/\b(lebanon|libano)\b|(?:^|[\s,،;(])(?:لبنان|بيروت)(?:$|[\s,،;)])/],
+  ['sy',/\b(syria|siria)\b|(?:^|[\s,،;(])(?:سوريا|دمشق|حلب)(?:$|[\s,،;)])/],
   ['il',/\b(israel)\b/],
-  ['ps',/\b(palestine|palestina)\b/],
-  ['ir',/\b(iran|persia)\b/],
-  ['iq',/\b(iraq|irak)\b/],
+  ['ps',/\b(palestine|palestina)\b|(?:^|[\s,،;(])(?:فلسطين|القدس)(?:$|[\s,،;)])/],
+  ['ir',/\b(iran|persia)\b|(?:^|[\s,،;(])(?:ايران|تهران)(?:$|[\s,،;)])/],
+  ['iq',/\b(iraq|irak)\b|(?:^|[\s,،;(])(?:العراق|بغداد)(?:$|[\s,،;)])/],
+  ['jo',/\b(jordan|jordania)\b/],
+  ['sa',/\b(saudi arabia|arabia saudita)\b/],
   ['am',/\b(armenia)\b/],
   ['ge',/\b(georgia)\b/],
-  ['eg',/\b(egypt|egipto)\b/],
-  ['ma',/\b(morocco|marruecos)\b/],
+  ['eg',/\b(egypt|egipto)\b|(?:^|[\s,،;(])(?:مصر|القاهرة)(?:$|[\s,،;)])/],
+  ['ma',/\b(morocco|marruecos)\b|(?:^|[\s,،;(])(?:المغرب)(?:$|[\s,،;)])/],
   ['dz',/\b(algeria|argelia)\b/],
   ['tn',/\b(tunisia|tunez)\b/],
   ['za',/\b(south africa|sudafrica)\b/],
@@ -1037,6 +1040,15 @@ const CO_REGION_RX=[
   ['ar',/\b(buenos aires|cordoba|rosario|mendoza)\b/],
   ['co',/\b(bogota|medellin|antioquia|cartagena|cali)\b/],
   ['lb',/\b(beirut|mount lebanon|tripoli)\b/],
+  ['sy',/\b(damascus|aleppo)\b/],
+  ['ps',/\b(jerusalem|gaza|nablus|jaffa|haifa)\b/],
+  ['eg',/\b(cairo|alexandria|dakahlia)\b/],
+  ['iq',/\b(baghdad|basra|mosul)\b/],
+  ['ir',/\b(tehran|isfahan|shiraz)\b/],
+  ['jo',/\b(amman)\b/],
+  ['sa',/\b(riyadh|jeddah|mecca|medina)\b/],
+  ['tr',/\b(istanbul|constantinople|izmir|smyrna|ankara)\b/],
+  ['is',/\b(reykjavik)\b/],
   ['ru',/\b(moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|volgograd|sverdlovsk|yekaterinburg|siberia|ussr|soviet union)\b/],
   ['ua',/\b(kyiv|kiev|odessa|lviv|kharkiv)\b/],
   ['cz',/\b(prague|praha|brno)\b/],
@@ -1048,12 +1060,15 @@ function countryOfPlace(raw){
   const s=fold(raw||'').trim();
   if(!s)return 'unk';
   for(const [code,rx] of EXTRA_CO){if(rx.test(s))return code}
-  const parts=s.split(',').map(p=>p.trim()).filter(Boolean);
+  const parts=s.split(/[,،]/).map(p=>p.trim()).filter(Boolean);
   const tail=parts[parts.length-1]||s;
+  if(tail==='island')return 'is';
   if(tail==='georgia'&&parts.length>=2&&!_CAUCASUS_GE.test(s))return 'us';
+  if((tail==='korea'||tail==='joseon')&&parts.length>=2){const pre=parts.slice(0,-1).join(', ');for(const [code,rx] of CO_EXACT_RX){if(rx.test(pre))return code}}
   for(const [code,rx] of CO_EXACT_RX){if(rx.test(tail))return code}
   for(const [code,rx] of CO_EXACT_RX){if(rx.test(s))return code}
   for(const [code,rx] of CO_REGION_RX){if(rx.test(s))return code}
+  if(/\bottoman empire\b/.test(s))return 'tr';
   return 'unk';
 }
 function originOf(n){

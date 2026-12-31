@@ -182,10 +182,23 @@ class GlobalAncestriesTest(unittest.TestCase):
         self.assertEqual(ri.infer_country("Carolina, Puerto Rico"), "Puerto Rico")
         self.assertEqual(ri.infer_country("Santo Domingo, República Dominicana"), "Dominican Republic")
         self.assertEqual(ri.infer_country("Tehran, Persia"), "Iran")
+        self.assertEqual(ri.infer_country("تهران، ایران"), "Iran")
+        self.assertEqual(ri.infer_country("Beirut, Ottoman Empire"), "Lebanon")
+        self.assertEqual(ri.infer_country("Damascus, Ottoman Empire"), "Syria")
+        self.assertEqual(ri.infer_country("Jerusalem, Ottoman Empire"), "Palestine")
         self.assertEqual(ri.infer_country("Helsinki, Grand Duchy of Finland"), "Finland")
+        self.assertEqual(ri.infer_country("Reykjavík, Ísland"), "Iceland")
+        self.assertNotEqual(ri.infer_country("Charlottetown, Prince Edward Island"), "Iceland")
+        self.assertNotEqual(ri.infer_country("Staten Island"), "Iceland")
         self.assertEqual(ri.infer_country("Θεσσαλονίκη, Ελλάδα"), "Greece")
+        self.assertEqual(ri.infer_country("Αθήνα Ελλάς"), "Greece")
+        self.assertEqual(ri.infer_country("Λεμεσός, Κύπρος (Ottoman)"), "Cyprus")
         self.assertEqual(ri.infer_country("Nghệ An, French Indochina"), "Vietnam")
         self.assertEqual(ri.infer_country("서울, 대한민국"), "South Korea")
+        self.assertEqual(ri.infer_country("서울"), "South Korea")
+        self.assertEqual(ri.infer_country("평양"), "North Korea")
+        self.assertEqual(ri.infer_country("Hwanghae, Korea"), "North Korea")
+        self.assertEqual(ri.infer_country("Pyongyang, Joseon"), "North Korea")
 
         gc = geocoder.Geocoder()
         for place in (
@@ -198,6 +211,9 @@ class GlobalAncestriesTest(unittest.TestCase):
             "Gyeonggi-do, South Korea",
         ):
             self.assertIsNotNone(gc.resolve(place)[0], f"Failed to geocode {place!r}")
+        self.assertEqual(gc.resolve("Hwanghae, Korea")[1], "Hwanghae")
+        self.assertEqual(gc.resolve("Hwanghae, Joseon")[1], "Hwanghae")
+        self.assertEqual(gc.resolve("Pyongyang, Joseon")[1], "Pyongyang")
         self.assertTrue(pr.validate_living_career_place("Central Macedonia, Greece"))
         self.assertTrue(pr.validate_living_career_place("Trøndelag, Norway"))
         self.assertTrue(pr.validate_living_career_place("Gyeonggi-do, South Korea"))

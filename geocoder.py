@@ -121,6 +121,7 @@ _LOCALITY_ADDRESSTYPES = frozenset({
 _NORM_EXTRA = str.maketrans({
     "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
     "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
+    "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
 })
 
 
@@ -129,6 +130,7 @@ def norm_key(s: str) -> str:
     s = (s or "").strip().casefold().translate(_NORM_EXTRA)
     s = unicodedata.normalize("NFKD", s)
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = unicodedata.normalize("NFC", s)
     return " ".join(s.split())
 
 
@@ -302,6 +304,15 @@ class Geocoder:
                 hit = c_bucket.get(norm_key(cand))
                 if hit:
                     return hit[1], hit[0]
+        # Historical unified Korea ("Korea", "Joseon") also covers North Korean provinces
+        if country_name == "South Korea" and country_idx >= 0 and norm_key(parts[country_idx]) in ("korea", "joseon"):
+            nk_bucket = self.gz["admin1"].get("north korea") or {}
+            for raw_part in search_parts:
+                suf = _REGION_SUFFIX_RE.sub("", raw_part).strip()
+                for cand in (raw_part, suf):
+                    hit = nk_bucket.get(norm_key(cand))
+                    if hit:
+                        return hit[1], hit[0]
         # Constituent UK nation fallback (e.g. "Northern Ireland", "Wales", "Scotland")
         if country_name == "United Kingdom" and country_idx >= 0:
             nk = norm_key(parts[country_idx])

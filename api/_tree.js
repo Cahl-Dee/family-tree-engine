@@ -132,8 +132,11 @@ const fold = (s) => {
         .replace(/ı/g, 'i')
         .replace(/[\u064b-\u065f\u0670]/g, '')
         .replace(/[أإآ]/g, 'ا')
+        .replace(/ی/g, 'ي')
+        .replace(/ک/g, 'ك')
         .normalize('NFD')
         .replace(DIACRITIC_RE, '')
+        .normalize('NFC')
         .toLowerCase()
         .replace(/ς/g, 'σ')
     : str.toLowerCase();
@@ -328,10 +331,11 @@ const COUNTRY_PATTERNS = [
   ['Switzerland', /\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|lucerne|aargau|valais|ticino)\b/],
   ['Austria', /\b(austria|osterreich|austria-hungary|vienna|wien|graz|salzburg|tyrol|tirol|steiermark|styria)\b/],
   ['Germany', /\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich|munchen)\b/],
-  ['United States', /\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/],
+  ['United States', /\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|rhode island|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/],
   ['Venezuela', /\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/],
   ['Netherlands', /\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/],
-  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|alberta|nouvelle-france|new france|acadie|acadia|bas-canada|lower canada)\b/],
+  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|prince edward island|alberta|nouvelle-france|new france|acadie|acadia|bas-canada|lower canada)\b/],
+  ['Vietnam', /\b(vietnam|viet nam|south vietnam|north vietnam|french indochina|indochina|cochinchina|annam|tonkin|hanoi|ha noi|saigon|sai gon|ho chi minh|da nang|hue|nghe an)\b/],
   ['France', /\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille|brittany)\b/],
   ['Ukraine', /\b(ukraine|kyiv|kiev|lviv|lwow|odessa|kharkiv)\b/],
   ['Belarus', /\b(belarus|minsk|grodno|brest)\b/],
@@ -361,7 +365,7 @@ const COUNTRY_PATTERNS = [
   ['Argentina', /\b(argentina|buenos aires|cordoba|rosario|mendoza)\b/],
   ['Colombia', /\b(colombia|bogota|medellin|cali|antioquia|cartagena|magdalena)\b/],
   ['Peru', /\b(peru|lima|cusco|arequipa|la libertad)\b/],
-  ['Chile', /\b(chile|santiago|valparaiso|coquimbo)\b/],
+  ['Chile', /\b(chile|santiago de chile|valparaiso|coquimbo)\b/],
   ['Cuba', /\b(cuba|havana|la habana|santiago de cuba)\b/],
   ['Puerto Rico', /\b(puerto rico|san juan|ponce|carolina)\b/],
   ['Dominican Republic', /\b(dominican republic|republica dominicana|santo domingo)\b/],
@@ -379,30 +383,55 @@ const COUNTRY_PATTERNS = [
   ['Norway', /\b(norway|norge|oslo|bergen|trondheim|trondelag|stavanger|telemark)\b/],
   ['Denmark', /\b(denmark|danmark|copenhagen|kobenhavn|aarhus|arhus|jylland|sjaelland|fyn)\b/],
   ['Finland', /\b(finland|suomi|helsinki|grand duchy of finland|turku|tampere)\b/],
-  ['Iceland', /\b(iceland|island|reykjavik)\b/],
-  ['Greece', /\b(greece|hellas|athens|thessaloniki|crete|heraklion|peloponnese)\b|(?:^|[\s,;(])(?:ελλαδα|ελλασ|θεσσαλονικη|αθηνα)(?:$|[\s,;)])/],
-  ['Cyprus', /\b(cyprus|nicosia|limassol)\b|(?:^|[\s,;(])(?:κυπροσ)(?:$|[\s,;)])/],
+  ['Iceland', /\b(iceland|reykjavik)\b/],
+  ['Greece', /\b(greece|hellas|athens|thessaloniki|crete|heraklion|peloponnese)\b|(?:^|[\s,،;(])(?:ελλαδα|ελλασ|θεσσαλονικη|αθηνα)(?:$|[\s,،;)])/],
+  ['Cyprus', /\b(cyprus|nicosia|limassol)\b|(?:^|[\s,،;(])(?:κυπροσ)(?:$|[\s,،;)])/],
   ['Serbia', /\b(serbia|srbija|belgrade|yugoslavia)\b/],
   ['Croatia', /\b(croatia|hrvatska|zagreb|split|dalmatia)\b/],
   ['Bosnia and Herzegovina', /\b(bosnia|herzegovina|sarajevo)\b/],
   ['Bulgaria', /\b(bulgaria|sofia|plovdiv)\b/],
   ['Albania', /\b(albania|tirana)\b/],
-  ['Lebanon', /\b(lebanon|mount lebanon|beirut|bsharri)\b|(?:^|[\s,;(])(?:لبنان|بيروت)(?:$|[\s,;)])/],
-  ['Syria', /\b(syria|ottoman syria|damascus|aleppo)\b|(?:^|[\s,;(])(?:سوريا|دمشق|حلب)(?:$|[\s,;)])/],
-  ['Palestine', /\b(palestine|ottoman palestine|mandatory palestine|jerusalem)\b|(?:^|[\s,;(])(?:فلسطين|القدس)(?:$|[\s,;)])/],
-  ['Egypt', /\b(egypt|cairo|alexandria|dakahlia)\b|(?:^|[\s,;(])(?:مصر|القاهرة)(?:$|[\s,;)])/],
-  ['Iran', /\b(iran|persia|tehran|isfahan|shiraz)\b|(?:^|[\s,;(])(?:ايران|تهران)(?:$|[\s,;)])/],
-  ['Iraq', /\b(iraq|baghdad|basra|mosul)\b|(?:^|[\s,;(])(?:العراق|بغداد)(?:$|[\s,;)])/],
+  ['Lebanon', /\b(lebanon|mount lebanon|beirut|bsharri)\b|(?:^|[\s,،;(])(?:لبنان|بيروت)(?:$|[\s,،;)])/],
+  ['Syria', /\b(syria|ottoman syria|damascus|aleppo)\b|(?:^|[\s,،;(])(?:سوريا|دمشق|حلب)(?:$|[\s,،;)])/],
+  ['Palestine', /\b(palestine|ottoman palestine|mandatory palestine|jerusalem)\b|(?:^|[\s,،;(])(?:فلسطين|القدس)(?:$|[\s,،;)])/],
+  ['Egypt', /\b(egypt|cairo|alexandria|dakahlia)\b|(?:^|[\s,،;(])(?:مصر|القاهرة)(?:$|[\s,،;)])/],
+  ['Iran', /\b(iran|persia|tehran|isfahan|shiraz)\b|(?:^|[\s,،;(])(?:ايران|تهران)(?:$|[\s,،;)])/],
+  ['Iraq', /\b(iraq|baghdad|basra|mosul)\b|(?:^|[\s,،;(])(?:العراق|بغداد)(?:$|[\s,،;)])/],
   ['Turkey', /\b(turkey|turkiye|ottoman empire|istanbul|constantinople|izmir|smyrna|ankara)\b/],
-  ['Morocco', /\b(morocco|casablanca|rabat|fez|marrakech)\b/],
+  ['Morocco', /\b(morocco|casablanca|rabat|fez|marrakech)\b|(?:^|[\s,،;(])(?:المغرب)(?:$|[\s,،;)])/],
   ['Algeria', /\b(algeria|algiers)\b/],
   ['Tunisia', /\b(tunisia|tunis)\b/],
   ['Jordan', /\b(jordan|amman)\b/],
   ['Saudi Arabia', /\b(saudi arabia|riyadh|jeddah|mecca|medina)\b/],
-  ['South Korea', /\b(south korea|korea|joseon|seoul|busan|pusan|gyeonggi)\b|(?:^|[\s,;(])(?:한국|대한민국|서울|부산)(?:$|[\s,;)])/],
-  ['North Korea', /\b(north korea|pyongyang|hwanghae|haeju)\b|(?:^|[\s,;(])(?:조선|평양)(?:$|[\s,;)])/],
-  ['Vietnam', /\b(vietnam|viet nam|south vietnam|north vietnam|french indochina|indochina|cochinchina|annam|tonkin|hanoi|ha noi|saigon|sai gon|ho chi minh|da nang|hue|nghe an)\b/],
+  ['North Korea', /\b(north korea|pyongyang|hwanghae|haeju)\b|(?:^|[\s,،;(])(?:조선|평양)(?:$|[\s,،;)])/],
+  ['South Korea', /\b(south korea|korea|joseon|seoul|busan|pusan|gyeonggi)\b|(?:^|[\s,،;(])(?:한국|대한민국|서울|부산)(?:$|[\s,،;)])/],
 ];
+
+const _AMBIGUOUS_TAILS = new Set(['ottoman empire', 'korea', 'joseon']);
+
+function matchCountryStr(s) {
+  for (let i = 0; i < COUNTRY_PATTERNS.length; i++) {
+    if (COUNTRY_PATTERNS[i][1].test(s)) return COUNTRY_PATTERNS[i][0];
+  }
+  return '';
+}
+
+function resolveOriginPlace(raw) {
+  const s = fold(raw).trim();
+  if (!s) return '';
+  const parts = s.split(/[,،]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length) {
+    const tail = parts[parts.length - 1];
+    if (tail === 'island') return 'Iceland';
+    if (_AMBIGUOUS_TAILS.has(tail) && parts.length >= 2) {
+      const prefixHit = matchCountryStr(parts.slice(0, -1).join(', '));
+      if (prefixHit) return prefixHit;
+    }
+    const tailHit = matchCountryStr(tail);
+    if (tailHit) return tailHit;
+  }
+  return matchCountryStr(s);
+}
 
 const originCache = new WeakMap();
 
@@ -410,20 +439,7 @@ function originOf(n) {
   if (!n) return 'Unknown';
   const cached = originCache.get(n);
   if (cached !== undefined) return cached;
-  const bp = n.bp || '';
-  const pl = n.pl || '';
-  let res = 'Unknown';
-  if (bp || pl) {
-    const s = fold(bp && pl ? `${bp} ${pl}` : bp || pl);
-    if (s.trim()) {
-      for (let i = 0; i < COUNTRY_PATTERNS.length; i++) {
-        if (COUNTRY_PATTERNS[i][1].test(s)) {
-          res = COUNTRY_PATTERNS[i][0];
-          break;
-        }
-      }
-    }
-  }
+  const res = resolveOriginPlace(n.bp) || resolveOriginPlace(n.pl) || 'Unknown';
   originCache.set(n, res);
   return res;
 }
