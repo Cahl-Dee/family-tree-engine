@@ -1,5 +1,5 @@
 {
-  "languages": ["en", "es"],
+  "languages": ["en", "es", "hi", "ta", "te", "kn"],
   "title": "Alder & Morales Family Tree (Demo)",
   "title_es": "Árbol Familiar Alder & Morales (Demo)",
   "family_name": "Alder & Morales demo family tree",
@@ -15,11 +15,13 @@
   "map_regions": {
     "NorthAmerica": [-130, -60, 14, 62],
     "Europe": [-11, 35, 35, 65],
-    "World": [-168, 180, -58, 84]
+    "World": [-168, 180, -58, 84],
+    "SouthAsia": [60, 98, 5, 37]
   },
   "map_region_labels": {
     "NorthAmerica": ["North America", "Norteamérica"],
     "Europe": ["Europe", "Europa"],
-    "World": ["World", "Mundo"]
+    "World": ["World", "Mundo"],
+    "SouthAsia": ["India & South Asia", "India y Asia del Sur"]
   }
 }

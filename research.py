@@ -582,6 +582,11 @@ def cmd_person(args: argparse.Namespace) -> None:
         print("  attributes:")
         for ak, av in p["attributes"].items():
             print(f"    - {ak}: {av}")
+    if p.get("native_name"):
+        raw_nn = p["native_name"]
+        print(f"  native name: {raw_nn.get('text') if isinstance(raw_nn, dict) else raw_nn}")
+    for tag in p.get("lineage_tags") or []:
+        print(f"  {tag.get('label')}: {tag.get('value')}")
     if p.get("other_names"):
         print("  Also recorded as:")
         for on in p["other_names"]:

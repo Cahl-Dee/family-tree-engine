@@ -34,3 +34,13 @@ Each AI provider you use receives the family data you give it. Check its data se
 5. **State the task plainly.** For example: "Find the 1912 Brooklyn marriage record for these two people." Leave out medical detail the search does not need.
 6. **Choose what happens when a message is flagged.** Turn off "Switch models when a message is flagged" in Settings > Capabilities, or in Config > Model & Output in Claude Code. Claude then pauses so you can edit the message or choose a model. This does not turn off the checks.
 7. **Report it.** Use "Send feedback" in Claude when ordinary genealogy is flagged.
+
+## Indian and South Asian records
+
+Starting points to give an agent, or to search yourself:
+
+- **Panda and Bahi registers:** genealogies that pilgrimage priests keep at places such as Haridwar. They are usually organised by family name and ancestral village, so record both.
+- **[FIBIS](https://www.fibis.org)** (Families in British India Society): records of people who lived in British India.
+- **Family testimony:** often the only source for a village or a Partition journey. Record it early, with `"type": "oral_testimony"`, `informant` and `recorded`.
+
+For general research methods, [ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) is a separate project. It is not specific to India and none of it is bundled here.

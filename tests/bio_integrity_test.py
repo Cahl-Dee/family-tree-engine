@@ -191,6 +191,34 @@ def test_marriage_dates_and_spouse_checks() -> None:
     assert any("bride" in w and "under age 14" in w for w in warns), warns
     assert any("early_p" in e and "earlier than birth" in e for e in errs), errs
 
+    # Widow with 1 in-tree spouse and 2 Marriage events (remarriage after first husband's death)
+    # must not attribute the second marriage date to the deceased first husband.
+    remarriage_people = [
+        {
+            "id": "first_husband",
+            "name": "First Husband",
+            "gen": 2,
+            "born": "1834",
+            "died": "7 October 1861",
+            "spouses": [{"id": "widow", "status": "confirmed"}],
+            "ev": [{"type": "Marriage", "date": "10 Jun 1860"}],
+        },
+        {
+            "id": "widow",
+            "name": "Widow",
+            "gen": 2,
+            "born": "20 November 1844",
+            "spouses": [{"id": "first_husband", "status": "confirmed"}],
+            "ev": [
+                {"type": "Marriage", "date": "10 Jun 1860"},
+                {"type": "Marriage", "date": "23 Aug 1862"},
+            ],
+        },
+    ]
+    r_errs, r_warns, _ = check_bio_and_chronology(remarriage_people)
+    assert r_errs == [], r_errs
+    assert r_warns == [], r_warns
+
 
 def test_allowlists() -> None:
     people = [
