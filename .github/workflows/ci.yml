@@ -40,6 +40,9 @@ jobs:
             node -e "import(require('path').resolve('$f')).catch(e => { console.error('$f', e); process.exit(1) })"
           done)
 
+      - name: Run post-build HTML privacy leak gate
+        run: python3 check_integrity.py --data demo --verify-html --exports /tmp/demo-build --public /tmp/demo-build/public
+
   browser-tests:
     runs-on: ubuntu-24.04
     container:

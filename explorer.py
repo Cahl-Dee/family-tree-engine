@@ -1502,29 +1502,40 @@ if _ann_file.exists():
     try:
         _raw_ann = json.loads(_ann_file.read_text(encoding='utf-8'))
         if isinstance(_raw_ann, dict):
+            def _is_ann_blocked(pid):
+                return (pid in _kid_ids) or (pid in N and bool(N[pid].get('lv') or N[pid].get('u13')))
             for _u, _a in _raw_ann.items():
                 _su = _safe_local_asset(_u)
                 if not _su or not isinstance(_a, dict): continue
                 _raw_pids = list(_a.get('people') or []) if isinstance(_a.get('people'), list) else []
                 if isinstance(_a.get('callouts'), list):
                     for _c in _a['callouts']:
-                        if isinstance(_c, dict) and _c.get('person'):
+                        if not isinstance(_c, dict): continue
+                        if _c.get('person'):
                             _raw_pids.append(_c['person'])
-                if any((pid in _kid_ids) or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _raw_pids):
+                        if isinstance(_c.get('people'), list):
+                            _raw_pids.extend(_c['people'])
+                if any(_is_ann_blocked(pid) for pid in _raw_pids):
                     _ANN_EXCLUDED_FOR_API.add(_su)
+                    continue
                 _clean = {}
                 for _k in ('title', 'date', 'archive', 'lang', 'summary', 'transcription', 'translation', 'notes'):
                     if _a.get(_k): _clean[_k] = _a[_k]
                 if isinstance(_a.get('people'), list):
-                    _ppl = [pid for pid in _a['people'] if pid in N and pid not in _kid_ids]
+                    _ppl = [pid for pid in _a['people'] if pid in N and not _is_ann_blocked(pid)]
                     if _ppl: _clean['people'] = _ppl
                 if isinstance(_a.get('callouts'), list):
                     _cs = []
                     for _c in _a['callouts']:
                         if not isinstance(_c, dict): continue
                         _cc = {k: v for k, v in _c.items() if k in ('id', 'label', 'detail', 'box') and v is not None}
-                        if _c.get('person') in N and _c.get('person') not in _kid_ids:
-                            _cc['person'] = _c['person']
+                        _cp = _c.get('person')
+                        if _cp and _cp in N and not _is_ann_blocked(_cp):
+                            _cc['person'] = _cp
+                        if isinstance(_c.get('people'), list):
+                            _c_ppl = [pid for pid in _c['people'] if pid in N and not _is_ann_blocked(pid)]
+                            if _c_ppl:
+                                _cc['people'] = _c_ppl
                         if _cc.get('label'):
                             _cs.append(_cc)
                     if _cs: _clean['callouts'] = _cs
@@ -2154,7 +2165,10 @@ if api_dir.exists():
                 if not isinstance(_c, dict):
                     continue
                 _cp = _c.get('person')
-                if _cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13')))):
+                _c_raw_ppl = _c.get('people') if isinstance(_c.get('people'), list) else []
+                if (_cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13'))))) or any(
+                    pid in _kid_ids or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _c_raw_ppl
+                ):
                     continue
                 _cc = {}
                 _lbl = _clean_loc_val(_c.get('label'), f'ann.{_u}.callout.label', allow_historical_dates=True)
@@ -2166,6 +2180,9 @@ if api_dir.exists():
                     _cc['detail'] = _det
                 if _cp and _cp in N:
                     _cc['person'] = _cp
+                _c_ppl = [pid for pid in _c_raw_ppl if pid in N and not N[pid].get('lv') and not N[pid].get('u13') and pid not in _kid_ids]
+                if _c_ppl:
+                    _cc['people'] = _c_ppl
                 if isinstance(_c.get('box'), list) and len(_c['box']) == 4:
                     _cc['box'] = _c['box']
                 _cs.append(_cc)
