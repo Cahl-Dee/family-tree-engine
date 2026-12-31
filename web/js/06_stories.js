@@ -823,7 +823,9 @@ function _closeFamilyChapter(viewerId){
 
   // only a marriage makes someone a "spouse"
   const spouseHead=(v,ids)=>{
-    const part=ids.map(k=>N[v].sp.find(x=>x[0]===k)?.[2]==='partner'),many=ids.length>1;
+    const kind=ids.map(k=>N[v].sp.find(x=>x[0]===k)?.[2]),many=ids.length>1;
+    if(kind.every(k=>k==='divorced'||k==='ex'))return many?tr('Former spouses','Ex cónyuges'):tr('Former spouse','Ex cónyuge');
+    const part=kind.map(k=>k==='partner');
     if(part.every(Boolean))return many?tr('Partners','Parejas'):tr('Partner','Pareja');
     if(part.some(Boolean))return tr('Spouses & partners','Cónyuges y parejas');
     return many?tr('Spouses','Cónyuges'):tr('Spouse','Cónyuge');

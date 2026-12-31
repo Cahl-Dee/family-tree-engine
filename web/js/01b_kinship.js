@@ -87,9 +87,16 @@ const _sexL=(i,m,f)=>N[i].x==='m'?m:N[i].x==='f'?f:'';
 function elderThan(a,b){
   // recorded birth order settles it for siblings, with or without birth years
   const A=N[a],B=N[b];
-  if(A.bo&&B.bo&&A.bo!==B.bo&&(A.pa.some(x=>B.pa.some(y=>y[0]===x[0]))||(A.sb||[]).includes(b)||(B.sb||[]).includes(a)))return A.bo<B.bo?1:-1;
-  const pa=parseDate(N[a].bd||N[a].bt,N[a].b),pb=parseDate(N[b].bd||N[b].bt,N[b].b);
+  // (full siblings only: half-siblings may be numbered separately for each mother or father)
+  const full=A.pa.length?A.pa.length===B.pa.length&&A.pa.every(x=>B.pa.some(y=>y[0]===x[0])):(A.sb||[]).includes(b)||(B.sb||[]).includes(a);
+  if(A.bo&&B.bo&&A.bo!==B.bo&&full)return A.bo<B.bo?1:-1;
+  const ra=A.bd||A.bt,rb=B.bd||B.bt;
+  // "before" and "after" dates cannot order two people
+  if([ra,rb].some(x=>/^\s*(?:bef|aft)\b/i.test(x||'')))return 0;
+  const pa=parseDate(ra,A.b),pb=parseDate(rb,B.b);
   if(!pa||!pb||!pa.y||!pb.y)return 0;
+  // nor can approximate dates a few years apart
+  if((pa.q||pb.q)&&Math.abs(pa.y-pb.y)<=5)return 0;
   if(pa.y!==pb.y)return pa.y<pb.y?1:-1;
   if(pa.m&&pb.m&&pa.m!==pb.m)return pa.m<pb.m?1:-1;
   if(pa.m&&pb.m&&pa.d&&pb.d&&pa.d!==pb.d)return pa.d<pb.d?1:-1;
@@ -139,7 +146,7 @@ function kinReduce(pack,r,e,t){
   const da=r.up.length-1,db=r.down.length-1,st=_sexL(t,'F','M');
   if(db<1||!st)return r;
   // no source settles what the North Indian packs call a paternal grandmother's brother
-  if(da===db+2&&!pack.dravidian&&r.ups==='FM'&&st==='F')return r;
+  if(da===db+2&&!pack.dravidian&&r.ups.startsWith('FM')&&st==='F')return r;
   if(da===db+2)return {...r,ups:_sexL(r.up[1],'F','M')+st,sib:'',downs:'',age:0,asGrand:true};
   const second=da===db&&da>=3,parentsCousin=da===db+1&&db>=2,cousinsChild=db===da+1&&da>=2;
   if(!second&&!parentsCousin&&!cousinsChild)return r;

@@ -124,4 +124,20 @@ for (const [p1, p2, q1, q2, want] of [
   assert.equal(word(get('ta'), 'ws'), '');
   assert.equal(word(get('kn'), 'wb'), 'Bhava / Bhavamaida');
 }
+// elder/younger is not read from half-sibling numbering, "bef." dates or close "about" dates
+{
+  const run = (dadExtra, uncleExtra, sameMother = true) => {
+    const p = (x, b, pa = [], e = {}) => ({ x, b, pa: pa.map(i => [i, 'confirmed']), sp: [], sb: [], ...e });
+    const M = { gf: p('m', 1900), gm: p('f', 1902), gm2: p('f', 1920),
+      dad: p('m', 1948, ['gf', 'gm'], dadExtra), u: p('m', 1950, ['gf', sameMother ? 'gm' : 'gm2'], uncleExtra), me: p('m', 1975, ['dad']) };
+    const parse = (s, y) => ({ y, m: null, d: null, q: /^abt/.test(s || '') });
+    return word(new Function('N', 'C', 'location', 'localStorage', 'parseDate', `${code}; return kinLabel;`)(
+      M, {}, { search: '?kin=hi' }, { getItem: () => null }, parse), 'u');
+  };
+  assert.equal(run({}, {}), 'Chacha');
+  assert.equal(run({}, { bt: 'bef. 1950' }), 'Tau / Chacha');
+  assert.equal(run({}, { bt: 'abt 1950' }), 'Tau / Chacha');
+  assert.equal(run({ bo: 2 }, { bo: 1 }), 'Tau');
+  assert.equal(run({ bo: 2 }, { bo: 1 }, false), 'Chacha');
+}
 console.log('kinship pack tests passed');

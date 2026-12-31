@@ -1078,9 +1078,7 @@ function avaHtml(n,cls,alt='',extra=''){
 function lifeHtml(n,withAge=false){
   const born=flagHtml(n,true)+esc(n.bt);
   if(n.lv)return n.bt?`${tr('born','n.')} ${born}`:'';
-  const dc=countryOfPlace(n.dp),co=COUNTRIES[dc];
-  const lbl=co&&co[0]?tr(`Died in ${co[1]}`,`Falleció en ${co[2]}`):'';
-  const died=(lbl?`<span class="bflag-lead" title="${esc(lbl)}" aria-label="${esc(lbl)}">${co[0]}</span>`:'')+esc(n.dt);
+  const died=deathFlagHtml(n,true)+esc(n.dt);
   const age=withAge?fmtAge(calcAge(n,n.dd||n.dt,n.d)):'';
   if(n.bt&&n.dt)return `${born} &ndash; ${died}${age?` · ${esc(age)}`:''}`;
   return n.bt?`${tr('born','n.')} ${born}`:n.dt?`${tr('died','f.')} ${died}`:'';
