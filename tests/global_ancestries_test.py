@@ -289,6 +289,91 @@ class GlobalAncestriesTest(unittest.TestCase):
         self.assertTrue(pr.validate_living_career_place("இந்தியா"))
         self.assertTrue(ri.is_child_person({"born": "令和3年4月1日", "living": True, "gen": 1}))
 
+    def test_wave3_exhaustive_calendars_scripts_and_heritages(self) -> None:
+        # Hebrew niqqud & Hawaiian ʻokina folding
+        self.assertEqual(pr.fold("שָׁלוֹם"), pr.fold("שלום"))
+        self.assertEqual(pr.fold("ייִדיש"), pr.fold("יידיש"))
+        self.assertEqual(pr.fold("Kaʻiulani Kalākaua"), "kaiulani kalakaua")
+        self.assertEqual(ri.fold("Hilo, Hawaiʻi"), "hilo, hawaii")
+
+        # Thai Buddhist Era (-543) & Hebrew 5xxx (-3760) calendar years
+        self.assertEqual(pr.extract_year("พ.ศ. 2530"), 1987)
+        self.assertFalse(pr.is_child_person({"born": "พ.ศ. 2530", "living": True}))
+        self.assertTrue(pr.is_child_person({"born": "15 พฤษภาคม 2564", "living": True}))
+        self.assertEqual(pr.extract_year("5680"), 1920)
+        self.assertFalse(pr.is_child_person({"born": "5680"}))
+        self.assertFalse(pr.is_living_privacy({"born": "5600"}))
+
+        # Multilingual living DOBs & street addresses
+        for pii in (
+            "15 mars 1988", "15. März 1988", "15 marzo 1988", "15 marca 1988",
+            "15 maart 1988", "1985. augusztus 24.", "15. března 1988", "15 de março de 1988",
+            "24 Agustus 1985", "15 במאי 1988", "15 พฤษภาคม 2564", "14 Mei 1985",
+            "Via Roma 15, Milano", "ul. Marszałkowska 10, Warszawa",
+            "Kerkstraat 12, Amsterdam", "Váci utca 15, Budapest",
+            "Jalan Sudirman 15, Jakarta", "רחוב הרצל 15, תל אביב", "03-5551234",
+            "Born in Hilo, Hawaiʻi.",
+        ):
+            self.assertTrue(pr.check_living_pii_text(pii, "notes"), f"Missed PII: {pii!r}")
+
+        # Country of Georgia vs Georgia, USA + Hawaiʻi living_place
+        self.assertEqual(pr.living_place("Tbilisi, Georgia"), "Georgia")
+        self.assertEqual(pr.living_place("Batumi, Georgia"), "Georgia")
+        self.assertEqual(pr.living_place("Atlanta, Georgia"), "Georgia, United States")
+        self.assertEqual(pr.living_place("Hilo, Hawaiʻi"), "Hawaii, United States")
+        self.assertEqual(ri.infer_country("Tbilisi, Georgia"), "Georgia")
+        self.assertEqual(ri.infer_country("Batumi, Georgia"), "Georgia")
+
+        # Patronymics, Dutch tussenvoegsel, transliteration
+        self.assertEqual(research.split_name("Siti binti Hassan"), ("Siti", "binti Hassan"))
+        self.assertEqual(research.split_name("Rivka bat Moshe"), ("Rivka", "bat Moshe"))
+        self.assertEqual(research.split_name("Jan van 't Hof"), ("Jan", "van 't Hof"))
+        self.assertEqual(research.split_name("Назарбаев Нұрсұлтан Әбішұлы"), ("Нұрсұлтан Әбішұлы", "Назарбаев"))
+        self.assertEqual(slugify_id("Արամ Խաչատրյան", set()), "aram_khachatryan")
+        self.assertEqual(slugify_id("გიორგი ბერიძე", set()), "giorgi_beridze")
+        self.assertEqual(slugify_id("דוד בן-גוריון", set()), "dvd_bn_gvryvn")
+        self.assertEqual(slugify_id("አበበ ቢቂላ", set()), "abebe_biqila")
+
+        # Wave 3 country inference & offline geocoding
+        for place, exp in (
+            ("Batavia, Dutch East Indies", "Indonesia"),
+            ("Bangkok, Siam", "Thailand"),
+            ("กรุงเทพมหานคร, ประเทศไทย", "Thailand"),
+            ("Kuala Lumpur, Malaya", "Malaysia"),
+            ("תל אביב, ישראל", "Israel"),
+            ("Salonika, Ottoman Empire", "Greece"),
+            ("Vilna, Russian Empire", "Lithuania"),
+            ("Kishinev, Bessarabia", "Moldova"),
+            ("Czernowitz, Bukovina", "Ukraine"),
+            ("Երևան, Հայաստան", "Armenia"),
+            ("თბილისი, საქართველო", "Georgia"),
+            ("Tiflis, Russian Empire", "Georgia"),
+            ("Алматы, Қазақстан", "Kazakhstan"),
+            ("Ташкент, Ўзбекистон", "Uzbekistan"),
+            ("Bakı, Azərbaycan", "Azerbaijan"),
+            ("አዲስ አበባ, ኢትዮጵያ", "Ethiopia"),
+            ("Kaapstad, Suid-Afrika", "South Africa"),
+            ("Pretoria, Transvaal", "South Africa"),
+            ("Rotorua, Aotearoa", "New Zealand"),
+            ("Honolulu, Kingdom of Hawaii", "USA"),
+            ("Tahlequah, Cherokee Nation, Indian Territory", "USA"),
+            ("Brno, Česká republika", "Czech Republic"),
+        ):
+            self.assertEqual(ri.infer_country(place), exp, f"infer_country({place!r})")
+
+        gc = geocoder.Geocoder()
+        for place in (
+            "Batavia, Dutch East Indies", "Bangkok, Siam", "กรุงเทพมหานคร, ประเทศไทย",
+            "תל אביב, ישראל", "Salonika, Ottoman Empire", "Kishinev, Bessarabia",
+            "Czernowitz, Bukovina", "Tiflis, Russian Empire", "Batumi, Georgia",
+            "Երևան, Հայաստան", "თბილისი, საქართველო", "Алматы, Қазақстан",
+            "Ташкент, Ўзбекистон", "Bakı, Azərbaycan", "አዲስ አበባ, ኢትዮጵያ",
+            "Kaapstad, Suid-Afrika", "Pretoria, Transvaal", "Hilo, Hawaiʻi",
+            "Honolulu, Kingdom of Hawaii", "Rotorua, Aotearoa",
+            "Tahlequah, Cherokee Nation, Indian Territory", "Brno, Česká republika",
+        ):
+            self.assertIsNotNone(gc.resolve(place)[0], f"Failed to geocode {place!r}")
+
 
 if __name__ == "__main__":
     unittest.main()
