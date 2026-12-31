@@ -246,7 +246,7 @@ class InitTreeTest(unittest.TestCase):
             ("Galicia, Poland", "Poland"),
             ("Porto Alegre, Brazil", "Brazil"),
             ("Valencia, Carabobo, Venezuela", "Venezuela"),
-            ("Bucharest, Romania", "Other"),
+            ("Bucharest, Romania", "Romania"),
         ]
         for place, expected in cases:
             self.assertEqual(ri.infer_country(place), expected, f"infer_country({place!r})")

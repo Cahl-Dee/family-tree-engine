@@ -54,7 +54,7 @@ class LocalSourcesTest(unittest.TestCase):
                 con.commit()
             run("stats")
             with sqlite3.connect(root / "research.db") as con:
-                self.assertEqual(con.execute("SELECT val FROM meta WHERE key='__schema__'").fetchone()[0], "7")
+                self.assertEqual(con.execute("SELECT val FROM meta WHERE key='__schema__'").fetchone()[0], "8")
             audit = run("audit")
             self.assertNotEqual(audit.returncode, 0)
             for path in ("documents/missing-url.jpg", "documents/other-missing.jpg", "documents/missing.jpg", "documents/../outside.jpg"):

@@ -39,6 +39,7 @@ HISTORICAL_PLACES = (
     ("Lyallpur", "Faisalabad, Pakistan", 1977, 31.418, 73.079),
     ("Montgomery", "Sahiwal, Pakistan", 1966, 30.666, 73.102),
     ("Rangoon", "Yangon, Myanmar", 1989, 16.841, 96.173),
+    ("Dacca", "Dhaka, Bangladesh", 1982, 23.810, 90.413),
 )
 
 _SOUTH_ASIA_CONTEXT = frozenset(
@@ -48,7 +49,7 @@ _SOUTH_ASIA_CONTEXT = frozenset(
     .split("|")
 )
 # Names that are unambiguous even with no country after them
-_BARE_OK = frozenset(("bombay", "madras", "calcutta", "lyallpur", "cawnpore", "trichinopoly", "tanjore"))
+_BARE_OK = frozenset(("bombay", "madras", "calcutta", "lyallpur", "cawnpore", "trichinopoly", "tanjore", "dacca"))
 
 
 def _text(value: object) -> str:

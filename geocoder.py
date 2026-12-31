@@ -45,15 +45,25 @@ DEFAULT_GEO: list[tuple[str, float, float]] = [
     ("Florence", 43.77, 11.256), ("Palermo", 38.116, 13.361), ("Sicily", 37.6, 14.0), ("Italy", 42.5, 12.8),
     ("Zurich", 47.377, 8.542), ("Geneva", 46.204, 6.143), ("Basel", 47.559, 7.588),
     ("Bern", 46.948, 7.447), ("Switzerland", 46.8, 8.2),
-    ("Berlin", 52.52, 13.405), ("Munich", 48.135, 11.582), ("Hamburg", 53.551, 9.994),
-    ("Frankfurt", 50.111, 8.682), ("Bavaria", 48.9, 11.4), ("Prussia", 52.5, 13.4), ("Germany", 51.0, 10.0),
+    ("Berlin", 52.52, 13.405), ("Munich", 48.135, 11.582), ("Munchen", 48.135, 11.582), ("Hamburg", 53.551, 9.994),
+    ("Frankfurt", 50.111, 8.682), ("Cologne", 50.938, 6.96), ("Koln", 50.938, 6.96),
+    ("Vienna", 48.208, 16.373), ("Bavaria", 48.9, 11.4), ("Prussia", 52.5, 13.4), ("Germany", 51.0, 10.0),
     ("Amsterdam", 52.368, 4.904), ("Netherlands", 52.1, 5.3),
     ("Paris", 48.857, 2.352), ("Lyon", 45.764, 4.836), ("France", 47.5, 3.0),
     ("London", 51.507, -0.128), ("Edinburgh", 55.953, -3.188), ("Dublin", 53.35, -6.26),
-    ("Ireland", 53.4, -8.0), ("England", 52.0, -1.0), ("Scotland", 56.5, -4.2), ("United Kingdom", 54.0, -2.0),
+    ("Ireland", 53.4, -8.0), ("England", 52.0, -1.0), ("Scotland", 56.5, -4.2), ("Wales", 52.13, -3.78), ("United Kingdom", 54.0, -2.0),
     ("Madrid", 40.417, -3.704), ("Barcelona", 41.387, 2.169), ("Spain", 40.4, -3.7),
     ("Lisbon", 38.722, -9.139), ("Portugal", 39.5, -8.0),
-    ("Warsaw", 52.23, 21.012), ("Krakow", 50.065, 19.945), ("Poland", 52.0, 19.0),
+    ("Warsaw", 52.23, 21.012), ("Krakow", 50.065, 19.945), ("Lodz", 51.759, 19.456), ("Gdansk", 54.352, 18.647),
+    ("Wroclaw", 51.108, 17.039), ("Poznan", 52.406, 16.925), ("Bialystok", 53.132, 23.169),
+    ("Vilna", 54.687, 25.28), ("Vilnius", 54.687, 25.28), ("Minsk", 53.901, 27.559),
+    ("Lviv", 49.84, 24.03), ("Lwow", 49.84, 24.03), ("Galicia", 49.84, 24.03),
+    ("Kyiv", 50.45, 30.523), ("Kiev", 50.45, 30.523), ("Odessa", 46.482, 30.723), ("Poland", 52.0, 19.0),
+    ("Moscow", 55.756, 37.617), ("St. Petersburg", 59.934, 30.335), ("Saint Petersburg", 59.934, 30.335),
+    ("Leningrad", 59.934, 30.335), ("Petrograd", 59.934, 30.335), ("Stalingrad", 48.708, 44.513),
+    ("Volgograd", 48.708, 44.513), ("Sverdlovsk", 56.839, 60.606), ("Yekaterinburg", 56.839, 60.606),
+    ("Hong Kong", 22.319, 114.169), ("Macau", 22.199, 113.544), ("Singapore", 1.352, 103.82),
+    ("Guangzhou", 23.129, 113.264), ("Canton", 23.129, 113.264),
     ("Caracas", 10.488, -66.879), ("Venezuela", 7.5, -66.0),
     ("Mexico City", 19.433, -99.133), ("Mexico", 23.6, -102.5),
     ("Toronto", 43.653, -79.383), ("Montreal", 45.502, -73.567), ("Canada", 56.1, -106.3),
@@ -84,6 +94,10 @@ _REGION_PREFIX_RE = re.compile(
     r"^(?:state of |estado(?: de)? |provincia(?: de)? |canton(?: of| de)? |region(?: of| de)? |dept\.?(?: of| de)? |departamento(?: de)? |municipio |edo\.?\s+)",
     re.I,
 )
+_REGION_SUFFIX_RE = re.compile(
+    r"\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr)$",
+    re.I,
+)
 _PAREN_RE = re.compile(r"\s*\(([^)]+)\)")
 _UNKNOWN_PLACES = frozenset({"unknown", "?", "n/a", "none", "unspecified"})
 _LOCALITY_ADDRESSTYPES = frozenset({
@@ -92,11 +106,15 @@ _LOCALITY_ADDRESSTYPES = frozenset({
 })
 
 
+_NORM_EXTRA = str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"})
+
+
 def norm_key(s: str) -> str:
-    """Lowercase, strip accents, collapse whitespace."""
-    s = unicodedata.normalize("NFKD", (s or "").strip())
+    """Lowercase, fold ß/ł/đ/ø, strip accents, collapse whitespace."""
+    s = (s or "").strip().casefold().translate(_NORM_EXTRA)
+    s = unicodedata.normalize("NFKD", s)
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    return " ".join(s.lower().split())
+    return " ".join(s.split())
 
 
 def clean_place_key(s: str) -> str:
@@ -133,11 +151,28 @@ def _load_gazetteer() -> dict:
     for c_name, regions in raw.get("admin1", {}).items():
         c_key = norm_key(c_name)
         bucket: dict[str, tuple[str, list[float]]] = {}
+        lats: list[float] = []
+        lons: list[float] = []
         for r_name, ll in regions.items():
             rk = norm_key(r_name)
             bucket[rk] = (r_name, ll)
             all_admin1_names.add(rk)
+            if isinstance(ll, list) and len(ll) == 2:
+                lats.append(float(ll[0]))
+                lons.append(float(ll[1]))
         admin1_by_country[c_key] = bucket
+        # Auto-synthesize country centroid for island/microstate countries present in admin1
+        # but omitted from countries (e.g. Barbados, Singapore, Grenada, Saint Lucia).
+        if c_key not in countries_norm and lats:
+            countries_norm[c_key] = (c_name, [round(sum(lats) / len(lats), 3), round(sum(lons) / len(lons), 3)])
+
+    # Re-resolve any country_aliases targeting newly synthesized countries
+    for alias, target in raw.get("country_aliases", {}).items():
+        ak = norm_key(alias)
+        if ak not in countries_norm:
+            t_entry = countries_norm.get(norm_key(target))
+            if t_entry:
+                countries_norm[ak] = t_entry
 
     _GAZETTEER_SINGLETON = {
         "countries": countries_norm,
@@ -178,8 +213,12 @@ class Geocoder:
         ]
         self._memo: dict[str, tuple[list[float] | None, str | None, str | None, str | None]] = {}
 
+    _CITY_STATES = frozenset({"hong kong", "macau", "macao", "singapore"})
+
     def _classify_keyword(self, k: str) -> str:
         nk = norm_key(k)
+        if nk in self._CITY_STATES:
+            return "locality"
         if nk in self.gz["countries"]:
             return "country"
         if nk in self.gz.get("all_admin1_names", ()):
@@ -197,6 +236,8 @@ class Geocoder:
                     return item[2], item[3], item[4]
         return None
 
+    _UK_NATIONS = frozenset({"england", "scotland", "wales", "northern ireland"})
+
     def _identify_country(self, parts: list[str]) -> tuple[str | None, list[float] | None, int]:
         """Return (canonical_country, ll, part_index) if a country is found in parts."""
         countries = self.gz["countries"]
@@ -204,8 +245,17 @@ class Geocoder:
             nk = norm_key(parts[idx])
             hit = countries.get(nk)
             if hit:
+                # Disambiguate "Atlanta, Georgia" (US state) vs "Tbilisi, Georgia" (Caucasus country)
+                if nk == "georgia" and len(parts) >= 2 and idx == len(parts) - 1:
+                    geo_admin = self.gz["admin1"].get("georgia") or {}
+                    if not any(norm_key(p) in geo_admin for p in parts[:idx]):
+                        continue
                 return hit[0], hit[1], idx
-        # Also detect US state postal code as last segment (e.g. "Brooklyn, NY")
+            if nk in self._UK_NATIONS:
+                uk = countries.get("united kingdom")
+                if uk:
+                    return uk[0], uk[1], idx
+        # Also detect US state postal code / full state name as last segment (e.g. "Brooklyn, NY", "Atlanta, Georgia")
         if parts and parts[-1] in US_ST:
             hit = countries.get("united states")
             if hit:
@@ -228,10 +278,20 @@ class Geocoder:
             stripped = _REGION_PREFIX_RE.sub("", raw_part).strip()
             if stripped and stripped != raw_part:
                 candidates.append(stripped)
+            suf_stripped = _REGION_SUFFIX_RE.sub("", stripped or raw_part).strip()
+            if suf_stripped and suf_stripped not in candidates:
+                candidates.append(suf_stripped)
             if country_name == "United States" and raw_part in US_ST:
                 candidates.append(US_ST[raw_part])
             for cand in candidates:
                 hit = c_bucket.get(norm_key(cand))
+                if hit:
+                    return hit[1], hit[0]
+        # Constituent UK nation fallback (e.g. "Northern Ireland", "Wales", "Scotland")
+        if country_name == "United Kingdom" and country_idx >= 0:
+            nk = norm_key(parts[country_idx])
+            if nk in self._UK_NATIONS:
+                hit = c_bucket.get(nk)
                 if hit:
                     return hit[1], hit[0]
         return None
@@ -295,12 +355,24 @@ class Geocoder:
                 res = ([city[1], city[2]], city[0], "locality", "default")
                 self._memo[s_clean] = res
                 return res
+            # Prefer a specific locality in DEFAULT_GEO (e.g. "Montreal" in "Montréal, Québec, Canada")
+            # over a huge province/state centroid when the first segment names that city.
+            if len(parts) >= 2:
+                first_norm = norm_key(parts[0])
+                for item in self._default_items:
+                    if item[4] == "locality" and item[0] == first_norm:
+                        res = (item[2], item[3], "locality", "default")
+                        self._memo[s_clean] = res
+                        return res
             res = (reg_hit[0], reg_hit[1], "region", "gazetteer")
             self._memo[s_clean] = res
             return res
 
         # 4. Built-in major cities & historical regions
-        hit = self._match_keyword_list(s_clean, s_norm, self._default_items)
+        # When Step 3 already identified an authoritative country (e.g. Nouvelle-France -> Canada),
+        # skip country-level DEFAULT_GEO entries so "France" doesn't hijack "Montréal, Nouvelle-France".
+        default_items = [it for it in self._default_items if it[4] != "country"] if c_name else self._default_items
+        hit = self._match_keyword_list(s_clean, s_norm, default_items)
         if hit:
             res = (hit[0], hit[1], hit[2], "default")
             self._memo[s_clean] = res
@@ -327,12 +399,15 @@ class Geocoder:
             return False
         if norm_key(s_clean) in self.cache_index:
             return False
-        ll, _, level, _ = self.resolve(s_clean)
+        ll, pl, level, _ = self.resolve(s_clean)
         parts = split_place(s_clean)
         if ll is None:
             return True
         # Specific place fell back to country centroid
         if len(parts) >= 2 and level == "country":
+            return True
+        # 2-part UK place fell back to constituent nation centroid ("Bath, England")
+        if len(parts) >= 2 and level == "region" and norm_key(pl or "") in self._UK_NATIONS:
             return True
         # Town-level place (3+ segments) only matched a broad region/state
         if len(parts) >= 3 and level == "region":

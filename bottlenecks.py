@@ -27,12 +27,16 @@ _BLOCKED_TEXT_RE = re.compile(
 _STATUS_RISK = {"speculative": 3, "unproven": 3, "probable": 2}
 
 
+_FOLD_EXTRA_BN = str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"})
+
+
 @functools.lru_cache(maxsize=4096)
 def _fold(text: str | None) -> str:
     if not text:
         return ""
     s = str(text)
     if not s.isascii():
+        s = s.casefold().translate(_FOLD_EXTRA_BN)
         s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", s).strip().lower()
 

@@ -79,7 +79,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MD_LINK=/\[([^\]]+)\]\(((?:https?:\/\/|documents\/|ancestry\/media\/)(?:[^\s()]+|\([^\s()]*\))+)\)/g;
 function fmtNote(s){const raw=String(s??'');let out='',last=0,m;MD_LINK.lastIndex=0;while((m=MD_LINK.exec(raw))){out+=esc(raw.slice(last,m.index))+`<a class="nlink" href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(m[1])} &#8599;</a>`;last=MD_LINK.lastIndex}return out+esc(raw.slice(last))}
 function fmtPlain(s){return esc(String(s??'').replace(MD_LINK,(_,lbl)=>lbl))}
-const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const fold=s=>String(s||'').replace(/[łŁ]/g,'l').replace(/[ßẞ]/g,'ss').replace(/[đĐ]/g,'d').replace(/[øØ]/g,'o').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const HAS_ES=Boolean(C.es);
 /* Locale registry: English and Spanish are written inline as tr(en,es). Other languages come from
    locales/<code>.json, keyed by the English text; anything missing shows in English. */
@@ -847,6 +847,8 @@ const COUNTRIES={
   us:['🇺🇸','United States','Estados Unidos'],ca:['🇨🇦','Canada','Canadá'],mx:['🇲🇽','Mexico','México'],
   cu:['🇨🇺','Cuba','Cuba'],pr:['🇵🇷','Puerto Rico','Puerto Rico'],do:['🇩🇴','Dominican Republic','República Dominicana'],
   jm:['🇯🇲','Jamaica','Jamaica'],ht:['🇭🇹','Haiti','Haití'],
+  tt:['🇹🇹','Trinidad and Tobago','Trinidad y Tobago'],bb:['🇧🇧','Barbados','Barbados'],
+  gy:['🇬🇾','Guyana','Guyana'],bs:['🇧🇸','Bahamas','Bahamas'],gd:['🇬🇩','Grenada','Granada'],lc:['🇱🇨','Saint Lucia','Santa Lucía'],
   ve:['🇻🇪','Venezuela','Venezuela'],co:['🇨🇴','Colombia','Colombia'],br:['🇧🇷','Brazil','Brasil'],
   ar:['🇦🇷','Argentina','Argentina'],pe:['🇵🇪','Peru','Perú'],cl:['🇨🇱','Chile','Chile'],
   ec:['🇪🇨','Ecuador','Ecuador'],gt:['🇬🇹','Guatemala','Guatemala'],sv:['🇸🇻','El Salvador','El Salvador'],
@@ -867,6 +869,7 @@ const COUNTRIES={
   cn:['🇨🇳','China','China'],tw:['🇹🇼','Taiwan','Taiwán'],jp:['🇯🇵','Japan','Japón'],
   kr:['🇰🇷','South Korea','Corea del Sur'],vn:['🇻🇳','Vietnam','Vietnam'],ph:['🇵🇭','Philippines','Filipinas'],
   in:['🇮🇳','India','India'],pk:['🇵🇰','Pakistan','Pakistán'],bd:['🇧🇩','Bangladesh','Bangladés'],
+  lk:['🇱🇰','Sri Lanka','Sri Lanka'],np:['🇳🇵','Nepal','Nepal'],
   id:['🇮🇩','Indonesia','Indonesia'],th:['🇹🇭','Thailand','Tailandia'],my:['🇲🇾','Malaysia','Malasia'],
   sg:['🇸🇬','Singapore','Singapur'],au:['🇦🇺','Australia','Australia'],nz:['🇳🇿','New Zealand','Nueva Zelanda'],
   tr:['🇹🇷','Turkey','Turquía'],lb:['🇱🇧','Lebanon','Líbano'],sy:['🇸🇾','Syria','Siria'],
@@ -875,6 +878,8 @@ const COUNTRIES={
   eg:['🇪🇬','Egypt','Egipto'],ma:['🇲🇦','Morocco','Marruecos'],dz:['🇩🇿','Algeria','Argelia'],
   tn:['🇹🇳','Tunisia','Túnez'],za:['🇿🇦','South Africa','Sudáfrica'],ng:['🇳🇬','Nigeria','Nigeria'],
   gh:['🇬🇭','Ghana','Ghana'],et:['🇪🇹','Ethiopia','Etiopía'],ke:['🇰🇪','Kenya','Kenia'],
+  cd:['🇨🇩','DR Congo','RD del Congo'],zw:['🇿🇼','Zimbabwe','Zimbabue'],ug:['🇺🇬','Uganda','Uganda'],
+  tz:['🇹🇿','Tanzania','Tanzania'],sn:['🇸🇳','Senegal','Senegal'],cm:['🇨🇲','Cameroon','Camerún'],
   unk:['','Unknown','Desconocido']
 };
 const CO_EXPLICIT=new Set(['us','it','ch','de','nl','fr','pl','gb','pt','ve','at','be','es','mx','ie','ca']);
@@ -900,13 +905,19 @@ const CO_EXACT_RX=[
   ['us',/\b(united states(?: of america)?|usa|u\.s\.a?\.|estados unidos)\b/],
   ['gb',/\b(united kingdom|great britain|britain|england|scotland|wales|northern ireland|reino unido)\b/],
   ['ie',/\b(ireland|irlanda|eire)\b/],
-  ['ca',/\b(canada)\b/],
+  ['ca',/\b(canada|nouvelle-france|new france|acadie|acadia|bas-canada|lower canada)\b/],
   ['mx',/\b(mexico)\b/],
   ['pr',/\b(puerto rico)\b/],
   ['cu',/\b(cuba)\b/],
   ['do',/\b(dominican republic|republica dominicana)\b/],
   ['jm',/\b(jamaica)\b/],
   ['ht',/\b(haiti)\b/],
+  ['tt',/\b(trinidad|tobago)\b/],
+  ['bb',/\b(barbados)\b/],
+  ['gy',/\b(guyana|british guiana)\b/],
+  ['bs',/\b(bahamas)\b/],
+  ['gd',/\b(grenada)\b/],
+  ['lc',/\b(saint lucia|st\.?\s*lucia)\b/],
   ['ve',/\b(venezuela)\b/],
   ['co',/\b(colombia)\b/],
   ['br',/\b(brazil|brasil)\b/],
@@ -923,7 +934,7 @@ const CO_EXACT_RX=[
   ['bo',/\b(bolivia)\b/],
   ['py',/\b(paraguay)\b/],
   ['ni',/\b(nicaragua)\b/],
-  ['it',/\b(italy|italia)\b/],
+  ['it',/\b(italy|italia|two sicilies|due sicilie|kingdom of naples)\b/],
   ['de',/\b(germany|deutschland|alemania|holy roman empire)\b/],
   ['ch',/\b(switzerland|schweiz|suisse|suiza)\b/],
   ['fr',/\b(france|francia)\b/],
@@ -940,7 +951,7 @@ const CO_EXACT_RX=[
   ['is',/\b(iceland|islandia)\b/],
   ['gr',/\b(greece|hellas|grecia)\b/],
   ['pl',/\b(poland|polska|polonia)\b/],
-  ['ru',/\b(russia|russian empire|ussr|soviet union|rusia)\b/],
+  ['ru',/\b(russia|russian empire|ussr|soviet union|rusia)\b|(?:^|[\s,;(])(?:россия|ссср|москва|ленинград|санкт-петербург)(?:$|[\s,;)])/],
   ['ua',/\b(ukraine|ucrania)\b/],
   ['cz',/\b(czechia|czech republic|czechoslovakia|bohemia|moravia|chequia)\b/],
   ['sk',/\b(slovakia|eslovaquia)\b/],
@@ -959,10 +970,12 @@ const CO_EXACT_RX=[
   ['jp',/\b(japan|japon)\b/],
   ['kr',/\b(south korea|korea|corea)\b/],
   ['vn',/\b(vietnam|viet nam)\b/],
-  ['ph',/\b(philippines|filipinas)\b/],
+  ['ph',/\b(philippines|philippine islands|filipinas)\b/],
   ['in',/\b(india)\b/],
+  ['bd',/\b(bangladesh|banglades|east pakistan)\b/],
   ['pk',/\b(pakistan)\b/],
-  ['bd',/\b(bangladesh|banglades)\b/],
+  ['lk',/\b(sri lanka|ceylon)\b/],
+  ['np',/\b(nepal)\b/],
   ['id',/\b(indonesia)\b/],
   ['th',/\b(thailand|siam|tailandia)\b/],
   ['my',/\b(malaysia|malasia)\b/],
@@ -984,13 +997,19 @@ const CO_EXACT_RX=[
   ['tn',/\b(tunisia|tunez)\b/],
   ['za',/\b(south africa|sudafrica)\b/],
   ['ng',/\b(nigeria)\b/],
-  ['gh',/\b(ghana)\b/],
-  ['et',/\b(ethiopia|etiopia)\b/],
-  ['ke',/\b(kenya|kenia)\b/]
+  ['gh',/\b(ghana|gold coast)\b/],
+  ['et',/\b(ethiopia|etiopia|abyssinia)\b/],
+  ['ke',/\b(kenya|kenia)\b/],
+  ['cd',/\b(dr congo|democratic republic of the congo|zaire)\b/],
+  ['zw',/\b(zimbabwe|rhodesia)\b/],
+  ['ug',/\b(uganda)\b/],
+  ['tz',/\b(tanzania|tanganyika)\b/],
+  ['sn',/\b(senegal)\b/],
+  ['cm',/\b(cameroon)\b/]
 ];
 const CO_REGION_RX=[
-  ['us',/\b(new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|delaware|north dakota|south dakota|alabama|alaska|arizona|arkansas|hawaii|idaho|louisiana|mississippi|montana|nevada|new hampshire|new mexico|oklahoma|rhode island|utah|west virginia|wyoming|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|chicago|boston|philadelphia|atlanta|seattle|detroit|cleveland|pittsburgh|milwaukee)\b/],
-  ['it',/\b(campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|florence|firenze|lombardy|milan|milano|piedmont|turin|veneto|venice|venezia)\b/],
+  ['us',/\b(new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|georgia|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|delaware|north dakota|south dakota|alabama|alaska|arizona|arkansas|hawaii|idaho|louisiana|mississippi|montana|nevada|new hampshire|new mexico|oklahoma|rhode island|utah|west virginia|wyoming|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|chicago|boston|philadelphia|atlanta|seattle|detroit|cleveland|pittsburgh|milwaukee)\b/],
+  ['it',/\b(campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|florence|firenze|lombardy|milan|milano|piedmont|turin|veneto|venice|venezia|puglia|apulia|bari|messina|catania|agrigento|basilicata|abruzzo|marche|umbria|sardinia|sardegna|emilia|liguria|genoa|genova|bologna)\b/],
   ['ch',/\b(bern|zurich|basel|geneva|aargau|lucerne)\b/],
   ['de',/\b(hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|swabia|berlin|hamburg|munich|munchen|frankfurt|nuremberg|cologne)\b/],
   ['at',/\b(styria|steiermark|tyrol|tirol|salzburg|vienna|wien|graz)\b/],
@@ -1001,7 +1020,7 @@ const CO_REGION_RX=[
   ['ie',/\b(dublin|cork|galway|limerick|kerry|mayo|donegal|tipperary|kilkenny)\b/],
   ['gb',/\b(london|edinburgh|glasgow|manchester|liverpool|birmingham|belfast|cardiff|yorkshire|lancashire|cornwall|devon)\b/],
   ['ca',/\b(ontario|quebec|nova scotia|new brunswick|british columbia|alberta|manitoba|saskatchewan|newfoundland|toronto|montreal|vancouver|ottawa)\b/],
-  ['pt',/\b(portuguese|lisbon|lisboa|porto|azores|madeira)\b/],
+  ['pt',/\b(portuguese|lisbon|lisboa|porto|azores|acores|madeira)\b/],
   ['ve',/\b(caracas|maracaibo|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda|carabobo)\b/],
   ['es',/\b(madrid|seville|sevilla|andalusia|andalucia|barcelona|catalonia|bilbao|granada|toledo|triana|castile|asturias)\b/],
   ['mx',/\b(oaxaca|veracruz|jalisco|guadalajara|monterrey|puebla|yucatan|chihuahua|guanajuato|michoacan|sonora|sinaloa|chiapas)\b/],
@@ -1013,23 +1032,25 @@ const CO_REGION_RX=[
   ['jp',/\b(tokyo|osaka|kyoto|yokohama|hiroshima|okinawa|hokkaido)\b/],
   ['cn',/\b(beijing|shanghai|guangdong|canton|fujian|guangzhou|sichuan|zhejiang)\b/],
   ['in',/\b(punjab|gujarat|mumbai|bombay|delhi|calcutta|kolkata|kerala|tamil nadu|bengal)\b/],
-  ['ph',/\b(manila|cebu|luzon|ilocos|mindanao)\b/],
+  ['ph',/\b(manila|cebu|luzon|iloilo|cavite|davao|ilocos|visayas|mindanao|bulacan|pampanga|batangas|laguna|negros|pangasinan|baguio|zamboanga)\b/],
   ['br',/\b(sao paulo|rio de janeiro|bahia|minas gerais)\b/],
   ['ar',/\b(buenos aires|cordoba|rosario|mendoza)\b/],
   ['co',/\b(bogota|medellin|antioquia|cartagena|cali)\b/],
   ['lb',/\b(beirut|mount lebanon|tripoli)\b/],
-  ['ru',/\b(moscow|st\.? petersburg|siberia)\b/],
+  ['ru',/\b(moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|volgograd|sverdlovsk|yekaterinburg|siberia|ussr|soviet union)\b/],
   ['ua',/\b(kyiv|kiev|odessa|lviv|kharkiv)\b/],
   ['cz',/\b(prague|praha|brno)\b/],
   ['hu',/\b(budapest|debrecen)\b/],
   ['gr',/\b(athens|thessaloniki|crete|peloponnese)\b/]
 ];
+const _CAUCASUS_GE=/\b(tbilisi|batumi|kutaisi|adjara|imereti|kakheti|abkhazia|samegrelo|guria|kartli|caucasus)\b/;
 function countryOfPlace(raw){
   const s=fold(raw||'').trim();
   if(!s)return 'unk';
   for(const [code,rx] of EXTRA_CO){if(rx.test(s))return code}
   const parts=s.split(',').map(p=>p.trim()).filter(Boolean);
   const tail=parts[parts.length-1]||s;
+  if(tail==='georgia'&&parts.length>=2&&!_CAUCASUS_GE.test(s))return 'us';
   for(const [code,rx] of CO_EXACT_RX){if(rx.test(tail))return code}
   for(const [code,rx] of CO_EXACT_RX){if(rx.test(s))return code}
   for(const [code,rx] of CO_REGION_RX){if(rx.test(s))return code}

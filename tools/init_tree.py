@@ -32,10 +32,22 @@ public/
 """
 
 
+_SLUG_EXTRA = str.maketrans({
+    "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o",
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
+    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+    "і": "i", "ї": "yi", "є": "ye", "ґ": "g",
+})
+
+
 def slugify_id(name: str, existing: set[str], fallback: str = "person") -> str:
     """Return a unique ASCII lowercase snake_case person ID (falls back cleanly for non-Latin scripts)."""
-    norm = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode("ascii")
-    base = re.sub(r"[^a-z0-9]+", "_", norm.lower()).strip("_") or fallback
+    folded = (name or "").casefold().translate(_SLUG_EXTRA)
+    norm = unicodedata.normalize("NFKD", folded).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "_", norm).strip("_") or fallback
     if base not in existing:
         existing.add(base)
         return base
@@ -100,9 +112,13 @@ def scaffold_tree(
 
     used_ids: set[str] = set()
     resolved_root_id = slugify_id(root_id or root_name, used_ids, fallback="root")
-    first_name = root_name.strip().split()[0] if root_name.strip() else "Your"
-
-    family_clean = family.strip() or (root_name.strip().split()[-1] if root_name.strip() else "My")
+    root_parts = root_name.strip().split()
+    if name_order == "family-first" and len(root_parts) >= 2:
+        first_name = " ".join(root_parts[1:])
+        family_clean = family.strip() or root_parts[0]
+    else:
+        first_name = root_parts[0] if root_parts else "Your"
+        family_clean = family.strip() or (root_parts[-1] if root_parts else "My")
     title = family_clean if family_clean.lower().endswith("family tree") else f"{family_clean} Family Tree"
     family_name = family_clean if family_clean.lower().endswith("family tree") else f"{family_clean} family tree"
 
