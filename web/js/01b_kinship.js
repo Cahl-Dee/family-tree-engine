@@ -18,6 +18,19 @@ const KIN_PACKS={
     H:['Pati','पति'],W:['Patni','पत्नी'],HF:['Sasur','ससुर'],WF:['Sasur','ससुर'],HM:['Saas','सास'],WM:['Saas','सास'],
     'HB+':['Jeth','जेठ'],'HB-':['Devar','देवर'],HZ:['Nanad','ननद'],WB:['Saala','साला'],WZ:['Saali','साली'],
     'B+W':['Bhabhi','भाभी'],'Z+H':['Jija','जीजा'],'Z-H':['Behnoi','बहनोई'],'HB+W':['Jethani','जेठानी'],'HB-W':['Devrani','देवरानी'],WZH:['Saadhu','साढ़ू']}},
+  pa:{label:'Punjabi',lang:'pa',t:{
+    F:['Papa','ਪਾਪਾ'],M:['Maa','ਮਾਂ'],FF:['Dada','ਦਾਦਾ'],FM:['Dadi','ਦਾਦੀ'],MF:['Nana','ਨਾਨਾ'],MM:['Nani','ਨਾਨੀ'],
+    FFF:['Pardada','ਪੜਦਾਦਾ'],FFM:['Pardadi','ਪੜਦਾਦੀ'],MFF:['Parnana','ਪੜਨਾਨਾ'],MFM:['Parnani','ਪੜਨਾਨੀ'],MMF:['Parnana','ਪੜਨਾਨਾ'],MMM:['Parnani','ਪੜਨਾਨੀ'],
+    'B+':['Veer','ਵੀਰ'],'B-':['Chhota veer','ਛੋਟਾ ਵੀਰ'],B:['Bhra','ਭਰਾ'],'Z+':['Bhain ji','ਭੈਣ ਜੀ'],'Z-':['Chhoti bhain','ਛੋਟੀ ਭੈਣ'],Z:['Bhain','ਭੈਣ'],
+    'FB+':['Taya','ਤਾਇਆ'],'FB-':['Chacha','ਚਾਚਾ'],'FB+W':['Tai','ਤਾਈ'],'FB-W':['Chachi','ਚਾਚੀ'],
+    FZ:['Bhua','ਭੂਆ'],FZH:['Phuphar','ਫੁੱਫੜ'],MB:['Mama','ਮਾਮਾ'],MBW:['Mami','ਮਾਮੀ'],MZ:['Masi','ਮਾਸੀ'],MZH:['Masar','ਮਾਸੜ'],
+    FBS:['Chachera bhra','ਚਚੇਰਾ ਭਰਾ'],FBD:['Chacheri bhain','ਚਚੇਰੀ ਭੈਣ'],FZS:['Phuphera bhra','ਫੁਫੇਰਾ ਭਰਾ'],FZD:['Phupheri bhain','ਫੁਫੇਰੀ ਭੈਣ'],
+    MBS:['Mamera bhra','ਮਮੇਰਾ ਭਰਾ'],MBD:['Mameri bhain','ਮਮੇਰੀ ਭੈਣ'],MZS:['Masera bhra','ਮਸੇਰਾ ਭਰਾ'],MZD:['Maseri bhain','ਮਸੇਰੀ ਭੈਣ'],
+    S:['Puttar','ਪੁੱਤਰ'],D:['Dhee','ਧੀ'],SS:['Pota','ਪੋਤਾ'],SD:['Poti','ਪੋਤੀ'],DS:['Dohta','ਦੋਹਤਾ'],DD:['Dohti','ਦੋਹਤੀ'],SW:['Nooh','ਨੂੰਹ'],DH:['Jawai','ਜਵਾਈ'],
+    BS:['Bhatija','ਭਤੀਜਾ'],BD:['Bhatiji','ਭਤੀਜੀ'],ZS:['Bhanja','ਭਾਣਜਾ'],ZD:['Bhanji','ਭਾਣਜੀ'],
+    H:['Gharwala','ਘਰਵਾਲਾ'],W:['Gharwali','ਘਰਵਾਲੀ'],HF:['Sahura','ਸਹੁਰਾ'],WF:['Sahura','ਸਹੁਰਾ'],HM:['Sass','ਸੱਸ'],WM:['Sass','ਸੱਸ'],
+    'HB+':['Jeth','ਜੇਠ'],'HB-':['Devar','ਦਿਓਰ'],HZ:['Nanaan','ਨਨਾਣ'],WB:['Saala','ਸਾਲਾ'],WZ:['Saali','ਸਾਲੀ'],
+    'B+W':['Bharjai','ਭਰਜਾਈ'],'Z+H':['Jija','ਜੀਜਾ'],'Z-H':['Bhanoiya','ਭਣੋਈਆ'],'HB+W':['Jethani','ਜਠਾਣੀ'],'HB-W':['Darani','ਦਰਾਣੀ'],WZH:['Sandhu','ਸਾਂਢੂ']}},
   ta:{label:'Tamil',lang:'ta',dravidian:true,t:{
     F:['Appa','அப்பா'],M:['Amma','அம்மா'],FF:['Thatha','தாத்தா'],MF:['Thatha','தாத்தா'],FM:['Paati','பாட்டி'],MM:['Paati','பாட்டி'],
     GGF:['Kollu thatha','கொள்ளுத் தாத்தா'],GGM:['Kollu paati','கொள்ளுப் பாட்டி'],
@@ -231,7 +244,7 @@ function kinTerms(t,e){
     const r=near(s,t);
     if(r&&HW(s)){
       let got=lookup(HW(s)+kinCode(r));
-      // in Hindi a spouse's older relatives are addressed with the spouse's own words
+      // in the North Indian packs a spouse's older relatives are addressed with the spouse's own words
       if(!got.length&&!pack.dravidian&&(r.asGrand||(r.ups&&r.sib&&!r.downs)))got=kinTermsBlood(pack,r,s,t);
       if(got.length)return got;
     }

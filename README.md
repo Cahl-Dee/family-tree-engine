@@ -84,7 +84,7 @@ Every person, portrait, document, and illustration below is 100% fictional (`dem
 
 | | |
 |---|---|
-| **Multi-heritage profiles**<br>Name in its own script, family word beside the English relation, date in another calendar and naming details; lineage sits closed below.<br>![Profile of a fictional Tamil grandmother](docs/screenshots/multi-heritage.jpg) | **Family words in the `As:` menu**<br>Each viewer picks English only, Hindi, Tamil, Kannada, Malayalam or Telugu.<br>![Kinship word choices in the As: menu](docs/screenshots/kinship-words.jpg) |
+| **Multi-heritage profiles**<br>Name in its own script, family word beside the English relation, date in another calendar and naming details; lineage sits closed below.<br>![Profile of a fictional Tamil grandmother](docs/screenshots/multi-heritage.jpg) | **Family words in the `As:` menu**<br>Each viewer picks English only, Hindi, Punjabi, Tamil, Kannada, Malayalam or Telugu.<br>![Kinship word choices in the As: menu](docs/screenshots/kinship-words.jpg) |
 
 <details>
 <summary><strong>More screenshots: Tree Color Modes, Careers Drawer, Book Mode, Lightbox, Tory, Map Drawer, Research Clues &amp; Spanish UI (13 shots)</strong></summary>
@@ -277,7 +277,7 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
   - `category` on a migration or `ev`: `migration` | `partition_displacement` | `refuge` | `indenture` | `sovereignty_shift`.
   - `born_orig_date` / `died_orig_date`, and `orig_date` on a migration, `ev` or source: the date as written in another calendar. `born` / `date` stay Gregorian and drive sorting.
   - Historical South Asian city names ("Bombay", "Lyallpur") get a "(now …)" note for deceased people. Add your own with `site_rules.json` `historical_places`: `[["old", "new", year, lat, lon]]`.
-- **Kinship words:** viewers can pick Hindi, Tamil, Kannada, Malayalam or Telugu family words in the `As:` menu. Limit the list with `site.json` `kinship_packs` (`[]` hides it).
+- **Kinship words:** viewers can pick Hindi, Punjabi, Tamil, Kannada, Malayalam or Telugu family words in the `As:` menu. Limit the list with `site.json` `kinship_packs` (`[]` hides it).
 
 </details>
 

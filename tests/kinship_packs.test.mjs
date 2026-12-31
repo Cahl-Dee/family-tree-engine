@@ -40,6 +40,10 @@ for (const [t, w] of [['dad', 'Papa'], ['groom', 'Dada'], ['bride', 'Dadi'], ['e
   ['dad_sis', 'Bua'], ['dad_sis_husband', 'Phupha'], ['cross', 'Phupera bhai']]) assert.equal(word(hi, t), w, `hi ${t}`);
 assert.equal(word(hi, 'unknown_sex'), '', 'no term without a recorded sex');
 
+const pa = load('pa');
+for (const [t, w] of [['dad', 'Papa'], ['groom', 'Dada'], ['elder_son', 'Taya'], ['young_son', 'Chacha'], ['dad_sis', 'Bhua'],
+  ['dad_sis_husband', 'Phuphar'], ['cross', 'Phuphera bhra']]) assert.equal(word(pa, t), w, `pa ${t}`);
+
 const ta = load('ta');
 assert.equal(word(ta, 'elder_son'), 'Periyappa');
 assert.equal(word(ta, 'young_son'), 'Chithappa');
