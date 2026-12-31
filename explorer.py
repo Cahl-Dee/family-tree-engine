@@ -211,9 +211,14 @@ def geo(s):
     return GEOCODER.geo(s)
 
 _YR_RE = re.compile(r'\d{3,4}')
+_WAREKI_BASE_EX = {'明治': 1867, '大正': 1911, '昭和': 1925, '平成': 1988, '令和': 2018}
+_WAREKI_RE_EX = re.compile(r'(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年')
 _WHEN_C_RE = re.compile(r'\s*(?:c\d|c\.|about|abt|circa|from)', re.I)
 def yr(s):
     if not s: return None
+    mw = _WAREKI_RE_EX.search(s)
+    if mw:
+        return _WAREKI_BASE_EX[mw.group(1)] + (1 if mw.group(2) == '元' else int(mw.group(2)))
     m = _YR_RE.findall(s)
     return int(m[-1]) if m else None
 def when(s):
@@ -304,7 +309,7 @@ pidof = {p['id']: p['id'] for p in P if 'fs_' + p['id'] in p.get('sources', [])}
 pidof.update(_msnap.get('links') or {})
 back = {v: k for k, v in pidof.items()}
 N={}
-_EXACT_ALPHA_RE = re.compile(r'[^\W\d_]{3,}')
+_EXACT_ALPHA_RE = re.compile(r'[^\W\d_]{3,}|年\s*\d{1,2}\s*月|\b\d{1,2}\.\d{1,2}\.\d{4}\b')
 _EXACT_QUAL_RE = re.compile(r'^(?:c\.|about|abt|circa|before|after|between|from)\b', re.I)
 def exact_date(s):
     s=(s or '').strip()
@@ -361,10 +366,10 @@ _KEEP_BIRTH_OTHER_RE=re.compile(
     r'quebec|qu[eé]bec|montr[eé]al|trois-rivi[eè]res|nouvelle-france|new france|'
     r'greece|hellas|athens|thessaloniki|crete|peloponnese|'
     r'iceland|[ií]sland|reykjav[ií]k|'
-    r'china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|'
+    r'china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|中国|中國|台湾|台灣|臺灣|香港|澳門|澳门|北京|上海|广东|廣東|福建|台北|臺北|'
     r'korea|joseon|seoul|busan|pusan|pyongyang|한국|대한민국|조선|서울|부산|'
     r'vietnam|vi[eệ]t\s*nam|hanoi|h[aà]\s*n[oộ]i|saigon|s[aà]i\s*g[oò]n|ho chi minh|đ[aà]\s*n[aẵ]ng|hu[eế]|indochina|cochinchina|annam|tonkin|'
-    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|iran|tehran|persia|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait)\b',
+    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|iran|tehran|persia|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait)\b|(?:中国|中國|台湾|台灣|臺灣|香港|澳門|澳门|北京|上海|广东|廣東|福建|台北|臺北)',
     re.I,
 )
 _FAMILY_FIRST_LOC_RE=re.compile(
@@ -372,11 +377,12 @@ _FAMILY_FIRST_LOC_RE=re.compile(
     r'japan|tokyo|osaka|kyoto|yokohama|hiroshima|nagasaki|okinawa|hokkaido|'
     r'korea|joseon|seoul|busan|pusan|pyongyang|한국|대한민국|조선|서울|부산|'
     r'vietnam|vi[eệ]t\s*nam|hanoi|h[aà]\s*n[oộ]i|saigon|s[aà]i\s*g[oò]n|ho chi minh|đ[aà]\s*n[aẵ]ng|hu[eế]|indochina|cochinchina|annam|tonkin|'
-    r'hungary|magyarorsz[aá]g|budapest)\b',
+    r'hungary|magyarorsz[aá]g|budapest)\b|(?:中国|中國|台湾|台灣|臺灣|香港|澳門|澳门|北京|上海|广东|廣東|福建|台北|臺北|日本|東京|大阪|京都|広島|沖縄|北海道)',
     re.I,
 )
 _VIETNAMESE_SURNAMES={'nguyen','tran','le','pham','hoang','huynh','phan','vu','vo','dang','bui','do','ho','ngo','duong','ly','truong','dinh','doan','lam','mai','trinh','dao','cao','luong','thai','ha','ta'}
 _CJK_RE=re.compile(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]')
+_CJK_3CHAR_SURNAMES={'長谷川','小笠原','佐々木','五十嵐','久保田','宇都宮','佐久間','伊集院','大河内'}
 _CJK_2CHAR_SURNAMES={'歐陽','欧阳','司馬','司马','上官','諸葛','诸葛','司徒','東方','东方','皇甫','夏侯','尉遲','尉迟','公孫','公孙','慕容','長孫','长孙','宇文','남궁','황보','제갈','사공','선우','독고','서문'}
 _COMMON_GIVEN_FOLDED={
     'maria','jose','antonio','ramon','luis','juan','carlos','francisco','manuel','rafael','miguel','pedro',
@@ -398,15 +404,21 @@ _FOLD_EXTRA_NAME = str.maketrans({
 
 def _fold_name(s):
     s2 = (s or '').casefold().translate(_FOLD_EXTRA_NAME)
-    return ''.join(c for c in unicodedata.normalize('NFKD', s2) if not unicodedata.combining(c))
+    stripped = ''.join(
+        c for c in unicodedata.normalize('NFKD', s2)
+        if not ((0x0300 <= ord(c) <= 0x036F) or (0x064B <= ord(c) <= 0x065F) or ord(c) == 0x0670)
+    )
+    return unicodedata.normalize('NFC', stripped)
 
 def _slavic_stem(tok):
-    """Normalize Slavic & Greek feminine surname endings (Ivanova->ivanov, Kowalska->kowalski, Papadopoulou->papadopoulos, Παπαδοπούλου->παπαδοπουλοσ) for graph matching."""
+    """Normalize Slavic & Greek feminine surname endings (Ivanova->ivanov, Kowalska->kowalski, Ковальська->ковальськии, Papadopoulou->papadopoulos) for graph matching."""
     t=_fold_name(tok)
     for suf,rep in (
         ('skaya','sky'),('ska','ski'),('cka','cki'),
         ('ova','ov'),('eva','ev'),('ina','in'),
-        ('ская','скии'),('ова','ов'),('ева','ев'),('ина','ин'),
+        ('ская','скии'),('ська','ськии'),('цька','цькии'),('зька','зькии'),
+        ('ая','ыи'),('яя','ии'),
+        ('ова','ов'),('ева','ев'),('ина','ин'),
         ('poulou','poulos'),('oulou','oulos'),('πουλου','πουλοσ'),('ουλου','ουλοσ'),
         ('aki','akis'),('ακη','ακησ'),
     ):
@@ -548,9 +560,9 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             elif re.match(r'^formerly\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
                 ns=ns or ['formerly',re.sub(r'^formerly\s+','',inner,flags=re.I).strip()]
-            elif re.match(r'^(?:n[eé]e|geb\.?|geborene)\s+',inner,re.I):
+            elif re.match(r'^(?:n[eé]e|geb\.?|geborene|урожд\.?|уродж\.?|ур\.?)\s+',inner,re.I):
                 dn=f'{before} {after}'.strip()
-                ns=ns or ['born',re.sub(r'^(?:n[eé]e|geb\.?|geborene)\s+','',inner,flags=re.I).strip()]
+                ns=ns or ['born',re.sub(r'^(?:n[eé]e|geb\.?|geborene|урожд\.?|уродж\.?|ур\.?)\s+','',inner,flags=re.I).strip()]
             elif re.match(r'^de\s+',inner,re.I) and not after:
                 dn=before
                 ns=ns or ['married_de',inner]
@@ -602,7 +614,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
                 else:
                     ns=ns or ['also',inner]
 
-        noq=re.sub(r'\s*"[^"]*"\s*',' ',dn).strip()
+        noq=re.sub(r'\s*"[^"]*"\s*',' ',dn.replace('\u3000',' ')).strip()
         ws=noq.split()
         order=rp.get('name_order') or default_order
         is_cjk=bool(_CJK_RE.search(noq))
@@ -615,8 +627,10 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         if not ws:
             pass
         elif ord_flag=='f' and len(ws)==1 and is_cjk and len(noq)>=2:
-            # Spaceless CJK / Hangul: Family name (1 or 2 chars) + Given name
-            if len(noq)>=3 and noq[:2] in _CJK_2CHAR_SURNAMES:
+            # Spaceless CJK / Hangul: Family name (1, 2, or 3 chars) + Given name
+            if len(noq)>=4 and noq[:3] in _CJK_3CHAR_SURNAMES:
+                ln,fn=noq[:3],noq[3:]
+            elif len(noq)>=3 and noq[:2] in _CJK_2CHAR_SURNAMES:
                 ln,fn=noq[:2],noq[2:]
             elif len(noq)==4 and not any('\uac00'<=c<='\ud7af' for c in noq):
                 # 4-char Japanese Kanji (e.g. 田中太郎) -> 2+2
@@ -628,6 +642,9 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             # Spaced family-first: Chinese/Korean/Japanese/Hungarian/Vietnamese
             ln=ws[0]; ps=ln
             fn=ws[-1] if (is_viet and len(ws)>=3) else ' '.join(ws[1:])
+        elif len(ws)==3 and re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$', ws[2], re.I) and not re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$', ws[1], re.I):
+            # East Slavic ФИО order (Фамилия Имя Отчество, e.g. "Ёжиков Фёдор Семёнович")
+            ln=ws[0]; ps=ln; fn=f'{ws[1]} {ws[2]}'; ord_flag='f'
         elif len(ws)==1:
             fn=ws[0]
         elif re.search(r'\((wife of|married to)\b',raw,re.I):
@@ -701,6 +718,13 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             # "R. Meenakshi": the initials stand for a father or village name, not a given name
             rest=re.sub(r'^(?:[^\W\d_]{1,3}\.\s*)+','',noq).strip()
             if rest and rest!=noq: fn,ln,ps=rest,'',''
+        elif len(ws)>=2 and re.match(r'^[A-Za-z]\.$', ws[0]) and not ord_flag:
+            # Leading initial(s) without explicit metadata (e.g. "S. Ramanujan", "A. P. J. Abdul Kalam")
+            non_init=[w for w in ws if not re.match(r'^[A-Za-z]\.$', w)]
+            if len(non_init)==1:
+                fn,ln,ps=non_init[0],'',''
+            elif len(non_init)>=2 and len(ws)-len(non_init)>=2:
+                fn,ln,ps=non_init[0],non_init[-1],non_init[-1]
 
         # Apply explicit per-person overrides if provided in people.json
         if rp.get('given_name') is not None: fn=str(rp['given_name']).strip()

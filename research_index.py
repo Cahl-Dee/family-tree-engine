@@ -63,10 +63,10 @@ COUNTRY_HINTS = [
     ("France", ("france", "paris", "lyon", "marseille", "bordeaux", "normandy", "brittany", "alsace", "lorraine")),
     ("Netherlands", ("netherlands", "holland", "amsterdam", "rotterdam", "utrecht", "friesland", "zeeland")),
     ("Poland", ("poland", "polska", "warsaw", "warszawa", "krakow", "gdansk", "galicia", "poznan", "posen", "silesia", "lodz", "wroclaw", "bialystok", "congress poland")),
-    ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv")),
-    ("Belarus", ("belarus", "minsk", "grodno", "brest")),
+    ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv", "украина", "украіна", "урср", "киів", "киев", "львів", "харків", "одеса", "одесса")),
+    ("Belarus", ("belarus", "minsk", "grodno", "brest", "беларусь", "білорусь", "мінськ", "минск")),
     ("Lithuania", ("lithuania", "vilnius", "vilna", "kaunas", "kovno")),
-    ("Russia", ("russia", "россия", "moscow", "москва", "st. petersburg", "saint petersburg", "leningrad", "ленинград", "petrograd", "stalingrad", "volgograd", "sverdlovsk", "yekaterinburg", "ussr", "ссср", "soviet union", "russian empire")),
+    ("Russia", ("russia", "россия", "россииская империя", "moscow", "москва", "st. petersburg", "saint petersburg", "санкт-петербург", "leningrad", "ленинград", "petrograd", "stalingrad", "volgograd", "sverdlovsk", "yekaterinburg", "екатеринбург", "свердловская", "ussr", "ссср", "soviet union", "russian empire")),
     ("Hungary", ("hungary", "budapest")),
     ("Czech Republic", ("czech republic", "czechia", "prague", "praha")),
     ("Slovakia", ("slovakia", "bratislava")),
@@ -100,16 +100,16 @@ COUNTRY_HINTS = [
     ("Colombia", ("colombia", "bogota", "medellin", "cali", "antioquia", "cartagena")),
     ("Peru", ("peru", "lima", "cusco", "arequipa")),
     ("Venezuela", ("venezuela", "caracas", "aragua", "anzoategui", "monagas", "sucre", "nueva esparta", "bolivar", "miranda", "zulia")),
-    ("Pakistan", ("pakistan", "west pakistan", "lahore", "karachi", "sindh", "rawalpindi", "faisalabad", "lyallpur", "islamabad")),
-    ("Bangladesh", ("bangladesh", "east pakistan", "dhaka", "dacca", "chittagong", "sylhet")),
+    ("Pakistan", ("pakistan", "west pakistan", "lahore", "karachi", "sindh", "rawalpindi", "faisalabad", "lyallpur", "islamabad", "پاكستان", "لاہور", "كراچي")),
+    ("Bangladesh", ("bangladesh", "east pakistan", "dhaka", "dacca", "chittagong", "sylhet", "বাংলাদেশ", "ঢাকা")),
     ("Sri Lanka", ("sri lanka", "ceylon", "colombo", "jaffna", "kandy")),
-    ("Nepal", ("nepal", "kathmandu")),
-    ("India", ("india", "british india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune")),
-    ("Taiwan", ("taiwan", "taipei", "kaohsiung", "tainan", "formosa")),
+    ("Nepal", ("nepal", "kathmandu", "नेपाल")),
+    ("India", ("india", "british india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune", "भारत", "मुंबई", "दिल्ली", "कोलकाता", "महाराष्ट्र", "पश्चिम बंगाल", "ভারত", "কলকাতা", "இந்தியா", "தமிழ்நாடு", "சென்னை")),
+    ("Taiwan", ("taiwan", "taipei", "kaohsiung", "tainan", "formosa", "台湾", "台灣", "臺灣", "台北", "臺北", "新竹", "高雄")),
     ("Singapore", ("singapore",)),
     ("Malaysia", ("malaysia", "penang", "kuala lumpur", "malacca", "melaka", "sarawak", "sabah")),
-    ("China", ("china", "guangdong", "guangzhou", "canton", "fujian", "xiamen", "amoy", "shanghai", "beijing", "hong kong", "macau", "macao", "taishan", "toishan", "hoisan", "chaozhou", "teochew", "hainan", "zhejiang")),
-    ("Japan", ("japan", "tokyo", "kyoto", "osaka", "hokkaido", "gifu", "kanagawa", "fukuoka", "nagasaki", "hiroshima")),
+    ("China", ("china", "guangdong", "guangzhou", "canton", "fujian", "xiamen", "amoy", "shanghai", "beijing", "hong kong", "macau", "macao", "taishan", "toishan", "hoisan", "chaozhou", "teochew", "hainan", "zhejiang", "中国", "中國", "北京", "上海", "广东", "廣東", "台山", "福建", "廈門", "厦门", "香港", "澳門", "澳门")),
+    ("Japan", ("japan", "tokyo", "edo", "kyoto", "osaka", "hokkaido", "gifu", "kanagawa", "fukuoka", "nagasaki", "hiroshima", "okinawa", "ryukyu", "日本", "東京", "大阪", "京都", "広島", "沖縄", "北海道")),
     ("Philippines", ("philippines", "philippine islands", "filipinas", "manila", "cebu", "luzon", "iloilo", "davao", "quezon", "cavite", "bulacan", "pampanga", "batangas", "laguna", "ilocos", "pangasinan", "negros", "visayas", "mindanao", "baguio", "zamboanga")),
     ("South Africa", ("south africa", "cape town", "johannesburg", "natal", "transvaal", "durban")),
 ] + [(k, tuple(v)) for k, v in (_RULES.get("research_country_hints") or {}).items()]
@@ -134,6 +134,11 @@ _FOLD_EXTRA = str.maketrans({
 })
 
 
+def _is_strip_mark(c: str) -> bool:
+    o = ord(c)
+    return (0x0300 <= o <= 0x036F) or (0x064B <= o <= 0x065F) or o == 0x0670
+
+
 def fold(text: str | None) -> str:
     if not text:
         return ""
@@ -142,20 +147,32 @@ def fold(text: str | None) -> str:
         return s.lower()
     s = s.casefold().translate(_FOLD_EXTRA)
     nfkd = unicodedata.normalize("NFKD", s)
-    stripped = "".join(c for c in nfkd if not unicodedata.combining(c))
+    stripped = "".join(c for c in nfkd if not _is_strip_mark(c))
     return unicodedata.normalize("NFC", stripped)
+
+
+_WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+_WAREKI_RE = re.compile(r"(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年")
+_CJK_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})\s*年")
 
 
 def extract_year(text: str | None) -> int | None:
     if not text:
         return None
-    m = YEAR_RE.search(str(text))
+    s = str(text)
+    mw = _WAREKI_RE.search(s)
+    if mw:
+        return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
+    m = YEAR_RE.search(s) or _CJK_YEAR_RE.search(s)
     return int(m.group(1)) if m else None
 
 
 def _yr(s: str | None) -> int | None:
     if not s:
         return None
+    mw = _WAREKI_RE.search(s)
+    if mw:
+        return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
     m = _YR_RE.findall(s)
     return int(m[-1]) if m else None
 
@@ -311,21 +328,42 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "venezuela": "Venezuela",
     "india": "India",
     "british india": "India",
+    "भारत": "India",
+    "ভারত": "India",
+    "இந்தியா": "India",
     "pakistan": "Pakistan",
     "west pakistan": "Pakistan",
+    "پاكستان": "Pakistan",
     "bangladesh": "Bangladesh",
     "east pakistan": "Bangladesh",
+    "বাংলাদেশ": "Bangladesh",
     "sri lanka": "Sri Lanka",
     "ceylon": "Sri Lanka",
     "nepal": "Nepal",
     "taiwan": "Taiwan",
+    "台湾": "Taiwan",
+    "台灣": "Taiwan",
+    "臺灣": "Taiwan",
     "singapore": "Singapore",
     "malaysia": "Malaysia",
     "japan": "Japan",
+    "日本": "Japan",
+    "ryukyu kingdom": "Japan",
     "china": "China",
+    "中国": "China",
+    "中國": "China",
     "hong kong": "China",
+    "香港": "China",
     "macau": "China",
     "macao": "China",
+    "澳門": "China",
+    "澳门": "China",
+    "россииская империя": "Russia",
+    "украіна": "Ukraine",
+    "украина": "Ukraine",
+    "урср": "Ukraine",
+    "білорусь": "Belarus",
+    "беларусь": "Belarus",
     "philippines": "Philippines",
     "philippine islands": "Philippines",
     "filipinas": "Philippines",
@@ -354,12 +392,13 @@ def _load_gz_country_map() -> dict[str, str]:
 _GZ_COUNTRY_MAP = _load_gz_country_map()
 from privacy_rules import US_ST_FOLD as _US_ST_FOLD  # noqa: E402
 
+_CJK_HINT_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 _COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         country,
         re.compile(
             "|".join(
-                ((r"(?<!\w)" if n[0].isalnum() else "") + re.escape(n) + r"(?!\w)")
+                re.escape(n) if _CJK_HINT_RE.search(n) else ((r"(?<!\w)" if n[0].isalnum() else "") + re.escape(n) + r"(?!\w)")
                 for n in needles
             )
         ),
@@ -369,7 +408,7 @@ _COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
-_AMBIGUOUS_HISTORICAL_TAILS = frozenset({"ottoman empire", "korea", "joseon"})
+_AMBIGUOUS_HISTORICAL_TAILS = frozenset({"ottoman empire", "korea", "joseon", "british india"})
 
 
 @functools.lru_cache(maxsize=4096)
@@ -379,7 +418,7 @@ def infer_country(place: str | None) -> str:
         return ""
     # 1. Check trailing comma-separated country token first (prevents e.g. "London, Ontario, Canada" -> UK,
     #    "Port of Spain, Trinidad and Tobago" -> Spain, and covers all 50 US states & all world countries).
-    parts = [seg.strip() for seg in re.split(r"[,،]", fp) if seg.strip()]
+    parts = [seg.strip() for seg in re.split(r"[,،、，]", fp) if seg.strip()]
     if parts:
         last = parts[-1]
         if last in _AMBIGUOUS_HISTORICAL_TAILS and len(parts) >= 2:

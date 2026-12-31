@@ -146,13 +146,14 @@ const STOP_WORDS = new Set([
   'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'from', 'any', 'did', 'was', 'were',
 ]);
 
-const UNICODE_ALNUM_RE = /[\p{L}\p{N}]/u;
+const UNICODE_ALNUM_RE = /[\p{L}\p{N}\p{M}]/u;
 
 function isAlphaNum(code) {
   return (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || (code >= 128 && UNICODE_ALNUM_RE.test(String.fromCharCode(code)));
 }
 
-const TOKEN_RE = /[\p{L}\p{N}]+/gu;
+const TOKEN_RE = /[\p{L}\p{N}\p{M}]+/gu;
+const CJK_KANA_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/;
 
 function extractTokens(foldedStr) {
   return foldedStr ? (foldedStr.match(TOKEN_RE) || []) : [];
@@ -169,6 +170,7 @@ function tokenize(s, dropStop = false) {
 }
 
 function hasWordPrefix(hay, word) {
+  if (CJK_KANA_RE.test(word)) return hay.includes(word);
   let pos = 0;
   while ((pos = hay.indexOf(word, pos)) !== -1) {
     if (pos === 0 || !isAlphaNum(hay.charCodeAt(pos - 1))) return true;
@@ -337,10 +339,10 @@ const COUNTRY_PATTERNS = [
   ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|prince edward island|alberta|nouvelle-france|new france|acadie|acadia|bas-canada|lower canada)\b/],
   ['Vietnam', /\b(vietnam|viet nam|south vietnam|north vietnam|french indochina|indochina|cochinchina|annam|tonkin|hanoi|ha noi|saigon|sai gon|ho chi minh|da nang|hue|nghe an)\b/],
   ['France', /\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille|brittany)\b/],
-  ['Ukraine', /\b(ukraine|kyiv|kiev|lviv|lwow|odessa|kharkiv)\b/],
-  ['Belarus', /\b(belarus|minsk|grodno|brest)\b/],
+  ['Ukraine', /\b(ukraine|kyiv|kiev|lviv|lwow|odessa|kharkiv)\b|(?:^|[\s,،、，;(])(?:украина|украіна|урср|киів|киев|львів|харків|одеса|одесса)(?:$|[\s,،、，;)])/],
+  ['Belarus', /\b(belarus|minsk|grodno|brest)\b|(?:^|[\s,،、，;(])(?:беларусь|білорусь|мінськ|минск)(?:$|[\s,،、，;)])/],
   ['Lithuania', /\b(lithuania|vilnius|vilna|kaunas)\b/],
-  ['Russia', /\b(russia|russian empire|ussr|soviet union|moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|sverdlovsk|yekaterinburg)\b|(?:^|[\s,;(])(?:россия|ссср|москва|ленинград|санкт-петербург)(?:$|[\s,;)])/],
+  ['Russia', /\b(russia|russian empire|ussr|soviet union|moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|sverdlovsk|yekaterinburg)\b|(?:^|[\s,،、，;(])(?:россия|россииская империя|ссср|москва|ленинград|санкт-петербург|екатеринбург|свердловская)(?:$|[\s,،、，;)])/],
   ['Hungary', /\b(hungary|budapest)\b/],
   ['Czech Republic', /\b(czech republic|czechia|prague|praha|bohemia|moravia)\b/],
   ['Slovakia', /\b(slovakia|bratislava)\b/],
@@ -405,9 +407,17 @@ const COUNTRY_PATTERNS = [
   ['Saudi Arabia', /\b(saudi arabia|riyadh|jeddah|mecca|medina)\b/],
   ['North Korea', /\b(north korea|pyongyang|hwanghae|haeju)\b|(?:^|[\s,،;(])(?:조선|평양)(?:$|[\s,،;)])/],
   ['South Korea', /\b(south korea|korea|joseon|seoul|busan|pusan|gyeonggi)\b|(?:^|[\s,،;(])(?:한국|대한민국|서울|부산)(?:$|[\s,،;)])/],
+  ['Taiwan', /\b(taiwan|taipei|kaohsiung|tainan|formosa)\b|(?:台湾|台灣|臺灣|台北|臺北|新竹|高雄)/],
+  ['China', /\b(china|guangdong|guangzhou|canton|fujian|xiamen|amoy|shanghai|beijing|hong kong|macau|macao|taishan|zhejiang)\b|(?:中国|中國|北京|上海|广东|廣東|台山|福建|廈門|厦门|香港|澳門|澳门)/],
+  ['Japan', /\b(japan|tokyo|edo|kyoto|osaka|hokkaido|hiroshima|nagasaki|okinawa|ryukyu|yokohama|fukuoka)\b|(?:日本|東京|大阪|京都|広島|沖縄|北海道)/],
+  ['Pakistan', /\b(pakistan|west pakistan|lahore|karachi|sindh|rawalpindi|islamabad)\b|(?:^|[\s,،;(])(?:پاكستان|لاہور|كراچي)(?:$|[\s,،;)])/],
+  ['Bangladesh', /\b(bangladesh|east pakistan|dhaka|dacca|chittagong|sylhet)\b|(?:^|[\s,،;(])(?:বাংলাদেশ|ঢাকা)(?:$|[\s,،;)])/],
+  ['Sri Lanka', /\b(sri lanka|ceylon|colombo|jaffna|kandy)\b/],
+  ['Nepal', /\b(nepal|kathmandu)\b|(?:^|[\s,،;(])(?:नेपाल)(?:$|[\s,،;)])/],
+  ['India', /\b(india|british india|punjab|maharashtra|gujarat|tamil nadu|kerala|bengal|karnataka|delhi|mumbai|bombay|kolkata|calcutta|chennai|madras|hyderabad|pune)\b|(?:^|[\s,،;(])(?:भारत|मुंबई|दिल्ली|कोलकाता|महाराष्ट्र|पश्चिम बंगाल|ভারত|কলকাতা|இந்தியா|தமிழ்நாடு|சென்னை)(?:$|[\s,،;)])/],
 ];
 
-const _AMBIGUOUS_TAILS = new Set(['ottoman empire', 'korea', 'joseon']);
+const _AMBIGUOUS_TAILS = new Set(['ottoman empire', 'korea', 'joseon', 'british india']);
 
 function matchCountryStr(s) {
   for (let i = 0; i < COUNTRY_PATTERNS.length; i++) {
@@ -419,7 +429,7 @@ function matchCountryStr(s) {
 function resolveOriginPlace(raw) {
   const s = fold(raw).trim();
   if (!s) return '';
-  const parts = s.split(/[,،]/).map((p) => p.trim()).filter(Boolean);
+  const parts = s.split(/[,،、，]/).map((p) => p.trim()).filter(Boolean);
   if (parts.length) {
     const tail = parts[parts.length - 1];
     if (tail === 'island') return 'Iceland';
@@ -867,6 +877,12 @@ function queryWordIndex(index, word) {
   const lists = [];
   for (let s = 0; s < stems.length; s++) {
     const stem = stems[s];
+    if (CJK_KANA_RE.test(stem)) {
+      for (let pos = 0; pos < vocab.length; pos++) {
+        if (vocab[pos].includes(stem)) lists.push(postings[pos]);
+      }
+      continue;
+    }
     let pos = lowerBound(vocab, stem);
     while (pos < vocab.length && vocab[pos].startsWith(stem)) {
       lists.push(postings[pos]);
@@ -1538,21 +1554,37 @@ function getRelationship({ person_a, person_b }) {
 }
 
 const MON_NUM = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
-  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9,
-  september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+  jan: 1, january: 1, ene: 1, enero: 1, январь: 1, января: 1, січня: 1,
+  feb: 2, february: 2, febrero: 2, февраль: 2, февраля: 2, лютого: 2,
+  mar: 3, march: 3, marzo: 3, март: 3, марта: 3, березня: 3,
+  apr: 4, april: 4, abr: 4, abril: 4, апрель: 4, апреля: 4, квітня: 4,
+  may: 5, mayo: 5, май: 5, мая: 5, травня: 5,
+  jun: 6, june: 6, junio: 6, июнь: 6, июня: 6, червня: 6,
+  jul: 7, july: 7, julio: 7, июль: 7, июля: 7, липня: 7,
+  aug: 8, august: 8, ago: 8, agosto: 8, август: 8, августа: 8, серпня: 8,
+  sep: 9, sept: 9, september: 9, septiembre: 9, setiembre: 9, сентябрь: 9, сентября: 9, вересня: 9,
+  oct: 10, october: 10, octubre: 10, октябрь: 10, октября: 10, жовтня: 10,
+  nov: 11, november: 11, noviembre: 11, ноябрь: 11, ноября: 11, листопада: 11,
+  dec: 12, december: 12, dic: 12, diciembre: 12, декабрь: 12, декабря: 12, грудня: 12,
 };
+const WAREKI_BASE = { 明治: 1867, 大正: 1911, 昭和: 1925, 平成: 1988, 令和: 2018 };
 
 function parseDate(s, yrFallback) {
   const raw = String(s || '').trim();
   if (/^(?:before|after|between|from)\b/i.test(raw)) return null;
   if (/\d{4}\s*[-–]\s*\d{4}/.test(raw)) return null;
   const q = /^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw) || /\bbapti[sz]/i.test(raw);
-  let m = raw.match(/\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  let m = raw.match(/(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
+  if (m) return { y: WAREKI_BASE[m[1]] + (m[2] === '元' ? 1 : +m[2]), m: m[3] ? +m[3] : null, d: m[4] ? +m[4] : null, q };
+  m = raw.match(/(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
+  if (m) return { y: +m[1], m: m[2] ? +m[2] : null, d: m[3] ? +m[3] : null, q };
+  m = raw.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);
+  if (m) return { y: +m[3], m: +m[2], d: +m[1], q };
+  m = raw.match(/(?:^|[\s,])(\d{1,2})\s+(?:de\s+)?([\p{L}]+)\.?\s+(?:de\s+)?(\d{3,4})(?:$|[\s,.])/u);
   if (m && MON_NUM[m[2].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[2].toLowerCase()], d: +m[1], q };
   m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
   if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[1].toLowerCase()], d: +m[2], q };
-  m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  m = raw.match(/\b([A-Za-z]+)\.?\s+(?:de\s+)?(\d{3,4})\b/i);
   if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[2], m: MON_NUM[m[1].toLowerCase()], d: null, q };
   const ym = raw.match(/\b(\d{3,4})\b/);
   const y = ym ? +ym[1] : (yrFallback || null);

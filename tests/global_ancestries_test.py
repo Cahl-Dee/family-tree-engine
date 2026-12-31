@@ -219,6 +219,76 @@ class GlobalAncestriesTest(unittest.TestCase):
         self.assertTrue(pr.validate_living_career_place("Trøndelag, Norway"))
         self.assertTrue(pr.validate_living_career_place("Gyeonggi-do, South Korea"))
 
+    def test_native_script_cyrillic_chinese_indic_japanese(self) -> None:
+        # Python fold() preserves Indic viramas & Japanese dakuten while folding Latin/Arabic diacritics
+        self.assertEqual(ri.fold("दिल्ली, भारत"), "दिल्ली, भारत")
+        self.assertEqual(ri.fold("முருகன் சுப்பிரமணியன்"), "முருகன் சுப்பிரமணியன்")
+        self.assertEqual(ri.fold("やまだたろう"), "やまだたろう")
+        self.assertEqual(pr.fold("ヤマダタロウ"), "ヤマダタロウ")
+        self.assertEqual(geocoder.norm_key("やまだ"), "やまだ")
+
+        # Transliteration for Indic & Cyrillic (й/ї)
+        self.assertEqual(slugify_id("रामेश्वर प्रसाद शर्मा", set()), "rameshvr_prsad_shrma")
+        self.assertEqual(slugify_id("রবীন্দ্রনাথ ঠাকুর", set()), "rbindrnath_thakur")
+        self.assertEqual(slugify_id("Юрій Їжакевич", set()), "yuriy_yizhakevich")
+
+        # Name splitting: Japanese fullwidth space/2-char/3-char, East Slavic ФИО, South Indian initials
+        self.assertEqual(research.split_name("山田　太郎"), ("太郎", "山田"))
+        self.assertEqual(research.split_name("山田太郎"), ("太郎", "山田"))
+        self.assertEqual(research.split_name("長谷川健太"), ("健太", "長谷川"))
+        self.assertEqual(research.split_name("Ёжиков Фёдор Семёнович"), ("Фёдор Семёнович", "Ёжиков"))
+        self.assertEqual(research.split_name("S. Ramanujan"), ("Ramanujan", ""))
+        self.assertEqual(research.split_name("A. P. J. Abdul Kalam"), ("Abdul", "Kalam"))
+
+        # Living privacy: Cyrillic/CJK/Wareki exact DOBs, street addresses, 2-digit JP phones, Urdu/CJK commas
+        self.assertTrue(pr.check_living_pii_text("15 мая 1988", "notes"))
+        self.assertTrue(pr.check_living_pii_text("ул. Ленина 15, Москва", "notes"))
+        self.assertTrue(pr.check_living_pii_text("1985年8月24日生まれ", "notes"))
+        self.assertTrue(pr.check_living_pii_text("昭和60年8月24日生まれ", "notes"))
+        self.assertTrue(pr.check_living_pii_text("北京市朝阳区建国路88号", "notes"))
+        self.assertTrue(pr.check_living_pii_text("東京都渋谷区神宮前1丁目2番3号", "notes"))
+        self.assertTrue(pr.check_living_pii_text("電話: 03-1234-5678", "notes"))
+        self.assertTrue(pr.is_child_person({"born": "令和3年4月1日", "gen": 0}))
+        self.assertTrue(pr.is_living_privacy({"born": "昭和30年5月12日", "gen": 4}))
+        self.assertEqual(pr.living_place("لاہور، پاکستان"), "پاکستان")
+        self.assertEqual(pr.living_place("台北市，台灣"), "台灣")
+        self.assertTrue(pr.validate_living_career_place("महाराष्ट्र, भारत"))
+        self.assertTrue(pr.validate_living_career_place("Свердловская область, Россия"))
+        self.assertTrue(pr.validate_living_career_place("Hiroshima-ken, Japan"))
+
+        # Native-script country inference & offline geocoding
+        for place, exp in (
+            ("Київ, Україна", "Ukraine"),
+            ("Мінськ, Білорусь", "Belarus"),
+            ("Санкт-Петербург, Российская империя", "Russia"),
+            ("广东省台山市", "China"),
+            ("台北市，台灣", "Taiwan"),
+            ("東京都渋谷区、日本", "Japan"),
+            ("Okinawa, Ryukyu Kingdom", "Japan"),
+            ("मुंबई, महाराष्ट्र, भारत", "India"),
+            ("لاہور، پاکستان", "Pakistan"),
+            ("ঢাকা, বাংলাদেশ", "Bangladesh"),
+            ("Lahore, British India", "Pakistan"),
+            ("Dacca, British India", "Bangladesh"),
+        ):
+            self.assertEqual(ri.infer_country(place), exp, f"infer_country({place!r})")
+
+        gc = geocoder.Geocoder()
+        for place in (
+            "Москва, Россия", "Київ, Україна", "Мінськ, Білорусь",
+            "广东省台山市", "台北市，台灣", "東京都渋谷区、日本",
+            "Hiroshima-ken, Japan", "Edo, Japan", "Okinawa, Ryukyu Kingdom",
+            "मुंबई, महाराष्ट्र, भारत", "لاہور، پاکستان", "ঢাকা, বাংলাদেশ",
+            "Lahore, British India",
+        ):
+            self.assertIsNotNone(gc.resolve(place)[0], f"Failed to geocode {place!r}")
+        self.assertEqual(gc.resolve("Hiroshima-ken, Japan")[1], "Hiroshima")
+        self.assertEqual(gc.resolve("Lahore, British India")[1], "Lahore")
+        self.assertEqual(ri.infer_country("சென்னை, தமிழ்நாடு, இந்தியா"), "India")
+        self.assertIsNotNone(gc.resolve("சென்னை, தமிழ்நாடு, இந்தியா")[0])
+        self.assertTrue(pr.validate_living_career_place("இந்தியா"))
+        self.assertTrue(ri.is_child_person({"born": "令和3年4月1日", "living": True, "gen": 1}))
+
 
 if __name__ == "__main__":
     unittest.main()
