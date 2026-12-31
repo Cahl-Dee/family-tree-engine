@@ -233,10 +233,8 @@ def validate_person(person: dict) -> list[str]:
 
 
 def validate_source(sid: str, source: dict) -> list[str]:
-    if "type" not in source:
+    if source.get("type") != "oral_testimony":
         return []
-    if source["type"] not in SOURCE_TYPES:
-        return [f"source {sid}: type must be one of {', '.join(SOURCE_TYPES)}"]
     errs = []
     if not _text(source.get("informant")):
         errs.append(f"source {sid}: oral_testimony needs an informant")
