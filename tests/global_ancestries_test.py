@@ -157,6 +157,51 @@ class GlobalAncestriesTest(unittest.TestCase):
         self.assertEqual(gc.resolve("Hong Kong, China")[2], "locality")
         self.assertEqual(ri.infer_country("Stalingrad"), "Russia")
 
+    def test_wave2_mena_korea_vietnam_nordic_balkans_hispanoamerica(self) -> None:
+        # Turkish dotless i, Nordic æ/ð/þ, Greek/Serbian/Arabic slug transliteration
+        self.assertEqual(pr.fold("İsmail Işık"), "ismail isik")
+        self.assertEqual(pr.fold("Jón Sigurðsson"), "jon sigurdsson")
+        self.assertEqual(pr.fold("Kåre Bærum"), "kare baerum")
+        self.assertEqual(slugify_id("İsmail Işık", set()), "ismail_isik")
+        self.assertEqual(slugify_id("Jón Sigurðsson", set()), "jon_sigurdsson")
+        self.assertEqual(slugify_id("Γεώργιος Παπαδόπουλος", set()), "georgios_papadopoylos")
+        self.assertEqual(slugify_id("جبران خليل جبران", set()), "jbran_khlyl_jbran")
+
+        # Hangul & Vietnamese split_name + Arabic particles
+        self.assertEqual(research.split_name("김구"), ("구", "김"))
+        self.assertEqual(research.split_name("남궁민"), ("민", "남궁"))
+        self.assertEqual(research.split_name("Nguyễn Văn Trỗi"), ("Văn Trỗi", "Nguyễn"))
+        self.assertEqual(research.split_name("Fatima al-Beltagi"), ("Fatima", "al-Beltagi"))
+
+        # Spanish living DOB & LatAm streets (Carrera/Jirón) caught by privacy_rules
+        self.assertTrue(pr.check_living_pii_text("Nacido el 24 de agosto de 1985", "notes"))
+        self.assertTrue(pr.check_living_pii_text("Carrera 7 #32-16, Bogotá", "notes"))
+        self.assertTrue(pr.check_living_pii_text("Jirón de la Unión 450, Lima", "notes"))
+
+        # Wave 2 global country inference & offline geocoding
+        self.assertEqual(ri.infer_country("Carolina, Puerto Rico"), "Puerto Rico")
+        self.assertEqual(ri.infer_country("Santo Domingo, República Dominicana"), "Dominican Republic")
+        self.assertEqual(ri.infer_country("Tehran, Persia"), "Iran")
+        self.assertEqual(ri.infer_country("Helsinki, Grand Duchy of Finland"), "Finland")
+        self.assertEqual(ri.infer_country("Θεσσαλονίκη, Ελλάδα"), "Greece")
+        self.assertEqual(ri.infer_country("Nghệ An, French Indochina"), "Vietnam")
+        self.assertEqual(ri.infer_country("서울, 대한민국"), "South Korea")
+
+        gc = geocoder.Geocoder()
+        for place in (
+            "Beirut, Ottoman Empire", "Tehran, Persia", "Smyrna, Ottoman Empire",
+            "Helsinki, Grand Duchy of Finland", "Trondheim, Trøndelag, Norge",
+            "Århus, Jylland, Danmark", "Reykjavík, Ísland",
+            "Central Macedonia, Greece", "Belgrade, Yugoslavia",
+            "Santo Domingo, República Dominicana", "La Habana, Cuba", "Quito, Ecuador",
+            "Seoul, Korea", "Saigon, South Vietnam", "Nghệ An, French Indochina",
+            "Gyeonggi-do, South Korea",
+        ):
+            self.assertIsNotNone(gc.resolve(place)[0], f"Failed to geocode {place!r}")
+        self.assertTrue(pr.validate_living_career_place("Central Macedonia, Greece"))
+        self.assertTrue(pr.validate_living_career_place("Trøndelag, Norway"))
+        self.assertTrue(pr.validate_living_career_place("Gyeonggi-do, South Korea"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -168,7 +168,14 @@ def _split_name_parts(p: dict) -> tuple[str, str, str, bool]:
     if not ws:
         return "Unknown", "", "", False
     if len(ws) == 1:
-        return ws[0], "", "", family_first
+        # Spaceless CJK / Hangul name (e.g. 김구 -> ("구", "김"), 黃金山 -> ("金山", "黃"))
+        w0 = ws[0]
+        if len(w0) >= 2 and re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]", w0):
+            _cjk2 = {"歐陽", "欧阳", "司馬", "司马", "司徒", "上官", "諸葛", "诸葛", "남궁", "황보", "제갈", "사공", "선우", "독고", "서문"}
+            if len(w0) >= 3 and w0[:2] in _cjk2:
+                return w0[2:], w0[:2], "", True
+            return w0[1:], w0[0], "", True
+        return w0, "", "", family_first
     if family_first:
         return " ".join(ws[1:]), ws[0], "", True
 
@@ -1328,19 +1335,29 @@ def _resolve_note(val: str, note_records: dict[str, str]) -> str:
 
 
 _GED_SLUG_EXTRA = str.maketrans({
-    "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o",
+    "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
+    "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
     "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
     "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
     "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
     "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
     "і": "i", "ї": "yi", "є": "ye", "ґ": "g",
+    "ђ": "dj", "ј": "j", "љ": "lj", "њ": "nj", "ћ": "c", "џ": "dz",
+    "α": "a", "β": "v", "γ": "g", "δ": "d", "ε": "e", "ζ": "z", "η": "i", "θ": "th",
+    "ι": "i", "κ": "k", "λ": "l", "μ": "m", "ν": "n", "ξ": "x", "ο": "o", "π": "p",
+    "ρ": "r", "σ": "s", "ς": "s", "τ": "t", "υ": "y", "φ": "f", "χ": "ch", "ψ": "ps", "ω": "o",
+    "ا": "a", "أ": "a", "إ": "i", "آ": "a", "ب": "b", "ت": "t", "ث": "th", "ج": "j",
+    "ح": "h", "خ": "kh", "د": "d", "ذ": "dh", "ر": "r", "ز": "z", "س": "s", "ش": "sh",
+    "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh", "ف": "f", "ق": "q",
+    "ك": "k", "ک": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ة": "a", "و": "w",
+    "ي": "y", "ی": "y", "ى": "a", "پ": "p", "چ": "ch", "ژ": "zh", "گ": "g",
 })
 
 
 def _slugify(name: str, fallback: str = "person") -> str:
-    folded = (name or "").casefold().translate(_GED_SLUG_EXTRA)
-    ascii_s = "".join(c for c in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(c))
+    decomposed = "".join(c for c in unicodedata.normalize("NFKD", (name or "").casefold()) if not unicodedata.combining(c))
+    ascii_s = decomposed.translate(_GED_SLUG_EXTRA).encode("ascii", "ignore").decode("ascii")
     slug = re.sub(r"[^a-z0-9]+", "_", ascii_s).strip("_")
     return slug or fallback
 

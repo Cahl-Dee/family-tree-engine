@@ -122,7 +122,20 @@ const fold = (s) => {
   if (!s) return '';
   const str = typeof s === 'string' ? s : String(s);
   return NON_ASCII_RE.test(str)
-    ? str.replace(/[łŁ]/g, 'l').replace(/[ßẞ]/g, 'ss').normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
+    ? str
+        .replace(/[łŁ]/g, 'l')
+        .replace(/[ßẞ]/g, 'ss')
+        .replace(/[đĐðÐ]/g, 'd')
+        .replace(/[øØ]/g, 'o')
+        .replace(/[æÆ]/g, 'ae')
+        .replace(/[þÞ]/g, 'th')
+        .replace(/ı/g, 'i')
+        .replace(/[\u064b-\u065f\u0670]/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .normalize('NFD')
+        .replace(DIACRITIC_RE, '')
+        .toLowerCase()
+        .replace(/ς/g, 'σ')
     : str.toLowerCase();
 };
 
@@ -130,24 +143,16 @@ const STOP_WORDS = new Set([
   'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'from', 'any', 'did', 'was', 'were',
 ]);
 
+const UNICODE_ALNUM_RE = /[\p{L}\p{N}]/u;
+
 function isAlphaNum(code) {
-  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || (code >= 0x0400 && code <= 0x04ff);
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || (code >= 128 && UNICODE_ALNUM_RE.test(String.fromCharCode(code)));
 }
 
+const TOKEN_RE = /[\p{L}\p{N}]+/gu;
+
 function extractTokens(foldedStr) {
-  const out = [];
-  const len = foldedStr.length;
-  let start = -1;
-  for (let i = 0; i < len; i++) {
-    if (isAlphaNum(foldedStr.charCodeAt(i))) {
-      if (start === -1) start = i;
-    } else if (start !== -1) {
-      out.push(foldedStr.slice(start, i));
-      start = -1;
-    }
-  }
-  if (start !== -1) out.push(foldedStr.slice(start));
-  return out;
+  return foldedStr ? (foldedStr.match(TOKEN_RE) || []) : [];
 }
 
 function tokenize(s, dropStop = false) {
@@ -353,6 +358,50 @@ const COUNTRY_PATTERNS = [
   ['DR Congo', /\b(dr congo|democratic republic of the congo|zaire|kinshasa)\b/],
   ['Spain', /\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia,?\s+(?:spain|espana)|castile|seville|valencia)\b/],
   ['Mexico', /\b(mexico|ciudad de mexico|jalisco|guadalajara|monterrey|veracruz|oaxaca|yucatan)\b/],
+  ['Argentina', /\b(argentina|buenos aires|cordoba|rosario|mendoza)\b/],
+  ['Colombia', /\b(colombia|bogota|medellin|cali|antioquia|cartagena|magdalena)\b/],
+  ['Peru', /\b(peru|lima|cusco|arequipa|la libertad)\b/],
+  ['Chile', /\b(chile|santiago|valparaiso|coquimbo)\b/],
+  ['Cuba', /\b(cuba|havana|la habana|santiago de cuba)\b/],
+  ['Puerto Rico', /\b(puerto rico|san juan|ponce|carolina)\b/],
+  ['Dominican Republic', /\b(dominican republic|republica dominicana|santo domingo)\b/],
+  ['Ecuador', /\b(ecuador|quito|guayaquil)\b/],
+  ['Uruguay', /\b(uruguay|montevideo)\b/],
+  ['Bolivia', /\b(bolivia|la paz|cochabamba|santa cruz)\b/],
+  ['Paraguay', /\b(paraguay|asuncion)\b/],
+  ['Costa Rica', /\b(costa rica|san jose)\b/],
+  ['Guatemala', /\b(guatemala|ciudad de guatemala)\b/],
+  ['Panama', /\b(panama)\b/],
+  ['El Salvador', /\b(el salvador|san salvador)\b/],
+  ['Honduras', /\b(honduras|tegucigalpa)\b/],
+  ['Nicaragua', /\b(nicaragua|managua)\b/],
+  ['Sweden', /\b(sweden|sverige|stockholm|gothenburg|goteborg|malmo|smaland|skane)\b/],
+  ['Norway', /\b(norway|norge|oslo|bergen|trondheim|trondelag|stavanger|telemark)\b/],
+  ['Denmark', /\b(denmark|danmark|copenhagen|kobenhavn|aarhus|arhus|jylland|sjaelland|fyn)\b/],
+  ['Finland', /\b(finland|suomi|helsinki|grand duchy of finland|turku|tampere)\b/],
+  ['Iceland', /\b(iceland|island|reykjavik)\b/],
+  ['Greece', /\b(greece|hellas|athens|thessaloniki|crete|heraklion|peloponnese)\b|(?:^|[\s,;(])(?:ελλαδα|ελλασ|θεσσαλονικη|αθηνα)(?:$|[\s,;)])/],
+  ['Cyprus', /\b(cyprus|nicosia|limassol)\b|(?:^|[\s,;(])(?:κυπροσ)(?:$|[\s,;)])/],
+  ['Serbia', /\b(serbia|srbija|belgrade|yugoslavia)\b/],
+  ['Croatia', /\b(croatia|hrvatska|zagreb|split|dalmatia)\b/],
+  ['Bosnia and Herzegovina', /\b(bosnia|herzegovina|sarajevo)\b/],
+  ['Bulgaria', /\b(bulgaria|sofia|plovdiv)\b/],
+  ['Albania', /\b(albania|tirana)\b/],
+  ['Lebanon', /\b(lebanon|mount lebanon|beirut|bsharri)\b|(?:^|[\s,;(])(?:لبنان|بيروت)(?:$|[\s,;)])/],
+  ['Syria', /\b(syria|ottoman syria|damascus|aleppo)\b|(?:^|[\s,;(])(?:سوريا|دمشق|حلب)(?:$|[\s,;)])/],
+  ['Palestine', /\b(palestine|ottoman palestine|mandatory palestine|jerusalem)\b|(?:^|[\s,;(])(?:فلسطين|القدس)(?:$|[\s,;)])/],
+  ['Egypt', /\b(egypt|cairo|alexandria|dakahlia)\b|(?:^|[\s,;(])(?:مصر|القاهرة)(?:$|[\s,;)])/],
+  ['Iran', /\b(iran|persia|tehran|isfahan|shiraz)\b|(?:^|[\s,;(])(?:ايران|تهران)(?:$|[\s,;)])/],
+  ['Iraq', /\b(iraq|baghdad|basra|mosul)\b|(?:^|[\s,;(])(?:العراق|بغداد)(?:$|[\s,;)])/],
+  ['Turkey', /\b(turkey|turkiye|ottoman empire|istanbul|constantinople|izmir|smyrna|ankara)\b/],
+  ['Morocco', /\b(morocco|casablanca|rabat|fez|marrakech)\b/],
+  ['Algeria', /\b(algeria|algiers)\b/],
+  ['Tunisia', /\b(tunisia|tunis)\b/],
+  ['Jordan', /\b(jordan|amman)\b/],
+  ['Saudi Arabia', /\b(saudi arabia|riyadh|jeddah|mecca|medina)\b/],
+  ['South Korea', /\b(south korea|korea|joseon|seoul|busan|pusan|gyeonggi)\b|(?:^|[\s,;(])(?:한국|대한민국|서울|부산)(?:$|[\s,;)])/],
+  ['North Korea', /\b(north korea|pyongyang|hwanghae|haeju)\b|(?:^|[\s,;(])(?:조선|평양)(?:$|[\s,;)])/],
+  ['Vietnam', /\b(vietnam|viet nam|south vietnam|north vietnam|french indochina|indochina|cochinchina|annam|tonkin|hanoi|ha noi|saigon|sai gon|ho chi minh|da nang|hue|nghe an)\b/],
 ];
 
 const originCache = new WeakMap();

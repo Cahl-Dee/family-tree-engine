@@ -79,7 +79,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MD_LINK=/\[([^\]]+)\]\(((?:https?:\/\/|documents\/|ancestry\/media\/)(?:[^\s()]+|\([^\s()]*\))+)\)/g;
 function fmtNote(s){const raw=String(s??'');let out='',last=0,m;MD_LINK.lastIndex=0;while((m=MD_LINK.exec(raw))){out+=esc(raw.slice(last,m.index))+`<a class="nlink" href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(m[1])} &#8599;</a>`;last=MD_LINK.lastIndex}return out+esc(raw.slice(last))}
 function fmtPlain(s){return esc(String(s??'').replace(MD_LINK,(_,lbl)=>lbl))}
-const fold=s=>String(s||'').replace(/[łŁ]/g,'l').replace(/[ßẞ]/g,'ss').replace(/[đĐ]/g,'d').replace(/[øØ]/g,'o').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const fold=s=>String(s||'').replace(/[łŁ]/g,'l').replace(/[ßẞ]/g,'ss').replace(/[đĐðÐ]/g,'d').replace(/[øØ]/g,'o').replace(/[æÆ]/g,'ae').replace(/[þÞ]/g,'th').replace(/ı/g,'i').replace(/[\u064b-\u065f\u0670]/g,'').replace(/[أإآ]/g,'ا').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ς/g,'σ');
 const HAS_ES=Boolean(C.es);
 /* Locale registry: English and Spanish are written inline as tr(en,es). Other languages come from
    locales/<code>.json, keyed by the English text; anything missing shows in English. */
@@ -336,17 +336,17 @@ const migTag=meta=>{if(!meta)return '';let out='';
   if(meta.cat&&meta.cat!=='migration')out+=`<span class="tag cat-${esc(meta.cat)}">${esc(catLbl(meta.cat))}</span>`;
   return out+precTag(meta.pr)};
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
-const _MON_NUM={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const _MON_NUM={jan:1,january:1,ene:1,enero:1,feb:2,february:2,febrero:2,mar:3,march:3,marzo:3,apr:4,april:4,abr:4,abril:4,may:5,mayo:5,jun:6,june:6,junio:6,jul:7,july:7,julio:7,aug:8,august:8,ago:8,agosto:8,sep:9,sept:9,september:9,septiembre:9,setiembre:9,oct:10,october:10,octubre:10,nov:11,november:11,noviembre:11,dec:12,december:12,dic:12,diciembre:12};
 function parseDate(s,yrFallback){
   const raw=String(s||'').trim();
   if(/^(?:before|after|between|from)\b/i.test(raw))return null;
   if(/\d{4}\s*[-–]\s*\d{4}/.test(raw))return null;
   const q=/^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw)||/\bbapti[sz]/i.test(raw);
-  let m=raw.match(/\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  let m=raw.match(/\b(\d{1,2})\s+(?:de\s+)?([A-Za-z]+)\.?\s+(?:de\s+)?(\d{3,4})\b/i);
   if(m&&_MON_NUM[m[2].toLowerCase()])return {y:+m[3],m:_MON_NUM[m[2].toLowerCase()],d:+m[1],q};
   m=raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
   if(m&&_MON_NUM[m[1].toLowerCase()])return {y:+m[3],m:_MON_NUM[m[1].toLowerCase()],d:+m[2],q};
-  m=raw.match(/\b([A-Za-z]+)\.?\s+(\d{3,4})\b/);
+  m=raw.match(/\b([A-Za-z]+)\.?\s+(?:de\s+)?(\d{3,4})\b/i);
   if(m&&_MON_NUM[m[1].toLowerCase()])return {y:+m[2],m:_MON_NUM[m[1].toLowerCase()],d:null,q};
   const ym=raw.match(/\b(\d{3,4})\b/);
   const y=ym?+ym[1]:(yrFallback||null);
@@ -389,10 +389,10 @@ function fmtLocDate(s){
   const preM=raw.match(/^((?:before|after|c\.|circa|abt\.?|about|est\.?|baptized|baptised)\s+)(.+)$/i);
   const pre=preM?_trDatePre(preM[1]):'',rest=preM?preM[2].trim():raw;
   let y=null,m=null,d=null;
-  let rx=rest.match(/^(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})$/);
+  let rx=rest.match(/^(\d{1,2})\s+(?:de\s+)?([A-Za-z]+)\.?\s+(?:de\s+)?(\d{3,4})$/i);
   if(rx&&_MON_NUM[rx[2].toLowerCase()]){d=+rx[1];m=_MON_NUM[rx[2].toLowerCase()];y=+rx[3]}
   else if((rx=rest.match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})$/))&&_MON_NUM[rx[1].toLowerCase()]){m=_MON_NUM[rx[1].toLowerCase()];d=+rx[2];y=+rx[3]}
-  else if((rx=rest.match(/^([A-Za-z]+)\.?\s+(\d{3,4})$/))&&_MON_NUM[rx[1].toLowerCase()]){m=_MON_NUM[rx[1].toLowerCase()];y=+rx[2]}
+  else if((rx=rest.match(/^([A-Za-z]+)\.?\s+(?:de\s+)?(\d{3,4})$/i))&&_MON_NUM[rx[1].toLowerCase()]){m=_MON_NUM[rx[1].toLowerCase()];y=+rx[2]}
   if(!y||!m)return preM?(pre+rest):raw;
   const f=_getDateFmt(Boolean(d));
   if(!f)return raw;

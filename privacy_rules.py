@@ -64,7 +64,10 @@ def _load_gazetteer_places() -> tuple[frozenset[str], dict[str, frozenset[str]]]
     except (OSError, ValueError):
         return frozenset(), {}
     def _f(s: str) -> str:
-        s2 = s.casefold().translate(str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"}))
+        s2 = s.casefold().translate(str.maketrans({
+            "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
+            "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
+        }))
         return "".join(c for c in unicodedata.normalize("NFKD", s2) if not unicodedata.combining(c))
     countries: set[str] = set()
     for name in raw.get("countries", ()):
@@ -107,7 +110,11 @@ DEFAULT_HIDDEN_PREFIXES = ("own_", "email_", "drive_")
 DEFAULT_HIDDEN_TITLE_SUBS = ("(private", "private)", "family email", "google drive:")
 
 _MON_NAMES = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
-MONTH_DAY_RE = re.compile(rf"\b(?:\d{{1,2}}\s+{_MON_NAMES}\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b)", re.I)
+_MON_ES_NAMES = r"(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)"
+MONTH_DAY_RE = re.compile(
+    rf"\b(?:\d{{1,2}}\s+{_MON_NAMES}\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b|\d{{1,2}}\s+de\s+{_MON_ES_NAMES}\b)",
+    re.I,
+)
 NUMERIC_DOB_RE = re.compile(
     r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{2}\b"
     r"|\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b"
@@ -125,7 +132,7 @@ STREET_RE = re.compile(
     r"\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9.'-]*(?:\s+[A-Z0-9][A-Za-z0-9.'-]*){0,3}\s+"
     r"(?:St(?:reet)?|Ave(?:nue)?|Rd|Road|Blvd|Boulevard|Dr(?:ive)?|Ln|Lane|Ct|Court|Pl(?:ace)?|Way|Pkwy|Parkway|Cir(?:cle)?|Ter(?:race)?|Hwy|Highway)\b\.?"
     r"|\bP\.?\s*O\.?\s*Box\s+\d+\b"
-    r"|\b(?:Calle|Avenida|Av\.|Rua|Rue)\s+(?:\d+|[A-ZÀ-ÖØ-Þ][\w.'-]+(?:\s+[\w.'-]+){0,4}),?\s*(?:#|No\.?|N°|n\.º)?\s*\d+\b"
+    r"|\b(?:Calle|Avenida|Av\.|Carrera|Cra\.|Jir[oó]n|Jr\.|Pasaje|Diagonal|Transversal|Rua|Rue)\s+(?:\d+|[A-ZÀ-ÖØ-Þ][\w.'-]+(?:\s+[\w.'-]+){0,4}),?\s*(?:#|No\.?|N°|n\.º)?\s*\d+(?:-\d+)?\b"
     r"|\b\d{1,6}(?:\s*(?:bis|ter))?\s+(?:rue|avenue|ave\.?|boulevard|boul\.?|blvd\.?|allée|allee|chemin|impasse|place)\s+(?:de\s+la\s+|de\s+l['’]|des?\s+|du\s+|d['’])?[^\W\d_][\w.'-]+"
     r"|\b[A-ZÄÖÜ][A-Za-zäöüß-]+\s?(?:straße|strasse|str\.|gasse)\s+\d+[a-z]?\b",
     re.I,
@@ -157,7 +164,11 @@ _KNOWN_REGION_MAPS = {
 _FOLD_EXTRA = str.maketrans({
     "ł": "l", "Ł": "l",
     "đ": "d", "Đ": "d",
+    "ð": "d", "Ð": "d",
     "ø": "o", "Ø": "o",
+    "æ": "ae", "Æ": "ae",
+    "þ": "th", "Þ": "th",
+    "ı": "i",
 })
 
 
@@ -337,7 +348,7 @@ def build_city_leak_re(rules: dict | None = None):
     return _get_compiled_rules(rules).city_leak_re
 
 
-_ADMIN1_SUFFIX_RE = re.compile(r"\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr)$", re.I)
+_ADMIN1_SUFFIX_RE = re.compile(r"(?:\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr)|-do)$", re.I)
 
 
 def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
