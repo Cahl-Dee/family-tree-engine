@@ -45,6 +45,8 @@ python3 tests/privacy_test.py
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
 
+- **Milestone Global Audit Reminder:** Routine PRs are protected by `tests/global_ancestries_test.py` and `tests/init_tree_test.py` inside `fast_check.py`. Whenever a PR makes **substantial changes** to onboarding (`docs/FIRST_RUN.md`, `tools/init_tree.py`, `tools/gedcom.py`), `research.py`, `research_index.py`, `geocoder.py`, `privacy_rules.py`, or name/locale parsing, proactively ask the user if they want to run a fresh-context multi-ancestry subagent audit before release.
+
 ## First-Run Onboarding & Ancestor Research Sessions
 
 - **First-time user setup (`docs/FIRST_RUN.md`):** Never act like a passive data-entry form that only echoes back what the user typed. Ask for a minimal seed (user's name + 1–3 **deceased** ancestors, or a `.ged` file), scaffold in one command (`tools/init_tree.py` or `tools/gedcom.py import`), and **immediately run a proactive public-records research pass on deceased ancestors** before opening `explorer.html`. Defer Vercel/Resend/Grid deployment until after the user sees their researched tree. If your environment lacks web search tools, say so upfront in one sentence instead of claiming the engine doesn't support research.
