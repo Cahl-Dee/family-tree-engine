@@ -296,16 +296,23 @@ def expand_terms(
     return terms
 
 
-_CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]")
 _CJK_COMPOUND_SURNAMES = frozenset({
     "歐陽", "欧阳", "司馬", "司马", "司徒", "上官", "諸葛", "诸葛", "東方", "东方",
     "皇甫", "慕容", "宇文", "長孫", "长孙", "夏侯", "公孫", "公孙",
+    "남궁", "황보", "제갈", "사공", "선우", "독고", "서문",
+})
+_VIET_SURNAMES = frozenset({
+    "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang",
+    "bui", "do", "ho", "ngo", "duong", "ly", "truong", "dinh", "doan", "lam",
+    "mai", "trinh", "dao", "cao", "luong", "thai", "ha", "ta",
 })
 _NAME_SUFFIXES = frozenset({"jr.", "sr.", "jr", "sr", "ii", "iii", "iv", "filho", "neto", "sobrinho", "junior", "júnior"})
 _SURNAME_PARTICLES = frozenset({
     "di", "de", "del", "della", "dello", "degli", "da", "do", "dos", "das",
     "dela", "delos", "delas", "la", "lo", "le", "du", "des",
     "van", "von", "zu", "zum", "zur", "san", "santa", "st.",
+    "al", "el", "bin", "ibn", "ben", "bint", "abu",
 })
 _TWO_WORD_PARTICLES = frozenset({
     ("de", "la"), ("de", "los"), ("de", "las"),
@@ -318,7 +325,7 @@ def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]
     clean = _SPLIT_NAME_RE.sub(" ", full_name or "").strip()
     if not clean:
         return "", ""
-    # Spaceless CJK name (e.g. 黃金山, 歐陽修)
+    # Spaceless CJK / Hangul name (e.g. 黃金山, 歐陽修, 김구, 남궁민)
     if " " not in clean and _CJK_RE.search(clean) and len(clean) >= 2:
         if len(clean) >= 3 and clean[:2] in _CJK_COMPOUND_SURNAMES:
             return clean[2:], clean[:2]
@@ -334,7 +341,7 @@ def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]
 
     if name_order:
         order = name_order
-    elif _CJK_RE.search(clean):
+    elif _CJK_RE.search(clean) or (len(parts) >= 3 and ri.fold(parts[0]) in _VIET_SURNAMES):
         order = "family-first"
     else:
         order = (_SITE.get("name_conventions") or {}).get("default_order") or "given-first"
@@ -368,13 +375,17 @@ def _clean_full_name(full_name: str) -> str:
     return " ".join(_SPLIT_NAME_RE.sub(" ", full_name or "").split())
 
 
+_ES_OBIT = "esquela OR obituario OR defuncion"
+_ES_BIRTH = '"partida de nacimiento" OR "acta de nacimiento" OR bautismo OR esquela'
+_AR_OBIT = "نعي OR وفاة OR obituary"
+_AR_BIRTH = "ميلاد OR سجل مدني OR نعي OR birth"
+
 _OBIT_TERMS: dict[str, str] = {
-    "Spain": "esquela OR defuncion",
-    "Mexico": "esquela OR defuncion OR obituario",
-    "Argentina": "esquela OR obituario",
-    "Colombia": "esquela OR obituario",
-    "Peru": "esquela OR obituario",
-    "Venezuela": "obituario OR defuncion",
+    **{c: _ES_OBIT for c in (
+        "Spain", "Mexico", "Argentina", "Colombia", "Peru", "Venezuela", "Chile",
+        "Cuba", "Puerto Rico", "Dominican Republic", "Ecuador", "Uruguay", "Bolivia",
+        "Paraguay", "Costa Rica", "Guatemala", "Panama", "El Salvador", "Honduras", "Nicaragua",
+    )},
     "France": 'necrologie OR "avis de deces"',
     "Germany": "Todesanzeige OR Traueranzeige",
     "Austria": "Todesanzeige OR Traueranzeige OR Parte",
@@ -385,26 +396,62 @@ _OBIT_TERMS: dict[str, str] = {
     "Poland": "nekrolog",
     "Russia": 'некролог OR "Память народа" OR "Открытый список" OR obituary',
     "Netherlands": "overlijdensbericht",
-    "Norway": "dodsannonse OR nekrolog",
-    "Sweden": "dodsannons",
+    "Norway": "dødsannonse OR nekrolog",
+    "Sweden": "dödsannons",
+    "Denmark": "dødsannonce OR nekrolog",
+    "Finland": "kuolinilmoitus OR nekrologi",
+    "Iceland": "minningargrein",
+    "Greece": "κηδεία OR νεκρολογία OR obituary",
+    "Cyprus": "κηδεία OR νεκρολογία OR obituary",
+    "Serbia": "čitulja OR umrlica",
+    "Croatia": "osmrtnica OR čitulja",
+    "Bosnia and Herzegovina": "osmrtnica OR čitulja",
+    "Bulgaria": "некролог",
+    "Romania": "necrolog OR deces",
+    "Turkey": "vefat OR taziye",
+    "Iran": "درگذشت OR وفات OR obituary",
+    **{c: _AR_OBIT for c in ("Lebanon", "Syria", "Palestine", "Egypt", "Iraq", "Morocco", "Algeria", "Tunisia", "Jordan", "Saudi Arabia")},
     "China": "訃告 OR 讣告 OR 族譜 OR 族谱 OR obituary",
     "Taiwan": "訃告 OR 族譜 OR obituary",
     "Singapore": "訃告 OR obituary",
+    "South Korea": "부고 OR 족보 OR obituary",
+    "North Korea": "부고 OR 족보 OR obituary",
+    "Vietnam": '"cáo phó" OR "gia phả" OR obituary',
 }
 
 _BIRTH_CIVIL_TERMS: dict[str, str] = {
+    **{c: _ES_BIRTH for c in (
+        "Spain", "Mexico", "Argentina", "Colombia", "Peru", "Venezuela", "Chile",
+        "Cuba", "Puerto Rico", "Dominican Republic", "Ecuador", "Uruguay", "Bolivia",
+        "Paraguay", "Costa Rica", "Guatemala", "Panama", "El Salvador", "Honduras", "Nicaragua",
+    )},
     "Italy": '"atto di nascita" OR stato civile OR necrologio',
     "France": '"acte de naissance" OR etat civil OR necrologie',
-    "Spain": '"acta de nacimiento" OR esquela',
-    "Mexico": '"acta de nacimiento" OR bautismo OR esquela',
     "Germany": "Standesamt OR Kirchenbuch OR Todesanzeige",
     "Austria": "Matriken OR Standesamt OR Todesanzeige",
     "Poland": "urodzenia OR akt urodzenia OR nekrolog",
     "Russia": '"метрическая книга" OR "ревизская сказка" OR "Память народа" OR birth',
     "Brazil": "nascimento OR certidao OR obito",
     "Portugal": "batismo OR nascimento OR obito",
+    "Norway": "kirkebok OR folketelling OR dødsannonse",
+    "Sweden": "kyrkbok OR husförhörslängd OR dödsannons",
+    "Denmark": "kirkebog OR folketælling OR dødsannonce",
+    "Finland": "kirkonkirja OR kastetut OR kuolinilmoitus",
+    "Iceland": "manntal OR minningargrein",
+    "Greece": "ληξιαρχείο OR βάπτιση OR γενεαλογία",
+    "Cyprus": "ληξιαρχείο OR βάπτιση OR genealogy",
+    "Serbia": '"matične knjige" OR čitulja',
+    "Croatia": '"matične knjige" OR osmrtnica',
+    "Bulgaria": "метрична книга OR некролог",
+    "Romania": '"starea civilă" OR necrolog',
+    "Turkey": "nüfus OR vefat",
+    "Iran": "تولد OR درگذشت",
+    **{c: _AR_BIRTH for c in ("Lebanon", "Syria", "Palestine", "Egypt", "Iraq", "Morocco", "Algeria", "Tunisia", "Jordan", "Saudi Arabia")},
     "China": "族譜 OR 族谱 OR 籍貫 OR census OR obituary",
     "Taiwan": "族譜 OR 戶籍 OR obituary",
+    "South Korea": "출생 OR 족보 OR 본관",
+    "North Korea": "출생 OR 족보 OR 본관",
+    "Vietnam": '"gia phả" OR sinh OR "cáo phó"',
 }
 
 
@@ -540,11 +587,29 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
         urls["obd_memorial"] = "https://obd-memorial.ru/html/"
         urls["openlist"] = f"https://ru.openlist.wiki/index.php?search={quote_plus(full)}"
         urls["yandex_archive"] = f"https://yandex.ru/archive/search?text={quote_plus(q_exact)}"
-    elif country in ("Poland", "Ukraine", "Belarus", "Lithuania", "Hungary", "Slovakia", "Romania"):
+    elif country in ("Poland", "Ukraine", "Belarus", "Lithuania", "Hungary", "Slovakia"):
         urls["geneteka"] = "https://geneteka.genealodzy.pl/"
         urls["szukaj_w_archiwach"] = "https://www.szukajwarchiwach.gov.pl/"
         urls["jri_poland"] = "https://www.jri-poland.org/"
         urls["jewishgen"] = "https://www.jewishgen.org/"
+    elif country == "Romania":
+        urls["jewishgen"] = "https://www.jewishgen.org/"
+    elif country == "Norway":
+        urls["digitalarkivet"] = f"https://www.digitalarkivet.no/en/search/persons/advanced?fornavn={quote_plus(given)}&etternavn={quote_plus(surname)}"
+    elif country == "Sweden":
+        urls["riksarkivet"] = f"https://sok.riksarkivet.se/fritext?Sokord={quote_plus(q_exact)}"
+    elif country == "Denmark":
+        urls["arkivalieronline"] = "https://www.sa.dk/ao-soegesider/en/billedviser"
+    elif country == "Finland":
+        urls["hiski"] = "https://hiski.genealogia.fi/hiski?en"
+    elif country == "Iceland":
+        urls["manntal"] = "https://manntal.is/"
+    elif country == "Greece":
+        urls["gak"] = "https://www.gak.gr/"
+    elif country in ("Croatia", "Slovenia"):
+        urls["matricula"] = "https://data.matricula-online.eu/en/suchen/"
+    elif country == "Argentina":
+        urls["cemla"] = "https://cemla.com/buscador/"
     elif country == "Portugal":
         urls["tombo"] = "https://tombo.pt/"
     elif country == "Brazil":

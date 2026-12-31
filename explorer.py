@@ -362,14 +362,17 @@ _KEEP_BIRTH_OTHER_RE=re.compile(
     r'greece|hellas|athens|thessaloniki|crete|peloponnese|'
     r'iceland|[ií]sland|reykjav[ií]k|'
     r'china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|'
-    r'korea|seoul|busan|pyongyang|vietnam|hanoi|saigon|ho chi minh|'
-    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait)\b',
+    r'korea|joseon|seoul|busan|pusan|pyongyang|한국|대한민국|조선|서울|부산|'
+    r'vietnam|vi[eệ]t\s*nam|hanoi|h[aà]\s*n[oộ]i|saigon|s[aà]i\s*g[oò]n|ho chi minh|đ[aà]\s*n[aẵ]ng|hu[eế]|indochina|cochinchina|annam|tonkin|'
+    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|iran|tehran|persia|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait)\b',
     re.I,
 )
 _FAMILY_FIRST_LOC_RE=re.compile(
     r'\b(china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|'
     r'japan|tokyo|osaka|kyoto|yokohama|hiroshima|nagasaki|okinawa|hokkaido|'
-    r'korea|seoul|busan|pyongyang|vietnam|hanoi|saigon|ho chi minh|hungary|magyarorsz[aá]g|budapest)\b',
+    r'korea|joseon|seoul|busan|pusan|pyongyang|한국|대한민국|조선|서울|부산|'
+    r'vietnam|vi[eệ]t\s*nam|hanoi|h[aà]\s*n[oộ]i|saigon|s[aà]i\s*g[oò]n|ho chi minh|đ[aà]\s*n[aẵ]ng|hu[eế]|indochina|cochinchina|annam|tonkin|'
+    r'hungary|magyarorsz[aá]g|budapest)\b',
     re.I,
 )
 _VIETNAMESE_SURNAMES={'nguyen','tran','le','pham','hoang','huynh','phan','vu','vo','dang','bui','do','ho','ngo','duong','ly','truong','dinh','doan','lam','mai','trinh','dao','cao','luong','thai','ha','ta'}
@@ -388,19 +391,24 @@ _COMMON_GIVEN_FOLDED={
     'joao','paulo','lucas','mateus','gabriel','beatriz','camila','fernanda','juliana','mariana',
 }
 
-_FOLD_EXTRA_NAME = str.maketrans({'ł': 'l', 'Ł': 'l', 'đ': 'd', 'Đ': 'd', 'ø': 'o', 'Ø': 'o'})
+_FOLD_EXTRA_NAME = str.maketrans({
+    'ł': 'l', 'Ł': 'l', 'đ': 'd', 'Đ': 'd', 'ð': 'd', 'Ð': 'd',
+    'ø': 'o', 'Ø': 'o', 'æ': 'ae', 'Æ': 'ae', 'þ': 'th', 'Þ': 'th', 'ı': 'i',
+})
 
 def _fold_name(s):
     s2 = (s or '').casefold().translate(_FOLD_EXTRA_NAME)
     return ''.join(c for c in unicodedata.normalize('NFKD', s2) if not unicodedata.combining(c))
 
 def _slavic_stem(tok):
-    """Normalize Slavic feminine surname endings (Ivanova->ivanov, Kowalska->kowalski, Иванова->иванов) for graph matching."""
+    """Normalize Slavic & Greek feminine surname endings (Ivanova->ivanov, Kowalska->kowalski, Papadopoulou->papadopoulos, Παπαδοπούλου->παπαδοπουλοσ) for graph matching."""
     t=_fold_name(tok)
     for suf,rep in (
         ('skaya','sky'),('ska','ski'),('cka','cki'),
         ('ova','ov'),('eva','ev'),('ina','in'),
         ('ская','скии'),('ова','ов'),('ева','ев'),('ина','ин'),
+        ('poulou','poulos'),('oulou','oulos'),('πουλου','πουλοσ'),('ουλου','ουλοσ'),
+        ('aki','akis'),('ακη','ακησ'),
     ):
         if len(t)>len(suf)+1 and t.endswith(suf):
             return t[:-len(suf)]+rep

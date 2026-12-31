@@ -74,8 +74,27 @@ COUNTRY_HINTS = [
     ("Spain", ("spain", "espana", "madrid", "barcelona", "andalusia", "catalonia", "valencia", "sevilla", "bilbao", "a coruna", "pontevedra")),
     ("Brazil", ("brazil", "brasil", "sao paulo", "rio de janeiro", "minas gerais", "bahia", "rio grande do sul", "porto alegre", "pernambuco", "recife", "parana", "curitiba", "ceara", "fortaleza", "salvador", "santa catarina", "goias", "para")),
     ("Portugal", ("portugal", "lisbon", "lisboa", "porto", "azores", "acores", "madeira")),
-    ("Norway", ("norway", "norge", "oslo", "bergen", "trondheim", "stavanger")),
-    ("Sweden", ("sweden", "sverige", "stockholm", "gothenburg", "malmo", "skane")),
+    ("Norway", ("norway", "norge", "oslo", "bergen", "trondheim", "trondelag", "stavanger", "telemark")),
+    ("Sweden", ("sweden", "sverige", "stockholm", "gothenburg", "goteborg", "malmo", "skane", "smaland")),
+    ("Denmark", ("denmark", "danmark", "copenhagen", "kobenhavn", "aarhus", "arhus", "jylland", "sjaelland", "fyn")),
+    ("Finland", ("finland", "suomi", "helsinki", "grand duchy of finland", "turku", "tampere")),
+    ("Iceland", ("iceland", "reykjavik")),
+    ("Greece", ("greece", "ελλαδα", "ελλασ", "athens", "thessaloniki", "θεσσαλονικη", "crete", "heraklion", "peloponnese")),
+    ("Cyprus", ("cyprus", "κυπροσ", "nicosia", "limassol")),
+    ("Serbia", ("serbia", "srbija", "belgrade", "yugoslavia")),
+    ("Croatia", ("croatia", "hrvatska", "zagreb", "split", "dalmatia")),
+    ("Bulgaria", ("bulgaria", "sofia", "plovdiv")),
+    ("Turkey", ("turkey", "turkiye", "ottoman empire", "istanbul", "constantinople", "izmir", "smyrna", "ankara")),
+    ("Lebanon", ("lebanon", "mount lebanon", "beirut", "bsharri", "لبنان", "بيروت")),
+    ("Syria", ("syria", "ottoman syria", "damascus", "aleppo", "سوريا", "دمشق", "حلب")),
+    ("Palestine", ("palestine", "ottoman palestine", "mandatory palestine", "jerusalem", "فلسطين", "القدس")),
+    ("Egypt", ("egypt", "cairo", "alexandria", "dakahlia", "مصر", "القاهرة")),
+    ("Iran", ("iran", "persia", "tehran", "isfahan", "shiraz", "ايران", "تهران")),
+    ("Iraq", ("iraq", "baghdad", "basra", "mosul", "العراق", "بغداد")),
+    ("Morocco", ("morocco", "casablanca", "rabat", "fez", "marrakech", "المغرب")),
+    ("North Korea", ("north korea", "조선", "pyongyang", "평양", "hwanghae", "haeju")),
+    ("South Korea", ("south korea", "korea", "joseon", "한국", "대한민국", "seoul", "서울", "busan", "pusan", "부산", "gyeonggi")),
+    ("Vietnam", ("vietnam", "viet nam", "south vietnam", "north vietnam", "french indochina", "indochina", "cochinchina", "annam", "tonkin", "hanoi", "ha noi", "saigon", "sai gon", "ho chi minh", "da nang", "hue", "nghe an")),
     ("Mexico", ("mexico", "ciudad de mexico", "jalisco", "guadalajara", "monterrey", "oaxaca", "puebla", "veracruz", "guanajuato", "michoacan")),
     ("Argentina", ("argentina", "buenos aires", "cordoba", "rosario", "mendoza")),
     ("Colombia", ("colombia", "bogota", "medellin", "cali", "antioquia", "cartagena")),
@@ -108,7 +127,11 @@ def local_source_exists(path: str) -> bool:
     return public_root.is_relative_to(ROOT) and resolved.is_relative_to(public_root) and resolved.is_file()
 
 
-_FOLD_EXTRA = str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"})
+_FOLD_EXTRA = str.maketrans({
+    "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
+    "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
+    "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
+})
 
 
 def fold(text: str | None) -> str:
@@ -119,7 +142,8 @@ def fold(text: str | None) -> str:
         return s.lower()
     s = s.casefold().translate(_FOLD_EXTRA)
     nfkd = unicodedata.normalize("NFKD", s)
-    return "".join(c for c in nfkd if not unicodedata.combining(c))
+    stripped = "".join(c for c in nfkd if not unicodedata.combining(c))
+    return unicodedata.normalize("NFC", stripped)
 
 
 def extract_year(text: str | None) -> int | None:
@@ -219,6 +243,65 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "norge": "Norway",
     "sweden": "Sweden",
     "sverige": "Sweden",
+    "denmark": "Denmark",
+    "danmark": "Denmark",
+    "finland": "Finland",
+    "suomi": "Finland",
+    "grand duchy of finland": "Finland",
+    "iceland": "Iceland",
+    "island": "Iceland",
+    "greece": "Greece",
+    "ελλαδα": "Greece",
+    "ελλασ": "Greece",
+    "cyprus": "Cyprus",
+    "κυπροσ": "Cyprus",
+    "serbia": "Serbia",
+    "srbija": "Serbia",
+    "yugoslavia": "Serbia",
+    "croatia": "Croatia",
+    "hrvatska": "Croatia",
+    "bulgaria": "Bulgaria",
+    "austrian empire": "Austria",
+    "turkey": "Turkey",
+    "turkiye": "Turkey",
+    "ottoman empire": "Turkey",
+    "lebanon": "Lebanon",
+    "لبنان": "Lebanon",
+    "syria": "Syria",
+    "سوريا": "Syria",
+    "ottoman syria": "Syria",
+    "palestine": "Palestine",
+    "فلسطين": "Palestine",
+    "ottoman palestine": "Palestine",
+    "mandatory palestine": "Palestine",
+    "egypt": "Egypt",
+    "مصر": "Egypt",
+    "iran": "Iran",
+    "persia": "Iran",
+    "ايران": "Iran",
+    "iraq": "Iraq",
+    "العراق": "Iraq",
+    "morocco": "Morocco",
+    "المغرب": "Morocco",
+    "south korea": "South Korea",
+    "korea": "South Korea",
+    "joseon": "South Korea",
+    "한국": "South Korea",
+    "대한민국": "South Korea",
+    "north korea": "North Korea",
+    "조선": "North Korea",
+    "vietnam": "Vietnam",
+    "viet nam": "Vietnam",
+    "south vietnam": "Vietnam",
+    "north vietnam": "Vietnam",
+    "french indochina": "Vietnam",
+    "indochina": "Vietnam",
+    "cochinchina": "Vietnam",
+    "annam": "Vietnam",
+    "tonkin": "Vietnam",
+    "puerto rico": "Puerto Rico",
+    "dominican republic": "Dominican Republic",
+    "republica dominicana": "Dominican Republic",
     "mexico": "Mexico",
     "brazil": "Brazil",
     "brasil": "Brazil",
@@ -286,6 +369,9 @@ _COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+_AMBIGUOUS_HISTORICAL_TAILS = frozenset({"ottoman empire", "korea", "joseon"})
+
+
 @functools.lru_cache(maxsize=4096)
 def infer_country(place: str | None) -> str:
     fp = fold(place)
@@ -293,9 +379,14 @@ def infer_country(place: str | None) -> str:
         return ""
     # 1. Check trailing comma-separated country token first (prevents e.g. "London, Ontario, Canada" -> UK,
     #    "Port of Spain, Trinidad and Tobago" -> Spain, and covers all 50 US states & all world countries).
-    parts = [seg.strip() for seg in fp.split(",") if seg.strip()]
+    parts = [seg.strip() for seg in re.split(r"[,،]", fp) if seg.strip()]
     if parts:
         last = parts[-1]
+        if last in _AMBIGUOUS_HISTORICAL_TAILS and len(parts) >= 2:
+            prefix = ", ".join(parts[:-1])
+            for country, pat in _COUNTRY_HINT_PATTERNS:
+                if pat.search(prefix):
+                    return country
         if last in _COUNTRY_ALIASES:
             return _COUNTRY_ALIASES[last]
         if last in _US_ST_FOLD:

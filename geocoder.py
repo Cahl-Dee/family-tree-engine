@@ -62,6 +62,18 @@ DEFAULT_GEO: list[tuple[str, float, float]] = [
     ("Moscow", 55.756, 37.617), ("St. Petersburg", 59.934, 30.335), ("Saint Petersburg", 59.934, 30.335),
     ("Leningrad", 59.934, 30.335), ("Petrograd", 59.934, 30.335), ("Stalingrad", 48.708, 44.513),
     ("Volgograd", 48.708, 44.513), ("Sverdlovsk", 56.839, 60.606), ("Yekaterinburg", 56.839, 60.606),
+    ("Stockholm", 59.329, 18.069), ("Goteborg", 57.709, 11.975), ("Gothenburg", 57.709, 11.975),
+    ("Malmo", 55.605, 13.004), ("Oslo", 59.914, 10.752), ("Bergen", 60.391, 5.322), ("Trondheim", 63.431, 10.395),
+    ("Copenhagen", 55.676, 12.568), ("Kobenhavn", 55.676, 12.568), ("Aarhus", 56.163, 10.204), ("Arhus", 56.163, 10.204),
+    ("Helsinki", 60.17, 24.938), ("Reykjavik", 64.147, -21.943),
+    ("Athens", 37.984, 23.728), ("Thessaloniki", 40.64, 22.944), ("Belgrade", 44.787, 20.449),
+    ("Zagreb", 45.815, 15.982), ("Bucharest", 44.427, 26.103), ("Sofia", 42.698, 23.322),
+    ("Beirut", 33.894, 35.502), ("Aleppo", 36.202, 37.134), ("Damascus", 33.514, 36.277),
+    ("Jerusalem", 31.768, 35.214), ("Cairo", 30.044, 31.236), ("Alexandria", 31.20, 29.919),
+    ("Tehran", 35.689, 51.389), ("Istanbul", 41.008, 28.978), ("Constantinople", 41.008, 28.978),
+    ("Izmir", 38.424, 27.143), ("Smyrna", 38.424, 27.143), ("Baghdad", 33.315, 44.366), ("Casablanca", 33.573, -7.589),
+    ("Quito", -0.181, -78.468), ("Guatemala City", 14.635, -90.507), ("Ciudad de Guatemala", 14.635, -90.507),
+    ("San Juan", 18.466, -66.106),
     ("Hong Kong", 22.319, 114.169), ("Macau", 22.199, 113.544), ("Singapore", 1.352, 103.82),
     ("Guangzhou", 23.129, 113.264), ("Canton", 23.129, 113.264),
     ("Caracas", 10.488, -66.879), ("Venezuela", 7.5, -66.0),
@@ -95,7 +107,7 @@ _REGION_PREFIX_RE = re.compile(
     re.I,
 )
 _REGION_SUFFIX_RE = re.compile(
-    r"\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr)$",
+    r"(?:\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr)|-do)$",
     re.I,
 )
 _PAREN_RE = re.compile(r"\s*\(([^)]+)\)")
@@ -106,7 +118,11 @@ _LOCALITY_ADDRESSTYPES = frozenset({
 })
 
 
-_NORM_EXTRA = str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"})
+_NORM_EXTRA = str.maketrans({
+    "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
+    "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
+    "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
+})
 
 
 def norm_key(s: str) -> str:
@@ -114,6 +130,7 @@ def norm_key(s: str) -> str:
     s = (s or "").strip().casefold().translate(_NORM_EXTRA)
     s = unicodedata.normalize("NFKD", s)
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = unicodedata.normalize("NFC", s)
     return " ".join(s.split())
 
 
@@ -123,7 +140,7 @@ def clean_place_key(s: str) -> str:
 
 
 def split_place(s: str) -> list[str]:
-    return [p.strip() for p in (s or "").split(",") if p.strip()]
+    return [p.strip() for p in re.split(r"[,،]", s or "") if p.strip()]
 
 
 _GAZETTEER_SINGLETON = None
@@ -287,6 +304,15 @@ class Geocoder:
                 hit = c_bucket.get(norm_key(cand))
                 if hit:
                     return hit[1], hit[0]
+        # Historical unified Korea ("Korea", "Joseon") also covers North Korean provinces
+        if country_name == "South Korea" and country_idx >= 0 and norm_key(parts[country_idx]) in ("korea", "joseon"):
+            nk_bucket = self.gz["admin1"].get("north korea") or {}
+            for raw_part in search_parts:
+                suf = _REGION_SUFFIX_RE.sub("", raw_part).strip()
+                for cand in (raw_part, suf):
+                    hit = nk_bucket.get(norm_key(cand))
+                    if hit:
+                        return hit[1], hit[0]
         # Constituent UK nation fallback (e.g. "Northern Ireland", "Wales", "Scotland")
         if country_name == "United Kingdom" and country_idx >= 0:
             nk = norm_key(parts[country_idx])
