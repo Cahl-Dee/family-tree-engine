@@ -1142,6 +1142,9 @@ def cmd_plan(args: argparse.Namespace) -> None:
         where_parts.append("is_child = 0")
         if not getattr(args, "include_checked", False):
             where_parts.append("id NOT IN (SELECT person_id FROM ledger_checked_news_careers)")
+    else:
+        where_parts.append("living = 0")
+        where_parts.append("is_child = 0")
     if args.direct:
         where_parts.append("is_direct = 1")
     if args.lineage:
@@ -1432,9 +1435,9 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
 
         # 3. Batch link upgrades
         for up in (patch.get("upgrade_links") or []):
-            pid = up["person_id"]
-            target_id = up["target_id"]
-            rel_field = up.get("rel_type", "parents")
+            pid = up.get("person_id") or up["person"]
+            target_id = up.get("target_id") or up["target"]
+            rel_field = up.get("rel_type") or up.get("field") or "parents"
             new_status = up.get("status", "confirmed")
             if pid not in by:
                 sys.exit(f"ABORT: upgrade_links unknown person_id {pid!r}")
@@ -1560,7 +1563,7 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
         sl_path = ROOT / "SEARCH_LOG.md"
         chunks = []
         for le in log_entries:
-            lines = ["", f"## {le['heading']}", "| Where | Query / Scope | Result |", "| --- | --- | --- |"]
+            lines = ["", f"## {le.get('heading', '(untitled)')}", "| Where | Query / Scope | Result |", "| --- | --- | --- |"]
             for row in le.get("rows", []):
                 w = str(row.get("where", "")).replace("|", "\\|")
                 q = str(row.get("query", "")).replace("|", "\\|")
@@ -1599,9 +1602,9 @@ APPLY_PATCH_SCHEMA = {
     ],
     "upgrade_links": [
         {
-            "person": "child_id",
-            "field": "parents",
-            "target": "parent_id",
+            "person_id": "child_id",
+            "rel_type": "parents",
+            "target_id": "parent_id",
             "status": "confirmed",
             "source": "src_example_obit",
         }
@@ -1618,7 +1621,7 @@ APPLY_PATCH_SCHEMA = {
         ],
         "spelling_variants": {"Surname": ["Surname", "Variant"]},
         "checked_news_careers": {
-            "ancestor_id": {"checked": "2026-12-31", "tier": "online_press", "status": "no_hits", "notes": "..."}
+            "ancestor_id": {"checked": "2026-12-31", "tier": "modern", "status": "no_hits", "notes": "..."}
         },
     },
     "append_search_log": {
@@ -2400,20 +2403,25 @@ def cmd_bench(_args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="100x-faster SQLite+FTS5 genealogy research & capture CLI.")
-    parser.add_argument("--data", help="Data directory containing people.json and sources.json (overrides FAMILY_TREE_DATA)")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--data", default=argparse.SUPPRESS, help="Data directory containing people.json and sources.json (overrides FAMILY_TREE_DATA)")
+
+    parser = argparse.ArgumentParser(
+        description="100x-faster SQLite+FTS5 genealogy research & capture CLI.",
+        parents=[common],
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_i = sub.add_parser("index", help="Build or verify local SQLite+FTS5 index (research.db)")
+    p_i = sub.add_parser("index", parents=[common], help="Build or verify local SQLite+FTS5 index (research.db)")
     p_i.add_argument("--rebuild", action="store_true", help="Force full rebuild")
     p_i.set_defaults(func=cmd_index)
 
-    p_cl = sub.add_parser("check-log", help="Check ruled-out lookalikes, negative archives & logs before searching")
+    p_cl = sub.add_parser("check-log", parents=[common], help="Check ruled-out lookalikes, negative archives & logs before searching")
     p_cl.add_argument("query", help="Surname, person, town, or archive keyword")
     p_cl.add_argument("--limit", type=int, default=12)
     p_cl.set_defaults(func=cmd_check_log)
 
-    p_s = sub.add_parser("search", help="Sub-millisecond FTS5 search across all repo data & logs")
+    p_s = sub.add_parser("search", parents=[common], help="Sub-millisecond FTS5 search across all repo data & logs")
     p_s.add_argument("query", help="Search term")
     p_s.add_argument("--type", choices=["person", "source", "maternal", "ancestry", "local_file", "ruled_out", "negative_archive", "log_line"])
     p_s.add_argument("--limit", type=int, default=12)
@@ -2421,32 +2429,32 @@ def main() -> None:
     p_s.add_argument("--json", action="store_true")
     p_s.set_defaults(func=cmd_search)
 
-    p_p = sub.add_parser("person", help="Complete research dossier for a person")
+    p_p = sub.add_parser("person", parents=[common], help="Complete research dossier for a person")
     p_p.add_argument("target", help="Person ID or name substring")
     p_p.set_defaults(func=cmd_person)
 
-    p_sql = sub.add_parser("sql", help="Run any read-only SQL query over research.db")
+    p_sql = sub.add_parser("sql", parents=[common], help="Run any read-only SQL query over research.db")
     p_sql.add_argument("query", help="SQL SELECT/WITH query")
     p_sql.add_argument("--limit", type=int, default=50)
     p_sql.add_argument("--json", action="store_true")
     p_sql.set_defaults(func=cmd_sql)
 
-    p_st = sub.add_parser("stats", help="Full-tree dashboard: lineages, countries, gaps & unlinked assets")
+    p_st = sub.add_parser("stats", parents=[common], help="Full-tree dashboard: lineages, countries, gaps & unlinked assets")
     p_st.set_defaults(func=cmd_stats)
 
-    p_ho = sub.add_parser("handoff", help="Compact <500-token session handoff snapshot (totals, probable links, brick walls, logs)")
+    p_ho = sub.add_parser("handoff", parents=[common], help="Compact <500-token session handoff snapshot (totals, probable links, brick walls, logs)")
     p_ho.add_argument("--limit", type=int, default=8, help="Max probable links and brick walls to list (default 8)")
     p_ho.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     p_ho.add_argument("--out", help="Write snapshot to a file path instead of stdout")
     p_ho.set_defaults(func=cmd_handoff)
 
-    p_r = sub.add_parser("reconcile", help="Cross-match people.json against local scans, Ancestry exports & external sources")
+    p_r = sub.add_parser("reconcile", parents=[common], help="Cross-match people.json against local scans, Ancestry exports & external sources")
     p_r.add_argument("--kind", choices=["all", "media", "ancestry", "sources"], default="all")
     p_r.add_argument("--limit", type=int, default=20)
     p_r.add_argument("--json", action="store_true")
     p_r.set_defaults(func=cmd_reconcile)
 
-    p_pl = sub.add_parser("plan", help="Generate archive/news/career search URLs & parallel research shards")
+    p_pl = sub.add_parser("plan", parents=[common], help="Generate archive/news/career search URLs & parallel research shards")
     p_pl.add_argument("--mode", choices=["genealogy", "news-careers"], default="genealogy", help="Search plan mode")
     p_pl.add_argument("--where", help="Custom SQL WHERE clause over `people` table")
     p_pl.add_argument("--missing", choices=["born", "died", "buried", "birthplace", "parents", "probable", "local_scan", "career", "news"])
@@ -2460,7 +2468,7 @@ def main() -> None:
     p_pl.add_argument("--json", action="store_true")
     p_pl.set_defaults(func=cmd_plan)
 
-    p_ap = sub.add_parser("apply", help="Transactional, privacy-safe batch capture from a JSON patch (use --schema for template)")
+    p_ap = sub.add_parser("apply", parents=[common], help="Transactional, privacy-safe batch capture from a JSON patch (use --schema for template)")
     p_ap.add_argument("patch", nargs="?", help="Path to JSON patch file, or '-' for stdin")
     p_ap.add_argument("--schema", action="store_true", help="Print a complete JSON patch template and exit")
     p_ap.add_argument("--dry-run", action="store_true", help="Validate and preview without modifying any files")
@@ -2468,22 +2476,21 @@ def main() -> None:
     p_ap.add_argument("--shard-strict", action="store_true", help="Restrict upsert_people entries strictly to {id, careers, news, sources}")
     p_ap.set_defaults(func=cmd_apply)
 
-    p_ad = sub.add_parser("apply-dir", help="Atomically merge all *.json swarm worker patches in a directory (zero merge conflicts)")
+    p_ad = sub.add_parser("apply-dir", parents=[common], help="Atomically merge all *.json swarm worker patches in a directory (zero merge conflicts)")
     p_ad.add_argument("dir", help="Directory containing shard *.json patch files")
     p_ad.add_argument("--dry-run", action="store_true", help="Validate and preview without modifying any files")
     p_ad.add_argument("--no-rebuild", action="store_true", help="Skip refreshing research.db")
     p_ad.add_argument("--shard-strict", action="store_true", help="Restrict upsert_people entries strictly to {id, careers, news, sources}")
     p_ad.set_defaults(func=cmd_apply_dir)
 
-    p_q = sub.add_parser("queue", help="Prioritized open research queue (probable links, brick walls, archive windows)")
+    p_q = sub.add_parser("queue", parents=[common], help="Prioritized open research queue (probable links, brick walls, archive windows)")
     p_q.add_argument("--branch", help="Filter by lineage/surname/place")
     p_q.add_argument("--gen", type=int)
     p_q.add_argument("--direct", action="store_true")
     p_q.add_argument("--limit", type=int, default=20)
     p_q.set_defaults(func=cmd_queue)
 
-    p_bn = sub.add_parser("bottlenecks", help="Rank load-bearing unproven/probable/thin parent links by upstream blast radius")
-    p_bn.add_argument("--data", help="Data directory containing people.json and sources.json (default: ROOT)")
+    p_bn = sub.add_parser("bottlenecks", parents=[common], help="Rank load-bearing unproven/probable/thin parent links by upstream blast radius")
     p_bn.add_argument("--root", nargs="+", action="append", help="Root person ID(s) (comma-separated or repeated)")
     p_bn.add_argument("--limit", type=int, default=25, help="Max bottlenecks to output (default 25)")
     p_bn.add_argument("--include-thin", action="store_true", help="Include confirmed links with <=1 non-public source and 0 local scans")
@@ -2494,18 +2501,18 @@ def main() -> None:
     p_bn.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     p_bn.set_defaults(func=cmd_bottlenecks)
 
-    p_a = sub.add_parser("audit", help="Run data hygiene, privacy, and local-archive checks")
+    p_a = sub.add_parser("audit", parents=[common], help="Run data hygiene, privacy, and local-archive checks")
     p_a.set_defaults(func=cmd_audit)
 
-    p_f = sub.add_parser("fix-links", help="Auto-repair missing reciprocal spouse/sibling links in people.json")
+    p_f = sub.add_parser("fix-links", parents=[common], help="Auto-repair missing reciprocal spouse/sibling links in people.json")
     p_f.add_argument("--dry-run", action="store_true")
     p_f.set_defaults(func=cmd_fix_links)
 
-    p_v = sub.add_parser("verify", help="Run build.py, explorer.py, and check_integrity.py in one command")
+    p_v = sub.add_parser("verify", parents=[common], help="Run build.py, explorer.py, and check_integrity.py in one command")
     p_v.add_argument("--base", help="Git ref for check_integrity.py --base (e.g. origin/main)")
     p_v.set_defaults(func=cmd_verify)
 
-    p_m = sub.add_parser("migrations", help="Detect uncovered migration gaps and infer privacy-safe migrations")
+    p_m = sub.add_parser("migrations", parents=[common], help="Detect uncovered migration gaps and infer privacy-safe migrations")
     p_m.add_argument("--gaps", action="store_true", help="List uncovered generational and intra-life migration gaps")
     p_m.add_argument("--infer", action="store_true", help="Infer privacy-safe migrations with bounded date windows & basis")
     p_m.add_argument("--threshold-km", type=float, default=DEFAULT_THRESHOLD_KM, help=f"Ignore short-range hops under this distance in km (default {DEFAULT_THRESHOLD_KM:.0f})")
@@ -2514,7 +2521,7 @@ def main() -> None:
     p_m.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     p_m.set_defaults(func=cmd_migrations)
 
-    p_q2 = sub.add_parser("query", help="Fast <1 ms structured filter & field projection over people/sources/relations")
+    p_q2 = sub.add_parser("query", parents=[common], help="Fast <1 ms structured filter & field projection over people/sources/relations")
     p_q2.add_argument("--table", choices=["people", "sources", "relations", "local_files"], default="people")
     p_q2.add_argument("--fields", help="Comma-separated columns to return")
     p_q2.add_argument("--where", help="Optional SQL WHERE predicate")
@@ -2529,17 +2536,17 @@ def main() -> None:
     p_q2.add_argument("--json", action="store_true")
     p_q2.set_defaults(func=cmd_query)
 
-    p_path = sub.add_parser("path", help="Instant <1 ms shortest relationship path between two people")
+    p_path = sub.add_parser("path", parents=[common], help="Instant <1 ms shortest relationship path between two people")
     p_path.add_argument("src", help="Starting person ID or name (e.g. root family member)")
     p_path.add_argument("dst", help="Target person ID or name")
     p_path.add_argument("--json", action="store_true")
     p_path.set_defaults(func=cmd_path)
 
-    p_batch = sub.add_parser("batch", help="Execute JSONL batch of search/sql/path/person queries in one process (>500x faster)")
+    p_batch = sub.add_parser("batch", parents=[common], help="Execute JSONL batch of search/sql/path/person queries in one process (>500x faster)")
     p_batch.add_argument("--file", default="-", help="JSONL file or '-' for stdin")
     p_batch.set_defaults(func=cmd_batch)
 
-    p_am = sub.add_parser("archive-media", help="Direct URL / base64 / file / parallel batch -> optimized JPEG + 480px thumb")
+    p_am = sub.add_parser("archive-media", parents=[common], help="Direct URL / base64 / file / parallel batch -> optimized JPEG + 480px thumb")
     p_am.add_argument("--input", help="Source image file path")
     p_am.add_argument("--from-output", help="Chrome DevTools offloaded output.txt containing base64 image")
     p_am.add_argument("--url", help="Direct HTTPS image URL (e.g., Antenati IIIF or Wikimedia; bypasses Chrome DevTools)")
@@ -2549,7 +2556,7 @@ def main() -> None:
     p_am.add_argument("--quality", type=int, default=82)
     p_am.set_defaults(func=cmd_archive_media)
 
-    p_b = sub.add_parser("bench", help="Benchmark raw JSON scan vs SQLite+FTS5 indexed queries")
+    p_b = sub.add_parser("bench", parents=[common], help="Benchmark raw JSON scan vs SQLite+FTS5 indexed queries")
     p_b.set_defaults(func=cmd_bench)
 
     args = parser.parse_args()

@@ -159,6 +159,9 @@ class InitTreeTest(unittest.TestCase):
             schema_obj = json.loads(sc.stdout)
             self.assertIn("upsert_people", schema_obj)
             self.assertIn("exhausted_searches", schema_obj["add_ledger"])
+            self.assertIn("person_id", schema_obj["upgrade_links"][0])
+            self.assertIn("target_id", schema_obj["upgrade_links"][0])
+            self.assertIn("rel_type", schema_obj["upgrade_links"][0])
 
             # research.py --data apply handles exhausted_searches + missing SEARCH_LOG.md
             patch = {
@@ -186,18 +189,27 @@ class InitTreeTest(unittest.TestCase):
             self.assertTrue((out / "SEARCH_LOG.md").is_file())
             self.assertIn("Test pass", (out / "SEARCH_LOG.md").read_text())
 
-            # research.py --data plan emits global web_search_query + Trove for Australia
+            # --data works AFTER subcommand, and exhausted_searches is indexed & visible in check-log
+            cl = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "check-log", "Trove", "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(cl.returncode, 0, f"check-log failed:\n{cl.stdout}\n{cl.stderr}")
+            self.assertIn("Trove 1950-1960", cl.stdout)
+
+            # research.py plan --data excludes living people and emits global web_search_query + Trove
             pl = subprocess.run(
-                [sys.executable, str(ENGINE_ROOT / "research.py"), "--data", str(out), "plan", "--json"],
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "plan", "--data", str(out), "--json"],
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(pl.returncode, 0, f"plan failed:\n{pl.stdout}\n{pl.stderr}")
             plan_data = json.loads(pl.stdout)
-            au_items = [t for t in plan_data["targets"] if t["id"] == "john_thomas"]
-            self.assertEqual(len(au_items), 1)
-            self.assertIn("web_search_query", au_items[0]["search_urls"])
-            self.assertIn("trove", au_items[0]["search_urls"])
+            target_ids = [t["id"] for t in plan_data["targets"]]
+            self.assertEqual(target_ids, ["john_thomas"])
+            self.assertIn("web_search_query", plan_data["targets"][0]["search_urls"])
+            self.assertIn("trove", plan_data["targets"][0]["search_urls"])
 
             # Small-town geocoding gap warns by default (exit 0) and fails with --strict-geo
             # Add an uncached rural town to verify soft vs strict behavior
@@ -217,6 +229,27 @@ class InitTreeTest(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(strict.returncode, 1)
+
+    def test_infer_country_avoids_substring_false_positives(self) -> None:
+        import research_index as ri
+
+        cases = [
+            ("Kentucky, USA", "USA"),
+            ("Lausanne, Switzerland", "Switzerland"),
+            ("Rome, Georgia, United States", "USA"),
+            ("Naples, Florida, USA", "USA"),
+            ("Victoria, British Columbia, Canada", "Canada"),
+            ("London, Ontario, Canada", "Canada"),
+            ("Perth, Scotland, United Kingdom", "United Kingdom"),
+            ("Canterbury, Kent, England", "United Kingdom"),
+            ("Shellharbour, New South Wales, Australia", "Australia"),
+            ("Galicia, Poland", "Poland"),
+            ("Porto Alegre, Brazil", "Brazil"),
+            ("Valencia, Carabobo, Venezuela", "Venezuela"),
+            ("Bucharest, Romania", "Other"),
+        ]
+        for place, expected in cases:
+            self.assertEqual(ri.infer_country(place), expected, f"infer_country({place!r})")
 
 
 if __name__ == "__main__":
