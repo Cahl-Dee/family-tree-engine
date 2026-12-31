@@ -70,6 +70,7 @@ Create a **private** local repo (never put real family data inside `family-tree-
 
 ### Strict verification & privacy rules
 - **Deceased people only:** Never research living people. Living people stay limited to birth year + region/country only; children under 13 stay limited to name + relationships only with zero photos.
+- **Mark undated deceased parents clearly:** When adding newly discovered deceased ancestors at `gen <= 3` whose exact birth/death years aren't yet known, set `"living": false` **and** `"died": "deceased"` (or an approximate year like `"before 1950"`) so the privacy filter doesn't conservatively redact them as living.
 - **Verify on ≥2 independent signals** (e.g., full name + approximate year + town, spouse, or child) before adding a discovered parent, date, or fact. Put uncertain leads in your chat summary as open leads, not as confirmed links in `people.json`.
 - **Cite every discovery** in `sources.json` (with `title` and `url`) and attach the source ID to every new or updated person.
 - **Log dead ends** in `research_ledger.json` (`exhausted_searches` / `ruled_out`) so future sessions never repeat them.
@@ -84,12 +85,25 @@ python3 engine/sync.py --data . --out .
 python3 engine/check_integrity.py --data .
 ```
 
+> **Small-town geocoding tip:** If `check_integrity.py` reports a geocoding gap for a smaller town not in the offline gazetteer, run `python3 engine/explorer.py --data . --out . --geocode` (which caches coordinates in `geocode_cache.json`) and re-run `check_integrity.py`.
+
 Open `explorer.html` immediately, then give the user a crisp **"What I just found"** reveal:
 1. **Totals line + branch summary table** (per `AGENTS.md`: new people added, links confirmed, details updated, media archived).
 2. **2–3 standout discoveries** they didn't type (with clickable source links).
-3. **3 concrete next moves** they can pick with a single reply — for example:
-   - *"1. Trace [Ancestor]'s parents further back in [Place/Archive]"*
-   - *"2. Search newspapers & career/military records for [Ancestor]"*
-   - *"3. Deploy this privately to Vercel (with passwordless email sign-in + optional Tory AI Historian)"*
+3. **Quick confirmation + one-reply deep research kickoff:** Always ask the user to confirm the match *before* expanding further so you never waste time tracing the wrong family — and make it effortless to launch deep research right away:
+   - *"Do these look like your relatives? (Let me know if any name or place is off so I don't trace the wrong branch.)"*
+   - *"If they look right, just say **'go deeper'** — or pick one of these next moves:"*
+     - *"1. **Deep research pass:** Trace your confirmed lines back as far as public records go, adding spouses, siblings, migrations, careers, digitized newspapers, and hometown photos"*
+     - *"2. **Focus on one branch:** Dig deeper into [Ancestor / Surname] in [Place/Archive]"*
+     - *"3. **Share privately:** Deploy to Vercel with passwordless email sign-in + optional Tory AI Historian"*
 
 Only walk through Vercel, Resend, and The Grid **after** the user asks for step 3 (or explicitly asks to deploy upfront).
+
+---
+
+## 5. Deep Research Expansion (Once the User Confirms)
+
+As soon as the user confirms the initial branch looks right and says to go deeper:
+- Work systematically branch by branch (or use `python3 engine/bottlenecks.py --data .` / `python3 engine/research.py stats` to target the highest-value dead ends).
+- Trace earlier generations, spouses, siblings, migrations, careers, education, and newspaper/archive mentions; log every exhausted search in `research_ledger.json` so future sessions never repeat work.
+- Rebuild (`sync.py`), geocode any new small towns (`explorer.py --geocode` if needed), verify (`check_integrity.py`), and report each batch with the branch summary table so the user watches their tree grow live.
