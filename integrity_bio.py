@@ -537,16 +537,23 @@ def check_bio_and_chronology(
 
         # 5. Marriage date checks
         spouses = [sp for sp in (p.get("spouses") or ()) if isinstance(sp, dict)]
-        sole_spouse_id = spouses[0].get("id") if len(spouses) == 1 else None
+        marriage_evs = [
+            ev
+            for ev in (p.get("ev") or ())
+            if isinstance(ev, dict) and str(ev.get("type") or "").strip().lower() == "marriage"
+        ]
+        # Only infer a sole in-tree spouse for an unlabeled Marriage event when the person has
+        # a single Marriage event; multiple Marriage events (e.g., a widow's remarriage to an
+        # out-of-tree spouse) must not be blindly attributed to the first/sole in-tree spouse.
+        sole_spouse_id = (
+            spouses[0].get("id") if len(spouses) == 1 and len(marriage_evs) == 1 else None
+        )
         marriage_records: list[tuple[str, str | None]] = []
-        for ev in p.get("ev") or ():
-            if not isinstance(ev, dict):
-                continue
-            if str(ev.get("type") or "").strip().lower() == "marriage":
-                raw_md = ev.get("date")
-                if raw_md is not None and not _is_skippable_date_str(raw_md):
-                    sp_ref = ev.get("spouse_id") or ev.get("spouse") or sole_spouse_id
-                    marriage_records.append((raw_md, sp_ref if isinstance(sp_ref, str) else None))
+        for ev in marriage_evs:
+            raw_md = ev.get("date")
+            if raw_md is not None and not _is_skippable_date_str(raw_md):
+                sp_ref = ev.get("spouse_id") or ev.get("spouse") or sole_spouse_id
+                marriage_records.append((raw_md, sp_ref if isinstance(sp_ref, str) else None))
         for sp in spouses:
             raw_md = sp.get("date") or sp.get("married")
             if raw_md is not None and not _is_skippable_date_str(raw_md):
