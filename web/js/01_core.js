@@ -338,6 +338,7 @@ const migTag=meta=>{if(!meta)return '';let out='';
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
 const _MON_NUM={jan:1,january:1,ene:1,enero:1,janvier:1,januar:1,gennaio:1,stycznia:1,januari:1,januarie:1,'január':1,ledna:1,janeiro:1,январь:1,января:1,січня:1,'ינואר':1,'มกราคม':1,feb:2,february:2,febrero:2,'février':2,fevrier:2,februar:2,febbraio:2,lutego:2,februari:2,februarie:2,'február':2,'února':2,fevereiro:2,февраль:2,февраля:2,лютого:2,'פברואר':2,'กุมภาพันธ์':2,mar:3,march:3,marzo:3,mars:3,'märz':3,marz:3,marca:3,maart:3,'március':3,'března':3,'março':3,marco:3,maret:3,mac:3,март:3,марта:3,березня:3,'מרץ':3,'מרס':3,'มีนาคม':3,apr:4,april:4,abr:4,abril:4,avril:4,aprile:4,kwietnia:4,'április':4,dubna:4,апрель:4,апреля:4,квітня:4,'אפריל':4,'เมษายน':4,may:5,mayo:5,mai:5,maggio:5,maja:5,mei:5,'május':5,'května':5,maio:5,май:5,мая:5,травня:5,'מאי':5,'พฤษภาคม':5,jun:6,june:6,junio:6,juin:6,juni:6,junie:6,giugno:6,czerwca:6,'június':6,'června':6,junho:6,июнь:6,июня:6,червня:6,'יוני':6,'มิถุนายน':6,jul:7,july:7,julio:7,juillet:7,juli:7,julie:7,luglio:7,lipca:7,'július':7,'července':7,julho:7,julai:7,июль:7,июля:7,липня:7,'יולי':7,'กรกฎาคม':7,aug:8,august:8,ago:8,agosto:8,'août':8,aout:8,sierpnia:8,augustus:8,augusztus:8,srpna:8,agustus:8,ogos:8,август:8,августа:8,серпня:8,'אוגוסט':8,'สิงหาคม':8,sep:9,sept:9,september:9,septiembre:9,setiembre:9,septembre:9,settembre:9,'września':9,szeptember:9,'září':9,setembro:9,сентябрь:9,сентября:9,вересня:9,'ספטמבר':9,'กันยายน':9,oct:10,october:10,octubre:10,octobre:10,oktober:10,ottobre:10,'października':10,'október':10,'října':10,outubro:10,октябрь:10,октября:10,жовтня:10,'אוקטובר':10,'ตุลาคม':10,nov:11,november:11,noviembre:11,novembre:11,listopada:11,listopadu:11,novembro:11,nopember:11,ноябрь:11,ноября:11,листопада:11,'נובמבר':11,'พฤศจิกายน':11,dec:12,december:12,dic:12,diciembre:12,'décembre':12,decembre:12,dezember:12,dicembre:12,grudnia:12,desember:12,disember:12,prosince:12,dezembro:12,декабрь:12,декабря:12,грудня:12,'דצמבר':12,'ธันวาคม':12};
 const _WAREKI_BASE={明治:1867,大正:1911,昭和:1925,平成:1988,令和:2018};
+const _TH_ABBR={'ม.ค.':1,'ก.พ.':2,'มี.ค.':3,'เม.ย.':4,'พ.ค.':5,'มิ.ย.':6,'ก.ค.':7,'ส.ค.':8,'ก.ย.':9,'ต.ค.':10,'พ.ย.':11,'ธ.ค.':12};
 function parseDate(s,yrFallback){
   const raw=String(s||'').replace(/[๐-๙]/g,ch=>String(ch.charCodeAt(0)-0x0e50)).trim();
   if(/^(?:before|after|between|from)\b/i.test(raw))return null;
@@ -345,6 +346,8 @@ function parseDate(s,yrFallback){
   const q=/^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw)||/\bbapti[sz]/i.test(raw);
   let m=raw.match(/(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
   if(m)return {y:_WAREKI_BASE[m[1]]+(m[2]==='元'?1:+m[2]),m:m[3]?+m[3]:null,d:m[4]?+m[4]:null,q};
+  m=raw.match(/(?:^|\s)(?:(\d{1,2})\s+)?(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})(?:$|\s)/);
+  if(m)return {y:+m[3]-543,m:_TH_ABBR[m[2]],d:m[1]?+m[1]:null,q};
   m=raw.match(/(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})/i);
   if(m)return {y:+m[1]-543,m:null,d:null,q};
   m=raw.match(/(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);

@@ -1600,6 +1600,8 @@ const MON_NUM = {
 };
 const WAREKI_BASE = { 明治: 1867, 大正: 1911, 昭和: 1925, 平成: 1988, 令和: 2018 };
 
+const TH_ABBR = { 'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12 };
+
 function parseDate(s, yrFallback) {
   const raw = String(s || '').replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0e50)).trim();
   if (/^(?:before|after|between|from)\b/i.test(raw)) return null;
@@ -1607,6 +1609,8 @@ function parseDate(s, yrFallback) {
   const q = /^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw) || /\bbapti[sz]/i.test(raw);
   let m = raw.match(/(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
   if (m) return { y: WAREKI_BASE[m[1]] + (m[2] === '元' ? 1 : +m[2]), m: m[3] ? +m[3] : null, d: m[4] ? +m[4] : null, q };
+  m = raw.match(/(?:^|\s)(?:(\d{1,2})\s+)?(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})(?:$|\s)/);
+  if (m) return { y: +m[3] - 543, m: TH_ABBR[m[2]], d: m[1] ? +m[1] : null, q };
   m = raw.match(/(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})/i);
   if (m) return { y: +m[1] - 543, m: null, d: null, q };
   m = raw.match(/(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
