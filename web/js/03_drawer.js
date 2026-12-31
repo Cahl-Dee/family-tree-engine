@@ -791,7 +791,11 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     ovCardParts.push(`<div><button type="button" class="pconn-btn" data-ptog="conn" aria-expanded="false"><span class="pconn-l"><span class="pconn-main">${distLbl} · ${parts.join(', ')}</span>${connSent}</span><span class="pconn-r"><span>${tr('Path','Ruta')}</span>${PCHEV}</span></button><div class="pconn-body" data-ptog-box="conn" hidden>${trailHtml}${mpHtml}</div></div>`);
   }
   const immRows=[];
-  if(n.sp.length)immRows.push([n.sp.length>1?tr('Spouses','Cónyuges'):tr('Spouse','Cónyuge'),n.sp.map(([k])=>k),3]);
+  if(n.sp.length){
+    const some=n.sp.some(x=>x[2]==='partner'),all=n.sp.every(x=>x[2]==='partner'),many=n.sp.length>1;
+    const lbl=all?(many?tr('Partners','Parejas'):tr('Partner','Pareja')):many?(some?tr('Spouses & partners','Cónyuges y parejas'):tr('Spouses','Cónyuges')):tr('Spouse','Cónyuge');
+    immRows.push([lbl,n.sp.map(([k])=>k),3]);
+  }
   if(paList.length)immRows.push([tr('Parents','Padres'),paList.map(([k])=>k),2]);
   if(kidList.length)immRows.push([tr('Children','Hijos'),kidList.map(([k])=>k),3]);
   if(immRows.length){

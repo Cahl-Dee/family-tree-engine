@@ -662,7 +662,7 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
 
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
-        'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
+        'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else ((['partner','family_words'] if r.get('family_words') else ['partner']) if r.get('partner') else [])) for r in p.get('spouses',[])],
         'no':list(p.get('notes',[])),'no_es':list(p.get('notes_es',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
     if p.get('sex') in ('f','m'): N[p['id']]['x']=p['sex']
 _RAW_BY_ID={p['id']:p for p in P}

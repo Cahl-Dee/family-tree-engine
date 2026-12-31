@@ -172,6 +172,7 @@ All field names are listed under [Data Schema](#data-schema).
 - **Privacy:** lineage tags, original-calendar dates and "(now …)" place notes are published for deceased people only. Under-13s get the native name and nothing else new.
 - **Caste:** gotra, biraderi and similar details can signal caste. Add them only if the family wants them shown.
 - **Lineage details** sit in a closed section of the profile. Labels are free text because terms differ between North and South India.
+- **Partners who are not married** read as "partner of" and get no in-law words such as "Mausa". To give them the words, set it on that relationship: `{"id": "…", "status": "confirmed", "partner": true, "family_words": true}`.
 - **Family words** need the sex of the relatives involved to be recorded, and birth years to tell elder from younger.
 - **Corrections welcome.** The words and translations were drafted with AI and need review by native speakers. Family words are in [`web/js/01b_kinship.js`](web/js/01b_kinship.js), one entry per language. Interface translations are in [`locales/`](locales/), one JSON file per language, keyed by the English text; missing text shows in English.
 
@@ -258,7 +259,7 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
 - `id`, `name`, `gen` (`0` youngest, `1` current, `2+` ancestors), `sources` (required; every person needs at least one source ID from `sources.json`).
 - **Identity & naming:** `display_name`, `given_name`, `surname`, `primary_surname`, `name_order` (`"given-first"` | `"family-first"`), `name_note`, `sex` (`"f"` | `"m"`, optional; keeps kinship words neutral when omitted), `other_names` (`[{"name", "where"}]`).
 - **Vitals & privacy:** `born`, `birthplace`, `died`, `deathplace`, `buried`, `living`, `under13`, `adult`, `photo` (under `documents/`).
-- **Relationships:** `parents` (`[{"id", "status": "confirmed"|"probable"|"unproven"}]`), `spouses` (`[{"id", "status", "divorced"?, "partner"?}]`), `siblings` (`[person_id, ...]`).
+- **Relationships:** `parents` (`[{"id", "status": "confirmed"|"probable"|"unproven"}]`), `spouses` (`[{"id", "status", "divorced"?, "partner"?, "family_words"?}]`), `siblings` (`[person_id, ...]`).
 - **Structured life arrays** (all require `confidence` + non-private `source`; forbidden on under-13; PII-validated for living):
   - `careers[]`: `role`, `org`, `years`, `place`, `summary`, `category` (optional override), `confidence`, `source`, optional deceased-only `story` (`{"en", "es"?}`), optional `role_es` / `summary_es`.
   - `education[]`: `school`, `program`, `years`, `place`, `summary`, `confidence`, `source`, optional `program_es` / `summary_es`.

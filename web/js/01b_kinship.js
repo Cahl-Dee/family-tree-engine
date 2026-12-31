@@ -155,8 +155,10 @@ function kinTermsBlood(pack,r,e,t){
 function kinTerms(t,e){
   const pack=KIN_PACKS[kinPack];
   if(!pack||!N[t]||!N[e]||t===e)return [];
-  // family words for in-laws assume a marriage, so unmarried partners get none
-  const spouses=i=>N[i].sp.filter(x=>x[2]!=='divorced'&&x[2]!=='partner'&&N[x[0]]).map(x=>x[0]);
+  // family words for in-laws assume a marriage: partners get them only when the
+  // relationship says so (family_words, on either person's record)
+  const asked=(i,j)=>N[i].sp.some(x=>x[0]===j&&x[3]==='family_words');
+  const spouses=i=>N[i].sp.filter(x=>x[2]!=='divorced'&&N[x[0]]&&(x[2]!=='partner'||asked(i,x[0])||asked(x[0],i))).map(x=>x[0]);
   const HW=i=>_sexL(i,'H','W');
   const lookup=c=>{
     if(pack.t[c])return [pack.t[c]];

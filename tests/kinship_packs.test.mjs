@@ -56,6 +56,10 @@ for (const [t, w] of [['elder_son', 'Doddappa'], ['young_son', 'Chikkappa'], ['d
 // an unmarried partner gets no in-law word
 N.dad_sis.sp[0][2] = N.dad_sis_husband.sp[0][2] = 'partner';
 assert.equal(word(hi, 'dad_sis_husband'), '');
+// ...unless the relationship asks for family words, on either record
+N.dad_sis_husband.sp[0][3] = 'family_words';
+assert.equal(word(load('hi'), 'dad_sis_husband'), 'Phupha');
+assert.equal(word(load('hi'), 'dad_sis', 'dad_sis_husband'), 'Patni');
 assert.equal(load('')('dad', 'me'), '', 'English only adds nothing');
 
 // Pedigree collapse: shared ancestors are counted once and the walk ends
