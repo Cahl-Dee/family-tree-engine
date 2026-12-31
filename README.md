@@ -193,7 +193,7 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
    }
    ```
    Optional `site.json` fields:
-   - `languages`: Defaults to `["en"]`. Set `"languages": ["en", "es"]` to opt into Spanish UI toggles, browser language detection, and bilingual validation (with optional `title_es`, `admin_name_es`, `overview_subtitle_es`).
+   - `languages`: Defaults to `["en"]`. Codes with a file in `locales/` (`hi`, `ta`, `te`) add partial interface translations; untranslated text stays English. Set `"languages": ["en", "es"]` to opt into Spanish UI toggles, browser language detection, and bilingual validation (with optional `title_es`, `admin_name_es`, `overview_subtitle_es`).
    - `annotate_documents`: Opt-in boolean (defaults to `false`) instructing AI research agents whether to transcribe, translate, and annotate archived deceased-only primary document scans into `documents/annotations.json`.
    - `welcome`: First-visit intro modal (enabled by default). Set `false` to disable, or pass `{ "version": "1", "en": { ... }, "es": { ... } }` to customize.
    - `ask_name`: Custom display name for the AI Historian (defaults to `"Tory"`).
@@ -229,13 +229,23 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
   - `migrations[]`: `date`, `from`, `to`, `status` (`confirmed|probable|inferred`), `basis`, `sources`.
   - `ev[]`: curated life events (`type`, `date`, `place`, `from`).
 - **Notes:** `notes` (Markdown links supported), optional `notes_es`, `public_notes`.
+- **Multi-heritage (all optional, per person):**
+  - `native_name`: `"…"` or `{"text", "lang"}`, shown under the name.
+  - `single_name`: `true` for a person with one name, so it is not split into given name and surname.
+  - `house_or_patronymic`: `{"type", "value"}` or a list. Types: `initials`, `patronymic`, `married_name`, `inti_peru`, `tharavad`, `illom`, `clan`, `house`. Not published for under-13s.
+  - `lineage_tags`: `[{"label", "value"}]` (village, gotra, kuldevta and so on). **Deceased only.**
+  - `birthplace_precision` / `deathplace_precision`, and `precision` on a migration or `ev`: `city` | `region` (dashed ring) | `border_shift` (dotted ring).
+  - `category` on a migration or `ev`: `migration` | `partition_displacement` | `refuge` | `indenture` | `sovereignty_shift`.
+  - `born_orig_date` / `died_orig_date`, and `orig_date` on a migration, `ev` or source: the date as written in another calendar. `born` / `date` stay Gregorian and drive sorting.
+  - Historical South Asian city names ("Bombay", "Lyallpur") get a "(now …)" note for deceased people. Add your own with `site_rules.json` `historical_places`: `[["old", "new", year, lat, lon]]`.
+- **Kinship words:** viewers can pick Hindi, Tamil, Malayalam or Telugu family words in the `As:` menu. Limit the list with `site.json` `kinship_packs` (`[]` hides it).
 
 </details>
 
 <details>
 <summary><strong><code>sources.json</code>, Media Manifests &amp; <code>documents/annotations.json</code></strong></summary>
 
-- **`sources.json`** (`source_id` → object): `title` (required), `title_es` (optional), `url` (`https://…` or local path), `local_file` (local archived scan paired alongside external `url`), `shows_child` (`true` strips image from `explorer.html`, `thumbs/`, and `public/`).
+- **`sources.json`** (`source_id` → object): `title` (required), `title_es` (optional), `type` (`"oral_testimony"`, which needs `informant` and `recorded`), `orig_date`, `url` (`https://…` or local path), `local_file` (local archived scan paired alongside external `url`), `shows_child` (`true` strips image from `explorer.html`, `thumbs/`, and `public/`).
 - **Media manifests** (`documents/external_manifest.json`, `documents/findagrave_manifest.json`, `documents/familysearch_manifest.json`): array of `{local_path, kind ("photo"|"doc"|"headstone"), title, title_es?, date?, person_ids?, source_key?, url?, source_label?, place?, place_es?, medium? ("photo"|"drawing"|"engraving"|"painting"|"postcard"|"doc"|"headstone"), allow_living?}`. `check_integrity.py` checks duplicates, Find a Grave SHA-256 uniqueness, impossible person-date tags, and completeness when Spanish is enabled.
 - **`documents/annotations.json`** (`local_path` → object, **deceased-only**): `title`, `date`, `archive`, `lang` (full name like `"Italian"` or `"English"`), `summary`, `people`, `callouts[]` (`id`, `label`, `detail`, `person`, normalized `[x, y, w, h]` `box`), `transcription`, `translation`, `notes`, `compare[]`.
 

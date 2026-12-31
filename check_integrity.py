@@ -21,6 +21,7 @@ if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
 from geocoder import audit_birthplaces
+import heritage
 from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
@@ -453,8 +454,21 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
 
     kid_ids: set[str] = set()
 
+    for sid, sdata in sources.items():
+        errors.extend(heritage.validate_source(sid, sdata))
+        if sdata.get("type") == "oral_testimony" and sdata.get("informant"):
+            errors.extend(check_living_pii_text(str(sdata["informant"]), f"source {sid}.informant", rules))
+    for pid in heritage.parent_cycles(people):
+        errors.append(f"{pid}: is recorded as their own ancestor (parent cycle)")
+
     for p in people:
         pid = p["id"]
+        errors.extend(heritage.validate_person(p))
+        if is_living_privacy(p, rules):
+            published = [n["t"] for n in [heritage.native_name(p)] if n]
+            published += [value for _, value in heritage.house_names(p)]
+            for value in published:
+                errors.extend(check_living_pii_text(value, f"{pid} naming fields", rules))
         if p.get("sex") not in (None, "f", "m"):
             errors.append(f'{pid}: sex must be "f" or "m" when set')
         for rel_field in ("parents", "spouses"):

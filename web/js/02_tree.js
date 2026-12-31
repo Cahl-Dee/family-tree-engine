@@ -490,7 +490,7 @@ function pedCardText(id,subtitle,maxCh=19){
   const maxMeta=bf?maxCh+4:maxCh+5;
   const meta=rawMeta.length>maxMeta?rawMeta.slice(0,maxMeta-1).replace(/[\uD800-\uDBFF]$/,'').replace(/\s*·\s*born[^·]*$/,'')+'…':rawMeta;
   const title=`${dispName(id)}${rel(id)?' ('+rel(id)+')':''}${bf?' · '+tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`):''}`;
-  return {lines:ls,meta,imgUrl:n2.img||'',title};
+  return {lines:ls,meta,nn:ls.length===1&&n2.nn?n2.nn.t:'',imgUrl:n2.img||'',title};
 }
 const ROLE_H=24;
 function paintPedCard(ctx,c,thm,k,isSel,isHov,repaint){
@@ -539,13 +539,17 @@ function paintPedCard(ctx,c,thm,k,isSel,isHov,repaint){
     ctx.textAlign='left';ctx.textBaseline='alphabetic';
     const tx=c.gap?c.x+14:c.x+56;
     const ls=c.lines;
-    const topY=c.gap?c.y+28:c.y+(ls.length===1?(c.meta?26:35):(c.meta?20:26));
+    const topY=c.gap?c.y+28:c.y+(c.nn?(c.meta?20:27):ls.length===1?(c.meta?26:35):(c.meta?20:26));
     ctx.font=`600 13px ${thm.sans}`;
     ctx.fillStyle=c.gap?(c.gapKind==='exh'?thm.ink:(thm.dark?'#ffd394':'#6e3f0d')):thm.ink;
     for(let li=0;li<ls.length;li++)ctx.fillText(ls[li],tx,topY+li*15);
+    if(c.nn){
+      ctx.font=`400 11.5px ${thm.sans}`;ctx.fillStyle=thm.mut;
+      ctx.fillText(c.nn,tx,topY+15,c.w-62);
+    }
     if(c.meta){
       ctx.font=`400 11.2px ${thm.sans}`;ctx.fillStyle=thm.mut;
-      ctx.fillText(c.meta,tx,c.gap?c.y+45:topY+ls.length*15+2);
+      ctx.fillText(c.meta,tx,c.gap?c.y+45:topY+ls.length*15+2+(c.nn?14:0));
     }
   }
   if(c.role&&k>=0.32){

@@ -431,9 +431,9 @@ const EXTRA_REC_DOM=(C.extraRecordDomains||[]).map(d=>d.replace(/[.*+?^${}()|[\]
 const REC_RX=new RegExp('familysearch\\.org\\/ark|antenati|^documents\\/|^ancestry\\/media\\/|ancestry\\.com\\/search\\/collections|justia\\.com|courtlistener\\.com|casetext\\.com|case\\.law'+(EXTRA_REC_DOM.length?'|'+EXTRA_REC_DOM.join('|'):''));
 const isImgPath=u=>/\.(jpe?g|png|webp)$/i.test(u||'');
 const isLocPath=u=>/^(documents\/|ancestry\/media\/)/.test(u||'');
-function kind(k){const s=S[k],u=s.u||'',ls=s.l||[];if(!u&&!ls.length)return 'Private family sources';if(k.startsWith('fg_')||/findagrave/.test(u))return 'Gravestone memorials';if(REC_RX.test(u)||ls.some(isLocPath))return 'Government and church records';if(k.startsWith('fs_')||/ancestors\.familysearch|ancestry\.com\/family-tree/.test(u))return 'Public family tree (leads, not proof)';return 'Obituaries, bios and profiles'}
-const ORDER=['Government and church records','Gravestone memorials','Obituaries, bios and profiles','Private family sources','Public family tree (leads, not proof)'];
-const kindLbl=g=>lang!=='es'?({'Public family tree (leads, not proof)':'Other online family trees (unverified)'}[g]||g):({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Otros árboles en línea (sin verificar)'}[g]||g);
+function kind(k){const s=S[k],u=s.u||'',ls=s.l||[];if(s.ty==='oral')return 'Oral testimony';if(!u&&!ls.length)return 'Private family sources';if(k.startsWith('fg_')||/findagrave/.test(u))return 'Gravestone memorials';if(REC_RX.test(u)||ls.some(isLocPath))return 'Government and church records';if(k.startsWith('fs_')||/ancestors\.familysearch|ancestry\.com\/family-tree/.test(u))return 'Public family tree (leads, not proof)';return 'Obituaries, bios and profiles'}
+const ORDER=['Oral testimony','Government and church records','Gravestone memorials','Obituaries, bios and profiles','Private family sources','Public family tree (leads, not proof)'];
+const kindLbl=g=>g==='Oral testimony'?tr('Oral testimony','Testimonio oral'):lang!=='es'?({'Public family tree (leads, not proof)':'Other online family trees (unverified)'}[g]||g):({'Government and church records':'Registros civiles y parroquiales','Gravestone memorials':'Lápidas y memoriales','Obituaries, bios and profiles':'Obituarios, biografías y perfiles','Private family sources':'Fuentes familiares privadas','Public family tree (leads, not proof)':'Otros árboles en línea (sin verificar)'}[g]||g);
 const srcMedia=s=>{
   const imgs=(s.l||[]).filter(isImgPath);
   if(!imgs.length&&isLocPath(s.u)&&isImgPath(s.u))imgs.push(s.u);
@@ -450,8 +450,10 @@ const link=k=>{
   return /^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u)?`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens record','Abrir registro')}">${esc(s.t)} &#8599;</a>`:esc(s.t);
 };
 const srcHost=u=>{if(/^documents\/|^ancestry\/media\//.test(u))return tr('Local archived scan','Documento archivado');try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}};
+const oralChip=s=>`<div class="src-oral"><span class="src-t">${esc(s.t)}</span><span class="oral-meta"><span class="tag oral">&#128483; ${tr('Oral testimony','Testimonio oral')}</span> ${tr('Told by','Contado por')} <strong>${esc(s.inf)}</strong>${s.rec?` · ${tr('Recorded','Registrado')} ${esc(fmtLocDate(s.rec))}`:''}</span></div>`;
 const srcItem=k=>{
   const s=S[k],{imgs,doc}=srcMedia(s);
+  if(s.ty==='oral'&&!imgs.length&&!doc&&!s.u)return oralChip(s);
   const ext=/^https?:\/\//.test(s.u||'');
   const host=ext?srcHost(s.u):'';
   if(imgs.length){
@@ -594,6 +596,7 @@ function _connTreeHtml(r,p,targetId){
   }).join('');
   return `<div class="pmt-box"><div class="pmt-hd"><small>${tr('How they connect','Cómo se conectan')}</small></div><div class="pmt-stage" style="width:${W}px;height:${H}px"><svg class="pmt-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none">${svgPaths}</svg>${lbls}${cards}</div></div>`;
 }
+const HOUSE_LBL={initials:['Initials stand for','Las iniciales significan'],patronymic:['Patronymic','Patronímico'],married_name:['Married name','Nombre de casada'],inti_peru:['Inti Peru (house name)','Inti Peru (nombre de casa)'],tharavad:['Tharavad (ancestral house)','Tharavad (casa ancestral)'],illom:['Illom','Illom'],clan:['Clan name','Nombre de clan'],house:['House name','Nombre de casa']};
 function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('tip'))$('tip').hidden=true;
   if(!anc[me])anc[me]=up(me);
   const r=me,p=connectPath(i,r);
@@ -608,23 +611,23 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   const akaHdr=(n.on&&n.on.length)?`<button type="button" class="paka-btn" data-ptog="aka" aria-expanded="false"><span>${tr('Also recorded as','También figura como')} <strong>${esc(n.on[0].name)}</strong>${n.on.length>1?` +${n.on.length-1}`:''}</span>${PCHEV}</button>`:'';
   const akaBox=(n.on&&n.on.length)?`<div class="paka-box" data-ptog-box="aka" hidden>`+n.on.map(o=>`<div><strong>${esc(o.name)}</strong> <span class="mut">— ${esc(o.where)}</span></div>`).join('')+'</div>':'';
   let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(dispName(i))}</span>${life(n)?`<span class="bar-s">${esc(life(n))}</span>`:''}</button><button class="ib cp" data-copy="${esc(i)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
-  <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${akaHdr}</div></div>${akaBox}`;
+  <div class="ph">${avaEl}<div><h2>${esc(dispName(i))}</h2>${n.nn?`<div class="native ph-native">${nativeHtml(i)}</div>`:''}${pn?`<div class="sm mut">${esc(pn)}</div>`:''}<div class="mut">${hdrSub}</div>${akaHdr}</div></div>${akaBox}`;
   const vitals=[];
   if(n.bd||n.bt||n.bp){
     const bDt=fmtLocDate(n.bd||n.bt||'');
-    const bpPart=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
+    const bpPart=n.bp?(flagHtml(n,true)+esc(n.bp)+nowHtml(n.bpn)+(n.bpx?' '+precTag(n.bpx):'')):'';
     const bParts=[bDt?esc(bDt):'',bpPart].filter(Boolean);
-    vitals.push(`<div class="pvital"><small>${tr('Born','Nac.')}</small><span>${bParts.join(' · ')}</span></div>`);
+    vitals.push(`<div class="pvital"><small>${tr('Born','Nac.')}</small><span>${bParts.join(' · ')}${origDateHtml(n.bod)}</span></div>`);
   }
   const deathAge=fmtAge(calcAge(n,n.dd||n.dt,n.d));
   if(n.dd||n.dt||n.dp){
     const dDt=fmtLocDate(n.dd||n.dt||'');
     const dDate=dDt?(dDt+(deathAge?` (${deathAge})`:'')):'';
-    const dpPart=n.dp?(deathFlagHtml(n,true)+esc(n.dp)):'';
+    const dpPart=n.dp?(deathFlagHtml(n,true)+esc(n.dp)+nowHtml(n.dpn)+(n.dpx?' '+precTag(n.dpx):'')):'';
     const dParts=[dDate?esc(dDate):'',dpPart].filter(Boolean);
-    vitals.push(`<div class="pvital"><small>${tr('Died','Fall.')}</small><span>${dParts.join(' · ')}</span></div>`);
+    vitals.push(`<div class="pvital"><small>${tr('Died','Fall.')}</small><span>${dParts.join(' · ')}${origDateHtml(n.dod)}</span></div>`);
   }
-  if(n.bur)vitals.push(`<div class="pvital is-bur"><small>${tr('Buried','Sepult.')}</small><span>${esc(n.bur)}</span></div>`);
+  if(n.bur)vitals.push(`<div class="pvital is-bur"><small>${tr('Buried','Sepult.')}</small><span>${esc(n.bur)}${nowHtml(n.burn)}</span></div>`);
   if(vitals.length)h+=`<div class="pvitals">${vitals.join('')}</div>`;
   const hasMap=Boolean(n.ll)||[...up(i).keys()].some(k=>N[k].ll);
   const askAct=(askEnabled&&!n.u13)?`<button class="act" data-askp="${esc(i)}" aria-label="${tr(`Ask ${esc(askName())} about`,`Preguntar a ${esc(askName())} sobre`)} ${esc(dispName(i))}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</span></button>`:'';
@@ -646,8 +649,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     };
     if(n.bd||n.bt||n.b){
       const dt=n.bd||n.bt||String(n.b);
-      const body=n.bp?(flagHtml(n,true)+esc(n.bp)):'';
-      pushEv('born',tr('Born','Nacimiento'),dt,n.b,0,body,'',false);
+      const body=n.bp?(flagHtml(n,true)+esc(n.bp)+nowHtml(n.bpn)):'';
+      pushEv('born',tr('Born','Nacimiento'),dt,n.b,0,body,origDateHtml(n.bod),false,precTag(n.bpx));
     }
     const rawEv=(n.ev||[]);
     const marrCount=rawEv.filter(e=>e[1]==='Marriage').length;
@@ -656,8 +659,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
       const ds=dt||(y?String(y):tr('Later','Posterior'));
       const sy=y||9998;
       if(ft==='Migration'||ft==='Arrival'||ft==='Immigration'){
-        const rt=fmtMigration(orig,loc);
-        const mSub=(meta&&meta.ba)?esc(meta.ba):'';
+        const rt=(meta&&(meta.now||meta.fnow))?[orig?fmtMigration('',orig)+nowHtml(meta.fnow):'',loc?fmtMigration('',loc)+nowHtml(meta.now):''].filter(Boolean).join(' &rarr; '):fmtMigration(orig,loc);
+        const mSub=[(meta&&meta.ba)?esc(meta.ba):'',origDateHtml(meta&&meta.od)].filter(Boolean).join('');
         pushEv('migration',tr('Migrated','Migró'),ds,sy,1,rt||(loc?esc(loc):''),mSub,true,migTag(meta));
       }else if(ft==='Marriage'){
         const spHtml=singleSp?`<button type="button" class="life-link" data-go="${esc(singleSp)}">${esc(dispName(singleSp))}</button>`:'';
@@ -669,7 +672,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
       }else if(ft==='Military'){
         pushEv('military',tr('Military','Militar'),ds,sy,5,loc?esc(loc):'','',true);
       }else{
-        pushEv('other',esc(ft),ds,sy,5,loc?esc(loc):'','',true);
+        pushEv('other',esc(ft),ds,sy,5,loc?esc(loc)+nowHtml(meta&&meta.now):'',origDateHtml(meta&&meta.od),true,migTag(meta));
       }
     });
     (kids[i]||[]).forEach(([cid])=>{
@@ -714,8 +717,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     });
     if(n.dd||n.dt||n.d){
       const dt=n.dd||n.dt||String(n.d);
-      const body=n.dp?(deathFlagHtml(n,true)+esc(n.dp)):'';
-      pushEv('died',tr('Died','Fallecimiento'),dt,n.d,8,body,'',true);
+      const body=n.dp?(deathFlagHtml(n,true)+esc(n.dp)+nowHtml(n.dpn)):'';
+      pushEv('died',tr('Died','Fallecimiento'),dt,n.d,8,body,origDateHtml(n.dod),true,precTag(n.dpx));
     }
     if(n.bur){
       const bm=n.bur.match(/^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$/);
@@ -800,6 +803,12 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
       }).join('')+'</div>');
   }
   if(ovCardParts.length)oH+=`<div class="pov-card">${ovCardParts.join('')}</div>`;
+  if(n.hp){
+    oH+=`<h3>${tr('Naming','Nombres')}</h3><div class="ltags">`+n.hp.map(([k,v])=>`<span class="ltag"><small>${esc(tr(...(HOUSE_LBL[k]||[k,k])))}</small> ${esc(v)}</span>`).join('')+'</div>';
+  }
+  if(n.lt){
+    oH+=`<h3>${tr('Lineage & roots','Linaje y raíces')}</h3><div class="ltags">`+n.lt.map(([k,v])=>`<span class="ltag"><small>${esc(k)}</small> ${esc(v)}</span>`).join('')+'</div>';
+  }
   if(n.lv){
     oH+=`<div class="ppriv-box">${tr('Living or presumed living: exact birth dates, street addresses, and contact details are omitted.','Persona viva o presuntamente viva: se omiten fechas exactas de nacimiento, direcciones y datos de contacto.')}<button type="button" data-privacy="1">${tr('Learn more about data privacy.','Más sobre privacidad de datos.')}</button></div>`;
   }
@@ -818,7 +827,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     const txt=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,220):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
     oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}</div></div>`;
   }
-  const rawNotes=(lang==='es'&&n.no_es&&n.no_es.length)?n.no_es:n.no;
+  const locNotes=n.l10n&&n.l10n['notes_'+lang];
+  const rawNotes=(lang==='es'&&n.no_es&&n.no_es.length)?n.no_es:(Array.isArray(locNotes)&&locNotes.length)?locNotes:n.no;
   const dispNotes=n.pub?rawNotes.filter(t=>!/^From the public FamilySearch tree\./i.test(String(t||'').trim())):rawNotes;
   if(dispNotes.length){
     let leadEnd=1,leadChars=dispNotes[0].length;
@@ -881,8 +891,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     if(showLife)lH+=`<div data-lfp="timeline"${defLf==='timeline'?'':' hidden'}><h3>${tr('Life timeline','Cronología')} (${lifeRows.length})</h3>${renderLifeList(lifeRows)}</div>`;
     if(sortedCr.length){
       lH+=`<div data-lfp="work"${defLf==='work'?'':' hidden'}><h3>${tr('Career &amp; Work','Carrera y trabajo')}</h3><div class="career-list">`+sortedCr.map(c=>{
-        const role=(lang==='es'&&c.role_es)||c.role||'';
-        const sum=(lang==='es'&&c.summary_es)||c.summary||'';
+        const role=xl(c,'role');
+        const sum=xl(c,'summary');
         const meta=[c.org,c.place].filter(Boolean).map(esc).join(' · ');
         const badges=(c.years?`<span class="career-yrs">${esc(fmtLocDate(c.years))}</span>`:'')+(c.confidence?tag(c.confidence):'');
         return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(role)}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${sum?`<div class="career-sum">${fmtNote(sum)}</div>`:''}${renderSrcRef(c.source)}</div>`;
@@ -890,8 +900,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     }
     if(sortedEd.length){
       lH+=`<div data-lfp="school"${defLf==='school'?'':' hidden'}><h3>${tr('Education','Educación')}</h3><div class="career-list">`+sortedEd.map(e=>{
-        const prog=(lang==='es'&&e.program_es)||e.program||'';
-        const sum=(lang==='es'&&e.summary_es)||e.summary||'';
+        const prog=xl(e,'program');
+        const sum=xl(e,'summary');
         const meta=[prog,e.place].filter(Boolean).map(esc).join(' · ');
         const badges=(e.years?`<span class="career-yrs">${esc(fmtLocDate(e.years))}</span>`:'')+(e.confidence?tag(e.confidence):'');
         return `<div class="career-card"><div class="career-top"><span class="career-role">${esc(e.school||'')}</span>${badges?`<span class="career-badges">${badges}</span>`:''}</div>${meta?`<div class="career-meta">${meta}</div>`:''}${sum?`<div class="career-sum">${fmtNote(sum)}</div>`:''}${renderSrcRef(e.source)}</div>`;
@@ -899,8 +909,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     }
     if(n.nw&&n.nw.length){
       lH+=`<div data-lfp="news"${defLf==='news'?'':' hidden'}><h3>${tr('In the News','En las noticias')} (${n.nw.length})</h3><div class="news-list">`+n.nw.map(w=>{
-        const title=(lang==='es'&&w.title_es)||w.title||'';
-        const sum=(lang==='es'&&w.summary_es)||w.summary||'';
+        const title=xl(w,'title');
+        const sum=xl(w,'summary');
         const meta=[w.publication,w.date?fmtLocDate(w.date):''].filter(Boolean).map(esc).join(' · ');
         const conf=w.confidence?tag(w.confidence):'';
         const metaRow=(meta||conf)?`<div class="news-meta">${meta?`<span>${meta}</span>`:''}${conf}</div>`:'';
@@ -951,7 +961,7 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     rH+=ORDER.map((g,gi)=>{
       const l=keys.filter(k=>kind(k)===g);if(!l.length)return '';
       const big=l.length>6;
-      const items=l.map((k,ix)=>`<div class="psrc-it" data-srcgi="${gi}" data-srct="${esc(fold(S[k].t))}"${big&&ix>=4?' hidden data-srcx="1"':''}>${srcItem(k)}</div>`).join('');
+      const items=l.map((k,ix)=>`<div class="psrc-it" data-srcgi="${gi}" data-srct="${esc(fold(S[k].t))}"${big&&ix>=4?' hidden data-srcx="1"':''}>${srcItem(k)}${origDateHtml(S[k].od)}</div>`).join('');
       return `<div class="psrc-grp" data-srcgbox="${gi}"><div class="psrc-ghd"><small>${esc(kindLbl(g))} (${l.length})</small>${big?`<button type="button" data-srcg="${gi}" data-srccnt="${l.length}" aria-expanded="false"><span>${tr(`Show all ${l.length}`,`Ver los ${l.length}`)}</span>${PCHEV}</button>`:''}</div><div class="src-list">${items}</div></div>`;
     }).join('');
   }else{

@@ -33,6 +33,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
+from heritage import match_historical
 from privacy_rules import US_ST, is_living_privacy, living_place, load_site_and_rules
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
@@ -274,6 +275,13 @@ class Geocoder:
         hit = self._match_keyword_list(s_clean, s_norm, self._rules_items)
         if hit:
             res = (hit[0], hit[1], hit[2], "rules")
+            self._memo[s_clean] = res
+            return res
+
+        # 2b. Historical South Asian city names ("Lyallpur, Punjab, British India")
+        old = match_historical(s_clean, self.rules.get("historical_places"))
+        if old:
+            res = ([float(old[3]), float(old[4])], str(old[1]).split(",")[0], "locality", "default")
             self._memo[s_clean] = res
             return res
 

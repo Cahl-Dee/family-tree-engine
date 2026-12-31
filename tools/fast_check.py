@@ -51,6 +51,8 @@ def main() -> None:
         ("connection.test.mjs", ["node", "tests/connection.test.mjs"]),
         ("country_colors.test.mjs", ["node", "tests/country_colors.test.mjs"]),
         ("story_map.test.mjs", ["node", "tests/story_map.test.mjs"]),
+        ("kinship_packs.test.mjs", ["node", "tests/kinship_packs.test.mjs"]),
+        ("heritage_test.py", [sys.executable, "tests/heritage_test.py"]),
         ("geocoder_test.py", [sys.executable, "tests/geocoder_test.py"]),
         ("name_format_test.py", [sys.executable, "tests/name_format_test.py"]),
         ("career_classify_test.py", [sys.executable, "tests/career_classify_test.py"]),

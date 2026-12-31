@@ -3,12 +3,19 @@ function renderTabs(){
   requestAnimationFrame(()=>syncSlider($('tabs'),true));
 }
 function applyLang(){
-  if(!HAS_ES)lang='en';
+  if(!LANGS.includes(lang))lang='en';
   document.documentElement.lang=lang;
   document.title=tr('Family Tree','Árbol Familiar');
   $('home').textContent=tr('Family Tree','Árbol Familiar');
-  if($('mebtn'))$('mebtn').title=HAS_ES?tr('View as & language settings','Ver como e idioma'):'View as & settings';
-  if($('og-lang'))$('og-lang').hidden=!HAS_ES;
+  if($('mebtn'))$('mebtn').title=HAS_LANGS?tr('View as & language settings','Ver como e idioma'):'View as & settings';
+  if($('og-lang'))$('og-lang').hidden=!HAS_LANGS;
+  if($('opt-lang')&&$('opt-lang').dataset.built!==LANGS.join()){$('opt-lang').dataset.built=LANGS.join();$('opt-lang').innerHTML=LANGS.map(k=>`<button data-lang="${esc(k)}">${esc(LANG_NAMES[k])}</button>`).join('')}
+  if($('og-kin')){
+    $('og-kin').hidden=!KIN_CHOICES.length;
+    $('l-kin').textContent=tr('Kinship words','Palabras de parentesco');
+    $('kin-help').textContent=tr('Adds family words such as Chacha or Athai beside the English relation.','Añade palabras familiares como Chacha o Athai junto al parentesco.');
+    $('opt-kin').innerHTML=[['',tr('English only','Solo español')],...KIN_CHOICES.map(k=>[k,KIN_PACKS[k].label])].map(([k,l])=>`<button type="button" class="chip${kinPack===k?' on':''}" data-kin="${k}" aria-pressed="${kinPack===k}">${esc(l)}</button>`).join('');
+  }
   if($('l-lang'))$('l-lang').textContent=tr('Language','Idioma');
   document.querySelectorAll('#opt-lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
   if($('l-rcues'))$('l-rcues').textContent=tr('Research clues','Pistas de investigación');
@@ -18,7 +25,7 @@ function applyLang(){
     if(rb[1]){rb[1].textContent=tr('On (show leads)','Sí (mostrar pistas)');rb[1].classList.toggle('on',isResearchOn())}
   }
   if($('rcues-help'))$('rcues-help').textContent=tr('Show open leads, exhausted archives, and where family help is needed across the site.','Muestra líneas sin investigar, archivos agotados y dónde la familia puede ayudar.');
-  requestAnimationFrame(()=>{if(HAS_ES)syncSlider($('opt-lang'));syncSlider($('opt-rcues'))});
+  requestAnimationFrame(()=>{if(HAS_LANGS)syncSlider($('opt-lang'));syncSlider($('opt-rcues'))});
   $('srchlbl').textContent=tr('Search','Buscar');
   $('open').setAttribute('aria-label',tr('Search','Buscar'));
   if($('find-t'))$('find-t').textContent=tr('Search','Buscar');
@@ -395,7 +402,8 @@ document.addEventListener('click',e=>{
   if(t.id==='priv-x')return togglePrivacy(false);
   if(d.welcome)return toggleWelcome(true);
   if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
-  if(d.lang){if(!HAS_ES&&d.lang!=='en')return;lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
+  if(d.kin!==undefined){kinPack=KIN_CHOICES.includes(d.kin)?d.kin:'';try{localStorage.setItem('ft_kin',kinPack)}catch{}applyLang();return}
+  if(d.lang){if(!LANGS.includes(d.lang))return;lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
   if(t.id==='askbtn'){askFocus=null;askOffer=false;askAttach=null;askReturn=null;return toggleAsk()}
   if(t.id==='ask-viewer-link'){toggleMePop();return}
   if(t.id==='ask-expand'){askWide=!askWide;syncToryLayout();const lbl=askWide?tr('Standard width','Ancho estándar'):tr('Widen reading panel','Ampliar panel de lectura');t.title=lbl;t.setAttribute('aria-label',lbl);return}
@@ -512,6 +520,7 @@ document.addEventListener('click',e=>{
     if(d.mclr==='branch'){mapBranch='all';onlyId=null}
     else if(d.mclr==='yr'){mapMinYr=null;mapMaxYr=null}
     else if(d.mclr==='ep'){mapEndpoints=false}
+    else if(d.mclr==='cat'){mapCat=''}
     else if(d.mclr==='heat'){showHeat=false}
     drawMap(false,true);syncUrl();return;
   }
@@ -524,7 +533,8 @@ document.addEventListener('click',e=>{
   if(d.fly){const [coords,nm]=d.fly.split('|');const [la,lo]=coords.split(',').map(Number);flyToPlace(la,lo,nm);return}
   if(t.id==='mebtn')return toggleMePop();
   if(t.id==='mfit')return fitMapPins(true);
-  if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;onlyId=null;drawMap(false,true);syncUrl();return}
+  if(t.id==='m-rst'){stopTimeLapse(false);tlActive=false;$('maptime').classList.remove('on');tlSaved=null;mapBranch='all';mapMinYr=null;mapMaxYr=null;mapEndpoints=false;mapCat='';onlyId=null;drawMap(false,true);syncUrl();return}
+  if(d.mcat2!==undefined){mapCat=d.mcat2;if(mapCat)showArcs=true;clampMapYears();drawMap(false,true);if(mapCat)fitMapPins(true);syncUrl();return}
   if(d.mf!==undefined){mapEndpoints=d.mf==='1';clampMapYears();drawMap(false,true);syncUrl();return}
   if(d.mb){mapBranch=d.mb;$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);syncUrl();return}
   if(d.msel){onlyId=d.msel;mapBranch='one';$('mq').value='';$('mqx').hidden=true;$('m-hits').hidden=true;clampMapYears();drawMap(false,true);fitMapPins(true);syncUrl();return}
@@ -671,7 +681,7 @@ let _hay=null;
 function getHay(){
   if(!_hay){
     const sorted=[...ids].sort((a,b)=>!!N[a].pub-!!N[b].pub||N[a].g-N[b].g);
-    _hay=sorted.map(i=>[i,fold(N[i].n+' '+(N[i].on||[]).map(o=>o.name).join(' ')+' '+N[i].bp+' '+(N[i].b||'')+' '+(N[i].cr||[]).map(c=>(c.role||'')+' '+(c.org||'')).join(' '))]);
+    _hay=sorted.map(i=>[i,fold(N[i].n+' '+(N[i].on||[]).map(o=>o.name).join(' ')+' '+N[i].bp+' '+(N[i].b||'')+' '+(N[i].cr||[]).map(c=>(c.role||'')+' '+(c.org||'')).join(' ')+' '+heritageWords(N[i]))]);
   }
   return _hay;
 }

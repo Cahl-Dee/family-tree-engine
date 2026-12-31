@@ -5,10 +5,11 @@ function renderTlRows(){
   const slice=tlEv.slice(0,tlLim);
   $('tlrows').innerHTML=slice.map(([y,i,what,t,loc,orig,meta],ix)=>{const n=N[i],k=Math.floor(y/100)*100,a=seen.has(k)?'':` id="c${k}"`;seen.add(k);const sn=what==='born'&&!n.pub?snip(n.no):'';
     const ag=what!=='born'?fmtAge(calcAge(n,t,y)):'';
-    const migRoute=what==='migrated'?fmtMigration(orig,loc):'';
+    const migRoute=what==='migrated'?((meta&&(meta.now||meta.fnow))?[orig?fmtMigration('',orig)+nowHtml(meta.fnow):'',loc?fmtMigration('',loc)+nowHtml(meta.now):''].filter(Boolean).join(' &rarr; '):fmtMigration(orig,loc)):'';
+    const nowPl=what==='born'?nowHtml(n.bpn):what==='died'?nowHtml(n.dpn):'',odTxt=what==='born'?n.bod:what==='died'?n.dod:meta&&meta.od;
     const mTag=what==='migrated'?migTag(meta):'';
-    const locPart=what==='migrated'?(migRoute?' · '+migRoute:''):(loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc)):(what==='born'&&birthFlag(n)?flagHtml(n):''));
-    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body">${ppRow(i,{cls:'ev-row',sub:`<i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${mTag?' '+mTag:''}${rel(i)?' · '+esc(rel(i)):''}`})}${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public" title="${esc(tr('Copied from another online family tree — not yet verified with primary records','Tomado de otro árbol familiar en línea — aún sin verificar con registros primarios'))}">${tr('Unverified tree','Árbol sin verificar')}</span>`:''}</div></div>`}).join('')+
+    const locPart=what==='migrated'?(migRoute?' · '+migRoute:''):(loc?(what==='born'?' · '+flagHtml(n,true)+esc(loc):' · '+esc(loc))+nowPl:(what==='born'&&birthFlag(n)?flagHtml(n):''));
+    return `<div class="ev"${a} data-eix="${ix}" data-yr="${y}"><div class="yr">${y}</div><div class="body">${ppRow(i,{cls:'ev-row',sub:`<i class="ev-dot ${dotCls(what)}"></i>${evLbl(what)}${t!==String(y)?' '+esc(t):''}${ag?' · '+esc(ag):''}${locPart}${odTxt?' · '+origDateHtml(odTxt):''}${mTag?' '+mTag:''}${rel(i)?' · '+esc(rel(i)):''}`})}${sn?`<div class="sm" style="margin-top:4px">${esc(sn)}</div>`:''}${n.pub?`<span class="tag public" title="${esc(tr('Copied from another online family tree — not yet verified with primary records','Tomado de otro árbol familiar en línea — aún sin verificar con registros primarios'))}">${tr('Unverified tree','Árbol sin verificar')}</span>`:''}</div></div>`}).join('')+
     (tlEv.length>tlLim?`<div class="row" style="justify-content:center;margin-top:16px"><button class="act" id="tlmore">${tr(`Show more (${tlEv.length-tlLim} remaining)`,`Mostrar más (quedan ${tlEv.length-tlLim})`)}</button></div>`:'');
   const tm=$('tlmore');if(tm)tm.onclick=()=>{tlLim+=150;renderTlRows();syncTlScrub()};
 }
@@ -244,6 +245,15 @@ const REG=C.regions||{NorthAmerica:[-130,-60,14,62],SouthAmerica:[-82,-34,-56,14
 const REG_LBL=Object.assign({NorthAmerica:['North America','Norteamérica'],SouthAmerica:['South America','Sudamérica'],CentralAmerica:['Central America','Centroamérica'],Europe:['Europe','Europa'],MiddleEast:['Middle East','Medio Oriente'],Africa:['Africa','África'],Asia:['Asia','Asia'],Oceania:['Oceania','Oceanía'],World:['World','Mundo']},C.regionLabels||{});
 let M={lon:8,lat:47,k:40},onlyId=null,mapReady=false,mapBranch='all',mapMinYr=null,mapMaxYr=null,mapEndpoints=false,curReg='World';
 let showArcs=false,showHeat=false,showPhotoPins=true;
+let mapCat='';
+const evMeta=e=>e&&e[9]&&typeof e[9]==='object'?e[9]:null;
+/* categories present in this tree, in a fixed order */
+const MAP_CATS=Object.keys(MOVE_CATS).filter(k=>ids.some(i=>(N[i].ev||[]).some(e=>evMeta(e)&&evMeta(e).cat===k)));
+/* 'city' is a solid pin; a place known only as a region, or moved by a border, gets a ring */
+function pinPrecision(p){
+  if(p.places.some(g=>g.prec.has('')))return '';
+  return p.places.every(g=>!g.prec.has('region'))?'border_shift':'region';
+}
 const TL_SPEEDS=[0.5,1,1.5,2];
 let tlActive=false,tlPlaying=false,tlTimer=0,tlSaved=null,tlSavedArcs=null,tlSpeed=1;
 try{const sp=+localStorage.getItem('ft_tlspeed');if(TL_SPEEDS.includes(sp))tlSpeed=sp}catch{}
@@ -577,13 +587,24 @@ function renderMapOpts(shownCount){
   $('m-spark').innerHTML=buckets.map(([y0,y1,c])=>`<i class="${!yrFiltered||(y1>=effMin&&y0<=effMax)?'on':''}" style="height:${c?Math.max(14,Math.round(Math.sqrt(c/peak)*100)):6}%" title="${y0}–${y1}: ${c} ${tr('births','nacimientos')}"></i>`).join('');
   const yrTxt=!yrFiltered?tr('All years','Todos los años'):effMin===effMax?String(effMin):`${effMin} – ${effMax}`;
   $('m-yrval').textContent=yrTxt+(shownCount!==undefined?` · ${shownCount} ${tr('people','personas')}`:'');
-  const active=mapBranch!=='all'||yrFiltered||mapEndpoints;
+  const active=mapBranch!=='all'||yrFiltered||mapEndpoints||Boolean(mapCat);
   const frEl=$('m-front');
   const frKey=`${mapEndpoints?1:0}|${lang}`;
   if(frEl&&frEl._k!==frKey){
     frEl._k=frKey;
     frEl.innerHTML=`<button type="button" data-mf="0" class="${!mapEndpoints?'on':''}">${tr('All moves','Todos los viajes')}</button><button type="button" data-mf="1" class="${mapEndpoints?'on':''}">${tr('Birth & final place','Origen y destino')}</button>`;
     requestAnimationFrame(()=>syncSlider(frEl));
+  }
+  if($('og-mcat')){
+    $('og-mcat').hidden=!MAP_CATS.length;
+    $('l-mcat').textContent=tr('Move type','Tipo de traslado');
+    $('m-cat').innerHTML=['',...MAP_CATS].map(k=>`<button type="button" class="chip${mapCat===k?' on':''}" data-mcat2="${k}" aria-pressed="${mapCat===k}">${esc(k?catLbl(k):tr('All','Todos'))}</button>`).join('');
+  }
+  if($('og-mprec')){
+    const has=new Set(getMapGroups(true).rawGroups.flatMap(g=>[...g.prec]));
+    const key=(cls,lbl)=>`<span><i class="pin-key ${cls}"></i>${esc(lbl)}</span>`;
+    $('og-mprec').hidden=!has.has('region')&&!has.has('border_shift');
+    $('og-mprec').innerHTML=key('',tr('Town','Pueblo'))+(has.has('region')?key('region',tr('Region only','Solo la región')):'')+(has.has('border_shift')?key('border_shift',tr('Borders moved; family stayed','Cambiaron las fronteras; la familia no se movió')):'');
   }
   if($('m-layers')){
     $('m-layers').innerHTML=`<button type="button" role="switch" class="sw-row" data-ml="heat" aria-checked="${showHeat}"><span class="sw-copy"><b>${tr('Heatmap','Mapa de calor')}</b><small>${tr('Soft glow where more relatives lived','Halo donde vivieron más familiares')}</small></span><span class="sw-tog" aria-hidden="true"></span></button>`;
@@ -596,6 +617,7 @@ function renderMapOpts(shownCount){
   if(mapBranch!=='all'){const nm=bs.find(([k])=>k===mapBranch)?.[1];if(nm)chips.push(`<button type="button" class="fchip" data-mclr="branch">${esc(nm)} <span class="fx" aria-hidden="true">&times;</span></button>`)}
   if(yrFiltered)chips.push(`<button type="button" class="fchip" data-mclr="yr">${effMin}&ndash;${effMax} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(mapEndpoints)chips.push(`<button type="button" class="fchip" data-mclr="ep">${tr('Birth & final','Origen y destino')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(mapCat)chips.push(`<button type="button" class="fchip" data-mclr="cat">${esc(catLbl(mapCat))} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(showHeat)chips.push(`<button type="button" class="fchip" data-mclr="heat">${tr('Heatmap','Calor')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if($('map-chips'))$('map-chips').innerHTML=chips.join('');
   $('moptbtn').setAttribute('aria-label',tr('Filters','Filtros'));
@@ -707,7 +729,7 @@ function getMapGroups(ignoreYear=false){
   const effTl=ignoreYear?false:tlActive;
   const effMin=ignoreYear?null:mapMinYr;
   const effMax=ignoreYear?null:mapMaxYr;
-  const key=`${mapBranch}|${onlyId||''}|${effMin??''}|${effMax??''}|${mapEndpoints?1:0}|${effTl?1:0}`;
+  const key=`${mapBranch}|${onlyId||''}|${effMin??''}|${effMax??''}|${mapEndpoints?1:0}|${effTl?1:0}|${mapCat}`;
   if(!ignoreYear&&_mapCacheKey===key&&_mapCacheData)return _mapCacheData;
   const set=mapSet(),yrCut=effTl?effMax:null,yrFiltered=!effTl&&(effMin!==null||effMax!==null);
   const shown=[];
@@ -717,11 +739,12 @@ function getMapGroups(ignoreYear=false){
   const ensureGrp=(ll,name,raw='')=>{
     const k=ll[0]+','+ll[1];
     let g=by[k];
-    if(!g){g=by[k]={key:k,ll,name,raw,geo:_placeGeoInfo(name,raw,ll),ids:[],photos:[],people:new Set()};placeCount++}
+    if(!g){g=by[k]={key:k,ll,name,raw,geo:_placeGeoInfo(name,raw,ll),ids:[],photos:[],people:new Set(),prec:new Set()};placeCount++}
     else if(raw&&!g.raw){g.raw=raw;g.geo=_placeGeoInfo(name,raw,ll)}
     return g;
   };
-  const addPersonToGrp=(g,i,isBirth)=>{
+  const addPersonToGrp=(g,i,isBirth,pr='')=>{
+    g.prec.add(pr||'');
     if(isBirth)g.ids.push(i);
     g.people.add(i);mappedPeople.add(i);
     const n=N[i];
@@ -743,6 +766,7 @@ function getMapGroups(ignoreYear=false){
     const i=ids[idx],n=N[i];
     if(!n||n.u13)continue;
     if(set&&!set.has(i))continue;
+    if(mapCat&&!(n.ev||[]).some(e=>evMeta(e)&&evMeta(e).cat===mapCat))continue;
     if(yrFiltered){
       const y0=effMin??-Infinity,y1=effMax??MAP_TODAY_YR;
       let match=false;
@@ -762,7 +786,7 @@ function getMapGroups(ignoreYear=false){
       else if(!n.lv||yrCut<MAP_TODAY_YR-15)continue;
     }
     shown.push(i);
-    if(n.ll)addPersonToGrp(ensureGrp(n.ll,n.pl,n.bp),i,true);
+    if(n.ll)addPersonToGrp(ensureGrp(n.ll,n.pl,n.bp),i,true,n.bpx);
     if(mapEndpoints){
       const fin=finalStopOf(n);
       if(fin)addPersonToGrp(ensureGrp(fin[0],fin[1],fin[2]),i,false);
@@ -771,12 +795,14 @@ function getMapGroups(ignoreYear=false){
         for(let ei=0;ei<n.ev.length;ei++){
           const e=n.ev[ei],ey=e[0],ell=e[5],epl=e[6],fll=e[7],fpl=e[8];
           if(yrCut!==null&&ey&&ey>yrCut)continue;
-          if(ell&&epl)addPersonToGrp(ensureGrp(ell,epl,e[3]||''),i,false);
-          if(fll&&fpl)addPersonToGrp(ensureGrp(fll,fpl,e[4]||''),i,false);
+          const pr=evMeta(e)?evMeta(e).pr:'';
+          // precision describes the destination; an origin keeps whatever precision it already has
+          if(ell&&epl)addPersonToGrp(ensureGrp(ell,epl,e[3]||''),i,false,pr);
+          if(fll&&fpl){const fg=ensureGrp(fll,fpl,e[4]||'');fg.people.add(i);mappedPeople.add(i);if(!fg.prec.size)fg.prec.add('')}
         }
       }
       if(!n.lv&&n.dll&&n.dpl&&(yrCut===null||!n.d||n.d<=yrCut)){
-        addPersonToGrp(ensureGrp(n.dll,n.dpl,n.dp||''),i,false);
+        addPersonToGrp(ensureGrp(n.dll,n.dpl,n.dp||''),i,false,n.dpx);
       }else if(!n.lv&&n.bll&&n.bpl&&(yrCut===null||!n.d||n.d<=yrCut)){
         addPersonToGrp(ensureGrp(n.bll,n.bpl,n.bur||''),i,false);
       }
@@ -927,7 +953,8 @@ function showMapHover(k){
   const sortedNames=[...allIds].sort((a,b)=>(!!N[a].lv-!!N[b].lv)||(!!N[a].pub-!!N[b].pub)||(N[a].g-N[b].g));
   const sample=sortedNames.slice(0,4).map(i=>dispName(i)).join(', ');
   const one=cnt===1&&N[allIds[0]]?allIds[0]:null;
-  mh.innerHTML=`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(title)}</span></div>`+
+  const prec=pinPrecision(p);
+  mh.innerHTML=(prec?`<div class="mh-sub">${precTag(prec)}</div>`:'')+`<div class="mh-t">${flag?`<span>${flag}</span>`:''}<span>${esc(title)}</span></div>`+
     (subPlaces?`<div class="mh-sub">${esc(subPlaces)}</div>`:'')+
     (one?`<div class="mh-card">${ppCardInner(one)}</div>`:`<div class="mh-m">${cnt} ${lang==='es'?(cnt===1?'persona':'personas'):(cnt===1?'person':'people')}${span?` · ${span}`:''}</div>`+
     (faces?`<div class="mh-faces">${faces}</div>`:'')+
@@ -1104,6 +1131,7 @@ function renderMapCanvas(){
     const hasPic=showPhotoPins&&p.tier!=='country'&&pcnt===1&&p.photos.length>0;
     const isHov=k===activeIdx;
     const img=hasPic?getPortrait(N[p.photos[0]].img,()=>renderMapCanvas()):null;
+    const prec=pinPrecision(p);
     if(p.alpha!==undefined&&p.alpha<1){ctx.save();ctx.globalAlpha=p.alpha}
     if(hasPic&&img){
       const ir=r-2;
@@ -1114,6 +1142,15 @@ function renderMapCanvas(){
       const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.max((ir*2)/iw,(ir*2)/ih);
       ctx.drawImage(img,p.x-iw*sc/2,p.y-ir,iw*sc,ih*sc);
       ctx.restore();
+    }else if(prec){
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+      ctx.fillStyle=thm.card;ctx.globalAlpha*=0.82;ctx.fill();ctx.globalAlpha/=0.82;
+      ctx.save();
+      ctx.setLineDash(prec==='region'?[5,3.5]:[0.1,5]);ctx.lineCap='round';
+      ctx.strokeStyle=isHov?thm.ink:thm.ac;ctx.lineWidth=prec==='region'?2.2:3.2;ctx.stroke();
+      ctx.restore();
+      ctx.font=`600 11.5px ${thm.sans}`;ctx.fillStyle=thm.ink;
+      ctx.fillText(String(pcnt),p.x,p.y+0.5);
     }else{
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
       ctx.fillStyle=thm.ac;ctx.fill();
