@@ -80,6 +80,7 @@ class Validation(unittest.TestCase):
     def test_oral_testimony_needs_informant_and_date(self):
         self.assertEqual(len(H.validate_source("s", {"type": "oral_testimony"})), 2)
         self.assertEqual(H.validate_source("s", {"type": "oral_testimony", "informant": "A", "recorded": "2012"}), [])
+        self.assertEqual(H.validate_source("s", {"type": "civil_vital"}), [])
 
     def test_cousin_marriage_is_not_a_cycle(self):
         def p(i, *parents):
