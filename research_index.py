@@ -22,6 +22,7 @@ from typing import Any
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
+import heritage
 from privacy_rules import load_site_and_rules
 
 ROOT = pathlib.Path(os.environ.get("FAMILY_TREE_DATA") or ".").resolve()
@@ -661,6 +662,12 @@ def rebuild_index(db_path: pathlib.Path = DB_PATH) -> tuple[sqlite3.Connection, 
                 aw = on.get("where", "")
                 alias_rows.append((pid, an, _fold(an), aw))
                 alias_texts.append(f"{an} {aw}")
+        extra_words = heritage.search_text(p)
+        if extra_words:
+            alias_texts.append(extra_words)
+            nn = heritage.native_name(p)
+            if nn:
+                alias_rows.append((pid, nn["t"], _fold(nn["t"]), "native name"))
 
         tags = p.get("tags")
         if tags:

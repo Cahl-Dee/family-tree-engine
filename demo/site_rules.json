@@ -18,7 +18,16 @@
     ["Milwaukee", 43.039, -87.907],
     ["Detroit", 42.331, -83.046],
     ["Pittsburgh", 40.441, -79.996],
-    ["Cleveland", 41.499, -81.694]
+    ["Cleveland", 41.499, -81.694],
+    ["Amritsar", 31.634, 74.872],
+    ["Delhi", 28.614, 77.209],
+    ["Karaikal", 10.925, 79.838],
+    ["Toronto", 43.653, -79.383],
+    ["Lyallpur", 31.418, 73.079],
+    ["Tanjore", 10.787, 79.138],
+    ["Yanam", 16.733, 82.213],
+    ["Punjab, British India", 30.9, 74.6],
+    ["Madras Presidency, British India", 11.4, 78.8]
   ],
   "place_context": {
     "Naples": {

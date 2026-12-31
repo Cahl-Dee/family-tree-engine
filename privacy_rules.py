@@ -382,7 +382,16 @@ def site_languages(site: dict | None) -> list[str]:
     if not isinstance(raw, list) or not raw:
         return ["en"]
     codes = {str(item or "").strip().lower() for item in raw}
-    return ["en", "es"] if "es" in codes else ["en"]
+    out = ["en", "es"] if "es" in codes else ["en"]
+    return out + sorted(c for c in codes if c not in out and c in available_locales())
+
+
+LOCALES_DIR = pathlib.Path(__file__).resolve().parent / "locales"
+
+
+def available_locales() -> frozenset[str]:
+    """Language codes with a UI dictionary in locales/ (English and Spanish are built in)."""
+    return frozenset(p.stem for p in LOCALES_DIR.glob("*.json"))
 
 
 def spanish_enabled(site: dict | None) -> bool:

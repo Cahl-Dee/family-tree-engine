@@ -876,6 +876,9 @@ function getPeopleIndex() {
     const parts = [n.n || ''];
     const nn = nameNote(n);
     if (nn) parts.push(nn);
+    if (n.nn) parts.push(n.nn.t);
+    if (n.hp) for (const h of n.hp) parts.push(h[1]);
+    if (n.lt) for (const t of n.lt) parts.push(t[0], t[1]);
     if (n.on && n.on.length) {
       for (let j = 0; j < n.on.length; j++) {
         parts.push(n.on[j].name || '');
@@ -885,6 +888,8 @@ function getPeopleIndex() {
     if (n.bp) parts.push(n.bp);
     if (n.pl) parts.push(n.pl);
     if (!n.lv && n.dp) parts.push(n.dp);
+    if (n.bpn) parts.push(n.bpn);
+    if (!n.lv && n.dpn) parts.push(n.dpn);
     parts.push(originOf(n));
     if (!n.lv && n.bur) parts.push(n.bur);
     if (n.no && n.no.length) {
@@ -909,7 +914,10 @@ function getPeopleIndex() {
       }
     }
     if (!n.lv && n.ev && n.ev.length) {
-      for (let j = 0; j < n.ev.length; j++) parts.push(n.ev[j].join(' '));
+      for (let j = 0; j < n.ev.length; j++) {
+        const meta = n.ev[j][n.ev[j].length - 1];
+        parts.push(n.ev[j].join(' '), meta?.now || '', meta?.fnow || '');
+      }
     }
     if (n.b) parts.push(String(n.b));
     if (!n.lv && n.d) parts.push(String(n.d));
@@ -1383,6 +1391,9 @@ function getPerson({ id }, viewer, lang = 'en') {
     deathplace: n.lv ? '' : n.dp || '',
     buried: n.lv ? '' : n.bur || '',
     other_names: n.on || [],
+    ...(n.nn ? { native_name: n.nn.t } : {}),
+    ...(n.hp ? { naming: n.hp.map(([type, value]) => ({ type, value })) } : {}),
+    ...(n.lt ? { lineage: n.lt.map(([label, value]) => ({ label, value })) } : {}),
     parents: pa.map(([p, st]) => formatLinkedRelative(p, 'parent', st, viewer)),
     spouses: (n.sp || EMPTY_ARR).map(([sp, st, tie]) => {
       if (N[sp]?.u13) return formatLinkedRelative(sp, 'spouse', undefined, viewer);
