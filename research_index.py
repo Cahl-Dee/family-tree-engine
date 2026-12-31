@@ -104,7 +104,7 @@ COUNTRY_HINTS = [
     ("Bangladesh", ("bangladesh", "east pakistan", "dhaka", "dacca", "chittagong", "sylhet", "বাংলাদেশ", "ঢাকা")),
     ("Sri Lanka", ("sri lanka", "ceylon", "colombo", "jaffna", "kandy")),
     ("Nepal", ("nepal", "kathmandu", "नेपाल")),
-    ("India", ("india", "british india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune", "भारत", "मुंबई", "दिल्ली", "कोलकाता", "महाराष्ट्र", "पश्चिम बंगाल", "ভারত", "কলকাতা")),
+    ("India", ("india", "british india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune", "भारत", "मुंबई", "दिल्ली", "कोलकाता", "महाराष्ट्र", "पश्चिम बंगाल", "ভারত", "কলকাতা", "இந்தியா", "தமிழ்நாடு", "சென்னை")),
     ("Taiwan", ("taiwan", "taipei", "kaohsiung", "tainan", "formosa", "台湾", "台灣", "臺灣", "台北", "臺北", "新竹", "高雄")),
     ("Singapore", ("singapore",)),
     ("Malaysia", ("malaysia", "penang", "kuala lumpur", "malacca", "melaka", "sarawak", "sabah")),
@@ -170,6 +170,9 @@ def extract_year(text: str | None) -> int | None:
 def _yr(s: str | None) -> int | None:
     if not s:
         return None
+    mw = _WAREKI_RE.search(s)
+    if mw:
+        return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
     m = _YR_RE.findall(s)
     return int(m[-1]) if m else None
 
@@ -327,6 +330,7 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "british india": "India",
     "भारत": "India",
     "ভারত": "India",
+    "இந்தியா": "India",
     "pakistan": "Pakistan",
     "west pakistan": "Pakistan",
     "پاكستان": "Pakistan",

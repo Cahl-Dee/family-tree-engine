@@ -414,7 +414,7 @@ const COUNTRY_PATTERNS = [
   ['Bangladesh', /\b(bangladesh|east pakistan|dhaka|dacca|chittagong|sylhet)\b|(?:^|[\s,،;(])(?:বাংলাদেশ|ঢাকা)(?:$|[\s,،;)])/],
   ['Sri Lanka', /\b(sri lanka|ceylon|colombo|jaffna|kandy)\b/],
   ['Nepal', /\b(nepal|kathmandu)\b|(?:^|[\s,،;(])(?:नेपाल)(?:$|[\s,،;)])/],
-  ['India', /\b(india|british india|punjab|maharashtra|gujarat|tamil nadu|kerala|bengal|karnataka|delhi|mumbai|bombay|kolkata|calcutta|chennai|madras|hyderabad|pune)\b|(?:^|[\s,،;(])(?:भारत|मुंबई|दिल्ली|कोलकाता|महाराष्ट्र|पश्चिम बंगाल|ভারত|কলকাতা)(?:$|[\s,،;)])/],
+  ['India', /\b(india|british india|punjab|maharashtra|gujarat|tamil nadu|kerala|bengal|karnataka|delhi|mumbai|bombay|kolkata|calcutta|chennai|madras|hyderabad|pune)\b|(?:^|[\s,،;(])(?:भारत|मुंबई|दिल्ली|कोलकाता|महाराष्ट्र|पश्चिम बंगाल|ভারত|কলকাতা|இந்தியா|தமிழ்நாடு|சென்னை)(?:$|[\s,،;)])/],
 ];
 
 const _AMBIGUOUS_TAILS = new Set(['ottoman empire', 'korea', 'joseon', 'british india']);
@@ -877,6 +877,12 @@ function queryWordIndex(index, word) {
   const lists = [];
   for (let s = 0; s < stems.length; s++) {
     const stem = stems[s];
+    if (CJK_KANA_RE.test(stem)) {
+      for (let pos = 0; pos < vocab.length; pos++) {
+        if (vocab[pos].includes(stem)) lists.push(postings[pos]);
+      }
+      continue;
+    }
     let pos = lowerBound(vocab, stem);
     while (pos < vocab.length && vocab[pos].startsWith(stem)) {
       lists.push(postings[pos]);

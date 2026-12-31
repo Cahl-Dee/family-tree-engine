@@ -211,9 +211,14 @@ def geo(s):
     return GEOCODER.geo(s)
 
 _YR_RE = re.compile(r'\d{3,4}')
+_WAREKI_BASE_EX = {'明治': 1867, '大正': 1911, '昭和': 1925, '平成': 1988, '令和': 2018}
+_WAREKI_RE_EX = re.compile(r'(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年')
 _WHEN_C_RE = re.compile(r'\s*(?:c\d|c\.|about|abt|circa|from)', re.I)
 def yr(s):
     if not s: return None
+    mw = _WAREKI_RE_EX.search(s)
+    if mw:
+        return _WAREKI_BASE_EX[mw.group(1)] + (1 if mw.group(2) == '元' else int(mw.group(2)))
     m = _YR_RE.findall(s)
     return int(m[-1]) if m else None
 def when(s):
@@ -304,7 +309,7 @@ pidof = {p['id']: p['id'] for p in P if 'fs_' + p['id'] in p.get('sources', [])}
 pidof.update(_msnap.get('links') or {})
 back = {v: k for k, v in pidof.items()}
 N={}
-_EXACT_ALPHA_RE = re.compile(r'[^\W\d_]{3,}')
+_EXACT_ALPHA_RE = re.compile(r'[^\W\d_]{3,}|年\s*\d{1,2}\s*月|\b\d{1,2}\.\d{1,2}\.\d{4}\b')
 _EXACT_QUAL_RE = re.compile(r'^(?:c\.|about|abt|circa|before|after|between|from)\b', re.I)
 def exact_date(s):
     s=(s or '').strip()
@@ -637,6 +642,9 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             # Spaced family-first: Chinese/Korean/Japanese/Hungarian/Vietnamese
             ln=ws[0]; ps=ln
             fn=ws[-1] if (is_viet and len(ws)>=3) else ' '.join(ws[1:])
+        elif len(ws)==3 and re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$', ws[2], re.I) and not re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$', ws[1], re.I):
+            # East Slavic ФИО order (Фамилия Имя Отчество, e.g. "Ёжиков Фёдор Семёнович")
+            ln=ws[0]; ps=ln; fn=f'{ws[1]} {ws[2]}'; ord_flag='f'
         elif len(ws)==1:
             fn=ws[0]
         elif re.search(r'\((wife of|married to)\b',raw,re.I):
@@ -710,6 +718,13 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             # "R. Meenakshi": the initials stand for a father or village name, not a given name
             rest=re.sub(r'^(?:[^\W\d_]{1,3}\.\s*)+','',noq).strip()
             if rest and rest!=noq: fn,ln,ps=rest,'',''
+        elif len(ws)>=2 and re.match(r'^[A-Za-z]\.$', ws[0]) and not ord_flag:
+            # Leading initial(s) without explicit metadata (e.g. "S. Ramanujan", "A. P. J. Abdul Kalam")
+            non_init=[w for w in ws if not re.match(r'^[A-Za-z]\.$', w)]
+            if len(non_init)==1:
+                fn,ln,ps=non_init[0],'',''
+            elif len(non_init)>=2 and len(ws)-len(non_init)>=2:
+                fn,ln,ps=non_init[0],non_init[-1],non_init[-1]
 
         # Apply explicit per-person overrides if provided in people.json
         if rp.get('given_name') is not None: fn=str(rp['given_name']).strip()

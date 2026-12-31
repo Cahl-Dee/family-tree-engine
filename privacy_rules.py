@@ -111,7 +111,7 @@ BARE_COUNTRIES_FOLD = US_COUNTRIES_FOLD | UK_REGIONS_FOLD | _GZ_COUNTRIES_FOLD |
     "nigeria", "ghana", "kenya", "south africa", "ethiopia", "jamaica", "barbados",
     "trinidad and tobago", "haiti", "guyana", "puerto rico",
     "中国", "中國", "台湾", "台灣", "臺灣", "香港", "澳门", "澳門", "日本",
-    "भारत", "ভারত", "বাংলাদেশ", "پاکستان",
+    "भारत", "ভারত", "இந்தியா", "বাংলাদেশ", "پاکستان",
 }
 
 DEFAULT_HIDDEN_PREFIXES = ("own_", "email_", "drive_")

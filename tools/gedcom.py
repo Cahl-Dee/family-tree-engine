@@ -89,7 +89,10 @@ _YEAR_ONLY_ES_RE = re.compile(
     r"\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\s+de\s+((?:19|20)\d\d)\b",
     re.I,
 )
-_NUMERIC_DOB_YEAR_RE = re.compile(r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-]((?:19|20)\d{2})\b")
+_NUMERIC_DOB_YEAR_RE = re.compile(
+    r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-]((?:19|20)\d{2})\b"
+    r"|\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.((?:19|20)\d{2})\b"
+)
 _ST_PAT = "|".join(re.escape(k) for k in sorted(US_ST, key=len, reverse=True))
 _TW_PAT = r"(?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)|St\.)(?: (?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)))*"
 _CRED_PAT = r"(?:CCC-SLP|SLP|RN|LCSW|LMHC|LMSW|Ph\.?D|M\.?D|D\.?O|M\.?S|M\.?A|M\.?S\.?W|B\.?S|B\.?A|B\.?S\.?E\.?E|M\.?B\.?A|M\.?Ed|Ed\.?D|Psy\.?D|J\.?D|CPA|Esq|Jr|Sr|II|III|IV|DDS|DVM|DPT|OTR|PT|NP|PE|PA-C|FACS|FACP)"
@@ -118,7 +121,7 @@ def _scrub_year_only(text: str) -> str:
     s = _YEAR_ONLY_EN_RE.sub(r"\1", text)
     s = _YEAR_ONLY_MDY_RE.sub(r"\1", s)
     s = _YEAR_ONLY_ES_RE.sub(r"\1", s)
-    s = _NUMERIC_DOB_YEAR_RE.sub(r"\1", s)
+    s = _NUMERIC_DOB_YEAR_RE.sub(lambda m: m.group(1) or m.group(2), s)
     s = _CYR_DOB_YEAR_RE.sub(r"\1", s)
     s = _CJK_EXACT_DOB_RE.sub(r"\1", s)
     s = _WAREKI_DOB_RE.sub(lambda m: str(_WAREKI_BASE_GED[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))), s)
@@ -211,11 +214,11 @@ def _split_name_parts(p: dict) -> tuple[str, str, str, bool]:
         return f"{ws[1]} {ws[2]}", ws[0], "", True
     # South Indian leading initials (e.g. "S. Ramanujan", "A. P. J. Abdul Kalam")
     hop = p.get("house_or_patronymic") if isinstance(p.get("house_or_patronymic"), dict) else {}
-    if hop.get("type") == "initials":
+    if hop.get("type") == "initials" or (len(ws) >= 2 and re.match(r"^[A-Za-z]\.$", ws[0])):
         rest = [w for w in ws if not re.match(r"^[A-Za-z]\.$", w)]
         if len(rest) == 1:
             return rest[0], "", "", False
-        if len(rest) >= 2:
+        if len(rest) >= 2 and (hop.get("type") == "initials" or len(ws) - len(rest) >= 2):
             return " ".join(rest[:-1]), rest[-1], "", False
 
     suffix = ""

@@ -27,13 +27,17 @@ FULL_DATE_ES = re.compile(r'\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|j
 ABBR = re.compile(r'\b(?:St|Sr|Jr|Mr|Mrs|Dr|S|W|U)\.')
 
 
-WORD = re.compile(r'\w+')
+WORD = re.compile(r'[\w\u0900-\u0dff]+')
 
 
 def fold(s):
     if s.isascii():
         return s.lower()
-    return ''.join(c for c in unicodedata.normalize('NFD', s) if not unicodedata.combining(c)).lower()
+    stripped = ''.join(
+        c for c in unicodedata.normalize('NFKD', s)
+        if not ((0x0300 <= ord(c) <= 0x036F) or (0x064B <= ord(c) <= 0x065F) or ord(c) == 0x0670)
+    )
+    return unicodedata.normalize('NFC', stripped).lower()
 
 
 def load_names(people):

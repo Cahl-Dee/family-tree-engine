@@ -284,6 +284,10 @@ class GlobalAncestriesTest(unittest.TestCase):
             self.assertIsNotNone(gc.resolve(place)[0], f"Failed to geocode {place!r}")
         self.assertEqual(gc.resolve("Hiroshima-ken, Japan")[1], "Hiroshima")
         self.assertEqual(gc.resolve("Lahore, British India")[1], "Lahore")
+        self.assertEqual(ri.infer_country("சென்னை, தமிழ்நாடு, இந்தியா"), "India")
+        self.assertIsNotNone(gc.resolve("சென்னை, தமிழ்நாடு, இந்தியா")[0])
+        self.assertTrue(pr.validate_living_career_place("இந்தியா"))
+        self.assertTrue(ri.is_child_person({"born": "令和3年4月1日", "living": True, "gen": 1}))
 
 
 if __name__ == "__main__":

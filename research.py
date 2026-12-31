@@ -768,6 +768,12 @@ def cmd_search(args: argparse.Namespace) -> None:
             "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type=? AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
             (args.type, fq, args.limit),
         ).fetchall()
+        if not rows and _CJK_RE.search(args.query):
+            like_q = f"%{args.query}%"
+            rows = con.execute(
+                "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type=? AND (title LIKE ? OR body LIKE ?) LIMIT ?",
+                (args.type, like_q, like_q, args.limit),
+            ).fetchall()
         out: dict[str, list[dict]] = {args.type: [dict(r) for r in rows]}
     else:
         types = ("ruled_out", "negative_archive", "person", "source", "maternal", "ancestry", "local_file", "log_line")
@@ -775,10 +781,17 @@ def cmd_search(args: argparse.Namespace) -> None:
         lim = args.limit
         full_buckets = 0
         total_buckets = len(types)
-        for r in con.execute(
+        fts_rows = con.execute(
             "SELECT entity_type, entity_id, title, body, extra FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all)",
             (fq,),
-        ):
+        ).fetchall()
+        if not fts_rows and _CJK_RE.search(args.query):
+            like_q = f"%{args.query}%"
+            fts_rows = con.execute(
+                "SELECT entity_type, entity_id, title, body, extra FROM fts_all WHERE title LIKE ? OR body LIKE ?",
+                (like_q, like_q),
+            ).fetchall()
+        for r in fts_rows:
             et = r["entity_type"]
             bucket = out.get(et)
             if bucket is not None and len(bucket) < lim:
@@ -833,6 +846,12 @@ def cmd_person(args: argparse.Namespace) -> None:
             "SELECT entity_id FROM fts_all WHERE entity_type='person' AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT 10",
             (fq,),
         ).fetchall()
+        if not hits and _CJK_RE.search(q):
+            like_q = f"%{q}%"
+            hits = con.execute(
+                "SELECT entity_id FROM fts_all WHERE entity_type='person' AND (title LIKE ? OR body LIKE ?) LIMIT 10",
+                (like_q, like_q),
+            ).fetchall()
         if not hits:
             sys.exit(f"No person matching {q!r} in people.json.")
         if len(hits) > 1:
