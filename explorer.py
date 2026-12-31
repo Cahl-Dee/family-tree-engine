@@ -1419,7 +1419,7 @@ TH = sorted(
     and _safe_local(u)
     and (DATA / _thumb_rel(u)).is_file()
 )
-_HERITAGE_KEYS = ('nn', 'hp', 'lt', 'bpx', 'dpx', 'bod', 'dod', 'bpn', 'dpn', 'burn', 'l10n')
+_HERITAGE_KEYS = ('bo', 'nn', 'hp', 'lt', 'bpx', 'dpx', 'bod', 'dod', 'bpn', 'dpn', 'burn', 'l10n')
 for _pid, _n in N.items():
     _raw = _RAW_BY_ID.get(_pid)
     if not _raw:

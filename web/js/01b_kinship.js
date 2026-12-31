@@ -28,7 +28,8 @@ const KIN_PACKS={
     FZS:['Athai paiyan','அத்தை பையன்'],FZD:['Athai ponnu','அத்தை பொண்ணு'],MBS:['Mama paiyan','மாமா பையன்'],MBD:['Mama ponnu','மாமா பொண்ணு'],
     S:['Magan','மகன்'],D:['Magal','மகள்'],CS:['Peran','பேரன்'],CD:['Pethi','பேத்தி'],SW:['Marumagal','மருமகள்'],DH:['Marumagan','மருமகன்'],
     xS:['Marumagan','மருமகன்'],xD:['Marumagal','மருமகள்'],
-    H:['Kanavar','கணவர்'],W:['Manaivi','மனைவி'],HF:['Mamanar','மாமனார்'],WF:['Mamanar','மாமனார்'],HM:['Mamiyar','மாமியார்'],WM:['Mamiyar','மாமியார்'],'B+W':['Anni','அண்ணி']}},
+    H:['Kanavar','கணவர்'],W:['Manaivi','மனைவி'],HF:['Mamanar','மாமனார்'],WF:['Mamanar','மாமனார்'],HM:['Mamiyar','மாமியார்'],WM:['Mamiyar','மாமியார்'],'B+W':['Anni','அண்ணி'],
+    'HB-':['Kozhundhan','கொழுந்தன்'],HZ:['Nathanar','நாத்தனார்'],WB:['Machan','மச்சான்'],'WZ-':['Kozhunthiyal','கொழுந்தியாள்'],'Z+H':['Athan','அத்தான்']}},
   kn:{label:'Kannada',lang:'kn',dravidian:true,t:{
     F:['Appa','ಅಪ್ಪ'],M:['Amma','ಅಮ್ಮ'],FF:['Thatha','ತಾತ'],MF:['Thatha','ತಾತ'],FM:['Ajji','ಅಜ್ಜಿ'],MM:['Ajji','ಅಜ್ಜಿ'],
     GGF:['Muttajja','ಮುತ್ತಜ್ಜ'],GGM:['Muttajji','ಮುತ್ತಜ್ಜಿ'],
@@ -40,7 +41,8 @@ const KIN_PACKS={
     xS:['Aliya','ಅಳಿಯ'],xD:['Sose','ಸೊಸೆ'],
     'xc:mB+':['Bhava','ಭಾವ'],'xc:mB-':['Bhavamaida','ಭಾವಮೈದ'],'xc:fB+':['Bhava','ಭಾವ'],'xc:fB-':['Maiduna','ಮೈದುನ'],
     'xc:mZ+':['Attige','ಅತ್ತಿಗೆ'],'xc:mZ-':['Nadini','ನಾದಿನಿ'],'xc:fZ+':['Attige','ಅತ್ತಿಗೆ'],'xc:fZ-':['Nadini','ನಾದಿನಿ'],
-    H:['Ganda','ಗಂಡ'],W:['Hendati','ಹೆಂಡತಿ'],HF:['Mava','ಮಾವ'],WF:['Mava','ಮಾವ'],HM:['Atte','ಅತ್ತೆ'],WM:['Atte','ಅತ್ತೆ'],'B+W':['Attige','ಅತ್ತಿಗೆ']}},
+    H:['Ganda','ಗಂಡ'],W:['Hendati','ಹೆಂಡತಿ'],HF:['Mava','ಮಾವ'],WF:['Mava','ಮಾವ'],HM:['Atte','ಅತ್ತೆ'],WM:['Atte','ಅತ್ತೆ'],'B+W':['Attige','ಅತ್ತಿಗೆ'],
+    'HB+':['Bhava','ಭಾವ'],'HB-':['Maiduna','ಮೈದುನ'],HZ:['Nadini','ನಾದಿನಿ'],WB:['Bhavamaida','ಭಾವಮೈದ'],'WZ-':['Nadini','ನಾದಿನಿ'],'Z+H':['Bhava','ಭಾವ']}},
   ml:{label:'Malayalam',lang:'ml',dravidian:true,oppositeCrossOnly:true,t:{
     F:['Achan','അച്ഛൻ'],M:['Amma','അമ്മ'],FF:['Muthachan','മുത്തച്ഛൻ'],MF:['Muthachan','മുത്തച്ഛൻ'],FM:['Muthassi','മുത്തശ്ശി'],MM:['Muthassi','മുത്തശ്ശി'],
     'B+':['Chettan','ചേട്ടൻ'],'B-':['Aniyan','അനിയൻ'],'Z+':['Chechi','ചേച്ചി'],'Z-':['Aniyathi','അനിയത്തി'],
@@ -50,7 +52,8 @@ const KIN_PACKS={
     xcS:['Murachekkan','മുറച്ചെറുക്കൻ'],xcD:['Murappennu','മുറപ്പെണ്ണ്'],
     S:['Makan','മകൻ'],D:['Makal','മകൾ'],CS:['Kochumakan','കൊച്ചുമകൻ'],CD:['Kochumakal','കൊച്ചുമകൾ'],SW:['Marumakal','മരുമകൾ'],DH:['Marumakan','മരുമകൻ'],
     xS:['Marumakan','മരുമകൻ'],xD:['Marumakal','മരുമകൾ'],
-    H:['Bharthavu','ഭർത്താവ്'],W:['Bharya','ഭാര്യ'],HF:['Ammayiyachan','അമ്മായിയച്ഛൻ'],WF:['Ammayiyachan','അമ്മായിയച്ഛൻ'],HM:['Ammayiyamma','അമ്മായിയമ്മ'],WM:['Ammayiyamma','അമ്മായിയമ്മ']}},
+    H:['Bharthavu','ഭർത്താവ്'],W:['Bharya','ഭാര്യ'],HF:['Ammayiyachan','അമ്മായിയച്ഛൻ'],WF:['Ammayiyachan','അമ്മായിയച്ഛൻ'],HM:['Ammayiyamma','അമ്മായിയമ്മ'],WM:['Ammayiyamma','അമ്മായിയമ്മ'],
+    HZ:['Nathoon','നാത്തൂൻ'],WB:['Aliyan','അളിയൻ'],'Z+H':['Aliyan','അളിയൻ']}},
   te:{label:'Telugu',lang:'te',dravidian:true,t:{
     F:['Nanna','నాన్న'],M:['Amma','అమ్మ'],FF:['Thatayya','తాతయ్య'],MF:['Thatayya','తాతయ్య'],FM:['Nanamma','నానమ్మ'],MM:['Ammamma','అమ్మమ్మ'],
     'B+':['Annayya','అన్నయ్య'],'B-':['Thammudu','తమ్ముడు'],'Z+':['Akka','అక్క'],'Z-':['Chelli','చెల్లి'],
@@ -61,7 +64,8 @@ const KIN_PACKS={
     xS:['Menalludu','మేనల్లుడు'],xD:['Menakodalu','మేనకోడలు'],
     'xc:mB+':['Bava','బావ'],'xc:mB-':['Bavamaridi','బావమరిది'],'xc:fB+':['Bava','బావ'],'xc:fB-':['Maridi','మరిది'],
     'xc:mZ+':['Vadina','వదిన'],'xc:mZ-':['Maradalu','మరదలు'],'xc:fZ+':['Vadina','వదిన'],'xc:fZ-':['Maradalu','మరదలు'],
-    H:['Bharta','భర్త'],W:['Bharya','భార్య'],HF:['Mavayya','మావయ్య'],WF:['Mavayya','మావయ్య'],HM:['Atta','అత్త'],WM:['Atta','అత్త']}}
+    H:['Bharta','భర్త'],W:['Bharya','భార్య'],HF:['Mavayya','మావయ్య'],WF:['Mavayya','మావయ్య'],HM:['Atta','అత్త'],WM:['Atta','అత్త'],
+    'HB+':['Bava','బావ'],'HB-':['Maridi','మరిది'],HZ:['Adapaduchu','ఆడపడుచు'],WB:['Bavamaridi','బావమరిది'],'WZ-':['Maradalu','మరదలు'],'Z+H':['Bava','బావ'],'B+W':['Vadina','వదిన']}}
 };
 const KIN_CHOICES=Object.keys(KIN_PACKS).filter(k=>!Array.isArray(C.kinPacks)||C.kinPacks.includes(k));
 let kinPack='';
@@ -69,6 +73,9 @@ try{const qk=new URLSearchParams(location.search).get('kin');const sk=qk!==null?
 const _sexL=(i,m,f)=>N[i].x==='m'?m:N[i].x==='f'?f:'';
 /* 1 = a is elder than b, -1 = younger, 0 = the records do not say */
 function elderThan(a,b){
+  // recorded birth order settles it for siblings, with or without birth years
+  const A=N[a],B=N[b];
+  if(A.bo&&B.bo&&A.bo!==B.bo&&(A.pa.some(x=>B.pa.some(y=>y[0]===x[0]))||(A.sb||[]).includes(b)||(B.sb||[]).includes(a)))return A.bo<B.bo?1:-1;
   const pa=parseDate(N[a].bd||N[a].bt,N[a].b),pb=parseDate(N[b].bd||N[b].bt,N[b].b);
   if(!pa||!pb||!pa.y||!pb.y)return 0;
   if(pa.y!==pb.y)return pa.y<pb.y?1:-1;
@@ -103,7 +110,37 @@ function kinBlood(e,t){
     res.vsEgo=elderThan(t,e);
   }
   for(let k=db-(da?2:1);k>=0;k--){const s=_sexL(down[k],'S','D');if(!s)return null;res.downs+=s}
+  res.up=up_;res.down=down;
   return res;
+}
+/* Same-generation cousins: is the link "cross" in the Dravidian sense? Siblings never are;
+   otherwise compare the sexes of the two parents, flipping if they are cross cousins themselves. */
+function kinCross(a,b){
+  const r=kinBlood(a,b);
+  if(!r||r.up.length<3||r.up.length!==r.down.length)return false;
+  const p=r.up[1],q=r.down[1];
+  return (N[p].x!==N[q].x)!==kinCross(p,q);
+}
+/* Family words treat wider relatives like close ones: a parent's cousin as a parent's sibling,
+   a second cousin as a cousin, a grandparent's brother as a grandparent. */
+function kinReduce(pack,r,e,t){
+  const da=r.up.length-1,db=r.down.length-1,st=_sexL(t,'F','M');
+  if(db<1||!st)return r;
+  if(da===db+2)return {...r,ups:_sexL(r.up[1],'F','M')+st,sib:'',downs:'',age:0,asGrand:true};
+  const second=da===db&&da>=3,parentsCousin=da===db+1&&db>=2,cousinsChild=db===da+1&&da>=2;
+  if(!second&&!parentsCousin&&!cousinsChild)return r;
+  const mine=cousinsChild?e:r.up[1],theirs=parentsCousin?t:r.down[1];
+  const side=_sexL(mine,'F','M'),sex=_sexL(theirs,'B','Z');
+  if(!side||!sex)return r;
+  const cross=!!pack.dravidian&&kinCross(mine,theirs);
+  const flip=s=>({F:'M',M:'F',B:'Z',Z:'B'})[s];
+  const age=elderThan(theirs,mine),vsEgo=elderThan(t,e);
+  if(second){
+    const par=side==='F'?'B':'Z';
+    return {...r,ups:side,sib:pack.dravidian?(cross?flip(par):par):sex,downs:_sexL(t,'S','D'),age,vsEgo};
+  }
+  if(parentsCousin)return {...r,ups:cross?flip(side):side,sib:sex,downs:'',age,vsEgo};
+  return {...r,ups:'',sib:cross?flip(sex):sex,downs:_sexL(t,'S','D'),age,vsEgo};
 }
 const kinCode=r=>r.ups+r.sib+(r.sib?(r.age>0?'+':r.age<0?'-':''):'')+r.downs;
 /* Terms for a blood relation: one, or two when elder/younger is unknown */
@@ -170,19 +207,36 @@ function kinTerms(t,e){
     return pack.t[plain]?[pack.t[plain]]:[];
   };
   if(spouses(e).includes(t))return HW(t)?lookup(HW(t)):[];
-  const b=kinBlood(e,t);
+  const near=(a,z)=>{const r=kinBlood(a,z);return r&&kinReduce(pack,r,a,z)};
+  const b=near(e,t);
   if(b)return kinTermsBlood(pack,b,e,t);
   // married to a blood relative: FB-W "Chachi", FZH "Phupha", SW "Bahu"
   for(const s of spouses(t)){
-    const r=kinBlood(e,s);
-    if(r&&HW(t)){const got=lookup(kinCode(r)+HW(t));if(got.length)return got}
+    const r=near(e,s);
+    if(!r||!HW(t))continue;
+    // a great-uncle's wife is called like a grandmother on the same side
+    if(r.asGrand){const got=lookup(r.ups[0]+_sexL(t,'F','M'));if(got.length)return got;continue}
+    let got=lookup(kinCode(r)+HW(t));
+    // a cousin's wife or husband is called like a sibling's
+    const cousin=r.ups.length===1&&r.downs.length===1;
+    const parallel=cousin&&((r.ups==='F'&&r.sib==='B')||(r.ups==='M'&&r.sib==='Z'));
+    if(!got.length&&cousin&&(!pack.dravidian||parallel)){
+      const age=elderThan(s,e);
+      got=lookup((r.downs==='S'?'B':'Z')+(age>0?'+':age<0?'-':'')+HW(t));
+    }
+    if(got.length)return got;
   }
   // the viewer's spouse's relative: WF "Sasur", HB- "Devar"
   for(const s of spouses(e)){
-    const r=kinBlood(s,t);
-    if(r&&HW(s)){const got=lookup(HW(s)+kinCode(r));if(got.length)return got}
+    const r=near(s,t);
+    if(r&&HW(s)){
+      let got=lookup(HW(s)+kinCode(r));
+      // in Hindi a spouse's older relatives are addressed with the spouse's own words
+      if(!got.length&&!pack.dravidian&&(r.asGrand||(r.ups&&r.sib&&!r.downs)))got=kinTermsBlood(pack,r,s,t);
+      if(got.length)return got;
+    }
     for(const u of spouses(t)){
-      const q=kinBlood(s,u);
+      const q=near(s,u);
       if(q&&HW(s)&&HW(t)){const got=lookup(HW(s)+kinCode(q)+HW(t));if(got.length)return got}
     }
   }

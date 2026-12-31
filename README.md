@@ -173,7 +173,7 @@ All field names are listed under [Data Schema](#data-schema).
 - **Caste:** gotra, biraderi and similar details can signal caste. Add them only if the family wants them shown.
 - **Lineage details** sit in a closed section of the profile. Labels are free text because terms differ between North and South India.
 - **Partners who are not married** read as "partner of" and get no in-law words such as "Mausa". To give them the words, set it on that relationship: `{"id": "…", "status": "confirmed", "partner": true, "family_words": true}`.
-- **Family words** need the sex of the relatives involved to be recorded, and birth years to tell elder from younger.
+- **Family words** need the sex of the relatives involved to be recorded, and birth years or `birth_order` to tell elder from younger. Wider relatives are named like close ones: a parent's cousin like an aunt or uncle, a second cousin like a cousin, a grandparent's brother like a grandfather.
 - **Corrections welcome.** The words and translations were drafted with AI and need review by native speakers. Family words are in [`web/js/01b_kinship.js`](web/js/01b_kinship.js), one entry per language. Interface translations are in [`locales/`](locales/), one JSON file per language, keyed by the English text; missing text shows in English.
 
 ---
@@ -269,6 +269,7 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
 - **Notes:** `notes` (Markdown links supported), optional `notes_es`, `public_notes`.
 - **Multi-heritage (all optional, per person):**
   - `native_name`: `"…"` or `{"text", "lang"}`, shown under the name.
+  - `birth_order`: position among siblings (`1` is the eldest), for elder and younger words when birth years are unknown. Not published for under-13s.
   - `single_name`: `true` for a person with one name, so it is not split into given name and surname.
   - `house_or_patronymic`: `{"type", "value"}` or a list. Types: `initials`, `patronymic`, `married_name`, `inti_peru`, `tharavad`, `illom`, `clan`, `house`. Not published for under-13s.
   - `lineage_tags`: `[{"label", "value"}]` with whatever labels the family uses, since terms differ between regions. Shown closed until opened. **Deceased only.**

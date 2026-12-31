@@ -90,6 +90,12 @@ def lineage_tags(person: dict) -> list[list[str]]:
     return out
 
 
+def _birth_order(person: dict) -> int:
+    """Position among siblings (1 = eldest), or 0 when not recorded."""
+    value = person.get("birth_order")
+    return value if type(value) is int and value > 0 else 0
+
+
 def search_text(person: dict) -> str:
     """Words from the optional fields that search and research.py should match."""
     parts = []
@@ -146,6 +152,8 @@ def person_fields(person: dict, *, living: bool, child: bool) -> dict:
         out["nn"] = nn
     if child:
         return out
+    if _birth_order(person):
+        out["bo"] = _birth_order(person)
     hp = house_names(person)
     if hp:
         out["hp"] = hp
@@ -197,6 +205,8 @@ def validate_person(person: dict) -> list[str]:
             errs.append(f"{pid}: native_name must be a non-empty string or {{'text', 'lang'}}")
         elif isinstance(raw, dict) and raw.get("lang") and not LANG_RE.match(str(raw["lang"])):
             errs.append(f"{pid}: native_name.lang must be a language code such as 'hi' or 'ta'")
+    if "birth_order" in person and not _birth_order(person):
+        errs.append(f"{pid}: birth_order must be a whole number, 1 for the eldest")
     if "single_name" in person and not isinstance(person["single_name"], bool):
         errs.append(f"{pid}: single_name must be true or false")
     if "house_or_patronymic" in person:

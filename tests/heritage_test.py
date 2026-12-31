@@ -47,6 +47,17 @@ class Privacy(unittest.TestCase):
         self.assertEqual(H.person_fields({"id": "q"}, living=False, child=False), {})
 
 
+class BirthOrder(unittest.TestCase):
+    def test_published_for_adults_but_not_children(self):
+        person = {"id": "x", "birth_order": 2}
+        self.assertEqual(H.person_fields(person, living=True, child=False), {"bo": 2})
+        self.assertEqual(H.person_fields(person, living=True, child=True), {})
+
+    def test_bad_value_is_reported(self):
+        for bad in (0, "1", True):
+            self.assertTrue(H.validate_person({"id": "x", "birth_order": bad}))
+
+
 class HistoricalPlaces(unittest.TestCase):
     def test_renamed_city(self):
         self.assertEqual(H.current_name("Bombay, British India", "1920"), "Mumbai")

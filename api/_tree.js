@@ -888,6 +888,8 @@ function getPeopleIndex() {
     if (n.bp) parts.push(n.bp);
     if (n.pl) parts.push(n.pl);
     if (!n.lv && n.dp) parts.push(n.dp);
+    if (n.bpn) parts.push(n.bpn);
+    if (!n.lv && n.dpn) parts.push(n.dpn);
     parts.push(originOf(n));
     if (!n.lv && n.bur) parts.push(n.bur);
     if (n.no && n.no.length) {
@@ -912,7 +914,10 @@ function getPeopleIndex() {
       }
     }
     if (!n.lv && n.ev && n.ev.length) {
-      for (let j = 0; j < n.ev.length; j++) parts.push(n.ev[j].join(' '));
+      for (let j = 0; j < n.ev.length; j++) {
+        const meta = n.ev[j][n.ev[j].length - 1];
+        parts.push(n.ev[j].join(' '), meta?.now || '', meta?.fnow || '');
+      }
     }
     if (n.b) parts.push(String(n.b));
     if (!n.lv && n.d) parts.push(String(n.d));

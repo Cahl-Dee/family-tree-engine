@@ -65,4 +65,32 @@ assert.equal(load('')('dad', 'me'), '', 'English only adds nothing');
 // Pedigree collapse: shared ancestors are counted once and the walk ends
 assert.equal(word(hi, 'gg_dad', 'groom'), 'Nana');
 assert.equal(word(hi, 'gg_dad', 'bride'), 'Dada', 'the same ancestor, reached through the other side');
+// wider relatives and in-laws, on a separate family
+{
+  const fam = {
+    ggf: ['m', 1880, []],
+    gf: ['m', 1910, ['ggf']], gf_bro: ['m', 1905, ['ggf'], ['gf_bro_wife']], gf_bro_wife: ['f', 1908, [], ['gf_bro']],
+    dad: ['m', 1940, ['gf']], uncle_cousin: ['m', 1935, ['gf_bro']], aunt_cousin: ['f', 1945, ['gf_bro']],
+    gf_sis: ['f', 1915, ['ggf']], cross_uncle: ['m', 1938, ['gf_sis']],
+    me: ['m', 1970, ['dad']], second: ['m', 1965, ['uncle_cousin'], ['second_wife']], second_wife: ['f', 1968, [], ['second']],
+    cousins_son: ['m', 1995, ['second']],
+    wife: ['f', 1972, ['wdad'], ['me']], wdad: ['m', 1945, []], wsis: ['f', 1976, ['wdad']],
+  };
+  const M = Object.fromEntries(Object.entries(fam).map(([id, [x, b, pa, sp = []]]) =>
+    [id, { x, b, pa: pa.map(p => [p, 'confirmed']), sp: sp.map(s => [s, 'confirmed']), sb: [] }]));
+  M.me.sp = [['wife', 'confirmed']];
+  const get = pack => new Function('N', 'C', 'location', 'localStorage', 'parseDate', `${code}; return kinLabel;`)(
+    M, {}, { search: `?kin=${pack}` }, { getItem: () => null }, (s, y) => (y ? { y, m: null, d: null } : null));
+  const h = get('hi'), t = get('ta');
+  for (const [who, w] of [['gf_bro', 'Dada'], ['gf_bro_wife', 'Dadi'], ['gf_sis', 'Dadi'], ['uncle_cousin', 'Tau'],
+    ['aunt_cousin', 'Bua'], ['second', 'Chachera bhai'], ['second_wife', 'Bhabhi'], ['cousins_son', 'Bhatija'], ['wsis', 'Saali']])
+    assert.equal(word(h, who), w, `hi ${who}`);
+  assert.equal(word(t, 'uncle_cousin'), 'Periyappa', 'a parallel cousin of dad is an uncle like his brother');
+  assert.equal(word(t, 'cross_uncle'), 'Mama', 'a cross cousin of dad is called like a mother\'s brother');
+  assert.equal(word(t, 'second'), 'Anna');
+  assert.equal(word(t, 'wsis'), 'Kozhunthiyal');
+  // birth order decides elder and younger when there are no years
+  Object.assign(M.gf_bro, { b: 0, bo: 2 }); Object.assign(M.gf, { b: 0, bo: 1 });
+  assert.equal(word(h, 'gf_bro', 'dad'), 'Chacha');
+}
 console.log('kinship pack tests passed');

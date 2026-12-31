@@ -1074,7 +1074,9 @@ function ppRow(i,{attr=`data-go="${esc(i)}"`,cls='',sub='',right=''}={}){
 }
 // The body of a card: face, name, relation, lifespan with age
 const nativeHtml=i=>N[i]&&N[i].nn?`<span class="native" dir="auto"${N[i].nn.l?` lang="${esc(N[i].nn.l)}"`:''}>${esc(N[i].nn.t)}</span>`:'';
-const heritageWords=n=>[n.nn?n.nn.t:'',...(n.hp||[]).map(x=>x[1]),...(n.lt||[]).map(x=>x.join(' '))].join(' ');
+const heritageWords=n=>[n.nn?n.nn.t:'',...(n.hp||[]).map(x=>x[1]),...(n.lt||[]).map(x=>x.join(' ')),n.bpn||'',n.dpn||'',
+  // moves carry the current name of old cities in their last, optional field
+  ...(n.ev||[]).map(r=>{const m=r[r.length-1];return `${m?.now||''} ${m?.fnow||''}`.trim()})].join(' ');
 function ppCardInner(i,extra=''){
   const r=rel(i);
   return avaHtml(N[i],'pp-av')+`<div><b>${esc(dispName(i))}</b>${nativeHtml(i)}${[r?esc(r):'',lifeHtml(N[i],true),extra?esc(extra):''].filter(Boolean).join('<br>')}</div>`;
