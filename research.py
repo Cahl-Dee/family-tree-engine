@@ -764,16 +764,20 @@ def cmd_search(args: argparse.Namespace) -> None:
     fq = ri.fts_query_for_terms(terms)
 
     if args.type:
-        rows = con.execute(
+        rows = list(con.execute(
             "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type=? AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
             (args.type, fq, args.limit),
-        ).fetchall()
-        if not rows and _CJK_RE.search(args.query):
+        ).fetchall())
+        if _CJK_RE.search(args.query):
+            seen_ids = {r["entity_id"] for r in rows}
             like_q = f"%{args.query}%"
-            rows = con.execute(
+            for r in con.execute(
                 "SELECT entity_id, title, body, extra FROM fts_all WHERE entity_type=? AND (title LIKE ? OR body LIKE ?) LIMIT ?",
                 (args.type, like_q, like_q, args.limit),
-            ).fetchall()
+            ).fetchall():
+                if r["entity_id"] not in seen_ids and len(rows) < args.limit:
+                    seen_ids.add(r["entity_id"])
+                    rows.append(r)
         out: dict[str, list[dict]] = {args.type: [dict(r) for r in rows]}
     else:
         types = ("ruled_out", "negative_archive", "person", "source", "maternal", "ancestry", "local_file", "log_line")
@@ -781,16 +785,21 @@ def cmd_search(args: argparse.Namespace) -> None:
         lim = args.limit
         full_buckets = 0
         total_buckets = len(types)
-        fts_rows = con.execute(
+        fts_rows = list(con.execute(
             "SELECT entity_type, entity_id, title, body, extra FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all)",
             (fq,),
-        ).fetchall()
-        if not fts_rows and _CJK_RE.search(args.query):
+        ).fetchall())
+        if _CJK_RE.search(args.query):
+            seen_keys = {(r["entity_type"], r["entity_id"]) for r in fts_rows}
             like_q = f"%{args.query}%"
-            fts_rows = con.execute(
+            for r in con.execute(
                 "SELECT entity_type, entity_id, title, body, extra FROM fts_all WHERE title LIKE ? OR body LIKE ?",
                 (like_q, like_q),
-            ).fetchall()
+            ).fetchall():
+                key = (r["entity_type"], r["entity_id"])
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    fts_rows.append(r)
         for r in fts_rows:
             et = r["entity_type"]
             bucket = out.get(et)
@@ -842,16 +851,20 @@ def cmd_person(args: argparse.Namespace) -> None:
     row = con.execute("SELECT * FROM people WHERE id = ?", (q,)).fetchone()
     if not row:
         fq = ri.fts_query_for_terms([ri.fold(q)])
-        hits = con.execute(
+        hits = list(con.execute(
             "SELECT entity_id FROM fts_all WHERE entity_type='person' AND fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT 10",
             (fq,),
-        ).fetchall()
-        if not hits and _CJK_RE.search(q):
+        ).fetchall())
+        if _CJK_RE.search(q):
+            seen_h = {h[0] for h in hits}
             like_q = f"%{q}%"
-            hits = con.execute(
+            for h in con.execute(
                 "SELECT entity_id FROM fts_all WHERE entity_type='person' AND (title LIKE ? OR body LIKE ?) LIMIT 10",
                 (like_q, like_q),
-            ).fetchall()
+            ).fetchall():
+                if h[0] not in seen_h and len(hits) < 10:
+                    seen_h.add(h[0])
+                    hits.append(h)
         if not hits:
             sys.exit(f"No person matching {q!r} in people.json.")
         if len(hits) > 1:
@@ -2421,12 +2434,17 @@ def cmd_batch(args: argparse.Namespace) -> None:
                 "SELECT entity_type, entity_id, title, body FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
                 (fq, lim),
             ).fetchall()]
-            if not rows and _CJK_RE.search(q):
+            if _CJK_RE.search(q):
+                seen_b = {(r["entity_type"], r["entity_id"]) for r in rows}
                 like_q = f"%{q}%"
-                rows = [dict(r) for r in con.execute(
+                for r in con.execute(
                     "SELECT entity_type, entity_id, title, body FROM fts_all WHERE title LIKE ? OR body LIKE ? LIMIT ?",
                     (like_q, like_q, lim),
-                ).fetchall()]
+                ).fetchall():
+                    key = (r["entity_type"], r["entity_id"])
+                    if key not in seen_b and len(rows) < lim:
+                        seen_b.add(key)
+                        rows.append(dict(r))
             results.append({"op": op, "q": q, "hits": rows})
         elif op == "sql":
             sql = str(req.get("sql", "")).strip()
