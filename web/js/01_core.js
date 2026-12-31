@@ -1081,8 +1081,10 @@ function ppCardInner(i,extra=''){
   const r=rel(i);
   return avaHtml(N[i],'pp-av')+`<div><b>${esc(dispName(i))}</b>${nativeHtml(i)}${[r?esc(r):'',lifeHtml(N[i],true),extra?esc(extra):''].filter(Boolean).join('<br>')}</div>`;
 }
+/* Before 1947 "British India" covered what are now several countries, so no one modern flag is right */
+const preSplit=(place,year)=>year>0&&year<1947&&/british (india|raj)|(bombay|madras|bengal) presidency/i.test(place||'');
 function birthFlag(n){
-  if(!n)return null;
+  if(!n||preSplit(n.bp,n.b))return null;
   const co=originOf(n);
   if(co==='unk'||!COUNTRIES[co]||!COUNTRIES[co][0])return null;
   return {code:co,flag:COUNTRIES[co][0],name:tr(COUNTRIES[co][1],COUNTRIES[co][2])};
@@ -1094,7 +1096,7 @@ function flagHtml(n,lead=false){
   return `<span class="${lead?'bflag-lead':'bflag'}" title="${esc(lbl)}" aria-label="${esc(lbl)}">${bf.flag}</span>`;
 }
 function deathFlagHtml(n,lead=false){
-  if(!n||!n.dp)return '';
+  if(!n||!n.dp||preSplit(n.dp,n.d))return '';
   const dc=countryOfPlace(n.dp),co=COUNTRIES[dc];
   if(!co||!co[0])return '';
   const lbl=tr(`Died in ${co[1]}`,`Falleció en ${co[2]}`);

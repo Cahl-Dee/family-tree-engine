@@ -1138,7 +1138,7 @@ function storyTreeDown(chId,model,wide,room){
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
       it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
-      const bf=birthFlag(n2),dc=n2.dp?countryOfPlace(n2.dp):'unk',df=(dc!=='unk'&&COUNTRIES[dc]&&COUNTRIES[dc][0])?COUNTRIES[dc][0]:'';
+      const bf=birthFlag(n2),dc=n2.dp&&!preSplit(n2.dp,n2.d)?countryOfPlace(n2.dp):'unk',df=(dc!=='unk'&&COUNTRIES[dc]&&COUNTRIES[dc][0])?COUNTRIES[dc][0]:'';
       let yrs='';
       if(!n2.lv&&[n2.b,n2.d].some(Boolean)){
         const bPart=`${bf?bf.flag+' ':''}${n2.b||'?'}`;
