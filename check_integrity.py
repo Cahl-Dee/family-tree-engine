@@ -15,12 +15,15 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
 from geocoder import audit_birthplaces
+from integrity_bio import check_bio_and_chronology
+from integrity_html import verify_html_and_exports
 from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
@@ -385,7 +388,12 @@ def _check_media_and_annotations(
                             )
 
 
-def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list[str] | None = None):
+def check_current_tree(
+    data_dir: pathlib.Path,
+    errors: list[str],
+    warnings: list[str] | None = None,
+    infos: list[str] | None = None,
+):
     if warnings is None:
         warnings = []
     site, rules = load_site_and_rules(data_dir)
@@ -763,6 +771,13 @@ def check_current_tree(data_dir: pathlib.Path, errors: list[str], warnings: list
     # Guard manifests & annotations against duplicates, impossible person-dates, privacy leaks, and missing metadata
     _check_media_and_annotations(data_dir, site, rules, by_id, errors)
 
+    # Biological, chronological, cycle, and pedigree-collapse sanity checks
+    bio_errors, bio_warnings, bio_infos = check_bio_and_chronology(people, site, rules)
+    errors.extend(bio_errors)
+    warnings.extend(bio_warnings)
+    if infos is not None:
+        infos.extend(bio_infos)
+
     # Guard against tracked __pycache__ artifacts (targeted pathspec avoids listing all files)
     try:
         bad = subprocess.check_output(
@@ -862,14 +877,44 @@ def main():
     parser = argparse.ArgumentParser(description="Validate family-tree data and prevent accidental overwrites.")
     parser.add_argument("--data", default=".", help="Directory containing people.json and sources.json")
     parser.add_argument("--base", help="Git ref to compare against (e.g. origin/main) for monotonic anti-overwrite checks")
+    parser.add_argument(
+        "--verify-html",
+        action="store_true",
+        help="Scan compiled explorer.html, index.html, api/_*.json, public/, and .ged exports for privacy leaks",
+    )
+    parser.add_argument("--html", help="Path to compiled explorer.html (default: <exports>/explorer.html)")
+    parser.add_argument("--exports", help="Directory containing compiled HTML/API/GEDCOM exports (default: --data)")
+    parser.add_argument("--gedcom", nargs="+", help="Explicit GEDCOM export file(s) to scan for privacy leaks")
+    parser.add_argument("--public", help="Optional Vercel public/ directory to scan for leaked child assets")
     args = parser.parse_args()
 
     data_dir = pathlib.Path(args.data).resolve()
     errors: list[str] = []
     warnings: list[str] = []
-    people, sources = check_current_tree(data_dir, errors, warnings)
+    infos: list[str] = []
+    people, sources = check_current_tree(data_dir, errors, warnings, infos)
     if args.base and people and sources:
         check_against_base(data_dir, args.base, people, sources, errors)
+
+    html_summary = ""
+    if args.verify_html:
+        t_html = time.perf_counter()
+        html_errors, checked_targets = verify_html_and_exports(
+            data_dir,
+            html_path=pathlib.Path(args.html) if args.html else None,
+            exports_dir=pathlib.Path(args.exports) if args.exports else None,
+            gedcom_paths=[pathlib.Path(g) for g in args.gedcom] if args.gedcom else None,
+            public_dir=pathlib.Path(args.public) if args.public else None,
+        )
+        html_ms = (time.perf_counter() - t_html) * 1000
+        errors.extend(html_errors)
+        if not html_errors:
+            html_summary = f"; HTML privacy gate passed ({len(checked_targets)} targets in {html_ms:.0f} ms)"
+
+    if infos:
+        print("INTEGRITY INFO:")
+        for info in infos:
+            print(f"  - {info}")
 
     if warnings:
         print("INTEGRITY WARNINGS:", file=sys.stderr)
@@ -883,7 +928,7 @@ def main():
         sys.exit(1)
 
     extra = f" (verified against {args.base})" if args.base else ""
-    print(f"INTEGRITY CHECK PASSED: {len(people)} people, {len(sources)} sources{extra}")
+    print(f"INTEGRITY CHECK PASSED: {len(people)} people, {len(sources)} sources{extra}{html_summary}")
 
 
 if __name__ == "__main__":

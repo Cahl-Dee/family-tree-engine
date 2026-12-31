@@ -58,6 +58,10 @@ def main() -> None:
         ("languages_test.py", [sys.executable, "tests/languages_test.py"]),
         ("media_integrity_test.py", [sys.executable, "tests/media_integrity_test.py"]),
         ("research_tools_test.py", [sys.executable, "tests/research_tools_test.py"]),
+        ("bottlenecks_test.py", [sys.executable, "tests/bottlenecks_test.py"]),
+        ("bio_integrity_test.py", [sys.executable, "tests/bio_integrity_test.py"]),
+        ("verify_html_test.py", [sys.executable, "tests/verify_html_test.py"]),
+        ("gedcom_test.py", [sys.executable, "tests/gedcom_test.py"]),
     ]
 
     results = []

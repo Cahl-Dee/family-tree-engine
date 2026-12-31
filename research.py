@@ -37,6 +37,37 @@ def _mig():
     return migrations
 
 
+def _bottlenecks():
+    import bottlenecks
+    return bottlenecks
+
+
+def _load_bottlenecks_for_dir(data_dir: pathlib.Path, **kwargs: Any) -> tuple[dict[str, Any], dict[str, dict]]:
+    from privacy_rules import load_site_and_rules
+    p_path = data_dir / "people.json"
+    if not p_path.exists():
+        sys.exit(f"Missing people.json in {data_dir}")
+    people = json.loads(p_path.read_text(encoding="utf-8"))
+    s_path = data_dir / "sources.json"
+    sources = json.loads(s_path.read_text(encoding="utf-8")) if s_path.exists() else {}
+    site, rules = load_site_and_rules(data_dir)
+    l_path = data_dir / "research_ledger.json"
+    ledger = json.loads(l_path.read_text(encoding="utf-8")) if l_path.exists() else {}
+    oq_path = data_dir / "OPEN_QUESTIONS.md"
+    oq_text = oq_path.read_text(encoding="utf-8", errors="replace") if oq_path.exists() else ""
+    res = _bottlenecks().analyze_bottlenecks(
+        people,
+        sources,
+        site,
+        rules,
+        ledger,
+        oq_text,
+        **kwargs,
+    )
+    by_id = {p["id"]: p for p in people if isinstance(p, dict) and p.get("id")}
+    return res, by_id
+
+
 def _geocoder():
     from geocoder import Geocoder
     return Geocoder(ROOT, _RULES)
@@ -791,6 +822,9 @@ def cmd_handoff(args: argparse.Namespace) -> None:
         recent_log_headers = headings[-5:]
 
     git_info = _git_status_summary(ROOT)
+    top_cap = min(5, lim)
+    bn_res, _ = _load_bottlenecks_for_dir(ROOT)
+    top_bottlenecks = bn_res["bottlenecks"][:top_cap]
 
     totals = {
         "total_people": int(agg["total_people"]),
@@ -809,6 +843,7 @@ def cmd_handoff(args: argparse.Namespace) -> None:
     payload: dict[str, Any] = {
         "totals": totals,
         "probable_parent_links": probable_rows,
+        "top_bottlenecks": top_bottlenecks,
         "brick_walls": brick_rows,
         "recent_search_log": recent_log_headers,
         "ledger": ledger,
@@ -837,6 +872,16 @@ def cmd_handoff(args: argparse.Namespace) -> None:
         if probable_rows:
             for r in probable_rows:
                 lines.append(f"- `{r['id']}` {r['name']} (Gen {r['gen']})")
+        else:
+            lines.append("- (none)")
+
+        lines.append("\n=== LOAD-BEARING BOTTLENECKS ===")
+        if top_bottlenecks:
+            for b in top_bottlenecks:
+                lines.append(
+                    f"- [excl {b['exclusive_ancestors']}/{b['upstream_ancestors']}, d{b['min_depth']}] "
+                    f"`{b['child_id']}` -> `{b['parent_id']}` [{b['status']}] ({b['ledger_status']})"
+                )
         else:
             lines.append("- (none)")
 
@@ -1557,6 +1602,109 @@ def cmd_queue(args: argparse.Namespace) -> None:
     for n in negs[: args.limit]:
         print(f"  [{n['branch']}] {n['target']} -> {n['gap_or_next']}")
 
+    bn_res, by_id = _load_bottlenecks_for_dir(ROOT, gen_filter=args.gen)
+    bn_rows = bn_res["bottlenecks"]
+    if args.branch:
+        bf = ri.fold(args.branch)
+        bn_rows = [
+            b
+            for b in bn_rows
+            if bf in ri.fold(b["lineage"])
+            or bf in ri.fold(b["child_name"])
+            or bf in ri.fold(b["parent_name"])
+            or bf in ri.fold(b["child_id"])
+            or bf in ri.fold(b["parent_id"])
+            or bf in ri.fold((by_id.get(b["child_id"]) or {}).get("birthplace", ""))
+            or bf in ri.fold((by_id.get(b["parent_id"]) or {}).get("birthplace", ""))
+        ]
+    print(f"\n=== LOAD-BEARING BOTTLENECKS ({len(bn_rows)}) ===")
+    for b in bn_rows[: args.limit]:
+        cg = b["child_gen"] if b["child_gen"] is not None else "?"
+        print(
+            f"  [excl {b['exclusive_ancestors']:2d} / tot {b['upstream_ancestors']:2d} | d{b['min_depth']}] "
+            f"Gen {str(cg):>2s} | [{b['child_id']}] {b['child_name']} -> {b['parent_name']} "
+            f"[{b['status']}] ({b['ledger_status']})"
+        )
+    if len(bn_rows) > args.limit:
+        print(f"  ... +{len(bn_rows) - args.limit} more")
+
+
+def cmd_bottlenecks(args: argparse.Namespace) -> None:
+    data_dir = pathlib.Path(args.data).resolve() if args.data else ROOT
+    roots_list: list[str] = []
+    for group in (args.root or ()):
+        for item in group:
+            for tok in item.split(","):
+                tok = tok.strip()
+                if tok:
+                    roots_list.append(tok)
+
+    res, _ = _load_bottlenecks_for_dir(
+        data_dir,
+        roots=roots_list or None,
+        include_thin=bool(args.include_thin),
+        thin_max_sources=args.thin_max_sources,
+        status_filter=args.status,
+        lineage_filter=args.lineage,
+        gen_filter=args.gen,
+    )
+    lim = max(0, int(args.limit))
+    all_rows = res["bottlenecks"]
+    shown = all_rows[:lim]
+
+    if args.json:
+        payload = {
+            "roots": res["roots"],
+            "reachable_ancestors": res["reachable_ancestors"],
+            "total_edges_audited": res["total_edges_audited"],
+            "total_bottlenecks": len(all_rows),
+            "bottlenecks": shown,
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    print(
+        f"=== LOAD-BEARING BOTTLENECKS ({len(shown)}/{len(all_rows)} shown | "
+        f"roots: {', '.join(res['roots']) or '(none)'} | "
+        f"{res['reachable_ancestors']} reachable ancestors, {res['total_edges_audited']} edges audited) ==="
+    )
+    if not shown:
+        print("  (no qualifying bottleneck links found)")
+        return
+
+    rows_fmt = []
+    for idx, b in enumerate(shown, 1):
+        edge_lbl = f"{b['child_name']} [{b['child_id']}] -> {b['parent_name']} [{b['parent_id']}]"
+        nxt = b["next_question"]
+        if len(nxt) > 72:
+            nxt = nxt[:69] + "..."
+        led_nxt = f"({b['ledger_status']}) {nxt}"
+        rows_fmt.append((
+            str(idx),
+            str(b["exclusive_ancestors"]),
+            str(b["upstream_ancestors"]),
+            str(b["min_depth"]),
+            b["status"],
+            edge_lbl,
+            led_nxt,
+        ))
+    headers = ("Rank", "Exclusive", "Total", "Depth", "Status", "Child -> Parent", "Ledger / Next")
+    widths = [max(len(h), max(len(r[i]) for r in rows_fmt)) for i, h in enumerate(headers)]
+    widths[5] = min(widths[5], 54)
+    print(" | ".join(h.ljust(widths[i]) for i, h in enumerate(headers)))
+    print("-+-".join("-" * widths[i] for i in range(len(headers))))
+    for r in rows_fmt:
+        cells = [
+            r[0].rjust(widths[0]),
+            r[1].rjust(widths[1]),
+            r[2].rjust(widths[2]),
+            r[3].rjust(widths[3]),
+            r[4].ljust(widths[4]),
+            (r[5][: widths[5] - 3] + "..." if len(r[5]) > widths[5] else r[5]).ljust(widths[5]),
+            r[6],
+        ]
+        print(" | ".join(cells))
+
 
 def cmd_audit(_args: argparse.Namespace) -> None:
     con, _, _ = ri.ensure_index()
@@ -1690,16 +1838,27 @@ def cmd_fix_links(args: argparse.Namespace) -> None:
 
 
 def cmd_verify(args: argparse.Namespace) -> None:
-    """Run build.py & explorer.py in parallel, then check_integrity.py and story_check.py."""
+    """Run build.py & explorer.py in parallel, then check_integrity.py --verify-html and story_check.py."""
     t0 = time.perf_counter()
+    build_py = ri.ENGINE_ROOT / "build.py"
+    explorer_py = ri.ENGINE_ROOT / "explorer.py"
+    check_py = ri.ENGINE_ROOT / "check_integrity.py"
     build_procs = [
-        subprocess.Popen([sys.executable, "build.py"], cwd=ROOT),
-        subprocess.Popen([sys.executable, "explorer.py"], cwd=ROOT),
+        subprocess.Popen([sys.executable, str(build_py), "--data", str(ROOT), "--out", str(ROOT)], cwd=ROOT),
+        subprocess.Popen([sys.executable, str(explorer_py), "--data", str(ROOT), "--out", str(ROOT)], cwd=ROOT),
     ]
     for p in build_procs:
         if p.wait() != 0:
             sys.exit(p.returncode)
-    check_cmd = [sys.executable, "check_integrity.py"] + (["--base", args.base] if args.base else [])
+    check_cmd = [
+        sys.executable,
+        str(check_py),
+        "--data",
+        str(ROOT),
+        "--verify-html",
+        "--exports",
+        str(ROOT),
+    ] + (["--base", args.base] if args.base else [])
     checks = [subprocess.Popen(check_cmd, cwd=ROOT)]
     story_check = ri.ENGINE_ROOT / "story_check.py"
     if story_check.exists() and (ROOT / "stories.json").exists():
@@ -2192,6 +2351,18 @@ def main() -> None:
     p_q.add_argument("--direct", action="store_true")
     p_q.add_argument("--limit", type=int, default=20)
     p_q.set_defaults(func=cmd_queue)
+
+    p_bn = sub.add_parser("bottlenecks", help="Rank load-bearing unproven/probable/thin parent links by upstream blast radius")
+    p_bn.add_argument("--data", help="Data directory containing people.json and sources.json (default: ROOT)")
+    p_bn.add_argument("--root", nargs="+", action="append", help="Root person ID(s) (comma-separated or repeated)")
+    p_bn.add_argument("--limit", type=int, default=25, help="Max bottlenecks to output (default 25)")
+    p_bn.add_argument("--include-thin", action="store_true", help="Include confirmed links with <=1 non-public source and 0 local scans")
+    p_bn.add_argument("--thin-max-sources", type=int, default=None, help="Flag confirmed links with <=N non-public sources and 0 local scans")
+    p_bn.add_argument("--status", help="Filter by link status (e.g. probable, unproven, confirmed)")
+    p_bn.add_argument("--lineage", help="Filter by branch/lineage tag")
+    p_bn.add_argument("--gen", type=int, help="Filter by child generation")
+    p_bn.add_argument("--json", action="store_true", help="Output machine-readable JSON")
+    p_bn.set_defaults(func=cmd_bottlenecks)
 
     p_a = sub.add_parser("audit", help="Run data hygiene, privacy, and local-archive checks")
     p_a.set_defaults(func=cmd_audit)
