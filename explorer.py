@@ -13,6 +13,7 @@ ENGINE_ROOT = pathlib.Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 from geocoder import DEFAULT_GEO, Geocoder, collect_effective_birthplaces
+import heritage
 from privacy_rules import US_ST, check_living_pii_text, is_living_privacy, is_private_site_source as _is_private_src, living_place, load_site_and_rules, site_languages, spanish_enabled
 
 args = sys.argv[1:]
@@ -477,8 +478,19 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         res = bool(rx.search(_loc_text_cache[pid]) or rx.search(_notes_cache[pid]))
         if not res:
             for par_id, _ in n.get('pa', []):
-                if par_id in _loc_text_cache and rx.search(_loc_text_cache[par_id]):
+                if par_id in _loc_text_cache and (rx.search(_loc_text_cache[par_id]) or rx.search(_notes_cache[par_id])):
                     res = True
+                    break
+        if not res:
+            for par_id, _ in n.get('pa', []):
+                par_n = N_map.get(par_id)
+                if not par_n:
+                    continue
+                for gp_id, _ in par_n.get('pa', []):
+                    if gp_id in _loc_text_cache and rx.search(_loc_text_cache[gp_id]):
+                        res = True
+                        break
+                if res:
                     break
         if not res:
             for sp_e in n.get('sp', []):
@@ -616,18 +628,32 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             elif (len(ws)>=3 and not suffix and (is_span or is_port)
                   and _fold_name(ws[-2]) not in _COMMON_GIVEN_FOLDED
                   and ws[-2].lower() not in _SURNAME_PARTICLES and not ws[-2].endswith('.')
-                  and not (ns and ns[0] in ('born','formerly'))
-                  and not _MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}")):
-                is_two=True
-                if len(ws)==3:
-                    rel_ids=[p for p,_ in n.get('pa',[])]+children.get(pid,[])
-                    for p,_ in n.get('pa',[]): rel_ids+=children.get(p,[])
-                    rel_surns=set()
-                    for rid in rel_ids:
-                        if rid!=pid and rid in N_map: rel_surns|=_surname_tokens(N_map[rid]['n'])
-                    w1f=_fold_name(ws[-2])
-                    if not _surn_match({w1f},rel_surns) and not re.search(r'[aeio]z$',w1f):
-                        is_two=False
+                  and not (ns and ns[0] in ('born','formerly'))):
+                w2f, w1f = _fold_name(ws[-2]), _fold_name(ws[-1])
+                pa_surn_sets = [_surname_tokens(N_map[p]['n']) for p, _ in n.get('pa', []) if p in N_map]
+                matches_both_parents = False
+                if len(pa_surn_sets) >= 2 and w2f != w1f:
+                    for ia in range(len(pa_surn_sets)):
+                        for ib in range(len(pa_surn_sets)):
+                            if ia != ib and _surn_match({w2f}, pa_surn_sets[ia]) and _surn_match({w1f}, pa_surn_sets[ib]):
+                                matches_both_parents = True
+                                break
+                        if matches_both_parents:
+                            break
+                in_married_dest = bool(_MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}"))
+                matches_par_paternal = any(_surn_match({w2f}, ps_set) for ps_set in pa_surn_sets) and w2f != w1f
+                if in_married_dest and not (matches_both_parents or (len(ws) >= 4 and matches_par_paternal)):
+                    is_two = False
+                else:
+                    is_two = True
+                    if len(ws) == 3 and not matches_both_parents:
+                        rel_ids = [p for p, _ in n.get('pa', [])] + children.get(pid, [])
+                        for p, _ in n.get('pa', []): rel_ids += children.get(p, [])
+                        rel_surns = set()
+                        for rid in rel_ids:
+                            if rid != pid and rid in N_map: rel_surns |= _surname_tokens(N_map[rid]['n'])
+                        if not _surn_match({w2f}, rel_surns) and not re.search(r'[aeio]z$', w2f):
+                            is_two = False
                 if is_two:
                     fn=ws[0]; ln=f'{ws[-2]} {ws[-1]}'
                     # Spanish: paternal (first) surname is primary; Portuguese/Brazilian: paternal (last) surname is primary
@@ -636,6 +662,13 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
                     fn=ws[0]; ln=ws[-1]; ps=ws[-1]
             else:
                 fn=ws[0]; ln=ws[-1]+(f' {suffix}' if suffix else ''); ps=ws[-1]
+
+        if rp.get('single_name'):
+            fn,ln,ps=noq,'',''
+        elif any(kind=='initials' for kind,_ in heritage.house_names(rp)):
+            # "R. Meenakshi": the initials stand for a father or village name, not a given name
+            rest=re.sub(r'^(?:[^\W\d_]{1,3}\.\s*)+','',noq).strip()
+            if rest and rest!=noq: fn,ln,ps=rest,'',''
 
         # Apply explicit per-person overrides if provided in people.json
         if rp.get('given_name') is not None: fn=str(rp['given_name']).strip()
@@ -654,9 +687,11 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
 
 for p in P:
     N[p['id']]={'n':p['name'],'g':p['gen'],'born':p.get('born',''),'died':p.get('died',''),'bp':p.get('birthplace',''),'dp':p.get('deathplace',''),'bur':p.get('buried',''),
-        'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else (['partner'] if r.get('partner') else [])) for r in p.get('spouses',[])],
+        'pa':[[r['id'],r['status']] for r in p.get('parents',[])],'sp':[[r['id'],r['status']]+(['divorced'] if r.get('divorced') else ((['partner','family_words'] if r.get('family_words') else ['partner']) if r.get('partner') else [])) for r in p.get('spouses',[])],
         'no':list(p.get('notes',[])),'no_es':list(p.get('notes_es',[])),'pno':list(p.get('public_notes',[])),'on':p.get('other_names',[]),'cr':list(p.get('careers',[])),'ed':list(p.get('education',[])),'nw':list(p.get('news',[])),'s':list(p.get('sources',[])),'sb':list(p.get('siblings',[])),'_lv':bool(p.get('living')),'_mig':list(p.get('migrations',[])),'_ev':list(p.get('ev',[]))}
     if p.get('sex') in ('f','m'): N[p['id']]['x']=p['sex']
+_RAW_BY_ID={p['id']:p for p in P}
+_HIST=RULES.get('historical_places')
 for pid,v in M.items():
     if not isinstance(v, dict) or not v.get('gen') or 'Oops, something went wrong' in v.get('name','') or v.get('name','')=='Private Information': continue
     i=back.get(pid,pid); ys=v['dates'].split('–')
@@ -696,6 +731,7 @@ for i,n in N.items():
                 meta={}
                 if st in ('inferred','probable'): meta['st']=st
                 if ba: meta['ba']=ba
+                meta.update(heritage.event_meta(m,living=True))
                 row=[y,'Migration',dt,to_st,fr_st]
                 if tll or meta: row+=[tll,tpl,fll,fpl]
                 if meta: row.append(meta)
@@ -725,6 +761,7 @@ for i,n in N.items():
                 meta={}
                 if st in ('inferred','probable'): meta['st']=st
                 if ba: meta['ba']=ba
+                meta.update(heritage.event_meta(m,living=False,extra=_HIST))
                 row=[y,'Migration',dt,to_p,fr_p]
                 if tll or fll or meta: row+=[tll,tpl,fll,fpl]
                 if meta: row.append(meta)
@@ -740,7 +777,9 @@ for i,n in N.items():
                 if not ft: continue
                 ell,epl=geo(loc); fll,fpl=geo(orig) if orig else (None,None)
                 row=[y,ft,dt,loc,orig]
-                if ell or fll: row+=[ell,epl,fll,fpl]
+                meta=heritage.event_meta(e,living=False,extra=_HIST)
+                if ell or fll or meta: row+=[ell,epl,fll,fpl]
+                if meta: row.append(meta)
                 ev_cur.append(row)
             n['_has_curated_ev']=True
         if ev_cur:
@@ -1199,6 +1238,9 @@ for n in N.values():
     if n.get('nw'):
         n['nw']=[{k:v for k,v in w.items() if k!='source' or v in SRC} for w in n['nw']]
     if n.get('lv'):
+        # free text in languages the privacy checks cannot read is never published for living people
+        for kind in ('cr','ed','nw'):
+            if n.get(kind): n[kind]=[{k:v for k,v in c.items() if not heritage.LOCALIZED_KEY_RE.match(k)} for c in n[kind]]
         n['no']=[state_only_text(x) for x in n.get('no',[])]
         if n.get('no_es'): n['no_es']=[state_only_text(x) for x in n.get('no_es',[])]
         if n.get('cr'):
@@ -1348,6 +1390,7 @@ SITE_JS = {
         'MiddleEast': [26, 62, 12, 42],
         'Africa': [-20, 52, -36, 36],
         'Asia': [60, 148, -10, 56],
+        'SouthAsia': [60, 98, 5, 37],
         'Oceania': [110, 180, -48, 0],
         'World': [-168, 180, -58, 84],
     },
@@ -1358,6 +1401,7 @@ SITE_JS = {
         'MiddleEast': ['Middle East', 'Medio Oriente'],
         'Africa': ['Africa', 'África'],
         'Asia': ['Asia', 'Asia'],
+        'SouthAsia': ['India & South Asia', 'India y Asia del Sur'],
         'Oceania': ['Oceania', 'Oceanía'],
         'World': ['World', 'Mundo'],
     },
@@ -1366,6 +1410,9 @@ SITE_JS = {
     'placeContext': {},
     'extraRecordDomains': RULES.get('extra_record_domains') or [],
     'medTransEs': RULES.get('media_title_translations_es') or [],
+    'langs': _langs,
+    'locales': {c: json.loads((ENGINE_ROOT / 'locales' / f'{c}.json').read_text(encoding='utf-8')) for c in _langs if c not in ('en', 'es')},
+    'kinPacks': SITE.get('kinship_packs'),
 }
 _img_ext_re = re.compile(r'\.(?:jpe?g|png|webp)$', re.I)
 def _thumb_rel(u):
@@ -1397,12 +1444,26 @@ TH = sorted(
     and _safe_local(u)
     and (DATA / _thumb_rel(u)).is_file()
 )
+_HERITAGE_KEYS = ('bo', 'nn', 'hp', 'lt', 'bpx', 'dpx', 'bod', 'dod', 'bpn', 'dpn', 'burn', 'l10n')
+for _pid, _n in N.items():
+    _raw = _RAW_BY_ID.get(_pid)
+    if not _raw:
+        continue
+    _child = _pid in _kid_ids
+    _n.update(heritage.person_fields(_raw, living=bool(_n.get('lv')), child=_child))
+    if _n.get('lv') or _child:
+        continue
+    for _src, _key, _date in (('bp', 'bpn', _n.get('bt')), ('dp', 'dpn', _n.get('dt')), ('bur', 'burn', _n.get('dt'))):
+        _now = heritage.current_name(_n.get(_src) or '', _date, _HIST)
+        if _now:
+            _n[_key] = _now
+
 def _compact_node(v):
     out = {'n': v['n'], 'g': v['g']}
     for k in ('dn', 'ns', 'fn', 'ln', 'ps', 'ord'):
         if k in v:
             out[k] = v[k]
-    for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x'):
+    for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'll', 'dll', 'dpl', 'bll', 'bpl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'img', 'med', 'x') + _HERITAGE_KEYS:
         val = v.get(k)
         if val:
             out[k] = val
@@ -1412,7 +1473,19 @@ def _compact_src(v):
     out = {'t': v['t']}
     if v.get('u'): out['u'] = v['u']
     if v.get('l'): out['l'] = v['l']
+    for k in ('ty', 'inf', 'rec', 'od'):
+        if v.get(k): out[k] = v[k]
     return out
+
+for _sid, _sv in S.items():
+    if _sid not in SRC:
+        continue
+    if _sv.get('type') == 'oral_testimony':
+        _inf = str(_sv.get('informant') or '').strip()
+        if _inf and not check_living_pii_text(_inf, f'{_sid}.informant', RULES):
+            SRC[_sid].update({'ty': 'oral', 'inf': _inf, 'rec': str(_sv.get('recorded') or '').strip()})
+    if _sv.get('orig_date'):
+        SRC[_sid]['od'] = str(_sv['orig_date']).strip()
 
 _compact_N = {k: _compact_node(v) for k, v in N.items()}
 _compact_S = {k: _compact_src(v) for k, v in SRC.items() if k in used}
@@ -1477,29 +1550,40 @@ if _ann_file.exists():
     try:
         _raw_ann = json.loads(_ann_file.read_text(encoding='utf-8'))
         if isinstance(_raw_ann, dict):
+            def _is_ann_blocked(pid):
+                return (pid in _kid_ids) or (pid in N and bool(N[pid].get('lv') or N[pid].get('u13')))
             for _u, _a in _raw_ann.items():
                 _su = _safe_local_asset(_u)
                 if not _su or not isinstance(_a, dict): continue
                 _raw_pids = list(_a.get('people') or []) if isinstance(_a.get('people'), list) else []
                 if isinstance(_a.get('callouts'), list):
                     for _c in _a['callouts']:
-                        if isinstance(_c, dict) and _c.get('person'):
+                        if not isinstance(_c, dict): continue
+                        if _c.get('person'):
                             _raw_pids.append(_c['person'])
-                if any((pid in _kid_ids) or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _raw_pids):
+                        if isinstance(_c.get('people'), list):
+                            _raw_pids.extend(_c['people'])
+                if any(_is_ann_blocked(pid) for pid in _raw_pids):
                     _ANN_EXCLUDED_FOR_API.add(_su)
+                    continue
                 _clean = {}
                 for _k in ('title', 'date', 'archive', 'lang', 'summary', 'transcription', 'translation', 'notes'):
                     if _a.get(_k): _clean[_k] = _a[_k]
                 if isinstance(_a.get('people'), list):
-                    _ppl = [pid for pid in _a['people'] if pid in N and pid not in _kid_ids]
+                    _ppl = [pid for pid in _a['people'] if pid in N and not _is_ann_blocked(pid)]
                     if _ppl: _clean['people'] = _ppl
                 if isinstance(_a.get('callouts'), list):
                     _cs = []
                     for _c in _a['callouts']:
                         if not isinstance(_c, dict): continue
                         _cc = {k: v for k, v in _c.items() if k in ('id', 'label', 'detail', 'box') and v is not None}
-                        if _c.get('person') in N and _c.get('person') not in _kid_ids:
-                            _cc['person'] = _c['person']
+                        _cp = _c.get('person')
+                        if _cp and _cp in N and not _is_ann_blocked(_cp):
+                            _cc['person'] = _cp
+                        if isinstance(_c.get('people'), list):
+                            _c_ppl = [pid for pid in _c['people'] if pid in N and not _is_ann_blocked(pid)]
+                            if _c_ppl:
+                                _cc['people'] = _c_ppl
                         if _cc.get('label'):
                             _cs.append(_cc)
                     if _cs: _clean['callouts'] = _cs
@@ -2032,7 +2116,7 @@ if api_dir.exists():
                 out[k] = v[k]
         is_u13 = bool(v.get('u13'))
         is_lv = bool(v.get('lv'))
-        for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x'):
+        for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x', 'nn', 'hp', 'lt', 'bpn', 'dpn', 'burn'):
             val = v.get(k)
             if val:
                 out[k] = val
@@ -2129,7 +2213,10 @@ if api_dir.exists():
                 if not isinstance(_c, dict):
                     continue
                 _cp = _c.get('person')
-                if _cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13')))):
+                _c_raw_ppl = _c.get('people') if isinstance(_c.get('people'), list) else []
+                if (_cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13'))))) or any(
+                    pid in _kid_ids or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _c_raw_ppl
+                ):
                     continue
                 _cc = {}
                 _lbl = _clean_loc_val(_c.get('label'), f'ann.{_u}.callout.label', allow_historical_dates=True)
@@ -2141,6 +2228,9 @@ if api_dir.exists():
                     _cc['detail'] = _det
                 if _cp and _cp in N:
                     _cc['person'] = _cp
+                _c_ppl = [pid for pid in _c_raw_ppl if pid in N and not N[pid].get('lv') and not N[pid].get('u13') and pid not in _kid_ids]
+                if _c_ppl:
+                    _cc['people'] = _c_ppl
                 if isinstance(_c.get('box'), list) and len(_c['box']) == 4:
                     _cc['box'] = _c['box']
                 _cs.append(_cc)

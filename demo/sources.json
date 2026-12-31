@@ -106,5 +106,12 @@
     "title": "Great Lakes Manufacturing Guild directory (example)",
     "title_es": "Directorio del Gremio de Manufactura de los Grandes Lagos (ejemplo)",
     "url": "https://example.org/directory/walter-alder"
+  },
+  "src_oral_sandhu": {
+    "title": "Partition memories told by Simran Kaur Sandhu (fictional example)",
+    "title_es": "Recuerdos de la Partición contados por Simran Kaur Sandhu (ejemplo ficticio)",
+    "type": "oral_testimony",
+    "informant": "Simran Kaur Sandhu",
+    "recorded": "2012"
   }
 }

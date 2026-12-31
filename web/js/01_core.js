@@ -42,8 +42,10 @@ function syncSlider(pill,instant){
   const nx=on.offsetLeft,nw=on.offsetWidth;
   if(!nw)return;
   pill.classList.add('has-slider');
+  const rows=pill.classList.contains('wraps'); // the highlight also has to follow the row
   const fresh=!bg||!pill._slInit;
   if(!bg){bg=document.createElement('span');bg.className='pill-bg';bg.setAttribute('aria-hidden','true');pill.prepend(bg)}
+  if(rows){bg.style.top=on.offsetTop+'px';bg.style.height=on.offsetHeight+'px'}
   const key=_pillKey(pill),prev=key?_pillPos.get(key):null;
   if(!instant&&!REDUCED()&&fresh&&prev&&prev.w>0&&(prev.x!==nx||prev.w!==nw)){
     pill.classList.add('no-anim');
@@ -79,9 +81,15 @@ function fmtNote(s){const raw=String(s??'');let out='',last=0,m;MD_LINK.lastInde
 function fmtPlain(s){return esc(String(s??'').replace(MD_LINK,(_,lbl)=>lbl))}
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const HAS_ES=Boolean(C.es);
+/* Locale registry: English and Spanish are written inline as tr(en,es). Other languages come from
+   locales/<code>.json, keyed by the English text; anything missing shows in English. */
+const LOCALES=C.locales||{};
+const LANGS=['en',...(HAS_ES?['es']:[]),...Object.keys(LOCALES)];
+const HAS_LANGS=LANGS.length>1;
+const LANG_NAMES={en:'English',es:'Español',...Object.fromEntries(Object.entries(LOCALES).map(([k,v])=>[k,v.name]))};
 let lang='en';
-if(HAS_ES){try{const sl=localStorage.getItem('ft_lang');if(sl==='en'||sl==='es')lang=sl;else{const nav=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(x=>String(x||''));if(nav.some(x=>/^es\b/i.test(x)))lang='es'}}catch{}}
-const tr=(en,es)=>lang==='es'?es:en;
+if(HAS_LANGS){try{const ql=new URLSearchParams(location.search).get('lang');const sl=ql||localStorage.getItem('ft_lang');if(LANGS.includes(sl))lang=sl;else{const nav=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(x=>String(x||'').slice(0,2).toLowerCase());lang=nav.find(x=>LANGS.includes(x))||'en'}}catch{}}
+const tr=(en,es)=>lang==='es'?es:((LOCALES[lang]&&LOCALES[lang].ui[en])||en);
 const stLbl=st=>lang!=='es'?({'public tree':'Unverified tree'}[st]||st):({confirmed:'confirmado',probable:'probable',inferred:'inferido','public tree':'árbol sin verificar',unproven:'sin confirmar'}[st]||st);
 const _medCache=new Map();
 const _MON_ES={january:'enero',february:'febrero',march:'marzo',april:'abril',may:'mayo',june:'junio',july:'julio',august:'agosto',september:'septiembre',october:'octubre',november:'noviembre',december:'diciembre',jan:'ene',feb:'feb',mar:'mar',apr:'abr',jun:'jun',jul:'jul',aug:'ago',sep:'sep',sept:'sep',oct:'oct',nov:'nov',dec:'dic'};
@@ -315,7 +323,18 @@ const cardName=(i,maxLen=22)=>{
 };
 const cls=st=>st==='confirmed'?'confirmed':st==='probable'?'probable':st==='inferred'?'inferred':st==='public tree'?'public':'unproven';
 const tag=st=>`<span class="tag ${cls(st)}">${esc(stLbl(st))}</span>`;
-const migTag=meta=>{if(!meta||(meta.st!=='inferred'&&meta.st!=='probable'))return '';const lbl=meta.st==='inferred'?tr('Inferred','Inferido'):tr('Probable','Probable');return `<span class="tag ${cls(meta.st)}"${meta.ba?` title="${esc(meta.ba)}"`:''}>${esc(lbl)}</span>`};
+const MOVE_CATS={migration:['Migration','Migración'],partition_displacement:['Partition displacement','Desplazamiento por la Partición'],refuge:['Refuge','Refugio'],indenture:['Indenture','Servidumbre por contrato'],sovereignty_shift:['Border change','Cambio de soberanía']};
+const catLbl=k=>MOVE_CATS[k]?tr(...MOVE_CATS[k]):k;
+const PREC_LBL={region:['Region only','Solo la región'],border_shift:['Borders moved; family stayed','Cambiaron las fronteras; la familia no se movió']};
+const precTag=p=>PREC_LBL[p]?`<span class="tag prec-${p}">${esc(tr(...PREC_LBL[p]))}</span>`:'';
+// Per-language data fields (role_hi, summary_ta, …), falling back to the English text
+const xl=(o,f)=>(lang!=='en'&&o[f+'_'+lang])||o[f]||'';
+const nowHtml=v=>v?` <span class="now-name">(${tr('now','hoy')} ${esc(v)})</span>`:'';
+const origDateHtml=v=>v?`<span class="orig-date" title="${esc(tr('As written in the original calendar','Según el calendario original'))}">${esc(v)}</span>`:'';
+const migTag=meta=>{if(!meta)return '';let out='';
+  if(meta.st==='inferred'||meta.st==='probable'){const lbl=meta.st==='inferred'?tr('Inferred','Inferido'):tr('Probable','Probable');out+=`<span class="tag ${cls(meta.st)}"${meta.ba?` title="${esc(meta.ba)}"`:''}>${esc(lbl)}</span>`}
+  if(meta.cat&&meta.cat!=='migration')out+=`<span class="tag cat-${esc(meta.cat)}">${esc(catLbl(meta.cat))}</span>`;
+  return out+precTag(meta.pr)};
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
 const _MON_NUM={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 function parseDate(s,yrFallback){
@@ -336,7 +355,7 @@ function parseDate(s,yrFallback){
 const _LOC_FMT={};
 function _getDateFmt(hasDay){
   const nav=(typeof navigator!=='undefined'&&navigator.language)?navigator.language:'';
-  const loc=lang==='es'?(/^es\b/i.test(nav)?nav:'es'):(nav&&!/^es\b/i.test(nav)?nav:'en-US');
+  const loc=LOCALES[lang]?lang:lang==='es'?(/^es\b/i.test(nav)?nav:'es'):(nav&&!/^es\b/i.test(nav)?nav:'en-US');
   const k=loc+':'+(hasDay?1:0);
   if(!_LOC_FMT[k]){
     try{_LOC_FMT[k]=new Intl.DateTimeFormat(loc,hasDay?{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}:{year:'numeric',month:'short',timeZone:'UTC'})}
@@ -538,7 +557,7 @@ function connectSummary(r,p){
 function tieLabel(x,name){
   return x[2]==='partner'?tr(`partner of ${name}`,`pareja de ${name}`):x[2]==='divorced'?tr(`former spouse of ${name}`,`ex cónyuge de ${name}`):tr(`married to ${name}`,`casado/a con ${name}`);
 }
-function rel(i,baseOverride){const base=baseOverride||me||ROOT,ck=lang+':'+base+':'+i;if(ck in relCache)return relCache[ck];
+function rel(i,baseOverride){const base=baseOverride||me||ROOT,ck=lang+':'+kinPack+':'+base+':'+i;if(ck in relCache)return relCache[ck];
   if(!anc[base])anc[base]=up(base);
   const fSp=N[base].sp.map(x=>x[0]);let t='';
   const fmtRel=(r,b)=>lang==='es'?`${b} de ${first(r)}`:`${first(r)}'s ${b}`;
@@ -549,7 +568,9 @@ function rel(i,baseOverride){const base=baseOverride||me||ROOT,ck=lang+':'+base+
       for(const sp of fSp){if(!anc[sp])anc[sp]=up(sp);const sb=blood(i,sp);if(sb){t=fmtRel(sp,sb);break}}
       if(!t)for(const x of N[i].sp){if(x[0]!==i&&N[x[0]]){t=tieLabel(x,dispName(x[0]));break}}
     }
-  }return relCache[ck]=t}
+  }
+  const kin=kinPack?kinLabel(i,base):'';
+  return relCache[ck]=kin?(t?`${t} · ${kin}`:kin):t}
 function toggleMePop(on){
   const el=$('mepop'),btn=$('mebtn');
   const next=on===undefined?!el.classList.contains('on'):!!on;
@@ -557,7 +578,7 @@ function toggleMePop(on){
   el.style.left='';
   el.style.top='';
   el.classList.toggle('on',next);btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next);
-  if(next){$('meq').value='';meHits();void el.offsetWidth;$('meq').focus();requestAnimationFrame(()=>{if(el.classList.contains('on')&&document.activeElement!==$('meq'))$('meq').focus();if(HAS_ES)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
+  if(next){$('meq').value='';meHits();void el.offsetWidth;$('meq').focus();requestAnimationFrame(()=>{if(el.classList.contains('on')&&document.activeElement!==$('meq'))$('meq').focus();if(HAS_LANGS)syncSlider($('opt-lang'),true);syncSlider($('opt-rcues'),true)})}
 }
 function renderMeBtn(){
   const n=N[me],img=n.img?`<img src="${esc(th(n.img))}" alt="" decoding="async">`:`<span class="ava-xs ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
@@ -1049,12 +1070,16 @@ function ppChip(i,{label,cls='chip',attr=`data-go="${esc(i)}"`,extra=''}={}){
 }
 // sub and right are HTML
 function ppRow(i,{attr=`data-go="${esc(i)}"`,cls='',sub='',right=''}={}){
-  return `<button type="button" class="pp pp-row ${cls}" ${attr}>${faceHtml(i,'ava-sm')}<span class="pp-n"><span class="pp-nm">${esc(dispName(i))}</span>${sub?`<small>${sub}</small>`:''}</span>${right?`<span class="pp-m">${right}</span>`:''}</button>`;
+  return `<button type="button" class="pp pp-row ${cls}" ${attr}>${faceHtml(i,'ava-sm')}<span class="pp-n"><span class="pp-nm">${esc(dispName(i))}</span>${nativeHtml(i)}${sub?`<small>${sub}</small>`:''}</span>${right?`<span class="pp-m">${right}</span>`:''}</button>`;
 }
 // The body of a card: face, name, relation, lifespan with age
+const nativeHtml=i=>N[i]&&N[i].nn?`<span class="native" dir="auto"${N[i].nn.l?` lang="${esc(N[i].nn.l)}"`:''}>${esc(N[i].nn.t)}</span>`:'';
+const heritageWords=n=>[n.nn?n.nn.t:'',...(n.hp||[]).map(x=>x[1]),...(n.lt||[]).map(x=>x.join(' ')),n.bpn||'',n.dpn||'',
+  // moves carry the current name of old cities in their last, optional field
+  ...(n.ev||[]).map(r=>{const m=r[r.length-1];return `${m?.now||''} ${m?.fnow||''}`.trim()})].join(' ');
 function ppCardInner(i,extra=''){
   const r=rel(i);
-  return avaHtml(N[i],'pp-av')+`<div><b>${esc(dispName(i))}</b>${[r?esc(r):'',lifeHtml(N[i],true),extra?esc(extra):''].filter(Boolean).join('<br>')}</div>`;
+  return avaHtml(N[i],'pp-av')+`<div><b>${esc(dispName(i))}</b>${nativeHtml(i)}${[r?esc(r):'',lifeHtml(N[i],true),extra?esc(extra):''].filter(Boolean).join('<br>')}</div>`;
 }
 function birthFlag(n){
   if(!n)return null;

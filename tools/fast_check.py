@@ -51,6 +51,8 @@ def main() -> None:
         ("connection.test.mjs", ["node", "tests/connection.test.mjs"]),
         ("country_colors.test.mjs", ["node", "tests/country_colors.test.mjs"]),
         ("story_map.test.mjs", ["node", "tests/story_map.test.mjs"]),
+        ("kinship_packs.test.mjs", ["node", "tests/kinship_packs.test.mjs"]),
+        ("heritage_test.py", [sys.executable, "tests/heritage_test.py"]),
         ("geocoder_test.py", [sys.executable, "tests/geocoder_test.py"]),
         ("name_format_test.py", [sys.executable, "tests/name_format_test.py"]),
         ("career_classify_test.py", [sys.executable, "tests/career_classify_test.py"]),
@@ -58,6 +60,10 @@ def main() -> None:
         ("languages_test.py", [sys.executable, "tests/languages_test.py"]),
         ("media_integrity_test.py", [sys.executable, "tests/media_integrity_test.py"]),
         ("research_tools_test.py", [sys.executable, "tests/research_tools_test.py"]),
+        ("bottlenecks_test.py", [sys.executable, "tests/bottlenecks_test.py"]),
+        ("bio_integrity_test.py", [sys.executable, "tests/bio_integrity_test.py"]),
+        ("verify_html_test.py", [sys.executable, "tests/verify_html_test.py"]),
+        ("gedcom_test.py", [sys.executable, "tests/gedcom_test.py"]),
     ]
 
     results = []

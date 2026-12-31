@@ -1885,5 +1885,755 @@
     "sources": [
       "src_family_note"
     ]
+  },
+  {
+    "id": "nina_alder",
+    "name": "Nina Alder",
+    "gen": 1,
+    "sex": "f",
+    "living": true,
+    "born": "1976",
+    "birthplace": "Chicago, Illinois, United States",
+    "notes": [
+      "Public health nurse."
+    ],
+    "notes_es": [
+      "Enfermera de salud pública."
+    ],
+    "parents": [
+      {
+        "id": "arthur_alder",
+        "status": "confirmed"
+      },
+      {
+        "id": "claire_rossi",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "arjun_sandhu",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "arjun_sandhu",
+    "name": "Arjun Sandhu",
+    "gen": 1,
+    "sex": "m",
+    "living": true,
+    "native_name": {
+      "text": "ਅਰਜਨ ਸੰਧੂ",
+      "lang": "pa"
+    },
+    "born": "1973",
+    "birthplace": "Chicago, Illinois, United States",
+    "house_or_patronymic": {
+      "type": "clan",
+      "value": "Sandhu"
+    },
+    "notes": [
+      "Civil engineer."
+    ],
+    "notes_es": [
+      "Ingeniero civil."
+    ],
+    "parents": [
+      {
+        "id": "gurdev_sandhu",
+        "status": "confirmed"
+      },
+      {
+        "id": "r_meenakshi",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "nina_alder",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "kiran_sandhu",
+    "name": "Kiran Sandhu",
+    "gen": 0,
+    "sex": "f",
+    "living": true,
+    "native_name": {
+      "text": "ਕਿਰਨ ਸੰਧੂ",
+      "lang": "pa"
+    },
+    "adult": true,
+    "born": "2001",
+    "birthplace": "Chicago, Illinois, United States",
+    "notes": [
+      "Collecting both sides of the family history."
+    ],
+    "notes_es": [
+      "Recopila la historia de ambos lados de la familia."
+    ],
+    "parents": [
+      {
+        "id": "arjun_sandhu",
+        "status": "confirmed"
+      },
+      {
+        "id": "nina_alder",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "vikram_sandhu",
+    "name": "Vikram Singh Sandhu",
+    "gen": 1,
+    "sex": "m",
+    "living": true,
+    "native_name": {
+      "text": "ਵਿਕਰਮ ਸਿੰਘ ਸੰਧੂ",
+      "lang": "pa"
+    },
+    "born": "1969",
+    "birthplace": "Delhi, India",
+    "house_or_patronymic": {
+      "type": "clan",
+      "value": "Sandhu"
+    },
+    "notes": [
+      "Arjun's elder brother."
+    ],
+    "notes_es": [
+      "Hermano mayor de Arjun."
+    ],
+    "parents": [
+      {
+        "id": "gurdev_sandhu",
+        "status": "confirmed"
+      },
+      {
+        "id": "r_meenakshi",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "simran_sandhu",
+    "name": "Simran Kaur Sandhu",
+    "gen": 1,
+    "sex": "f",
+    "living": true,
+    "native_name": {
+      "text": "ਸਿਮਰਨ ਕੌਰ ਸੰਧੂ",
+      "lang": "pa"
+    },
+    "born": "1978",
+    "birthplace": "Chicago, Illinois, United States",
+    "notes": [
+      "Arjun's younger sister."
+    ],
+    "notes_es": [
+      "Hermana menor de Arjun."
+    ],
+    "parents": [
+      {
+        "id": "gurdev_sandhu",
+        "status": "confirmed"
+      },
+      {
+        "id": "r_meenakshi",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "harpreet_gill",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "harpreet_gill",
+    "name": "Harpreet Singh Gill",
+    "gen": 1,
+    "sex": "m",
+    "living": true,
+    "born": "1975",
+    "birthplace": "Toronto, Ontario, Canada",
+    "house_or_patronymic": {
+      "type": "clan",
+      "value": "Gill"
+    },
+    "notes": [
+      "Simran's husband."
+    ],
+    "notes_es": [
+      "Esposo de Simran."
+    ],
+    "spouses": [
+      {
+        "id": "simran_sandhu",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "manpreet_sandhu",
+    "name": "Manpreet Singh Sandhu",
+    "gen": 1,
+    "sex": "m",
+    "living": true,
+    "born": "1981",
+    "birthplace": "Chicago, Illinois, United States",
+    "notes": [
+      "Arjun's younger brother."
+    ],
+    "notes_es": [
+      "Hermano menor de Arjun."
+    ],
+    "parents": [
+      {
+        "id": "gurdev_sandhu",
+        "status": "confirmed"
+      },
+      {
+        "id": "r_meenakshi",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "gurdev_sandhu",
+    "name": "Gurdev Singh Sandhu",
+    "gen": 2,
+    "sex": "m",
+    "native_name": {
+      "text": "ਗੁਰਦੇਵ ਸਿੰਘ ਸੰਧੂ",
+      "lang": "pa"
+    },
+    "born": "14 November 1938",
+    "birthplace": "Lyallpur, Punjab, British India",
+    "died": "2016",
+    "deathplace": "Chicago, Illinois, United States",
+    "house_or_patronymic": {
+      "type": "clan",
+      "value": "Sandhu"
+    },
+    "lineage_tags": [
+      {
+        "label": "Pind",
+        "value": "Chak Sandhuana (fictional)"
+      }
+    ],
+    "migrations": [
+      {
+        "date": "1947",
+        "from": "Lyallpur, Punjab, British India",
+        "to": "Amritsar, Punjab, India",
+        "status": "confirmed",
+        "category": "partition_displacement",
+        "basis": "Family account recorded in 2012",
+        "sources": [
+          "src_oral_sandhu"
+        ]
+      },
+      {
+        "date": "1968",
+        "from": "Amritsar, Punjab, India",
+        "to": "Delhi, India",
+        "status": "confirmed",
+        "category": "migration",
+        "sources": [
+          "src_family_note"
+        ]
+      },
+      {
+        "date": "1972",
+        "from": "Delhi, India",
+        "to": "Chicago, Illinois, United States",
+        "status": "confirmed",
+        "category": "migration",
+        "sources": [
+          "src_family_note"
+        ]
+      }
+    ],
+    "sources": [
+      "src_oral_sandhu",
+      "src_family_note"
+    ],
+    "notes": [
+      "Left Lyallpur as a child during Partition; later a machinist in Chicago."
+    ],
+    "notes_es": [
+      "Dejó Lyallpur de niño durante la Partición; después fue maquinista en Chicago."
+    ],
+    "parents": [
+      {
+        "id": "kartar_singh",
+        "status": "confirmed"
+      },
+      {
+        "id": "nihal_kaur",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "r_meenakshi",
+        "status": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "r_meenakshi",
+    "name": "R. Meenakshi",
+    "gen": 2,
+    "sex": "f",
+    "native_name": {
+      "text": "ரா. மீனாட்சி",
+      "lang": "ta"
+    },
+    "born": "12 August 1944",
+    "born_orig_date": "28 Aadi, Tharana year (Tamil calendar)",
+    "birthplace": "Tanjore, Madras Presidency, British India",
+    "died": "2021",
+    "deathplace": "Chicago, Illinois, United States",
+    "house_or_patronymic": {
+      "type": "initials",
+      "value": "R. for Raman, her father"
+    },
+    "lineage_tags": [
+      {
+        "label": "Native village (ooru)",
+        "value": "Keezha Nallur (fictional)"
+      },
+      {
+        "label": "Gotram",
+        "value": "Bharadwaja"
+      },
+      {
+        "label": "Kula deivam",
+        "value": "Ayyanar"
+      }
+    ],
+    "migrations": [
+      {
+        "date": "1967",
+        "from": "Madras, India",
+        "to": "Delhi, India",
+        "status": "confirmed",
+        "category": "migration",
+        "sources": [
+          "src_family_note"
+        ]
+      },
+      {
+        "date": "1972",
+        "from": "Delhi, India",
+        "to": "Chicago, Illinois, United States",
+        "status": "confirmed",
+        "category": "migration",
+        "sources": [
+          "src_family_note"
+        ]
+      }
+    ],
+    "notes": [
+      "Mathematics teacher. Kept her initial rather than taking a surname."
+    ],
+    "notes_es": [
+      "Profesora de matemáticas. Conservó su inicial en lugar de adoptar un apellido."
+    ],
+    "parents": [
+      {
+        "id": "raman",
+        "status": "confirmed"
+      },
+      {
+        "id": "kamala",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "gurdev_sandhu",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "kartar_singh",
+    "name": "Kartar Singh",
+    "gen": 3,
+    "sex": "m",
+    "native_name": {
+      "text": "ਕਰਤਾਰ ਸਿੰਘ",
+      "lang": "pa"
+    },
+    "born": "1906",
+    "born_orig_date": "Vaisakh 1963 Bikrami",
+    "birthplace": "Amritsar district, Punjab, British India",
+    "birthplace_precision": "region",
+    "died": "1979",
+    "deathplace": "Amritsar, Punjab, India",
+    "house_or_patronymic": {
+      "type": "clan",
+      "value": "Sandhu"
+    },
+    "migrations": [
+      {
+        "date": "1947",
+        "from": "Lyallpur, Punjab, British India",
+        "to": "Amritsar, Punjab, India",
+        "status": "confirmed",
+        "category": "partition_displacement",
+        "sources": [
+          "src_oral_sandhu"
+        ]
+      }
+    ],
+    "sources": [
+      "src_oral_sandhu"
+    ],
+    "notes": [
+      "Farmer displaced to Amritsar in 1947."
+    ],
+    "notes_es": [
+      "Agricultor desplazado a Amritsar en 1947."
+    ],
+    "spouses": [
+      {
+        "id": "nihal_kaur",
+        "status": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "nihal_kaur",
+    "name": "Nihal Kaur",
+    "gen": 3,
+    "sex": "f",
+    "native_name": {
+      "text": "ਨਿਹਾਲ ਕੌਰ",
+      "lang": "pa"
+    },
+    "born": "1911",
+    "birthplace": "Punjab, British India",
+    "birthplace_precision": "region",
+    "died": "1988",
+    "deathplace": "Amritsar, Punjab, India",
+    "migrations": [
+      {
+        "date": "1947",
+        "from": "Lyallpur, Punjab, British India",
+        "to": "Amritsar, Punjab, India",
+        "status": "confirmed",
+        "category": "partition_displacement",
+        "sources": [
+          "src_oral_sandhu"
+        ]
+      }
+    ],
+    "sources": [
+      "src_oral_sandhu"
+    ],
+    "spouses": [
+      {
+        "id": "kartar_singh",
+        "status": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "raman",
+    "name": "Raman",
+    "gen": 3,
+    "sex": "m",
+    "native_name": {
+      "text": "ராமன்",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "1915",
+    "birthplace": "Tanjore, Madras Presidency, British India",
+    "died": "1992",
+    "deathplace": "Madras, India",
+    "house_or_patronymic": {
+      "type": "initials",
+      "value": "V. for Venkatesan, his father"
+    },
+    "notes": [
+      "Married Kamala, the daughter of his mother's brother (a cross-cousin marriage)."
+    ],
+    "notes_es": [
+      "Se casó con Kamala, hija del hermano de su madre (matrimonio entre primos cruzados)."
+    ],
+    "parents": [
+      {
+        "id": "venkatesan",
+        "status": "confirmed"
+      },
+      {
+        "id": "sivakami",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "kamala",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "kamala",
+    "name": "Kamala",
+    "gen": 3,
+    "sex": "f",
+    "native_name": {
+      "text": "கமலா",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "1921",
+    "birthplace": "Karaikal, French India",
+    "died": "2003",
+    "deathplace": "Madras, India",
+    "ev": [
+      {
+        "type": "Residence",
+        "date": "1954",
+        "place": "Yanam, India",
+        "precision": "border_shift",
+        "category": "sovereignty_shift"
+      }
+    ],
+    "notes": [
+      "She was living in Yanam when it passed from French to Indian administration in 1954: the border moved and she stayed."
+    ],
+    "notes_es": [
+      "Vivía en Yanam cuando pasó de la administración francesa a la india en 1954: la frontera se movió y ella se quedó."
+    ],
+    "parents": [
+      {
+        "id": "sundaram",
+        "status": "confirmed"
+      },
+      {
+        "id": "parvathi",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "raman",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "sivakami",
+    "name": "Sivakami",
+    "gen": 4,
+    "sex": "f",
+    "native_name": {
+      "text": "சிவகாமி",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "1893",
+    "birthplace": "Tanjore, Madras Presidency, British India",
+    "died": "1961",
+    "parents": [
+      {
+        "id": "subbiah",
+        "status": "confirmed"
+      },
+      {
+        "id": "valli",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "venkatesan",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "venkatesan",
+    "name": "Venkatesan",
+    "gen": 4,
+    "sex": "m",
+    "native_name": {
+      "text": "வெங்கடேசன்",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "1888",
+    "birthplace": "Madras Presidency, British India",
+    "birthplace_precision": "region",
+    "died": "1950",
+    "migrations": [
+      {
+        "date": "1920",
+        "from": "Tanjore, Madras Presidency, British India",
+        "to": "Rangoon, Burma",
+        "status": "probable",
+        "category": "migration",
+        "basis": "Family account",
+        "sources": [
+          "src_family_note"
+        ]
+      }
+    ],
+    "spouses": [
+      {
+        "id": "sivakami",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "sundaram",
+    "name": "Sundaram",
+    "gen": 4,
+    "sex": "m",
+    "native_name": {
+      "text": "சுந்தரம்",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "1896",
+    "birthplace": "Tanjore, Madras Presidency, British India",
+    "died": "1958",
+    "parents": [
+      {
+        "id": "subbiah",
+        "status": "confirmed"
+      },
+      {
+        "id": "valli",
+        "status": "confirmed"
+      }
+    ],
+    "spouses": [
+      {
+        "id": "parvathi",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "parvathi",
+    "name": "Parvathi",
+    "gen": 4,
+    "sex": "f",
+    "native_name": {
+      "text": "பார்வதி",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "1900",
+    "birthplace": "Karaikal, French India",
+    "died": "1970",
+    "spouses": [
+      {
+        "id": "sundaram",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "subbiah",
+    "name": "Subbiah",
+    "gen": 5,
+    "sex": "m",
+    "native_name": {
+      "text": "சுப்பையா",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "c. 1862",
+    "birthplace": "Tanjore, Madras Presidency, British India",
+    "died": "1931",
+    "spouses": [
+      {
+        "id": "valli",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
+  },
+  {
+    "id": "valli",
+    "name": "Valli",
+    "gen": 5,
+    "sex": "f",
+    "native_name": {
+      "text": "வள்ளி",
+      "lang": "ta"
+    },
+    "single_name": true,
+    "born": "c. 1870",
+    "birthplace": "Tanjore, Madras Presidency, British India",
+    "died": "1940",
+    "spouses": [
+      {
+        "id": "subbiah",
+        "status": "confirmed"
+      }
+    ],
+    "sources": [
+      "src_family_note"
+    ]
   }
 ]
