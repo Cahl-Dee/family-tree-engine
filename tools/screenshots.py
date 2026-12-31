@@ -190,6 +190,8 @@ DETAIL_SHOTS = [
     ("research-clues", "overview?tab=research", (1360, 920), False, "on", "en", ""),
     ("tory-fun-facts", "tree", (1360, 900), False, "off", "en", "tory-facts"),
     ("spanish-ui", "tree/marco_rossi", (1360, 960), False, "off", "es", "open-me"),
+    ("multi-heritage", "tree/r_meenakshi?me=kiran_sandhu", (1360, 1000), False, "off", "en", "kin:ta"),
+    ("kinship-words", "tree/vikram_sandhu?me=kiran_sandhu", (1360, 1000), False, "off", "en", "kin-menu:hi"),
     ("timeline-stories", "timeline?tlv=stories", (1360, 900), False, "off", "en", "timeline-stories"),
     ("ask-doc-handoff", "overview?tab=records", (1360, 1020), False, "off", "en", "ask-doc-heinrich"),
 ]
@@ -239,6 +241,13 @@ def run_action(page, action: str):
         btn = page.locator(f'[data-layout="{ly}"], [data-ly="{ly}"]').first
         if btn.count():
             btn.evaluate("e => e.click()")
+    elif action.startswith(("kin:", "kin-menu:")):
+        kind, pack = action.split(":", 1)
+        page.click("#mebtn")
+        page.wait_for_selector("#mepop.on")
+        page.click(f'#mepop [data-kin="{pack}"]')
+        if kind == "kin":
+            page.keyboard.press("Escape")
     elif action == "classic-family":
         btn = page.locator('[data-ly="tree"]').first
         if btn.count():
