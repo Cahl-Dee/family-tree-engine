@@ -66,7 +66,7 @@ Create a **private** local repo (never put real family data inside `family-tree-
 | **United States** | Local newspaper obituaries, Find a Grave / BillionGraves, FamilySearch / NARA censuses, Chronicling America, Ellis Island / passenger manifests, university/military/civic archives |
 | **South Asia, East Asia, Middle East, Africa & Diaspora** | FamilySearch, [FIBIS](https://www.fibis.org/) / British Library India Office Records, official gazettes, shipping & indentured/passenger rolls, university/military/colonial registers, Wikipedia/Wikidata, diaspora newspapers |
 
-> **When online archives are sparse:** In many regions, 19th/20th-century records aren't digitized online. Don't stall or fabricate — log what you checked in `research_ledger.json`, add verified historical/place context and openly licensed hometown photos (`python3 engine/find_photos.py`), and offer to record oral family testimony cleanly alongside whatever public records exist.
+> **When online archives are sparse:** In many regions, 19th/20th-century records aren't digitized online. Don't stall or fabricate — log what you checked in `research_ledger.json`, add verified historical/place context and openly licensed hometown photos (`python3 engine/find_photos.py`), and offer to record oral family testimony cleanly alongside whatever public records exist. For deeper regional tips, optional community country skills, or to contribute a 1-line free archive pointer, see [docs/ai-research-tips.md](ai-research-tips.md).
 
 ### Strict verification & privacy rules
 - **Deceased people only:** Never research living people. Living people stay limited to birth year + region/country only; children under 13 stay limited to name + relationships only with zero photos.
