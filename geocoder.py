@@ -140,7 +140,7 @@ def clean_place_key(s: str) -> str:
 
 
 def split_place(s: str) -> list[str]:
-    return [p.strip() for p in (s or "").split(",") if p.strip()]
+    return [p.strip() for p in re.split(r"[,،]", s or "") if p.strip()]
 
 
 _GAZETTEER_SINGLETON = None

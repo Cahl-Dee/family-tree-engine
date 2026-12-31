@@ -860,10 +860,11 @@ const COUNTRIES={
   es:['🇪🇸','Spain','España'],pt:['🇵🇹','Portugal','Portugal'],nl:['🇳🇱','Netherlands','Países Bajos'],
   be:['🇧🇪','Belgium','Bélgica'],at:['🇦🇹','Austria','Austria'],lu:['🇱🇺','Luxembourg','Luxemburgo'],
   se:['🇸🇪','Sweden','Suecia'],no:['🇳🇴','Norway','Noruega'],dk:['🇩🇰','Denmark','Dinamarca'],
-  fi:['🇫🇮','Finland','Finlandia'],is:['🇮🇸','Iceland','Islandia'],gr:['🇬🇷','Greece','Grecia'],
+  fi:['🇫🇮','Finland','Finlandia'],is:['🇮🇸','Iceland','Islandia'],gr:['🇬🇷','Greece','Grecia'],cy:['🇨🇾','Cyprus','Chipre'],
   pl:['🇵🇱','Poland','Polonia'],ru:['🇷🇺','Russia','Rusia'],ua:['🇺🇦','Ukraine','Ucrania'],
   cz:['🇨🇿','Czechia','Chequia'],sk:['🇸🇰','Slovakia','Eslovaquia'],hu:['🇭🇺','Hungary','Hungría'],
   ro:['🇷🇴','Romania','Rumania'],hr:['🇭🇷','Croatia','Croacia'],rs:['🇷🇸','Serbia','Serbia'],
+  ba:['🇧🇦','Bosnia and Herzegovina','Bosnia y Herzegovina'],al:['🇦🇱','Albania','Albania'],mk:['🇲🇰','North Macedonia','Macedonia del Norte'],
   bg:['🇧🇬','Bulgaria','Bulgaria'],si:['🇸🇮','Slovenia','Eslovenia'],by:['🇧🇾','Belarus','Bielorrusia'],
   lt:['🇱🇹','Lithuania','Lituania'],lv:['🇱🇻','Latvia','Letonia'],ee:['🇪🇪','Estonia','Estonia'],
   cn:['🇨🇳','China','China'],tw:['🇹🇼','Taiwan','Taiwán'],jp:['🇯🇵','Japan','Japón'],
@@ -949,7 +950,8 @@ const CO_EXACT_RX=[
   ['dk',/\b(denmark|danmark|dinamarca)\b/],
   ['fi',/\b(finland|suomi|finlandia)\b/],
   ['is',/\b(iceland|islandia)\b/],
-  ['gr',/\b(greece|hellas|grecia)\b/],
+  ['gr',/\b(greece|hellas|grecia)\b|(?:^|[\s,،;(])(?:ελλαδα|ελλασ|αθηνα|θεσσαλονικη)(?:$|[\s,،;)])/],
+  ['cy',/\b(cyprus|chipre|nicosia|limassol)\b|(?:^|[\s,،;(])(?:κυπροσ)(?:$|[\s,،;)])/],
   ['pl',/\b(poland|polska|polonia)\b/],
   ['ru',/\b(russia|russian empire|ussr|soviet union|rusia)\b|(?:^|[\s,;(])(?:россия|ссср|москва|ленинград|санкт-петербург)(?:$|[\s,;)])/],
   ['ua',/\b(ukraine|ucrania)\b/],
@@ -957,9 +959,12 @@ const CO_EXACT_RX=[
   ['sk',/\b(slovakia|eslovaquia)\b/],
   ['hu',/\b(hungary|magyarorszag|hungria)\b/],
   ['ro',/\b(romania|rumania)\b/],
-  ['hr',/\b(croatia|croacia)\b/],
-  ['rs',/\b(serbia|yugoslavia)\b/],
-  ['bg',/\b(bulgaria)\b/],
+  ['hr',/\b(croatia|hrvatska|croacia)\b/],
+  ['rs',/\b(serbia|srbija|yugoslavia)\b/],
+  ['ba',/\b(bosnia|herzegovina|bosna|sarajevo)\b/],
+  ['al',/\b(albania|shqiperia|tirana)\b/],
+  ['mk',/\b(north macedonia|macedonia del norte|skopje)\b/],
+  ['bg',/\b(bulgaria)\b|(?:^|[\s,،;(])(?:българия)(?:$|[\s,،;)])/],
   ['si',/\b(slovenia|eslovenia)\b/],
   ['by',/\b(belarus|byelorussia|bielorrusia)\b/],
   ['lt',/\b(lithuania|lituania)\b/],
@@ -1073,7 +1078,8 @@ function countryOfPlace(raw){
 }
 function originOf(n){
   if(n._co)return n._co;
-  return n._co=countryOfPlace((n.bp||'')+' '+(n.pl||''));
+  const c=countryOfPlace(n.bp||'');
+  return n._co=(c!=='unk'?c:countryOfPlace(n.pl||''));
 }
 function fmtMigration(orig,dest,plain){
   const fc=countryOfPlace(orig),tc=countryOfPlace(dest);

@@ -214,6 +214,7 @@ class GlobalAncestriesTest(unittest.TestCase):
         self.assertEqual(gc.resolve("Hwanghae, Korea")[1], "Hwanghae")
         self.assertEqual(gc.resolve("Hwanghae, Joseon")[1], "Hwanghae")
         self.assertEqual(gc.resolve("Pyongyang, Joseon")[1], "Pyongyang")
+        self.assertIsNotNone(gc.resolve("Amman، Jordan")[0])
         self.assertTrue(pr.validate_living_career_place("Central Macedonia, Greece"))
         self.assertTrue(pr.validate_living_career_place("Trøndelag, Norway"))
         self.assertTrue(pr.validate_living_career_place("Gyeonggi-do, South Korea"))
