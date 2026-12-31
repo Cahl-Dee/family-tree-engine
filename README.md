@@ -174,7 +174,7 @@ All field names are listed under [Data Schema](#data-schema).
 - **Lineage details** sit in a closed section of the profile. Labels are free text because terms differ between North and South India.
 - **Partners who are not married** read as "partner of" and get no in-law words such as "Mausa". To give them the words, set it on that relationship: `{"id": "…", "status": "confirmed", "partner": true, "family_words": true}`.
 - **Family words** need the sex of the relatives involved to be recorded, and birth years or `birth_order` to tell elder from younger. Wider relatives are named like close ones: a parent's cousin like an aunt or uncle, a second cousin like a cousin, a grandparent's brother like a grandfather.
-- **Corrections welcome.** The words and translations were drafted with AI and need review by native speakers. Family words are in [`web/js/01b_kinship.js`](web/js/01b_kinship.js), one entry per language. Interface translations are in [`locales/`](locales/), one JSON file per language, keyed by the English text; missing text shows in English.
+- **How the words were checked.** Family words were compared with dictionaries and reference pages; words no source supported were left out, so some relatives show no word. Families, regions and communities differ (the Malayalam and Tamil lists mostly follow Hindu usage). Interface translations are partial and were checked by back-translation only. Family words are in [`web/js/01b_kinship.js`](web/js/01b_kinship.js), one entry per language; interface text is in [`locales/`](locales/), keyed by the English text.
 
 ---
 

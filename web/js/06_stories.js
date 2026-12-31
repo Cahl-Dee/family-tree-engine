@@ -821,9 +821,16 @@ function _closeFamilyChapter(viewerId){
   const coEs=_joinList(cos.map(c=>COUNTRIES[c][2]),true);
   const earliest=[...vAnc.keys()].filter(k=>k!==viewerId&&N[k]&&!N[k].lv&&!N[k].pub&&N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
 
+  // only a marriage makes someone a "spouse"
+  const spouseHead=(v,ids)=>{
+    const part=ids.map(k=>N[v].sp.find(x=>x[0]===k)?.[2]==='partner'),many=ids.length>1;
+    if(part.every(Boolean))return many?tr('Partners','Parejas'):tr('Partner','Pareja');
+    if(part.some(Boolean))return tr('Spouses & partners','Cónyuges y parejas');
+    return many?tr('Spouses','Cónyuges'):tr('Spouse','Cónyuge');
+  };
   const groups=[
     parents.length?[tr('Parents','Padres'),parents]:null,
-    spouses.length?[tr('Partner','Pareja'),spouses]:null,
+    spouses.length?[spouseHead(viewerId,spouses),spouses]:null,
     siblings.length?[tr('Siblings','Hermanos'),siblings]:null,
     children.length?[tr('Children','Hijos'),children]:null,
     grandkids.length?[tr('Grandchildren','Nietos'),grandkids]:null,
