@@ -1327,8 +1327,8 @@ _WELCOME_DEFAULT = {
                     else 'Open the As: menu to pick yourself and see how everyone connects.'
                 ),
             },
-            {'label': 'Tree, Map & Timeline', 'text': 'Tap anyone in Fan or Classic view, explore Places, or browse the Timeline.'},
-            {'label': '✦ Ask the Tree', 'text': 'Tap Ask to chat with the AI historian about relatives, places, or records.'},
+            {'label': 'Tree, Map & Timeline', 'text': 'Tap anyone in Fan or Classic view, explore the Map, or browse the Timeline.'},
+            {'label': '✦ {ask_name}', 'text': 'Tap {ask_name} for fun facts and (when hosted) live AI historian Q&A about relatives, places, or records.'},
             {'label': 'Help grow it', 'text': 'Spot a fix or have photos to share? Reach out to {admin_name} anytime.'},
         ],
         'privacyNote': "Living people's birthdays and addresses are hidden; kids under 13 appear by name only.",
@@ -1340,8 +1340,8 @@ _WELCOME_DEFAULT = {
         'intro': 'Un archivo privado y en crecimiento con fotos, registros e historias de nuestra familia.',
         'items': [
             {'label': 'Hazlo personal', 'text': 'Abre el menú Como: para elegirte y ver cómo se conectan todos, o cambiar de idioma.'},
-            {'label': 'Árbol, Mapa y Cronología', 'text': 'Toca a alguien en Abanico o Clásico, explora Lugares o recorre la Cronología.'},
-            {'label': '✦ Preguntar al árbol', 'text': 'Toca Preguntar para chatear con el historiador con IA sobre familiares o registros.'},
+            {'label': 'Árbol, Mapa y Cronología', 'text': 'Toca a alguien en Abanico o Clásico, explora el Mapa o recorre la Cronología.'},
+            {'label': '✦ {ask_name}', 'text': 'Toca {ask_name} para ver datos curiosos y (al alojarlo) chatear con el historiador con IA sobre familiares o registros.'},
             {'label': 'Ayuda a crecerlo', 'text': '¿Ves un error o tienes fotos para compartir? Avísale a {admin_name_es} cuando quieras.'},
         ],
         'privacyNote': 'Ocultamos fechas y direcciones de personas vivas; menores de 13 años solo muestran nombre.',
@@ -1358,6 +1358,7 @@ else:
         '{title_es}': _site_title_es,
         '{admin_name}': _admin_name,
         '{admin_name_es}': _admin_name_es,
+        '{ask_name}': SITE.get('ask_name') or 'Tory',
     }
     _w_langs = ('en', 'es') if _es_on else ('en',)
     _w = {

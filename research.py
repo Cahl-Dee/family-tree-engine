@@ -1334,9 +1334,15 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
             for c in item.get("careers", []):
                 if c.get("source"):
                     c["source"] = sid_remap.get(c["source"], c["source"])
+            for ed in item.get("education", []):
+                if ed.get("source"):
+                    ed["source"] = sid_remap.get(ed["source"], ed["source"])
             for nw in item.get("news", []):
                 if nw.get("source"):
                     nw["source"] = sid_remap.get(nw["source"], nw["source"])
+            for mg in item.get("migrations", []):
+                if mg.get("sources"):
+                    mg["sources"] = [sid_remap.get(s, s) for s in mg["sources"]]
 
             if pid in by:
                 cur = by[pid]
@@ -1536,8 +1542,11 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                     errors.append(f"{pid}.{k}: unknown id {r['id']}")
                 if r.get("status") not in ("confirmed", "probable", "unproven"):
                     errors.append(f"{pid}.{k}({r['id']}): invalid status {r.get('status')}")
-        if p.get("living") and MONTH_RE.search(p.get("born", "")):
-            errors.append(f"Privacy violation: living {pid} has exact month/day DOB ({p.get('born')!r})")
+        born_val = p.get("born", "")
+        if p.get("living") and born_val and (
+            MONTH_RE.search(born_val) or re.search(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", born_val)
+        ):
+            errors.append(f"Privacy violation: living {pid} has exact month/day DOB ({born_val!r})")
         if p.get("under13"):
             for forb in ("born", "birthplace", "died", "buried", "careers", "education", "news", "migrations"):
                 if p.get(forb):
@@ -1576,7 +1585,7 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
     print(f"APPLIED {len(patches)} patch(es), {len(summary)} change(s).")
     if not no_rebuild:
         _, _, dt = ri.ensure_index()
-        print(f"Refreshed research.db in {dt * 1000:.1f} ms. Run `python3 research.py verify --base origin/main` before committing.")
+        print(f"Refreshed research.db in {dt * 1000:.1f} ms. Run `python3 research.py --data . verify` before committing.")
 
 
 APPLY_PATCH_SCHEMA = {
