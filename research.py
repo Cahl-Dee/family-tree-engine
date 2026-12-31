@@ -1767,12 +1767,18 @@ def cmd_audit(_args: argparse.Namespace) -> None:
     else:
         print("[OK] Living, under13 & careers/news privacy/schema checks passed.")
 
-    broken = con.execute("SELECT id, url FROM sources WHERE is_local=1 AND local_exists=0").fetchall()
+    broken = []
+    for r in con.execute("SELECT id, url, local_file FROM sources"):
+        url, local_file = r["url"], r["local_file"]
+        if url and url.startswith(("documents/", "ancestry/")) and not ri.local_source_exists(url):
+            broken.append((r["id"], url))
+        if local_file and not ri.local_source_exists(local_file):
+            broken.append((r["id"], local_file))
     if broken:
         issues += len(broken)
         print(f"[ERROR] Broken local source paths ({len(broken)}):")
-        for r in broken:
-            print(f"  - {r['id']} -> {r['url']}")
+        for sid, path in broken:
+            print(f"  - {sid} -> {path}")
     else:
         print("[OK] All local file paths in sources.json exist on disk.")
 

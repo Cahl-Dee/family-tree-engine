@@ -29,7 +29,7 @@ ROOT = pathlib.Path(os.environ.get("FAMILY_TREE_DATA") or ".").resolve()
 DB_PATH = ROOT / "research.db"
 _SITE, _RULES = load_site_and_rules(ROOT)
 _EXTRA_MD = list(_RULES.get("extra_markdown_files") or [])
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 
 TRACKED_FILES = [
     "people.json",
@@ -61,6 +61,18 @@ COUNTRY_HINTS = [
     ("France", ("france", "paris", "lyon", "marseille", "normandy")),
     ("Canada", ("canada", "ontario", "quebec", "toronto", "montreal")),
 ] + [(k, tuple(v)) for k, v in (_RULES.get("research_country_hints") or {}).items()]
+
+
+def local_source_exists(path: str) -> bool:
+    """Return whether a public, contained source path names an existing file."""
+    if (not isinstance(path, str) or not path.startswith(("documents/", "ancestry/"))
+            or "private_archive" in path.lower()):
+        return False
+    if ".." in pathlib.PurePosixPath(path).parts:
+        return False
+    resolved = (ROOT / path).resolve()
+    public_root = (ROOT / path.split("/", 1)[0]).resolve()
+    return public_root.is_relative_to(ROOT) and resolved.is_relative_to(public_root) and resolved.is_file()
 
 
 def fold(text: str | None) -> str:
@@ -531,17 +543,14 @@ def rebuild_index(db_path: pathlib.Path = DB_PATH) -> tuple[sqlite3.Connection, 
     src_rows = []
     referenced_paths: set[str] = set()
     local_source_ids: set[str] = set()
-    path_exists = os.path.exists
     for sid, s in sources.items():
         u = s.get("url") or ""
         lf = s.get("local_file") or ""
-        is_local = 1 if u.startswith(("documents/", "ancestry/")) else 0
-        if is_local:
-            local_exists = 1 if path_exists(f"{root_str}/{u}") else 0
-            referenced_paths.add(u)
+        local_paths = [path for path in (u, lf) if local_source_exists(path)]
+        is_local = local_exists = int(bool(local_paths))
+        if local_paths:
+            referenced_paths.update(local_paths)
             local_source_ids.add(sid)
-        else:
-            local_exists = 0
         dom = extract_domain(u)
         title = s.get("title", "")
         src_rows.append((
