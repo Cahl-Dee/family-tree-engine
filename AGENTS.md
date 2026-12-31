@@ -50,6 +50,15 @@ python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photo
 - **First-time user setup (`docs/FIRST_RUN.md`):** Never act like a passive data-entry form that only echoes back what the user typed. Ask for a minimal seed (user's name + 1–3 **deceased** ancestors, or a `.ged` file), scaffold in one command (`tools/init_tree.py` or `tools/gedcom.py import`), and **immediately run a proactive public-records research pass on deceased ancestors** before opening `explorer.html`. Defer Vercel/Resend/Grid deployment until after the user sees their researched tree. If your environment lacks web search tools, say so upfront in one sentence instead of claiming the engine doesn't support research.
 - **Ongoing research:** Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
 
+### Using `research.py` as Your Tree Grows
+
+Once a tree grows beyond a handful of people, **use `engine/research.py` (SQLite+FTS5)** instead of loading `people.json` / `sources.json` / `research_ledger.json` into context:
+
+- **Before searching:** `research.py check-log <name>` (skips ruled-out lookalikes and already-exhausted archives) and `research.py person <id>` / `search <query>` / `path <id1> <id2>` (sub-millisecond lookups).
+- **Pick highest-value targets:** `research.py queue` (open leads & brick walls), `research.py bottlenecks` (ranks load-bearing unproven/probable links by upstream blast radius), `research.py migrations --gaps`, and `research.py stats`.
+- **Capture safely (single or parallel agents):** `research.py apply patch.json` (transactional, privacy-checked writes) or `research.py apply-dir shards/` (zero-conflict merge of parallel subagent patches), plus `research.py archive-media` for archiving public records/photos and `research.py fix-links` for reciprocal links.
+- **Verify & hand off:** `research.py verify` (runs `build.py`, `explorer.py`, and `check_integrity.py`) and `research.py handoff` (`<500`-token snapshot when switching sessions or models).
+
 ### Spanish Translation (`languages`)
 
 Spanish site translation is **opt-in** and defaults to English-only (`"languages": ["en"]`) when unset in `site.json`.
