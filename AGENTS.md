@@ -45,9 +45,10 @@ python3 tests/privacy_test.py
 python3 tests/smoke.py --data demo --public /tmp/demo-build/public --child-photos /tmp/demo-build/child_photos.txt
 ```
 
-## Ancestor Research Sessions
+## First-Run Onboarding & Ancestor Research Sessions
 
-Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
+- **First-time user setup (`docs/FIRST_RUN.md`):** Never act like a passive data-entry form that only echoes back what the user typed. Ask for a minimal seed (user's name + 1–3 **deceased** ancestors, or a `.ged` file), scaffold in one command (`tools/init_tree.py` or `tools/gedcom.py import`), and **immediately run a proactive public-records research pass on deceased ancestors** before opening `explorer.html`. Defer Vercel/Resend/Grid deployment until after the user sees their researched tree. If your environment lacks web search tools, say so upfront in one sentence instead of claiming the engine doesn't support research.
+- **Ongoing research:** Work on one person, family or register at a time, query with `research.py` instead of loading whole files, and save findings as you go so another agent can take over. If the model is switched by a safety check, tell the user and point them to [docs/ai-research-tips.md](docs/ai-research-tips.md). Do not reword requests to get around a check.
 
 ### Spanish Translation (`languages`)
 
@@ -80,6 +81,6 @@ Whenever you report new people, upgraded records, or research updates to the use
 - `story_check.py` — Readability limits for written Family Story chapters (rules in [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md)).
 - `check_integrity.py` — Reference, reciprocity, privacy, URL-scheme, and monotonic `--base` anti-overwrite guard.
 - `research_index.py` + `research.py` — Zero-dependency SQLite+FTS5 index and CLI (`check-log`, `search`, `query`, `path`, `batch`, `archive-media`, `person`, `sql`, `stats`, `handoff`, `reconcile`, `plan`, `apply`, `apply-dir`, `queue`, `audit`, `fix-links`, `verify`).
-- `tools/codemap.py`, `tools/fast_check.py` & `tools/prune_worktrees.py` — Compact symbol map (<800 tokens), parallel unit/syntax/integrity runner (~0.5s), and safe merged/clean worktree pruner + `git gc`. Always remove temporary worktrees after PR merge.
+- `tools/codemap.py`, `tools/fast_check.py`, `tools/init_tree.py`, `tools/gedcom.py` & `tools/prune_worktrees.py` — Compact symbol map (<800 tokens), parallel unit/syntax/integrity runner (~0.5s), one-command private-repo scaffolder (`init_tree.py`), privacy-safe GEDCOM import/export, and safe merged/clean worktree pruner + `git gc`. Always remove temporary worktrees after PR merge.
 - `sync.py` — Syncs `middleware.js` and `api/*.js` from the engine into a consumer data repo and rebuilds views.
 - `middleware.js` + `api/` — Optional Vercel Edge auth middleware (HMAC-SHA256 cookies, Resend 8-digit OTP) and streaming read-only AI Historian (`/api/ask`, defaulting to [The Grid](https://thegrid.ai) via `THE_GRID_AI_API_KEY` with `text-prime`, or any OpenAI-compatible provider via `AI_BASE_URL` + `AI_API_KEY` + `AI_MODEL`). When onboarding a user to The Grid, follow `https://thegrid.ai/docs/start-here/programmatic-onboarding.md` to mint a dedicated consumption key named after the project (e.g. `family-tree`, with a suffix if a key with that name already exists) via OAuth 2.0 device flow and store it directly in Vercel env vars — never write keys or OAuth tokens to tracked files.
