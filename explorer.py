@@ -400,7 +400,7 @@ def _slavic_stem(tok):
     for suf,rep in (
         ('skaya','sky'),('ska','ski'),('cka','cki'),
         ('ova','ov'),('eva','ev'),('ina','in'),
-        ('ская','ский'),('ова','ов'),('ева','ев'),('ина','ин'),
+        ('ская','скии'),('ова','ов'),('ева','ев'),('ина','ин'),
     ):
         if len(t)>len(suf)+1 and t.endswith(suf):
             return t[:-len(suf)]+rep

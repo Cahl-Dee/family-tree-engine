@@ -813,8 +813,7 @@ def cmd_person(args: argparse.Namespace) -> None:
             print(f"        {s['url']}")
 
     # Surface any unlinked local files that mention this person's surname+given name
-    raw_p = json.loads(p["raw_json"]) if "raw_json" in p.keys() and p["raw_json"] else {}
-    given, surname = split_name(p["name"], name_order=raw_p.get("name_order"))
+    given, surname = split_name(p["name"], name_order=p.get("name_order"))
     if given and surname:
         lf_q = ri.fts_query_for_terms([f"{given} {surname}"])
         unlinked = con.execute(

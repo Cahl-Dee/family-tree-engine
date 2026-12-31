@@ -84,7 +84,7 @@ def _load_gazetteer_places() -> tuple[frozenset[str], dict[str, frozenset[str]]]
     for alias, target in (
         ("deutschland", "germany"), ("osterreich", "austria"), ("schweiz", "switzerland"),
         ("italia", "italy"), ("espana", "spain"), ("brasil", "brazil"), ("polska", "poland"),
-        ("rossiya", "russia"),
+        ("rossiya", "russia"), ("россия", "russia"),
     ):
         if target in admin1:
             admin1.setdefault(alias, admin1[target])
@@ -97,7 +97,7 @@ BARE_COUNTRIES_FOLD = US_COUNTRIES_FOLD | UK_REGIONS_FOLD | _GZ_COUNTRIES_FOLD |
     "uk", "taiwan", "hong kong", "macau", "macao", "singapore", "malaysia",
     "philippines", "pakistan", "bangladesh", "sri lanka", "nepal",
     "deutschland", "osterreich", "schweiz", "italia", "espana", "brasil", "polska",
-    "ukraine", "belarus", "lithuania", "russia", "hungary", "czech republic", "czechia",
+    "ukraine", "belarus", "lithuania", "russia", "россия", "hungary", "czech republic", "czechia",
     "slovakia", "romania", "latvia", "estonia", "moldova",
     "nigeria", "ghana", "kenya", "south africa", "ethiopia", "jamaica", "barbados",
     "trinidad and tobago", "haiti", "guyana", "puerto rico",
