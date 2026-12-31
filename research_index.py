@@ -29,7 +29,7 @@ ROOT = pathlib.Path(os.environ.get("FAMILY_TREE_DATA") or ".").resolve()
 DB_PATH = ROOT / "research.db"
 _SITE, _RULES = load_site_and_rules(ROOT)
 _EXTRA_MD = list(_RULES.get("extra_markdown_files") or [])
-SCHEMA_VERSION = "6"
+SCHEMA_VERSION = "7"
 
 TRACKED_FILES = [
     "people.json",
@@ -50,16 +50,33 @@ _LOCAL_PATH_QUOTED_RE = re.compile(r"(?:documents|ancestry)/[^\"'<>)\n\r\\]+")
 _LOCAL_PATH_TOKEN_RE = re.compile(r"(?:documents|ancestry)/[^\s\"'<>)\n\r\\,;]+")
 
 COUNTRY_HINTS = [
-    ("Italy", ("italy", "italia", "napoli", "naples", "roma", "rome", "sicily", "sicilia", "palermo", "calabria", "molise", "salerno", "latina", "campania", "tuscany", "lombardy")),
+    ("Italy", ("italy", "italia", "napoli", "naples", "roma", "rome", "sicily", "sicilia", "palermo", "calabria", "molise", "salerno", "latina", "campania", "tuscany", "lombardy", "milan", "milano", "venice")),
+    ("Australia", ("australia", "new south wales", "victoria", "queensland", "western australia", "south australia", "tasmania", "sydney", "melbourne", "brisbane", "perth", "adelaide", "hobart")),
+    ("New Zealand", ("new zealand", "auckland", "wellington", "christchurch", "otago", "dunedin", "canterbury")),
+    ("Ireland", ("ireland", "eire", "dublin", "cork", "galway", "kerry", "limerick", "belfast", "donegal", "mayo", "tipperary", "kilkenny", "waterford", "sligo")),
+    ("United Kingdom", ("united kingdom", "england", "scotland", "wales", "london", "edinburgh", "glasgow", "manchester", "liverpool", "birmingham", "yorkshire", "kent", "cornwall", "devon", "cardiff")),
+    ("Canada", ("canada", "ontario", "quebec", "british columbia", "alberta", "nova scotia", "manitoba", "toronto", "montreal", "vancouver", "halifax", "ottawa")),
+    ("USA", ("new york", "brooklyn", "queens", "manhattan", "long island", "illinois", "new jersey", "florida", "california", "ohio", "connecticut", "massachusetts", "pennsylvania", "texas", "virginia", "michigan", "usa", "united states", ", ny", ", il", ", nj", ", fl", ", ca", ", oh", ", ct", ", tx")),
+    ("Germany", ("germany", "deutschland", "prussia", "preussen", "sachsen", "saxony", "bavaria", "bayern", "hesse", "brandenburg", "hannover", "berlin", "munich", "munchen", "hamburg", "cologne")),
+    ("Switzerland", ("switzerland", "schweiz", "suisse", "bern", "zurich", "basel", "geneva", "lucerne")),
+    ("France", ("france", "paris", "lyon", "marseille", "bordeaux", "normandy", "brittany", "alsace", "lorraine")),
+    ("Netherlands", ("netherlands", "holland", "amsterdam", "rotterdam", "utrecht", "friesland", "zeeland")),
+    ("Spain", ("spain", "espana", "madrid", "barcelona", "andalusia", "catalonia", "galicia", "valencia", "sevilla", "bilbao")),
+    ("Portugal", ("portugal", "lisbon", "lisboa", "porto", "azores", "madeira")),
+    ("Poland", ("poland", "polska", "warsaw", "warszawa", "krakow", "gdansk", "galicia", "poznan", "silesia")),
+    ("Norway", ("norway", "norge", "oslo", "bergen", "trondheim", "stavanger")),
+    ("Sweden", ("sweden", "sverige", "stockholm", "gothenburg", "malmo", "skane")),
+    ("Mexico", ("mexico", "ciudad de mexico", "jalisco", "guadalajara", "monterrey", "oaxaca", "puebla", "veracruz", "guanajuato", "michoacan")),
+    ("Brazil", ("brazil", "brasil", "sao paulo", "rio de janeiro", "minas gerais", "bahia", "rio grande do sul")),
+    ("Argentina", ("argentina", "buenos aires", "cordoba", "rosario", "mendoza")),
+    ("Colombia", ("colombia", "bogota", "medellin", "cali", "antioquia", "cartagena")),
+    ("Peru", ("peru", "lima", "cusco", "arequipa")),
     ("Venezuela", ("venezuela", "caracas", "aragua", "anzoategui", "monagas", "sucre", "nueva esparta", "bolivar", "miranda", "zulia")),
-    ("Switzerland", ("switzerland", "bern", "zurich", "basel", "geneva", "lucerne")),
-    ("Germany", ("germany", "prussia", "preussen", "sachsen", "saxony", "bavaria", "hesse", "brandenburg", "hannover", "berlin", "munich", "hamburg")),
-    ("USA", ("new york", "brooklyn", "queens", "manhattan", "long island", "illinois", "new jersey", "florida", "california", "ohio", "connecticut", "massachusetts", "pennsylvania", "texas", "usa", "united states", ", ny", ", il", ", nj", ", fl", ", ca", ", oh", ", ct", ", tx")),
-    ("Spain", ("spain", "espana", "madrid", "barcelona", "andalusia", "catalonia")),
-    ("Mexico", ("mexico", "ciudad de mexico", "jalisco", "guadalajara")),
-    ("United Kingdom", ("united kingdom", "england", "scotland", "wales", "ireland", "london", "dublin", "edinburgh")),
-    ("France", ("france", "paris", "lyon", "marseille", "normandy")),
-    ("Canada", ("canada", "ontario", "quebec", "toronto", "montreal")),
+    ("India", ("india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune", "lahore")),
+    ("Japan", ("japan", "tokyo", "kyoto", "osaka", "hokkaido", "gifu", "kanagawa", "fukuoka", "nagasaki", "hiroshima")),
+    ("China", ("china", "guangdong", "fujian", "shanghai", "beijing", "hong kong", "taishan", "canton")),
+    ("Philippines", ("philippines", "manila", "cebu", "luzon", "iloilo")),
+    ("South Africa", ("south africa", "cape town", "johannesburg", "natal", "transvaal", "durban")),
 ] + [(k, tuple(v)) for k, v in (_RULES.get("research_country_hints") or {}).items()]
 
 
@@ -112,13 +129,92 @@ def is_child_person(p: dict[str, Any], _cur_year: int | None = None) -> bool:
     return bool(p.get("living")) and p.get("gen", 1) <= 0
 
 
+_COUNTRY_ALIASES: dict[str, str] = {
+    "usa": "USA",
+    "u.s.a.": "USA",
+    "u.s.": "USA",
+    "us": "USA",
+    "united states": "USA",
+    "united states of america": "USA",
+    "united kingdom": "United Kingdom",
+    "uk": "United Kingdom",
+    "u.k.": "United Kingdom",
+    "england": "United Kingdom",
+    "scotland": "United Kingdom",
+    "wales": "United Kingdom",
+    "northern ireland": "United Kingdom",
+    "great britain": "United Kingdom",
+    "ireland": "Ireland",
+    "eire": "Ireland",
+    "republic of ireland": "Ireland",
+    "australia": "Australia",
+    "new zealand": "New Zealand",
+    "canada": "Canada",
+    "italy": "Italy",
+    "italia": "Italy",
+    "germany": "Germany",
+    "deutschland": "Germany",
+    "prussia": "Germany",
+    "switzerland": "Switzerland",
+    "schweiz": "Switzerland",
+    "suisse": "Switzerland",
+    "france": "France",
+    "netherlands": "Netherlands",
+    "the netherlands": "Netherlands",
+    "holland": "Netherlands",
+    "spain": "Spain",
+    "espana": "Spain",
+    "portugal": "Portugal",
+    "poland": "Poland",
+    "polska": "Poland",
+    "norway": "Norway",
+    "norge": "Norway",
+    "sweden": "Sweden",
+    "sverige": "Sweden",
+    "mexico": "Mexico",
+    "brazil": "Brazil",
+    "brasil": "Brazil",
+    "argentina": "Argentina",
+    "colombia": "Colombia",
+    "peru": "Peru",
+    "venezuela": "Venezuela",
+    "india": "India",
+    "british india": "India",
+    "japan": "Japan",
+    "china": "China",
+    "philippines": "Philippines",
+    "south africa": "South Africa",
+}
+
+_COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    (
+        country,
+        re.compile(
+            "|".join(
+                (r"(?<!\w)" + re.escape(n) + r"(?!\w)") if n[0].isalnum() else re.escape(n)
+                for n in needles
+            )
+        ),
+    )
+    for country, needles in COUNTRY_HINTS
+    if needles
+]
+
+
 @functools.lru_cache(maxsize=4096)
 def infer_country(place: str | None) -> str:
     fp = fold(place)
     if not fp:
         return ""
-    for country, needles in COUNTRY_HINTS:
-        if any(n in fp for n in needles):
+    # 1. Check trailing comma-separated country token first (prevents e.g. "London, Ontario, Canada" -> UK)
+    parts = [seg.strip() for seg in fp.split(",") if seg.strip()]
+    if parts:
+        last = parts[-1]
+        if last in _COUNTRY_ALIASES:
+            return _COUNTRY_ALIASES[last]
+    # 2. Fall back to word-boundary region/city hints (prevents e.g. "kent" in "kentucky", "usa" in "lausanne")
+    for country, pat in _COUNTRY_HINT_PATTERNS:
+        if pat.search(fp):
             return country
     return "Other"
 
@@ -311,7 +407,7 @@ def _collect_doc_files(doc_dir: pathlib.Path, root_str: str) -> list[tuple[str, 
 
 def rebuild_index(db_path: pathlib.Path = DB_PATH) -> tuple[sqlite3.Connection, float]:
     t0 = time.perf_counter()
-    tmp_path = db_path.with_suffix(".db.tmp")
+    tmp_path = db_path.with_name(f"{db_path.name}.{os.getpid()}.tmp")
     if tmp_path.exists():
         tmp_path.unlink()
 
@@ -867,14 +963,25 @@ def rebuild_index(db_path: pathlib.Path = DB_PATH) -> tuple[sqlite3.Connection, 
         con.executemany("INSERT INTO ledger_ruled_out (id, name, branch, reason, keywords) VALUES (?,?,?,?,?)", ro_rows)
 
     na_rows = []
-    for idx, n in enumerate(ledger.get("negative_archives", ()), 1):
+    na_idx = 0
+    for n in ledger.get("negative_archives", ()):
+        na_idx += 1
         narch = n.get("archive", "")
         nbranch = n.get("branch", "")
         ntarget = n.get("target", "")
         nstatus = n.get("status", "")
         ngap = n.get("gap_or_next", "")
-        na_rows.append((idx, narch, nbranch, ntarget, nstatus, ngap))
-        fts_rows.append(("negative_archive", str(idx), narch, f"{nbranch} {ntarget} {ngap}", nstatus))
+        na_rows.append((na_idx, narch, nbranch, ntarget, nstatus, ngap))
+        fts_rows.append(("negative_archive", str(na_idx), narch, f"{nbranch} {ntarget} {ngap}", nstatus))
+    for e in ledger.get("exhausted_searches", ()):
+        na_idx += 1
+        narch = e.get("archive", "")
+        nbranch = e.get("branch", "")
+        ntarget = e.get("target", "")
+        nstatus = e.get("status", "exhausted_negative")
+        ngap = e.get("gap_or_next") or e.get("result") or ""
+        na_rows.append((na_idx, narch, nbranch, ntarget, nstatus, ngap))
+        fts_rows.append(("negative_archive", str(na_idx), narch, f"{nbranch} {ntarget} {ngap}", nstatus))
     if na_rows:
         con.executemany("INSERT INTO ledger_archives (id, archive, branch, target, status, gap_or_next) VALUES (?,?,?,?,?,?)", na_rows)
 

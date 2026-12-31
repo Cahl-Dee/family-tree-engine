@@ -124,6 +124,133 @@ class InitTreeTest(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, f"check_integrity failed:\n{proc.stdout}")
 
+    def test_ancestor_without_parent_connects_and_marks_deceased(self) -> None:
+        from privacy_rules import is_living_privacy
+
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td)
+            res = scaffold_tree(
+                out_dir=out,
+                family="Thomas",
+                root_name="Alex Thomas",
+                root_place="Sydney, New South Wales, Australia",
+                ancestors=[
+                    "John Thomas|1920||Shellharbour, New South Wales, Australia",
+                ],
+            )
+            self.assertEqual(res["parent_ids"], ["parent_placeholder"])
+            self.assertEqual(res["ancestor_ids"], ["john_thomas"])
+
+            people = {p["id"]: p for p in json.loads((out / "people.json").read_text())}
+            # Graph is connected: root -> parent_placeholder -> john_thomas
+            self.assertEqual(people["alex_thomas"]["parents"][0]["id"], "parent_placeholder")
+            self.assertEqual(people["parent_placeholder"]["parents"][0]["id"], "john_thomas")
+            # Undated deceased ancestor is NOT redacted as living
+            self.assertEqual(people["john_thomas"]["died"], "deceased")
+            self.assertFalse(is_living_privacy(people["john_thomas"], {}))
+
+            # research.py --data apply --schema works
+            sc = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "apply", "--schema"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(sc.returncode, 0, sc.stderr)
+            schema_obj = json.loads(sc.stdout)
+            self.assertIn("upsert_people", schema_obj)
+            self.assertIn("exhausted_searches", schema_obj["add_ledger"])
+            self.assertIn("person_id", schema_obj["upgrade_links"][0])
+            self.assertIn("target_id", schema_obj["upgrade_links"][0])
+            self.assertIn("rel_type", schema_obj["upgrade_links"][0])
+
+            # research.py --data apply handles exhausted_searches + missing SEARCH_LOG.md
+            patch = {
+                "add_ledger": {
+                    "exhausted_searches": [
+                        {"target": "John Thomas", "archive": "Trove 1950-1960", "result": "checked"}
+                    ]
+                },
+                "append_search_log": {
+                    "heading": "Test pass",
+                    "rows": [{"where": "Trove", "query": "John Thomas", "result": "1 hit"}],
+                },
+            }
+            patch_file = out / "patch.json"
+            patch_file.write_text(json.dumps(patch), encoding="utf-8")
+            ap = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "--data", str(out), "apply", str(patch_file)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ap.returncode, 0, f"apply failed:\n{ap.stdout}\n{ap.stderr}")
+            ledger = json.loads((out / "research_ledger.json").read_text())
+            self.assertEqual(len(ledger["exhausted_searches"]), 1)
+            self.assertEqual(ledger["exhausted_searches"][0]["target"], "John Thomas")
+            self.assertTrue((out / "SEARCH_LOG.md").is_file())
+            self.assertIn("Test pass", (out / "SEARCH_LOG.md").read_text())
+
+            # --data works AFTER subcommand, and exhausted_searches is indexed & visible in check-log
+            cl = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "check-log", "Trove", "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(cl.returncode, 0, f"check-log failed:\n{cl.stdout}\n{cl.stderr}")
+            self.assertIn("Trove 1950-1960", cl.stdout)
+
+            # research.py plan --data excludes living people and emits global web_search_query + Trove
+            pl = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "plan", "--data", str(out), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(pl.returncode, 0, f"plan failed:\n{pl.stdout}\n{pl.stderr}")
+            plan_data = json.loads(pl.stdout)
+            target_ids = [t["id"] for t in plan_data["targets"]]
+            self.assertEqual(target_ids, ["john_thomas"])
+            self.assertIn("web_search_query", plan_data["targets"][0]["search_urls"])
+            self.assertIn("trove", plan_data["targets"][0]["search_urls"])
+
+            # Small-town geocoding gap warns by default (exit 0) and fails with --strict-geo
+            # Add an uncached rural town to verify soft vs strict behavior
+            people_list = json.loads((out / "people.json").read_text())
+            people_list[2]["birthplace"] = "Annascaul, County Kerry, Ireland"
+            (out / "people.json").write_text(json.dumps(people_list, indent=2) + "\n")
+            soft = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "check_integrity.py"), "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(soft.returncode, 0, f"soft geo check failed:\n{soft.stdout}\n{soft.stderr}")
+            self.assertIn("Geocoding gap", soft.stderr)
+            strict = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "check_integrity.py"), "--data", str(out), "--strict-geo"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(strict.returncode, 1)
+
+    def test_infer_country_avoids_substring_false_positives(self) -> None:
+        import research_index as ri
+
+        cases = [
+            ("Kentucky, USA", "USA"),
+            ("Lausanne, Switzerland", "Switzerland"),
+            ("Rome, Georgia, United States", "USA"),
+            ("Naples, Florida, USA", "USA"),
+            ("Victoria, British Columbia, Canada", "Canada"),
+            ("London, Ontario, Canada", "Canada"),
+            ("Perth, Scotland, United Kingdom", "United Kingdom"),
+            ("Canterbury, Kent, England", "United Kingdom"),
+            ("Shellharbour, New South Wales, Australia", "Australia"),
+            ("Galicia, Poland", "Poland"),
+            ("Porto Alegre, Brazil", "Brazil"),
+            ("Valencia, Carabobo, Venezuela", "Venezuela"),
+            ("Bucharest, Romania", "Other"),
+        ]
+        for place, expected in cases:
+            self.assertEqual(ri.infer_country(place), expected, f"infer_country({place!r})")
+
 
 if __name__ == "__main__":
     unittest.main()
