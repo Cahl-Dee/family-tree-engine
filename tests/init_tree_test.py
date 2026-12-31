@@ -84,6 +84,46 @@ class InitTreeTest(unittest.TestCase):
             res = scaffold_tree(out_dir=out, family="Alder", root_name="Sam Alder", overwrite=True)
             self.assertEqual(res["root_id"], "sam_alder")
 
+    def test_global_non_latin_and_international_places(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td)
+            res = scaffold_tree(
+                out_dir=out,
+                family="Tanaka",
+                root_name="田中太郎",
+                root_place="Dublin, Ireland",
+                name_order="family-first",
+                parents=[
+                    "田中花子|1955||Cork, County Cork, Ireland",
+                ],
+                ancestors=[
+                    "田中一郎|1925|2001|Kyoto, Japan",
+                ],
+            )
+            self.assertEqual(res["root_id"], "root")
+            self.assertEqual(res["parent_ids"], ["parent"])
+            self.assertEqual(res["ancestor_ids"], ["ancestor"])
+
+            site = json.loads((out / "site.json").read_text())
+            self.assertEqual(site["name_conventions"], {"default_order": "family-first"})
+
+            people = {p["id"]: p for p in json.loads((out / "people.json").read_text())}
+            # 2-part non-US living place strips city -> country only
+            self.assertEqual(people["root"]["birthplace"], "Ireland")
+            # 3-part non-US living place keeps region + country
+            self.assertEqual(people["parent"]["birthplace"], "County Cork, Ireland")
+            # Native script preserved
+            self.assertEqual(people["root"]["name"], "田中太郎")
+            self.assertEqual(people["ancestor"]["birthplace"], "Kyoto, Japan")
+
+            proc = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "check_integrity.py"), "--data", str(out)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, f"check_integrity failed:\n{proc.stdout}")
+
 
 if __name__ == "__main__":
     unittest.main()

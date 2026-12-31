@@ -32,10 +32,10 @@ public/
 """
 
 
-def slugify_id(name: str, existing: set[str]) -> str:
-    """Return a unique ASCII lowercase snake_case person ID."""
+def slugify_id(name: str, existing: set[str], fallback: str = "person") -> str:
+    """Return a unique ASCII lowercase snake_case person ID (falls back cleanly for non-Latin scripts)."""
     norm = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode("ascii")
-    base = re.sub(r"[^a-z0-9]+", "_", norm.lower()).strip("_") or "person"
+    base = re.sub(r"[^a-z0-9]+", "_", norm.lower()).strip("_") or fallback
     if base not in existing:
         existing.add(base)
         return base
@@ -67,25 +67,20 @@ def _sanitize_living_born(born: str) -> str:
 
 
 def _sanitize_living_place(place: str) -> str:
-    """Reduce a living person's birthplace to state/country only."""
+    """Reduce a living person's place to region/country only (or country only when unsure)."""
     if not place:
         return ""
-    cleaned = living_place(place)
-    if cleaned:
-        return cleaned
-    # Fallback: take the last two comma-separated segments if 3+ parts (town, state, country)
-    parts = [p.strip() for p in place.split(",") if p.strip()]
-    if len(parts) >= 3:
-        return ", ".join(parts[-2:])
-    return place.strip()
+    return living_place(place)
 
 
 def scaffold_tree(
     out_dir: pathlib.Path,
     family: str,
     root_name: str,
+    root_id: str = "",
     root_born: str = "",
     root_place: str = "",
+    name_order: str = "",
     parents: list[str] | None = None,
     ancestors: list[str] | None = None,
     overwrite: bool = False,
@@ -104,7 +99,7 @@ def scaffold_tree(
             )
 
     used_ids: set[str] = set()
-    root_id = slugify_id(root_name, used_ids)
+    resolved_root_id = slugify_id(root_id or root_name, used_ids, fallback="root")
     first_name = root_name.strip().split()[0] if root_name.strip() else "Your"
 
     family_clean = family.strip() or (root_name.strip().split()[-1] if root_name.strip() else "My")
@@ -113,7 +108,7 @@ def scaffold_tree(
 
     people: list[dict] = []
     root_person: dict = {
-        "id": root_id,
+        "id": resolved_root_id,
         "name": root_name.strip(),
         "gen": 0,
         "living": True,
@@ -131,7 +126,7 @@ def scaffold_tree(
     parent_records: list[dict] = []
     for spec in parents or []:
         name, born, died, birthplace = _parse_person_spec(spec)
-        pid = slugify_id(name, used_ids)
+        pid = slugify_id(name, used_ids, fallback="parent")
         is_living = not bool(died)
         rec: dict = {
             "id": pid,
@@ -167,7 +162,7 @@ def scaffold_tree(
     ancestor_ids: list[str] = []
     for spec in ancestors or []:
         name, born, died, birthplace = _parse_person_spec(spec)
-        aid = slugify_id(name, used_ids)
+        aid = slugify_id(name, used_ids, fallback="ancestor")
         rec = {
             "id": aid,
             "name": name,
@@ -184,15 +179,17 @@ def scaffold_tree(
         people.append(rec)
         ancestor_ids.append(aid)
 
-    site = {
+    site: dict = {
         "languages": ["en"],
         "title": title,
         "family_name": family_name,
         "admin_name": first_name,
-        "root_ids": [root_id],
+        "root_ids": [resolved_root_id],
         "overview_subtitle_en": "Explore {first}'s family history, migrations, and cited records.",
         "default_region": "World",
     }
+    if name_order in ("given-first", "family-first"):
+        site["name_conventions"] = {"default_order": name_order}
 
     sources = {
         "src_family_seed": {
@@ -225,7 +222,7 @@ def scaffold_tree(
 
     return {
         "out_dir": str(out_dir),
-        "root_id": root_id,
+        "root_id": resolved_root_id,
         "parent_ids": [p["id"] for p in parent_records],
         "ancestor_ids": ancestor_ids,
         "people_count": len(people),
@@ -237,8 +234,15 @@ def main() -> None:
     ap.add_argument("--out", default=".", help="Target family data repo directory (default: .)")
     ap.add_argument("--family", required=True, help="Family name (e.g. 'Alder')")
     ap.add_argument("--root", required=True, help="Root person's full name (e.g. 'Sam Alder')")
+    ap.add_argument("--root-id", default="", help="Optional ASCII person ID for root (helpful for non-Latin names)")
     ap.add_argument("--root-born", default="", help="Root person's birth year (year only; exact dates stripped)")
-    ap.add_argument("--root-place", default="", help="Root person's state/country (towns automatically stripped)")
+    ap.add_argument("--root-place", default="", help="Root person's region/country (towns automatically stripped)")
+    ap.add_argument(
+        "--name-order",
+        choices=("given-first", "family-first"),
+        default="",
+        help="Optional default name display order in site.json",
+    )
     ap.add_argument(
         "--parent",
         action="append",
@@ -258,8 +262,10 @@ def main() -> None:
         out_dir=pathlib.Path(args.out),
         family=args.family,
         root_name=args.root,
+        root_id=args.root_id,
         root_born=args.root_born,
         root_place=args.root_place,
+        name_order=args.name_order,
         parents=args.parent,
         ancestors=args.ancestor,
         overwrite=args.overwrite,

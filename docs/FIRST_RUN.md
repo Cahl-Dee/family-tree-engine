@@ -2,7 +2,7 @@
 
 When a user launches a new private family tree with you, **do not act like a passive data-entry form.** Nobody wants to spend 10 minutes answering config questions and hand-typing JSON just to see the exact 3 names they already gave you.
 
-Your #1 job on the first run is to take a **tiny seed** from the user, **proactively research their deceased ancestors from public records**, and open `explorer.html` with **verified discoveries they didn't type themselves** — in under 3 minutes.
+Your #1 job on the first run is to take a **tiny seed** from the user — anywhere in the world — **proactively research their deceased ancestors from public records**, and open `explorer.html` with **verified discoveries they didn't type themselves** in under 3 minutes.
 
 ---
 
@@ -15,9 +15,9 @@ Your #1 job on the first run is to take a **tiny seed** from the user, **proacti
 
 ## 1. Ask ONE Minimal Question (Skip Hosting & Config)
 
-Do **not** ask about Vercel, Resend, The Grid, Spanish translation, or document annotations yet. Ask just one low-friction question:
+Do **not** ask about Vercel, Resend, The Grid, extra UI languages, or document annotations yet. Ask just one low-friction question:
 
-> *"What's your name (and state/country), and can you give me 1–3 **deceased** grandparents or great-grandparents (names + rough years or places) — or drop a `.ged` GEDCOM file if you have one?"*
+> *"What's your name (and region/country), and can you give me 1–3 **deceased** grandparents or great-grandparents (names + rough years or places) — or drop a `.ged` GEDCOM file if you have one?"*
 
 That's enough to get started immediately.
 
@@ -36,11 +36,11 @@ Create a **private** local repo (never put real family data inside `family-tree-
   python3 engine/tools/init_tree.py --out . \
     --family "<Family>" \
     --root "<User Full Name>" \
-    --root-place "<State, Country>" \
+    --root-place "<Region, Country>" \
     --parent "<Parent Name>|<born>|<died>|<place>" \
     --ancestor "<Deceased Grandparent>|<born>|<died>|<place>"
   ```
-  `init_tree.py` automatically strips exact DOBs and towns for living people, creates valid `site.json`, `people.json`, `sources.json`, `research_ledger.json`, `documents/`, and `.gitignore`, and passes `check_integrity.py` out of the box.
+  `init_tree.py` automatically strips exact DOBs and towns for living people worldwide (using `privacy_rules.living_place()`), preserves native scripts, supports `--name-order family-first` when appropriate, and creates valid `site.json`, `people.json`, `sources.json`, `research_ledger.json`, `documents/`, and `.gitignore` that pass `check_integrity.py` out of the box.
 
 ---
 
@@ -51,14 +51,25 @@ Create a **private** local repo (never put real family data inside `family-tree-
 - **If seeded from names:** Research the 1–3 deceased ancestors the user provided.
 - **If seeded from a GEDCOM:** Run `python3 engine/research.py stats` (or `python3 engine/bottlenecks.py --data .`) to pick 2–3 high-value deceased end-of-line ancestors, and research them so the user immediately sees *new* findings beyond what was in their file.
 
-### Where to look first (highest hit rate in 60–90 seconds)
-1. **Obituaries:** `"Full Name" obituary <town or state>` — often reveals parents, siblings, spouse, exact dates, career, and burial place in one hit.
-2. **Find a Grave / BillionGraves:** `"Full Name" site:findagrave.com` — often links directly to parents, spouse, children, and headstone inscriptions.
-3. **Public censuses & vital indexes:** `"Full Name" <birth year or town> census` or FamilySearch / national archive indexes.
-4. **Newspapers, university/military/civic records, passenger manifests, Wikipedia/Wikidata:** great for occupations (`careers[]`), education (`education[]`), news (`news[]`), and migration origins (`migrations[]`).
+### Search in the ancestor's local language, naming conventions & region
+- **Use local-language keywords** alongside English: e.g. `obituary` / `death notice` (English), `esquela` / `acta de nacimiento` / `defunciones` (Spanish), `nécrologie` / `avis de décès` (French), `Todesanzeige` / `Standesamt` (German), `necrologio` / `atto di nascita` (Italian), `óbito` / `certidão` (Portuguese), `nekrolog` (Polish/Scandinavian).
+- **Respect local naming patterns:** double surnames (Hispanic/Portuguese), maiden vs. married names, patronymics, clan/village names, spelling variants, and historic place-name changes (e.g. pre-1947 Partition borders, Austro-Hungarian / Ottoman / colonial place names).
+
+### High-yield free public archives by region
+
+| Region | Free public sources to check first |
+| --- | --- |
+| **Ireland & UK** | [IrishGenealogy.ie](https://www.irishgenealogy.ie/) (civil & church), [1901/1911 Ireland Census](https://www.census.nationalarchives.ie/), [FreeBMD](https://www.freebmd.org.uk/), [CWGC](https://www.cwgc.org/) (war graves), National Archives UK, ScotlandsPeople indexes, local newspaper death notices |
+| **Australia, NZ & Canada** | [Trove](https://trove.nla.gov.au/) (Australia digitized newspapers), [Papers Past](https://paperspast.natlib.govt.nz/) (NZ newspapers), Library and Archives Canada, BDM indexes, Find a Grave / BillionGraves |
+| **Continental Europe** | [Portale Antenati](https://antenati.cultura.gov.it/) (Italy), [MatchID](https://deces.matchid.io/) & Archives Départementales (France), [OpenArchives](https://www.openarchieven.nl/) / WieWasWie (Netherlands/Belgium), [Matricula Online](https://data.matricula-online.eu/) (Germany/Austria/Poland), [Digitalarkivet](https://www.digitalarkivet.no/) (Norway), [PARES](https://pares.mcu.es/) (Spain) |
+| **Latin America** | [FamilySearch](https://www.familysearch.org/) civil & parish registers (Mexico, Colombia, Argentina, Brazil, Peru, etc.), CEMLA / immigration rolls, local newspaper *esquelas*, BillionGraves / Find a Grave |
+| **United States** | Local newspaper obituaries, Find a Grave / BillionGraves, FamilySearch / NARA censuses, Chronicling America, Ellis Island / passenger manifests, university/military/civic archives |
+| **South Asia, East Asia, Middle East, Africa & Diaspora** | FamilySearch, [FIBIS](https://www.fibis.org/) / British Library India Office Records, official gazettes, shipping & indentured/passenger rolls, university/military/colonial registers, Wikipedia/Wikidata, diaspora newspapers |
+
+> **When online archives are sparse:** In many regions, 19th/20th-century records aren't digitized online. Don't stall or fabricate — log what you checked in `research_ledger.json`, add verified historical/place context and openly licensed hometown photos (`python3 engine/find_photos.py`), and offer to record oral family testimony cleanly alongside whatever public records exist.
 
 ### Strict verification & privacy rules
-- **Deceased people only:** Never research living people. Living people stay limited to birth year + state/country only; children under 13 stay limited to name + relationships only with zero photos.
+- **Deceased people only:** Never research living people. Living people stay limited to birth year + region/country only; children under 13 stay limited to name + relationships only with zero photos.
 - **Verify on ≥2 independent signals** (e.g., full name + approximate year + town, spouse, or child) before adding a discovered parent, date, or fact. Put uncertain leads in your chat summary as open leads, not as confirmed links in `people.json`.
 - **Cite every discovery** in `sources.json` (with `title` and `url`) and attach the source ID to every new or updated person.
 - **Log dead ends** in `research_ledger.json` (`exhausted_searches` / `ruled_out`) so future sessions never repeat them.
