@@ -42,6 +42,7 @@ _SLUG_EXTRA = str.maketrans({
     "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
     "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
     "і": "i", "ї": "yi", "є": "ye", "ґ": "g", "ў": "u",
+    "ә": "a", "ғ": "gh", "қ": "q", "ң": "ng", "ө": "o", "ұ": "u", "ү": "u", "һ": "h", "ə": "a",
     "ђ": "dj", "ј": "j", "љ": "lj", "њ": "nj", "ћ": "c", "џ": "dz",
     "α": "a", "β": "v", "γ": "g", "δ": "d", "ε": "e", "ζ": "z", "η": "i", "θ": "th",
     "ι": "i", "κ": "k", "λ": "l", "μ": "m", "ν": "n", "ξ": "x", "ο": "o", "π": "p",
@@ -71,15 +72,60 @@ _SLUG_EXTRA = str.maketrans({
     "க": "k", "ங": "ng", "ச": "ch", "ஜ": "j", "ஞ": "ny", "ட": "t", "ண": "n", "த": "t", "ந": "n", "ன": "n",
     "ப": "p", "ம": "m", "ய": "y", "ர": "r", "ற": "r", "ல": "l", "ள": "l", "ழ": "zh", "வ": "v", "ஷ": "sh", "ஸ": "s", "ஹ": "h",
     "ா": "a", "ி": "i", "ீ": "i", "ு": "u", "ூ": "u", "ெ": "e", "ே": "e", "ை": "ai", "ொ": "o", "ோ": "o", "ௌ": "au", "்": "",
+    # Hebrew / Yiddish
+    "א": "a", "ב": "b", "ג": "g", "ד": "d", "ה": "h", "ו": "v", "ז": "z", "ח": "ch", "ט": "t", "י": "y",
+    "כ": "k", "ך": "k", "ל": "l", "מ": "m", "ם": "m", "נ": "n", "ן": "n", "ס": "s", "ע": "a",
+    "פ": "p", "ף": "f", "צ": "ts", "ץ": "ts", "ק": "k", "ר": "r", "ש": "sh", "ת": "t",
+    # Armenian
+    "ա": "a", "բ": "b", "գ": "g", "դ": "d", "ե": "e", "զ": "z", "է": "e", "ը": "y", "թ": "t", "ժ": "zh",
+    "ի": "i", "լ": "l", "խ": "kh", "ծ": "ts", "կ": "k", "հ": "h", "ձ": "dz", "ղ": "gh", "ճ": "ch", "մ": "m",
+    "յ": "y", "ն": "n", "շ": "sh", "ո": "o", "չ": "ch", "պ": "p", "ջ": "j", "ռ": "r", "ս": "s", "վ": "v",
+    "տ": "t", "ր": "r", "ց": "ts", "ւ": "v", "փ": "p", "ք": "k", "և": "ev", "օ": "o", "ֆ": "f",
+    # Georgian (Mkhedruli)
+    "ა": "a", "ბ": "b", "გ": "g", "დ": "d", "ე": "e", "ვ": "v", "ზ": "z", "თ": "t", "ი": "i", "კ": "k",
+    "ლ": "l", "მ": "m", "ნ": "n", "ო": "o", "პ": "p", "ჟ": "zh", "რ": "r", "ს": "s", "ტ": "t", "უ": "u",
+    "ფ": "p", "ქ": "k", "ღ": "gh", "ყ": "q", "შ": "sh", "ჩ": "ch", "ც": "ts", "ძ": "dz", "წ": "ts",
+    "ჭ": "ch", "ხ": "kh", "ჯ": "j", "ჰ": "h",
 })
+
+_GEEZ_STARTS = {
+    0x1200: "h", 0x1208: "l", 0x1210: "h", 0x1218: "m", 0x1220: "s", 0x1228: "r",
+    0x1230: "s", 0x1238: "sh", 0x1240: "q", 0x1250: "q", 0x1260: "b", 0x1268: "v",
+    0x1270: "t", 0x1278: "ch", 0x1280: "h", 0x1290: "n", 0x1298: "ny", 0x12A0: "a",
+    0x12A8: "k", 0x12B8: "k", 0x12C8: "w", 0x12D0: "a", 0x12D8: "z", 0x12E0: "zh",
+    0x12E8: "y", 0x12F0: "d", 0x1300: "j", 0x1308: "g", 0x1320: "t", 0x1328: "ch",
+    0x1330: "p", 0x1338: "ts", 0x1340: "ts", 0x1348: "f", 0x1350: "p",
+}
+_GEEZ_VOW = ("e", "u", "i", "a", "e", "", "o", "wa")
+
+
+def _translit_geez(s: str) -> str:
+    if not any(0x1200 <= ord(c) <= 0x135A for c in s):
+        return s
+    out = []
+    for c in s:
+        o = ord(c)
+        if 0x1200 <= o <= 0x135A:
+            base = _GEEZ_STARTS.get(o & ~7)
+            if base is not None:
+                v = _GEEZ_VOW[o & 7]
+                out.append(base if (base == "a" and (o & 7) in (0, 3)) else base + v)
+                continue
+        out.append(c)
+    return "".join(out)
 
 
 def slugify_id(name: str, existing: set[str], fallback: str = "person") -> str:
     """Return a unique ASCII lowercase snake_case person ID (falls back cleanly for non-Latin scripts)."""
-    pre = (name or "").casefold().translate(_SLUG_PRE)
+    pre = _translit_geez((name or "").casefold()).translate(_SLUG_PRE).replace("\u02bb", "").replace("\u02bc", "")
     decomposed = "".join(
         c for c in unicodedata.normalize("NFKD", pre)
-        if not ((0x0300 <= ord(c) <= 0x036F) or (0x064B <= ord(c) <= 0x065F) or ord(c) == 0x0670)
+        if not (
+            (0x0300 <= ord(c) <= 0x036F)
+            or (0x0591 <= ord(c) <= 0x05C7)
+            or (0x064B <= ord(c) <= 0x065F)
+            or ord(c) == 0x0670
+        )
     )
     norm = decomposed.translate(_SLUG_EXTRA).encode("ascii", "ignore").decode("ascii")
     base = re.sub(r"[^a-z0-9]+", "_", norm).strip("_") or fallback

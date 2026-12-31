@@ -87,6 +87,16 @@ DEFAULT_GEO: list[tuple[str, float, float]] = [
     ("मुंबई", 19.076, 72.878), ("दिल्ली", 28.614, 77.209), ("कोलकाता", 22.573, 88.364),
     ("কলকাতা", 22.573, 88.364), ("لاہور", 31.52, 74.359), ("ঢাকা", 23.81, 90.413),
     ("சென்னை", 13.083, 80.271), ("தமிழ்நாடு", 11.127, 78.657),
+    ("Batavia", -6.175, 106.827), ("Bangkok", 13.756, 100.502), ("กรุงเทพมหานคร", 13.756, 100.502),
+    ("Salonika", 40.64, 22.944), ("Kishinev", 47.01, 28.864), ("Czernowitz", 48.292, 25.935),
+    ("תל אביב", 32.085, 34.782), ("ירושלים", 31.768, 35.214), ("חיפה", 32.794, 34.99),
+    ("Tiflis", 41.715, 44.827), ("Batumi", 41.617, 41.637), ("Kutaisi", 42.268, 42.695),
+    ("Երևան", 40.187, 44.515), ("თბილისი", 41.715, 44.827), ("Алматы", 43.222, 76.851),
+    ("Ташкент", 41.299, 69.24), ("Toshkent", 41.299, 69.24), ("Bakı", 40.409, 49.867),
+    ("Тбилиси", 41.715, 44.827), ("Ереван", 40.187, 44.515), ("Баку", 40.409, 49.867),
+    ("Cape Town", -33.925, 18.424), ("Kaapstad", -33.925, 18.424), ("Pretoria", -25.748, 28.229),
+    ("Asmara", 15.323, 38.925), ("Mogadishu", 2.047, 45.318), ("አዲስ አበባ", 9.032, 38.747),
+    ("Honolulu", 21.307, -157.858), ("Tahlequah", 35.915, -94.97),
     ("Caracas", 10.488, -66.879), ("Venezuela", 7.5, -66.0),
     ("Mexico City", 19.433, -99.133), ("Mexico", 23.6, -102.5),
     ("Toronto", 43.653, -79.383), ("Montreal", 45.502, -73.567), ("Canada", 56.1, -106.3),
@@ -133,12 +143,13 @@ _NORM_EXTRA = str.maketrans({
     "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
     "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
     "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
+    "\u02bb": "", "\u02bc": "",
 })
 
 
 def _is_strip_mark(c: str) -> bool:
     o = ord(c)
-    return (0x0300 <= o <= 0x036F) or (0x064B <= o <= 0x065F) or o == 0x0670
+    return (0x0300 <= o <= 0x036F) or (0x0591 <= o <= 0x05C7) or (0x064B <= o <= 0x065F) or o == 0x0670
 
 
 def norm_key(s: str) -> str:
@@ -275,6 +286,11 @@ class Geocoder:
 
     _UK_NATIONS = frozenset({"england", "scotland", "wales", "northern ireland"})
 
+    _CAUCASUS_GE = frozenset({
+        "tbilisi", "batumi", "kutaisi", "rustavi", "gori", "sukhumi", "zugdidi", "telavi", "poti",
+        "adjara", "imereti", "kakheti", "abkhazia", "samegrelo", "guria", "kartli", "caucasus", "tiflis",
+    })
+
     def _identify_country(self, parts: list[str]) -> tuple[str | None, list[float] | None, int]:
         """Return (canonical_country, ll, part_index) if a country is found in parts."""
         countries = self.gz["countries"]
@@ -282,21 +298,23 @@ class Geocoder:
             nk = norm_key(parts[idx])
             hit = countries.get(nk)
             if hit:
-                # Disambiguate "Atlanta, Georgia" (US state) vs "Tbilisi, Georgia" (Caucasus country)
+                # Disambiguate "Atlanta, Georgia" (US state) vs "Tbilisi/Batumi, Georgia" (Caucasus country)
                 if nk == "georgia" and len(parts) >= 2 and idx == len(parts) - 1:
                     geo_admin = self.gz["admin1"].get("georgia") or {}
-                    if not any(norm_key(p) in geo_admin for p in parts[:idx]):
+                    if not any(norm_key(p) in geo_admin or norm_key(p) in self._CAUCASUS_GE for p in parts[:idx]):
                         continue
                 return hit[0], hit[1], idx
             if nk in self._UK_NATIONS:
                 uk = countries.get("united kingdom")
                 if uk:
                     return uk[0], uk[1], idx
-        # Also detect US state postal code / full state name as last segment (e.g. "Brooklyn, NY", "Atlanta, Georgia")
-        if parts and parts[-1] in US_ST:
-            hit = countries.get("united states")
-            if hit:
-                return hit[0], hit[1], -1
+        # Also detect US state postal code / full state name as last segment (e.g. "Brooklyn, NY", "Hilo, Hawaiʻi")
+        if parts:
+            last_p = parts[-1]
+            if last_p in US_ST or norm_key(last_p) in {norm_key(k) for k in US_ST}:
+                hit = countries.get("united states")
+                if hit:
+                    return hit[0], hit[1], -1
         return None, None, -1
 
     def _match_gazetteer_region(self, parts: list[str], country_name: str | None, country_idx: int) -> tuple[list[float], str] | None:

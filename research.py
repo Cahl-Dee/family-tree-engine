@@ -305,7 +305,7 @@ _CJK_COMPOUND_SURNAMES = frozenset({
     "皇甫", "慕容", "宇文", "長孫", "长孙", "夏侯", "公孫", "公孙",
     "남궁", "황보", "제갈", "사공", "선우", "독고", "서문",
 })
-_EAST_SLAVIC_PATR_RE = re.compile(r"(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$", re.I)
+_EAST_SLAVIC_PATR_RE = re.compile(r"(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна|ұлы|қызы)$", re.I)
 _PLACE_SEP_RE = re.compile(r"[,،、，]")
 _VIET_SURNAMES = frozenset({
     "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang",
@@ -317,11 +317,11 @@ _SURNAME_PARTICLES = frozenset({
     "di", "de", "del", "della", "dello", "degli", "da", "do", "dos", "das",
     "dela", "delos", "delas", "la", "lo", "le", "du", "des",
     "van", "von", "zu", "zum", "zur", "san", "santa", "st.",
-    "al", "el", "bin", "ibn", "ben", "bint", "abu",
+    "al", "el", "bin", "ibn", "ben", "bint", "binti", "bat", "בן", "בת", "abu",
 })
 _TWO_WORD_PARTICLES = frozenset({
     ("de", "la"), ("de", "los"), ("de", "las"),
-    ("van", "der"), ("van", "den"), ("van", "de"),
+    ("van", "der"), ("van", "den"), ("van", "de"), ("van", "'t"), ("van", "het"),
     ("von", "der"), ("von", "dem"),
 })
 
@@ -357,9 +357,11 @@ def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]
     if order == "family-first":
         return " ".join(parts[1:]), parts[0]
 
-    # East Slavic ФИО order (Фамилия Имя Отчество, e.g. "Ёжиков Фёдор Семёнович")
+    # East Slavic / Kazakh ФИО order (e.g. "Ёжиков Фёдор Семёнович", "Назарбаев Нұрсұлтан Әбішұлы")
     if len(parts) == 3 and _EAST_SLAVIC_PATR_RE.search(parts[2]) and not _EAST_SLAVIC_PATR_RE.search(parts[1]):
         return f"{parts[1]} {parts[2]}", parts[0]
+    if len(parts) == 4 and parts[3].lower() in ("oğlu", "oglu", "qızı", "qizi", "kızı", "kizi"):
+        return " ".join(parts[1:]), parts[0]
 
     # South Indian leading initials (e.g. "S. Ramanujan" -> ("Ramanujan", ""), "A. P. J. Abdul Kalam" -> ("Abdul", "Kalam"))
     if re.match(r"^[A-Za-z]\.$", parts[0]):
@@ -433,6 +435,7 @@ _OBIT_TERMS: dict[str, str] = {
     "Romania": "necrolog OR deces",
     "Turkey": "vefat OR taziye",
     "Iran": "درگذشت OR وفات OR obituary",
+    "Israel": '"מודעת אבל" OR פטירה OR נפטר OR "בית עלמין" OR obituary',
     **{c: _AR_OBIT for c in ("Lebanon", "Syria", "Palestine", "Egypt", "Iraq", "Morocco", "Algeria", "Tunisia", "Jordan", "Saudi Arabia")},
     "China": "訃告 OR 讣告 OR 族譜 OR 族谱 OR obituary",
     "Taiwan": "訃告 OR 族譜 OR obituary",
@@ -477,6 +480,7 @@ _BIRTH_CIVIL_TERMS: dict[str, str] = {
     "Romania": '"starea civilă" OR necrolog',
     "Turkey": "nüfus OR vefat",
     "Iran": "تولد OR درگذشت",
+    "Israel": 'לידה OR פטירה OR "מודעת אבל" OR גנאלוגיה OR genealogy',
     **{c: _AR_BIRTH for c in ("Lebanon", "Syria", "Palestine", "Egypt", "Iraq", "Morocco", "Algeria", "Tunisia", "Jordan", "Saudi Arabia")},
     "China": "族譜 OR 族谱 OR 籍貫 OR census OR obituary",
     "Taiwan": "族譜 OR 戶籍 OR obituary",
@@ -665,6 +669,10 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
     elif country == "Japan":
         urls["ndl_digital"] = f"https://dl.ndl.go.jp/search/searchResult?keyword={quote_plus(full)}"
         urls["jacar"] = "https://www.jacar.go.jp/"
+    elif country == "Israel":
+        urls["yad_vashem"] = "https://collections.yadvashem.org/en/names"
+        urls["nli_jpress"] = f"https://www.nli.org.il/en/newspapers/?a=q&hs=1&r=1&results=1&txq={quote_plus(full)}"
+        urls["jewishgen"] = "https://www.jewishgen.org/"
 
     # Find a Grave (global memorial index, open web)
     if not p["living"] and (not dyr or dyr >= 1850):

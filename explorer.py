@@ -213,14 +213,22 @@ def geo(s):
 _YR_RE = re.compile(r'\d{3,4}')
 _WAREKI_BASE_EX = {'明治': 1867, '大正': 1911, '昭和': 1925, '平成': 1988, '令和': 2018}
 _WAREKI_RE_EX = re.compile(r'(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年')
+_THAI_DIGITS_EX = str.maketrans('๐๑๒๓๔๕๖๗๘๙', '0123456789')
+_THAI_BE_RE_EX = re.compile(r'(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})', re.I)
 _WHEN_C_RE = re.compile(r'\s*(?:c\d|c\.|about|abt|circa|from)', re.I)
 def yr(s):
     if not s: return None
-    mw = _WAREKI_RE_EX.search(s)
+    sn = s.translate(_THAI_DIGITS_EX) if any('\u0e50' <= c <= '\u0e59' for c in s) else s
+    mw = _WAREKI_RE_EX.search(sn)
     if mw:
         return _WAREKI_BASE_EX[mw.group(1)] + (1 if mw.group(2) == '元' else int(mw.group(2)))
-    m = _YR_RE.findall(s)
-    return int(m[-1]) if m else None
+    mt = _THAI_BE_RE_EX.search(sn)
+    if mt:
+        return int(mt.group(1) or mt.group(2)) - 543
+    m = _YR_RE.findall(sn)
+    if not m: return None
+    y = int(m[-1])
+    return y - 3760 if 5000 <= y <= 5999 else y
 def when(s):
     y = yr(s)
     if not y: return ''
@@ -321,7 +329,7 @@ def exact_date(s):
 
 _ROMAN_NUMS={'I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'}
 _LOWER_PARTICLES={'von','van','de','del','della','dello','degli','di','da','do','dos','das','la','las','los','y','zu','zum','zur','den','der','ter','ten','le','du','des','dit','dite'}
-_SURNAME_PARTICLES={'de','del','della','dello','degli','di','da','do','dos','das','dela','delos','delas','von','van','zu','zum','zur','la','le','lo','du','des','san','santa','st.','al','el','bin','ibn','ben','bint','abu','mac','mc','ap','ab'}
+_SURNAME_PARTICLES={'de','del','della','dello','degli','di','da','do','dos','das','dela','delos','delas','von','van','zu','zum','zur','la','le','lo','du','des','san','santa','st.','al','el','bin','ibn','ben','bint','binti','bat','בן','בת','abu','mac','mc','ap','ab'}
 _TWO_WORD_PARTICLES={('van','der'),('van','den'),('van','de'),('van','het'),("van","'t"),('von','der'),('von','dem'),('de','la'),('de','los'),('de','las'),('de','lo'),('del','la'),('de','le')}
 _SUFFIX_RE=re.compile(r'^(Jr\.?|Sr\.?|II|III|IV|V|Filho|Neto|Sobrinho|J[uú]nior)$',re.I)
 # Destinations where married women traditionally adopt spouse's surname (common-law English-speaking countries, excluding Quebec)
@@ -369,9 +377,11 @@ _KEEP_BIRTH_OTHER_RE=re.compile(
     r'china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|中国|中國|台湾|台灣|臺灣|香港|澳門|澳门|北京|上海|广东|廣東|福建|台北|臺北|'
     r'korea|joseon|seoul|busan|pusan|pyongyang|한국|대한민국|조선|서울|부산|'
     r'vietnam|vi[eệ]t\s*nam|hanoi|h[aà]\s*n[oộ]i|saigon|s[aà]i\s*g[oò]n|ho chi minh|đ[aà]\s*n[aẵ]ng|hu[eế]|indochina|cochinchina|annam|tonkin|'
-    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|iran|tehran|persia|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait)\b|(?:中国|中國|台湾|台灣|臺灣|香港|澳門|澳门|北京|上海|广东|廣東|福建|台北|臺北)',
+    r'lebanon|beirut|syria|damascus|aleppo|egypt|cairo|alexandria|jordan|palestine|iraq|baghdad|iran|tehran|persia|morocco|algeria|tunisia|saudi arabia|yemen|oman|kuwait|'
+    r'ethiopia|addis ababa|eritrea|asmara|somalia|mogadishu)\b|(?:中国|中國|台湾|台灣|臺灣|香港|澳門|澳门|北京|上海|广东|廣東|福建|台北|臺北|ኢትዮጵያ|አዲስ አበባ)',
     re.I,
 )
+_HU_LOC_RE=re.compile(r'\b(hungary|magyarorsz[aá]g|budapest)\b',re.I)
 _FAMILY_FIRST_LOC_RE=re.compile(
     r'\b(china|beijing|shanghai|guangdong|canton|fujian|taiwan|hong kong|'
     r'japan|tokyo|osaka|kyoto|yokohama|hiroshima|nagasaki|okinawa|hokkaido|'
@@ -400,13 +410,19 @@ _COMMON_GIVEN_FOLDED={
 _FOLD_EXTRA_NAME = str.maketrans({
     'ł': 'l', 'Ł': 'l', 'đ': 'd', 'Đ': 'd', 'ð': 'd', 'Ð': 'd',
     'ø': 'o', 'Ø': 'o', 'æ': 'ae', 'Æ': 'ae', 'þ': 'th', 'Þ': 'th', 'ı': 'i',
+    '\u02bb': '', '\u02bc': '',
 })
 
 def _fold_name(s):
     s2 = (s or '').casefold().translate(_FOLD_EXTRA_NAME)
     stripped = ''.join(
         c for c in unicodedata.normalize('NFKD', s2)
-        if not ((0x0300 <= ord(c) <= 0x036F) or (0x064B <= ord(c) <= 0x065F) or ord(c) == 0x0670)
+        if not (
+            (0x0300 <= ord(c) <= 0x036F)
+            or (0x0591 <= ord(c) <= 0x05C7)
+            or (0x064B <= ord(c) <= 0x065F)
+            or ord(c) == 0x0670
+        )
     )
     return unicodedata.normalize('NFC', stripped)
 
@@ -426,11 +442,20 @@ def _slavic_stem(tok):
             return t[:-len(suf)]+rep
     return t
 
+def _surn_stems(toks):
+    out=set()
+    for t in toks:
+        f=_fold_name(t)
+        out.add(f)
+        out.add(_slavic_stem(t))
+        # Czech/Slovak -ová feminine suffix attaches to consonant-ending masculine stems (Nováková -> Novák)
+        if len(f)>5 and f.endswith('ova'):
+            out.add(f[:-3])
+    return out
+
 def _surn_match(toks_a, toks_b):
     if toks_a & toks_b: return True
-    sa={_slavic_stem(t) for t in toks_a}
-    sb={_slavic_stem(t) for t in toks_b}
-    return bool(sa & sb)
+    return bool(_surn_stems(toks_a) & _surn_stems(toks_b))
 
 def norm_allcaps_name(name):
     tokens=(name or '').split()
@@ -619,7 +644,8 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         order=rp.get('name_order') or default_order
         is_cjk=bool(_CJK_RE.search(noq))
         is_viet=bool(ws and len(ws)>=2 and _fold_name(ws[0]) in _VIETNAMESE_SURNAMES and _loc_culture(pid,_FAMILY_FIRST_LOC_RE))
-        if not rp.get('name_order') and (is_cjk or is_viet):
+        is_hu=bool(ws and len(ws)>=2 and _loc_culture(pid,_HU_LOC_RE))
+        if not rp.get('name_order') and (is_cjk or is_viet or is_hu):
             order='family-first'
         ord_flag='f' if order=='family-first' else ''
 
@@ -642,9 +668,12 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             # Spaced family-first: Chinese/Korean/Japanese/Hungarian/Vietnamese
             ln=ws[0]; ps=ln
             fn=ws[-1] if (is_viet and len(ws)>=3) else ' '.join(ws[1:])
-        elif len(ws)==3 and re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$', ws[2], re.I) and not re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$', ws[1], re.I):
-            # East Slavic ФИО order (Фамилия Имя Отчество, e.g. "Ёжиков Фёдор Семёнович")
+        elif len(ws)==3 and re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна|ұлы|қызы)$', ws[2], re.I) and not re.search(r'(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна|ұлы|қызы)$', ws[1], re.I):
+            # East Slavic / Kazakh ФИО order (e.g. "Ёжиков Фёдор Семёнович", "Назарбаев Нұрсұлтан Әбішұлы")
             ln=ws[0]; ps=ln; fn=f'{ws[1]} {ws[2]}'; ord_flag='f'
+        elif len(ws)==4 and ws[3].lower() in ('oğlu','oglu','qızı','qizi','kızı','kizi'):
+            # Azerbaijani patronymic ФИО (e.g. "Əhmədov Rəşid Məmməd oğlu")
+            ln=ws[0]; ps=ln; fn=' '.join(ws[1:]); ord_flag='f'
         elif len(ws)==1:
             fn=ws[0]
         elif re.search(r'\((wife of|married to)\b',raw,re.I):
