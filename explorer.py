@@ -478,8 +478,19 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         res = bool(rx.search(_loc_text_cache[pid]) or rx.search(_notes_cache[pid]))
         if not res:
             for par_id, _ in n.get('pa', []):
-                if par_id in _loc_text_cache and rx.search(_loc_text_cache[par_id]):
+                if par_id in _loc_text_cache and (rx.search(_loc_text_cache[par_id]) or rx.search(_notes_cache[par_id])):
                     res = True
+                    break
+        if not res:
+            for par_id, _ in n.get('pa', []):
+                par_n = N_map.get(par_id)
+                if not par_n:
+                    continue
+                for gp_id, _ in par_n.get('pa', []):
+                    if gp_id in _loc_text_cache and rx.search(_loc_text_cache[gp_id]):
+                        res = True
+                        break
+                if res:
                     break
         if not res:
             for sp_e in n.get('sp', []):
@@ -617,18 +628,32 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             elif (len(ws)>=3 and not suffix and (is_span or is_port)
                   and _fold_name(ws[-2]) not in _COMMON_GIVEN_FOLDED
                   and ws[-2].lower() not in _SURNAME_PARTICLES and not ws[-2].endswith('.')
-                  and not (ns and ns[0] in ('born','formerly'))
-                  and not _MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}")):
-                is_two=True
-                if len(ws)==3:
-                    rel_ids=[p for p,_ in n.get('pa',[])]+children.get(pid,[])
-                    for p,_ in n.get('pa',[]): rel_ids+=children.get(p,[])
-                    rel_surns=set()
-                    for rid in rel_ids:
-                        if rid!=pid and rid in N_map: rel_surns|=_surname_tokens(N_map[rid]['n'])
-                    w1f=_fold_name(ws[-2])
-                    if not _surn_match({w1f},rel_surns) and not re.search(r'[aeio]z$',w1f):
-                        is_two=False
+                  and not (ns and ns[0] in ('born','formerly'))):
+                w2f, w1f = _fold_name(ws[-2]), _fold_name(ws[-1])
+                pa_surn_sets = [_surname_tokens(N_map[p]['n']) for p, _ in n.get('pa', []) if p in N_map]
+                matches_both_parents = False
+                if len(pa_surn_sets) >= 2 and w2f != w1f:
+                    for ia in range(len(pa_surn_sets)):
+                        for ib in range(len(pa_surn_sets)):
+                            if ia != ib and _surn_match({w2f}, pa_surn_sets[ia]) and _surn_match({w1f}, pa_surn_sets[ib]):
+                                matches_both_parents = True
+                                break
+                        if matches_both_parents:
+                            break
+                in_married_dest = bool(_MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}"))
+                matches_par_paternal = any(_surn_match({w2f}, ps_set) for ps_set in pa_surn_sets) and w2f != w1f
+                if in_married_dest and not (matches_both_parents or (len(ws) >= 4 and matches_par_paternal)):
+                    is_two = False
+                else:
+                    is_two = True
+                    if len(ws) == 3 and not matches_both_parents:
+                        rel_ids = [p for p, _ in n.get('pa', [])] + children.get(pid, [])
+                        for p, _ in n.get('pa', []): rel_ids += children.get(p, [])
+                        rel_surns = set()
+                        for rid in rel_ids:
+                            if rid != pid and rid in N_map: rel_surns |= _surname_tokens(N_map[rid]['n'])
+                        if not _surn_match({w2f}, rel_surns) and not re.search(r'[aeio]z$', w2f):
+                            is_two = False
                 if is_two:
                     fn=ws[0]; ln=f'{ws[-2]} {ws[-1]}'
                     # Spanish: paternal (first) surname is primary; Portuguese/Brazilian: paternal (last) surname is primary
@@ -1525,29 +1550,40 @@ if _ann_file.exists():
     try:
         _raw_ann = json.loads(_ann_file.read_text(encoding='utf-8'))
         if isinstance(_raw_ann, dict):
+            def _is_ann_blocked(pid):
+                return (pid in _kid_ids) or (pid in N and bool(N[pid].get('lv') or N[pid].get('u13')))
             for _u, _a in _raw_ann.items():
                 _su = _safe_local_asset(_u)
                 if not _su or not isinstance(_a, dict): continue
                 _raw_pids = list(_a.get('people') or []) if isinstance(_a.get('people'), list) else []
                 if isinstance(_a.get('callouts'), list):
                     for _c in _a['callouts']:
-                        if isinstance(_c, dict) and _c.get('person'):
+                        if not isinstance(_c, dict): continue
+                        if _c.get('person'):
                             _raw_pids.append(_c['person'])
-                if any((pid in _kid_ids) or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _raw_pids):
+                        if isinstance(_c.get('people'), list):
+                            _raw_pids.extend(_c['people'])
+                if any(_is_ann_blocked(pid) for pid in _raw_pids):
                     _ANN_EXCLUDED_FOR_API.add(_su)
+                    continue
                 _clean = {}
                 for _k in ('title', 'date', 'archive', 'lang', 'summary', 'transcription', 'translation', 'notes'):
                     if _a.get(_k): _clean[_k] = _a[_k]
                 if isinstance(_a.get('people'), list):
-                    _ppl = [pid for pid in _a['people'] if pid in N and pid not in _kid_ids]
+                    _ppl = [pid for pid in _a['people'] if pid in N and not _is_ann_blocked(pid)]
                     if _ppl: _clean['people'] = _ppl
                 if isinstance(_a.get('callouts'), list):
                     _cs = []
                     for _c in _a['callouts']:
                         if not isinstance(_c, dict): continue
                         _cc = {k: v for k, v in _c.items() if k in ('id', 'label', 'detail', 'box') and v is not None}
-                        if _c.get('person') in N and _c.get('person') not in _kid_ids:
-                            _cc['person'] = _c['person']
+                        _cp = _c.get('person')
+                        if _cp and _cp in N and not _is_ann_blocked(_cp):
+                            _cc['person'] = _cp
+                        if isinstance(_c.get('people'), list):
+                            _c_ppl = [pid for pid in _c['people'] if pid in N and not _is_ann_blocked(pid)]
+                            if _c_ppl:
+                                _cc['people'] = _c_ppl
                         if _cc.get('label'):
                             _cs.append(_cc)
                     if _cs: _clean['callouts'] = _cs
@@ -2177,7 +2213,10 @@ if api_dir.exists():
                 if not isinstance(_c, dict):
                     continue
                 _cp = _c.get('person')
-                if _cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13')))):
+                _c_raw_ppl = _c.get('people') if isinstance(_c.get('people'), list) else []
+                if (_cp and (_cp in _kid_ids or (_cp in N and (N[_cp].get('lv') or N[_cp].get('u13'))))) or any(
+                    pid in _kid_ids or (pid in N and (N[pid].get('lv') or N[pid].get('u13'))) for pid in _c_raw_ppl
+                ):
                     continue
                 _cc = {}
                 _lbl = _clean_loc_val(_c.get('label'), f'ann.{_u}.callout.label', allow_historical_dates=True)
@@ -2189,6 +2228,9 @@ if api_dir.exists():
                     _cc['detail'] = _det
                 if _cp and _cp in N:
                     _cc['person'] = _cp
+                _c_ppl = [pid for pid in _c_raw_ppl if pid in N and not N[pid].get('lv') and not N[pid].get('u13') and pid not in _kid_ids]
+                if _c_ppl:
+                    _cc['people'] = _c_ppl
                 if isinstance(_c.get('box'), list) and len(_c['box']) == 4:
                     _cc['box'] = _c['box']
                 _cs.append(_cc)

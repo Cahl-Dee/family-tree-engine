@@ -21,6 +21,13 @@ SYNTHETIC_PEOPLE = [
     {"id": "es_mom", "gen": 3, "name": "Sofía Vargas", "birthplace": "Madrid, Spain", "spouses": [{"id": "es_dad", "status": "confirmed"}], "sources": ["s1"]},
     {"id": "es_son", "gen": 2, "name": "Diego Alejandro Mendoza Vargas", "birthplace": "Madrid, Spain", "parents": [{"id": "es_dad", "status": "confirmed"}, {"id": "es_mom", "status": "confirmed"}], "sources": ["s1"]},
     {"id": "es_wife", "gen": 2, "name": "Lucía Herrera de Mendoza", "birthplace": "Madrid, Spain", "spouses": [{"id": "es_son", "status": "confirmed"}], "sources": ["s1"]},
+    # 3b. Hispanic diaspora / blank-birthplace parents (grandparents in Spanish-speaking country, child born in US or blank birthplace)
+    {"id": "es_gp", "gen": 3, "name": "Mateo Navarro", "birthplace": "Caracas, Venezuela", "sources": ["s1"]},
+    {"id": "es_par_dad", "gen": 2, "name": "Esteban Navarro Silva", "parents": [{"id": "es_gp", "status": "confirmed"}], "sources": ["s1"]},
+    {"id": "es_par_mom", "gen": 2, "name": "Valeria Campos", "spouses": [{"id": "es_par_dad", "status": "confirmed"}], "sources": ["s1"]},
+    {"id": "es_us_cousin", "gen": 1, "name": "Esteban Augusto Navarro Campos", "birthplace": "Texas, United States", "parents": [{"id": "es_par_dad", "status": "confirmed"}, {"id": "es_par_mom", "status": "confirmed"}], "sources": ["s1"]},
+    {"id": "es_blank_cousin", "gen": 1, "name": "Camila Navarro Campos", "parents": [{"id": "es_par_dad", "status": "confirmed"}, {"id": "es_par_mom", "status": "confirmed"}], "sources": ["s1"]},
+    {"id": "es_single_surn", "gen": 1, "name": "Esteban Enoc Navarro", "parents": [{"id": "es_par_dad", "status": "confirmed"}], "sources": ["s1"]},
     # 4. Portuguese / Brazilian two-surname (Maternal Paternal -> primary = paternal/last)
     {"id": "br_dad", "gen": 3, "name": "Pedro Santos", "birthplace": "São Paulo, Brazil", "sources": ["s1"]},
     {"id": "br_mom", "gen": 3, "name": "Ana (Oliveira) Santos", "birthplace": "São Paulo, Brazil", "spouses": [{"id": "br_dad", "status": "confirmed"}], "sources": ["s1"]},
@@ -98,6 +105,9 @@ def main():
         # 3. Spanish two-surname (paternal primary) & de-married
         check("es_son", dn="Diego Alejandro Mendoza Vargas", ln="Mendoza Vargas", ps="Mendoza")
         check("es_wife", dn="Lucía Herrera de Mendoza", ln="Herrera de Mendoza", ps="Herrera")
+        check("es_us_cousin", dn="Esteban Augusto Navarro Campos", ln="Navarro Campos", ps="Navarro")
+        check("es_blank_cousin", dn="Camila Navarro Campos", ln="Navarro Campos", ps="Navarro")
+        check("es_single_surn", dn="Esteban Enoc Navarro", ln=None, ps=None)
 
         # 4. Portuguese / Brazilian two-surname (paternal/last primary) & birth surname
         check("br_mom", dn="Ana Oliveira", ns=["married", "Santos"])

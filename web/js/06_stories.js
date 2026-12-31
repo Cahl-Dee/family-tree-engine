@@ -1949,7 +1949,7 @@ function overview(){
   else if(ovSp&&N[ovSp]&&N[ovSp].pa.length)addSide(ovSp,4);
   if(!sides.length)N[ROOT].pa.forEach(([p],a)=>N[p].pa.forEach(([g],b)=>addSide(g,Math.min(3,a*2+b))));
   const ovRoots=ovRoot===ROOT?[ROOT,PARTNER].filter(Boolean):[ovRoot];
-  const gaps=[],weak=[];for(const r of ovRoots){if(!anc[r])anc[r]=up(r);for(const [i,d] of anc[r]){if(d>0&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r]);if(d<=3)N[i].pa.forEach(([p,s])=>{if(s!=='confirmed')weak.push([i,p,s])})}}
+  const gaps=[];for(const r of ovRoots){if(!anc[r])anc[r]=up(r);for(const [i,d] of anc[r]){if(d>0&&N[i].pa.length<2&&!N[i].pub)gaps.push([d,i,r])}}
   gaps.sort((a,b)=>a[0]-b[0]);
   const srcTot=Object.keys(S).length;
   let ovSubEn,ovSubEs;
@@ -1977,6 +1977,48 @@ function overview(){
     }
   }
   if(ovMode==='research'){
+    const rDist=new Map(),rQ=[];
+    for(const r of ovRoots){if(r&&N[r]&&!rDist.has(r)){rDist.set(r,0);rQ.push(r)}}
+    for(let h=0;h<rQ.length;h++){
+      const k=rQ[h],dk=rDist.get(k);
+      for(const [p] of (N[k].pa||[]))if(p&&N[p]&&!rDist.has(p)){rDist.set(p,dk+1);rQ.push(p)}
+    }
+    const seenEdge=new Set(),weakEdges=[];
+    for(const [i,d] of rDist){
+      for(const [p,s] of (N[i].pa||[])){
+        if(!p||!N[p]||s==='confirmed')continue;
+        const ek=`${i}->${p}`;
+        if(seenEdge.has(ek))continue;
+        seenEdge.add(ek);
+        weakEdges.push({i,p,s,d});
+      }
+    }
+    const upSet=start=>{
+      const vis=new Set([start]),q=[start];
+      for(let h=0;h<q.length;h++)for(const [pa] of (N[q[h]].pa||[]))if(pa&&N[pa]&&!vis.has(pa)){vis.add(pa);q.push(pa)}
+      return vis;
+    };
+    const withoutEdge=(ci,cp)=>{
+      const vis=new Set(),q=[];
+      for(const r of ovRoots){if(r&&N[r]&&!vis.has(r)){vis.add(r);q.push(r)}}
+      for(let h=0;h<q.length;h++){
+        const k=q[h];
+        for(const [pa] of (N[k].pa||[])){
+          if(!pa||!N[pa]||(k===ci&&pa===cp)||vis.has(pa))continue;
+          vis.add(pa);q.push(pa);
+        }
+      }
+      return vis;
+    };
+    const upCache=new Map();
+    const weakRanked=weakEdges.map(e=>{
+      let aSet=upCache.get(e.p);
+      if(!aSet){aSet=upSet(e.p);upCache.set(e.p,aSet)}
+      const wo=withoutEdge(e.i,e.p);
+      let excl=0;
+      for(const aid of aSet)if(!wo.has(aid))excl++;
+      return {...e,excl,tot:aSet.size};
+    }).sort((a,b)=>(b.excl-a.excl)||(b.tot-a.tot)||(a.d-b.d)||a.i.localeCompare(b.i)||a.p.localeCompare(b.p));
     const resBucket=i=>{if(gapKindOf(i)!=='exh')return 'open';return (RQ[i]&&RQ[i].blk)?'blk':'chk'};
     const blkGaps=gaps.filter(([,i])=>resBucket(i)==='blk');
     const chkGaps=gaps.filter(([,i])=>resBucket(i)==='chk');
@@ -1984,7 +2026,7 @@ function overview(){
     const ovBody=mountOvSeg('research');
     ovBody.innerHTML=`<div class="ov-hero"><h2 style="font-size:30px">${tr('Open Research &amp; Family Help','Investigación abierta y ayuda familiar')}</h2><p class="mut">${tr('Ancestors with missing parents — separating blocked/offline archives, checked online searches, and lines not yet researched.','Antepasados con padres faltantes: distingue archivos bloqueados o fuera de línea, búsquedas en línea sin resultado y líneas aún sin investigar.')}</p></div>
     ${gaps.length?`<div class="ov-fbar"><div class="fwrap"><input id="resq" placeholder="${tr('Filter by name, relation, or note…','Filtrar por nombre, parentesco o nota…')}"><button class="fclr" id="resqx" hidden aria-label="${tr('Clear filter','Limpiar filtro')}">&times;</button></div><select id="res-sel" class="ov-sel" aria-label="${tr('Filter research leads','Filtrar investigación')}"><option value="all"${ovResFilter==='all'?' selected':''}>${tr('All leads','Todas las líneas')} (${gaps.length})</option><option value="blk"${ovResFilter==='blk'?' selected':''}>${tr('Blocked / offline archive','Bloqueado / fuera de línea')} (${blkGaps.length})</option><option value="chk"${ovResFilter==='chk'?' selected':''}>${tr('Checked & not found online','Revisado sin resultado en línea')} (${chkGaps.length})</option><option value="open"${ovResFilter==='open'?' selected':''}>${tr('Not yet researched','Aún sin investigar')} (${openGaps.length})</option></select></div><div class="sm mut" id="rescnt" style="margin:6px 0 4px"></div><div id="reslist"></div>`:`<p class="mut">${tr('No open research gaps found in the closest generations.','No se encontraron líneas abiertas en las generaciones más cercanas.')}</p>`}
-    ${weak.length?`<details style="margin-top:28px"><summary>${tr('Recent links still to prove','Vínculos recientes por confirmar')} <span class="mut sm">(${weak.length})</span></summary><div class="grid" style="margin-top:12px">${weak.slice(0,14).map(([i,p,s])=>`<button class="per" data-go="${esc(p)}"><span class="per-l">${avaHtml(N[p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(p))}<small>${[`${tr('parent of','padre/madre de')} ${esc(dispName(i))}`,lifeFlagHtml(N[p])].filter(Boolean).join(' · ')}</small></span></span>${tag(s)}</button>`).join('')}</div></details>`:''}`;
+    ${weakRanked.length?`<details style="margin-top:28px"><summary>${tr('Links still to prove','Vínculos por confirmar')} <span class="mut sm">(${weakRanked.length})</span></summary><div class="grid" style="margin-top:12px">${weakRanked.map(e=>{const supLbl=e.excl===1?tr('Supports 1 ancestor','Apoya a 1 antepasado'):tr(`Supports ${e.excl} ancestors`,`Apoya a ${e.excl} antepasados`);const tip=e.tot>e.excl?tr(`${e.excl} exclusive / ${e.tot} total upstream ancestors`,`${e.excl} exclusivos / ${e.tot} antepasados totales`):'';return `<button class="per" data-go="${esc(e.p)}"><span class="per-l">${avaHtml(N[e.p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(e.p))}<small>${[`${tr('parent of','padre/madre de')} ${esc(dispName(e.i))}`,lifeFlagHtml(N[e.p])].filter(Boolean).join(' · ')}</small></span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><span class="rbadge rb-open"${tip?` title="${esc(tip)}"`:''}>${esc(supLbl)}</span>${tag(e.s)}</span></button>`}).join('')}</div></details>`:''}`;
     if(gaps.length){
       const drawRes=()=>{
         const raw=$('resq').value,q=fold(raw.trim());
