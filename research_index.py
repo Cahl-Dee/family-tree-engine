@@ -113,7 +113,7 @@ COUNTRY_HINTS = [
     ("Georgia", ("georgia", "საქართველო", "tbilisi", "თბილისი", "tiflis", "batumi", "kutaisi", "грузия", "тбилиси")),
     ("Azerbaijan", ("azerbaijan", "azərbaycan", "baku", "baki", "азербайджан", "баку")),
     ("Kazakhstan", ("kazakhstan", "қазақстан", "almaty", "алматы")),
-    ("Uzbekistan", ("uzbekistan", "ўзбекистон", "tashkent", "ташкент")),
+    ("Uzbekistan", ("uzbekistan", "ozbekiston", "ўзбекистон", "tashkent", "toshkent", "ташкент")),
     ("Indonesia", ("indonesia", "dutch east indies", "batavia", "jakarta", "surabaya", "java")),
     ("Thailand", ("thailand", "siam", "bangkok", "ประเทศไทย", "กรุงเทพมหานคร")),
     ("Malaysia", ("malaysia", "malaya", "penang", "kuala lumpur", "malacca", "melaka", "sarawak", "sabah")),
@@ -173,7 +173,8 @@ def fold(text: str | None) -> str:
 
 _WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
 _WAREKI_RE = re.compile(r"(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年")
-_THAI_BE_RE = re.compile(r"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|\d{1,2}\s+(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s+(2[456]\d{2})", re.I)
+_THAI_DIGITS_RI = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+_THAI_BE_RE = re.compile(r"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})", re.I)
 _CJK_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})\s*年")
 
 
@@ -181,6 +182,8 @@ def extract_year(text: str | None) -> int | None:
     if not text:
         return None
     s = str(text)
+    if any("\u0e50" <= c <= "\u0e59" for c in s):
+        s = s.translate(_THAI_DIGITS_RI)
     mw = _WAREKI_RE.search(s)
     if mw:
         return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
@@ -201,6 +204,8 @@ def extract_year(text: str | None) -> int | None:
 def _yr(s: str | None) -> int | None:
     if not s:
         return None
+    if any("\u0e50" <= c <= "\u0e59" for c in s):
+        s = s.translate(_THAI_DIGITS_RI)
     mw = _WAREKI_RE.search(s)
     if mw:
         return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
@@ -424,6 +429,7 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "грузия": "Georgia",
     "қазақстан": "Kazakhstan",
     "ўзбекистон": "Uzbekistan",
+    "ozbekiston": "Uzbekistan",
     "azərbaycan": "Azerbaijan",
     "азербайджан": "Azerbaijan",
     "ኢትዮጵያ": "Ethiopia",
@@ -489,7 +495,7 @@ def infer_country(place: str | None) -> str:
     parts = [seg.strip() for seg in re.split(r"[,،、，]", fp) if seg.strip()]
     if parts:
         last = parts[-1]
-        if last == "georgia" and len(parts) >= 2 and any(p in _CAUCASUS_GE_HINTS for p in parts[:-1]):
+        if last == "georgia" and (len(parts) == 1 or any(p in _CAUCASUS_GE_HINTS for p in parts[:-1])):
             return "Georgia"
         if last in _AMBIGUOUS_HISTORICAL_TAILS and len(parts) >= 2:
             prefix = ", ".join(parts[:-1])

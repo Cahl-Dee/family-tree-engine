@@ -213,17 +213,19 @@ def geo(s):
 _YR_RE = re.compile(r'\d{3,4}')
 _WAREKI_BASE_EX = {'明治': 1867, '大正': 1911, '昭和': 1925, '平成': 1988, '令和': 2018}
 _WAREKI_RE_EX = re.compile(r'(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年')
-_THAI_BE_RE_EX = re.compile(r'(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|\d{1,2}\s+(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s+(2[456]\d{2})', re.I)
+_THAI_DIGITS_EX = str.maketrans('๐๑๒๓๔๕๖๗๘๙', '0123456789')
+_THAI_BE_RE_EX = re.compile(r'(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})', re.I)
 _WHEN_C_RE = re.compile(r'\s*(?:c\d|c\.|about|abt|circa|from)', re.I)
 def yr(s):
     if not s: return None
-    mw = _WAREKI_RE_EX.search(s)
+    sn = s.translate(_THAI_DIGITS_EX) if any('\u0e50' <= c <= '\u0e59' for c in s) else s
+    mw = _WAREKI_RE_EX.search(sn)
     if mw:
         return _WAREKI_BASE_EX[mw.group(1)] + (1 if mw.group(2) == '元' else int(mw.group(2)))
-    mt = _THAI_BE_RE_EX.search(s)
+    mt = _THAI_BE_RE_EX.search(sn)
     if mt:
         return int(mt.group(1) or mt.group(2)) - 543
-    m = _YR_RE.findall(s)
+    m = _YR_RE.findall(sn)
     if not m: return None
     y = int(m[-1])
     return y - 3760 if 5000 <= y <= 5999 else y

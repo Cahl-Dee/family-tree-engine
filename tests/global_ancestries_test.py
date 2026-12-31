@@ -298,6 +298,9 @@ class GlobalAncestriesTest(unittest.TestCase):
 
         # Thai Buddhist Era (-543) & Hebrew 5xxx (-3760) calendar years
         self.assertEqual(pr.extract_year("พ.ศ. 2530"), 1987)
+        self.assertEqual(pr.extract_year("พ.ศ. ๒๕๓๐"), 1987)
+        self.assertEqual(pr.extract_year("พฤษภาคม 2530"), 1987)
+        self.assertEqual(pr.extract_year("15 พ.ค. 2530"), 1987)
         self.assertFalse(pr.is_child_person({"born": "พ.ศ. 2530", "living": True}))
         self.assertTrue(pr.is_child_person({"born": "15 พฤษภาคม 2564", "living": True}))
         self.assertEqual(pr.extract_year("5680"), 1920)
@@ -307,22 +310,26 @@ class GlobalAncestriesTest(unittest.TestCase):
         # Multilingual living DOBs & street addresses
         for pii in (
             "15 mars 1988", "15. März 1988", "15 marzo 1988", "15 marca 1988",
-            "15 maart 1988", "1985. augusztus 24.", "15. března 1988", "15 de março de 1988",
-            "24 Agustus 1985", "15 במאי 1988", "15 พฤษภาคม 2564", "14 Mei 1985",
+            "15 maart 1988", "1985. augusztus 24.", "15. března 1988", "15. listopadu 1988",
+            "15 de março de 1988", "15 de maio de 1988", "15 de setembro de 1988",
+            "24 Agustus 1985", "15 במאי 1988", "15 พฤษภาคม 2564", "15 พ.ค. 2530", "14 Mei 1985",
             "Via Roma 15, Milano", "ul. Marszałkowska 10, Warszawa",
             "Kerkstraat 12, Amsterdam", "Váci utca 15, Budapest",
-            "Jalan Sudirman 15, Jakarta", "רחוב הרצל 15, תל אביב", "03-5551234",
+            "Jalan Sudirman 15, Jakarta", "רחוב הרצל 15, תל אביב", "רח׳ דיזנגוף 50",
+            "03-5551234", "050-1234567", "+972-3-5551234",
             "Born in Hilo, Hawaiʻi.",
         ):
             self.assertTrue(pr.check_living_pii_text(pii, "notes"), f"Missed PII: {pii!r}")
 
-        # Country of Georgia vs Georgia, USA + Hawaiʻi living_place
+        # Country of Georgia vs Georgia, USA + Hawaiʻi living_place + Latin Uzbek
         self.assertEqual(pr.living_place("Tbilisi, Georgia"), "Georgia")
         self.assertEqual(pr.living_place("Batumi, Georgia"), "Georgia")
         self.assertEqual(pr.living_place("Atlanta, Georgia"), "Georgia, United States")
         self.assertEqual(pr.living_place("Hilo, Hawaiʻi"), "Hawaii, United States")
         self.assertEqual(ri.infer_country("Tbilisi, Georgia"), "Georgia")
         self.assertEqual(ri.infer_country("Batumi, Georgia"), "Georgia")
+        self.assertEqual(ri.infer_country("Georgia"), "Georgia")
+        self.assertEqual(ri.infer_country("Toshkent, Oʻzbekiston"), "Uzbekistan")
 
         # Patronymics, Dutch tussenvoegsel, transliteration
         self.assertEqual(research.split_name("Siti binti Hassan"), ("Siti", "binti Hassan"))

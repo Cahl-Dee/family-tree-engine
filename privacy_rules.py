@@ -134,13 +134,13 @@ _MON_EURO_NAMES = (
     r"stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrze[sś]nia|pa[zź]dziernika|listopada|grudnia|"
     r"januari|februari|maart|mei|augustus|januarie|februarie|junie|julie|desember|"
     r"janu[aá]r|febru[aá]r|m[aá]rcius|[aá]prilis|m[aá]jus|j[uú]nius|j[uú]lius|augusztus|szeptember|okt[oó]ber|"
-    r"ledna|[uú]nora|b[rř]ezna|dubna|kv[eě]tna|[cč]ervna|[cč]ervence|srpna|z[aá][rř][ií]|[rř][ií]jna|prosince|"
-    r"janeiro|fevereiro|mar[cç]o|junho|julho|outubro|novembro|dezembro|"
+    r"ledna|[uú]nora|b[rř]ezna|dubna|kv[eě]tna|[cč]ervna|[cč]ervence|srpna|z[aá][rř][ií]|[rř][ií]jna|listopadu|prosince|"
+    r"janeiro|fevereiro|mar[cç]o|maio|junho|julho|setembro|outubro|novembro|dezembro|"
     r"maret|mac|jun|julai|agustus|ogos|nopember|disember)"
 )
 _MON_CYR_NAMES = r"(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)"
 _MON_HE_NAMES = r"(?:ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר|תשרי|חשון|חשוון|כסלו|טבת|שבט|אדר|ניסן|אייר|סיון|סיוון|תמוז|אב|אלול)"
-_MON_TH_NAMES = r"(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)"
+_MON_TH_NAMES = r"(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)"
 MONTH_DAY_RE = re.compile(
     rf"\b(?:\d{{1,2}}\.?\s+(?:de\s+)?(?:{_MON_NAMES}|{_MON_EURO_NAMES}|{_MON_CYR_NAMES})\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b)"
     rf"|\b(?:19|20)\d{{2}}\.\s*{_MON_EURO_NAMES}\s+\d{{1,2}}\."
@@ -164,7 +164,7 @@ ZIP_RE = re.compile(
 )
 PHONE_RE = re.compile(
     r"(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)\s*|\b\d{3,4}[\s.-])\d{3,4}[\s.-]\d{4}\b"
-    r"|\b\d{3}-\d{4}\b|\b0[346]-\d{4}-\d{4}\b|\b0[23489]-?\d{7}\b"
+    r"|\b\d{3}-\d{4}\b|\b0[346]-\d{4}-\d{4}\b|\b0(?:[23489]|5\d)-?\d{7}\b|\+972[\s.-]?\d{1,2}[\s.-]?\d{7}\b"
 )
 STREET_RE = re.compile(
     r"\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9.'-]*(?:\s+[A-Z0-9][A-Za-z0-9.'-]*){0,3}\s+"
@@ -180,7 +180,7 @@ STREET_RE = re.compile(
     r"|[\u4e00-\u9fff]+(?:路|街|道|巷|弄|胡同)\s*\d+\s*[号號]"
     r"|\d+\s*丁目\s*\d+\s*番(?:\s*\d+\s*号)?"
     r"|(?:ถนน|ซอย)\s*[\u0e00-\u0e7f]+(?:\s*\d+)?"
-    r"|(?:רחוב|רח['״]|שדרות|שד['״]|דרך|סמטת)\s+[\u0590-\u05ff\"'-]+(?:\s+[\u0590-\u05ff\"'-]+){0,2}\s+\d+",
+    r"|(?:רחוב|רח['׳״]|שדרות|שד['׳״]|דרך|סמטת)\s+[\u0590-\u05ff\"'-]+(?:\s+[\u0590-\u05ff\"'-]+){0,2}\s+\d+",
     re.I,
 )
 HEALTH_RE = re.compile(
@@ -221,7 +221,11 @@ _FOLD_EXTRA = str.maketrans({
 
 _WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
 _WAREKI_RE = re.compile(r"(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年")
-_THAI_BE_RE = re.compile(r"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|\d{1,2}\s+(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s+(2[456]\d{2})", re.I)
+_THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+_THAI_BE_RE = re.compile(
+    rf"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{{2}})|(?:{_MON_TH_NAMES})\s*(2[456]\d{{2}})",
+    re.I,
+)
 _PLACE_SEP_RE = re.compile(r"[,،、，]")
 _CAUCASUS_GE_FOLD = frozenset({
     "tbilisi", "batumi", "kutaisi", "rustavi", "gori", "sukhumi", "zugdidi", "telavi", "poti",
@@ -259,14 +263,15 @@ def extract_year(s: str | None) -> int | None:
     if len(s) == 4 and s.isascii() and s.isdigit():
         y = int(s)
         return y - 3760 if 5000 <= y <= 5999 else y
-    mw = _WAREKI_RE.search(s)
+    s_norm = s.translate(_THAI_DIGITS) if any("\u0e50" <= c <= "\u0e59" for c in s) else s
+    mw = _WAREKI_RE.search(s_norm)
     if mw:
         yr_num = 1 if mw.group(2) == "元" else int(mw.group(2))
         return _WAREKI_BASE[mw.group(1)] + yr_num
-    mt = _THAI_BE_RE.search(s)
+    mt = _THAI_BE_RE.search(s_norm)
     if mt:
         return int(mt.group(1) or mt.group(2)) - 543
-    m = _YEAR_RE.findall(s)
+    m = _YEAR_RE.findall(s_norm)
     if not m:
         return None
     y = int(m[-1])

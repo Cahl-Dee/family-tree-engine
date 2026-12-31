@@ -93,7 +93,7 @@ _NUMERIC_DOB_YEAR_RE = re.compile(
     r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-]((?:19|20)\d{2})\b"
     r"|\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.((?:19|20)\d{2})\b"
 )
-_ST_PAT = "|".join(re.escape(k) for k in sorted(US_ST, key=len, reverse=True))
+_ST_PAT = "|".join(re.escape(k) for k in sorted(tuple(US_ST.keys()) + ("Hawai\u02bbi", "Hawai'i"), key=len, reverse=True))
 _TW_PAT = r"(?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)|St\.)(?: (?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)))*"
 _CRED_PAT = r"(?:CCC-SLP|SLP|RN|LCSW|LMHC|LMSW|Ph\.?D|M\.?D|D\.?O|M\.?S|M\.?A|M\.?S\.?W|B\.?S|B\.?A|B\.?S\.?E\.?E|M\.?B\.?A|M\.?Ed|Ed\.?D|Psy\.?D|J\.?D|CPA|Esq|Jr|Sr|II|III|IV|DDS|DVM|DPT|OTR|PT|NP|PE|PA-C|FACS|FACP)"
 _US_TOWN_RE = re.compile(rf"\b{_TW_PAT}(?: and {_TW_PAT})*,\s*({_ST_PAT})(?!\w)(?!\s*,\s*(?:{_CRED_PAT}|{_ST_PAT})(?!\w))")
@@ -141,7 +141,7 @@ def _state_only_text(text: str, rules: dict | None = None) -> str:
     s = text
     for a, b in (rules or {}).get("living_place_edits", []):
         s = s.replace(a, b)
-    s = _US_TOWN_RE.sub(lambda m: US_ST[m.group(1)] + ", USA", s)
+    s = _US_TOWN_RE.sub(lambda m: US_ST.get(m.group(1), "Hawaii") + ", USA", s)
     s = _STATE_FORMER_RE.sub(r"\1", s)
     s = _STATE_ALSO_RE.sub(r"\1 (", s)
     return s

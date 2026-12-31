@@ -438,7 +438,7 @@ const COUNTRY_PATTERNS = [
   ['Georgia', /\b(tbilisi|batumi|kutaisi|tiflis|caucasus)\b|(?:^|[\s,،;(])(?:საქართველო|თბილისი|грузия|тбилиси)(?:$|[\s,،;)])/],
   ['Azerbaijan', /\b(azerbaijan|baku|baki)\b|(?:^|[\s,،;(])(?:azərbaycan|азербайджан|баку)(?:$|[\s,،;)])/],
   ['Kazakhstan', /\b(kazakhstan|almaty|astana)\b|(?:^|[\s,،;(])(?:қазақстан|алматы)(?:$|[\s,،;)])/],
-  ['Uzbekistan', /\b(uzbekistan|tashkent|samarkand)\b|(?:^|[\s,،;(])(?:ўзбекистон|ташкент)(?:$|[\s,،;)])/],
+  ['Uzbekistan', /\b(uzbekistan|ozbekiston|tashkent|toshkent|samarkand)\b|(?:^|[\s,،;(])(?:ўзбекистон|ташкент)(?:$|[\s,،;)])/],
   ['Kyrgyzstan', /\b(kyrgyzstan|bishkek)\b/],
   ['Tajikistan', /\b(tajikistan|dushanbe)\b/],
   ['Turkmenistan', /\b(turkmenistan|ashgabat)\b/],
@@ -461,8 +461,8 @@ function resolveOriginPlace(raw) {
   if (parts.length) {
     const tail = parts[parts.length - 1];
     if (tail === 'island') return 'Iceland';
-    if (tail === 'georgia' && parts.length >= 2) {
-      return _CAUCASUS_GE_RE.test(parts.slice(0, -1).join(', ')) ? 'Georgia' : 'United States';
+    if (tail === 'georgia') {
+      return (parts.length === 1 || _CAUCASUS_GE_RE.test(parts.slice(0, -1).join(', '))) ? 'Georgia' : 'United States';
     }
     if (_AMBIGUOUS_TAILS.has(tail) && parts.length >= 2) {
       const prefixHit = matchCountryStr(parts.slice(0, -1).join(', '));
@@ -1601,7 +1601,7 @@ const MON_NUM = {
 const WAREKI_BASE = { 明治: 1867, 大正: 1911, 昭和: 1925, 平成: 1988, 令和: 2018 };
 
 function parseDate(s, yrFallback) {
-  const raw = String(s || '').trim();
+  const raw = String(s || '').replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0e50)).trim();
   if (/^(?:before|after|between|from)\b/i.test(raw)) return null;
   if (/\d{4}\s*[-–]\s*\d{4}/.test(raw)) return null;
   const q = /^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw) || /\bbapti[sz]/i.test(raw);
@@ -1624,7 +1624,11 @@ function parseDate(s, yrFallback) {
   m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
   if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[1].toLowerCase()], d: +m[2], q };
   m = raw.match(/(?:^|[\s,])([\p{L}\p{M}]+)\.?\s+(?:de\s+)?(\d{3,4})(?:$|[\s,.])/iu);
-  if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[2], m: MON_NUM[m[1].toLowerCase()], d: null, q };
+  if (m && MON_NUM[m[1].toLowerCase()]) {
+    let y = +m[2];
+    if (y >= 2400 && /[\u0e00-\u0e7f]/.test(m[1])) y -= 543;
+    return { y, m: MON_NUM[m[1].toLowerCase()], d: null, q };
+  }
   const ym = raw.match(/\b(\d{3,4})\b/);
   let y = ym ? +ym[1] : (yrFallback || null);
   if (y && y >= 5000 && y <= 5999) y -= 3760;

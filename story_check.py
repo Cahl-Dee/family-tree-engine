@@ -61,7 +61,7 @@ def load_names(people):
 
 def _name_rx(n):
     if _NON_BOUND_RE.search(n):
-        return re.compile(rf'(?<![\w\u0e00-\u109f\u1780-\u17ff]){re.escape(n)}(?![\w\u0e00-\u109f\u1780-\u17ff])')
+        return re.compile(re.escape(n))
     return re.compile(rf'\b{re.escape(n)}\b')
 
 
@@ -72,7 +72,9 @@ def _build_name_index(names):
     for n, pid in names.items():
         toks = WORD.findall(n)
         rx = _name_rx(n)
-        if len(toks) >= 2:
+        if _NON_BOUND_RE.search(n):
+            fallback.append((pid, rx))
+        elif len(toks) >= 2:
             by_pair.setdefault((toks[0], toks[-1]), []).append((pid, rx))
         else:
             fallback.append((pid, rx))
