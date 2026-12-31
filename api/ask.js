@@ -79,6 +79,8 @@ const U13_MAINTAINER_CONTACT_RE = /(?:\bif\s+you\s+(?:need|want|would\s+like)\s+
 
 function foldAscii(s) {
   return String(s || '')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[ßẞ]/g, 'ss')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();

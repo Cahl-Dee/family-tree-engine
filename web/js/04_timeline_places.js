@@ -1775,7 +1775,7 @@ function pinList(k){
 
 /* ---------- personalized fun facts ---------- */
 let ffIdx=0,ffAll=false,ffList=[];
-const BROAD_PL=new Set(['Italy','Switzerland','Germany','United States','New York','Venezuela','Netherlands','France','England','United Kingdom','Scotland','Ireland','Spain','Canada','Mexico','Portugal','Poland','Prussia','Bavaria','Hesse','Saxony','California','Texas','Florida','Illinois','New Jersey','Massachusetts',...(C.broadPlaces||[])]);
+const BROAD_PL=new Set(['Italy','Switzerland','Germany','United States','New York','Venezuela','Netherlands','France','England','United Kingdom','Scotland','Wales','Northern Ireland','Ireland','Spain','Canada','Mexico','Portugal','Poland','Prussia','Bavaria','Hesse','Saxony','California','Texas','Florida','Illinois','New Jersey','Massachusetts',...(C.broadPlaces||[])]);
 function haversineKm(a,b){
   const R=6371,toR=x=>x*Math.PI/180,dLat=toR(b[0]-a[0]),dLon=toR(b[1]-a[1]);
   const s=Math.sin(dLat/2)**2+Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLon/2)**2;

@@ -122,7 +122,7 @@ const fold = (s) => {
   if (!s) return '';
   const str = typeof s === 'string' ? s : String(s);
   return NON_ASCII_RE.test(str)
-    ? str.normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
+    ? str.replace(/[łŁ]/g, 'l').replace(/[ßẞ]/g, 'ss').normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
     : str.toLowerCase();
 };
 
@@ -131,7 +131,7 @@ const STOP_WORDS = new Set([
 ]);
 
 function isAlphaNum(code) {
-  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || (code >= 0x0400 && code <= 0x04ff);
 }
 
 function extractTokens(foldedStr) {
@@ -319,18 +319,39 @@ const EXTRA_COUNTRY_PATTERNS = Object.entries(SITE.country_patterns || {}).flatM
 
 const COUNTRY_PATTERNS = [
   ...EXTRA_COUNTRY_PATTERNS,
-  ['Italy', /\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto|apulia|puglia)\b/],
+  ['Italy', /\b(italy|italia|two sicilies|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto|apulia|puglia)\b/],
   ['Switzerland', /\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|lucerne|aargau|valais|ticino)\b/],
-  ['Germany', /\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich)\b/],
+  ['Austria', /\b(austria|osterreich|austria-hungary|vienna|wien|graz|salzburg|tyrol|tirol|steiermark|styria)\b/],
+  ['Germany', /\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich|munchen)\b/],
   ['United States', /\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/],
   ['Venezuela', /\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/],
   ['Netherlands', /\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/],
+  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|alberta|nouvelle-france|new france|acadie|acadia|bas-canada|lower canada)\b/],
   ['France', /\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille|brittany)\b/],
-  ['Poland', /\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/],
+  ['Ukraine', /\b(ukraine|kyiv|kiev|lviv|lwow|odessa|kharkiv)\b/],
+  ['Belarus', /\b(belarus|minsk|grodno|brest)\b/],
+  ['Lithuania', /\b(lithuania|vilnius|vilna|kaunas)\b/],
+  ['Russia', /\b(russia|russian empire|ussr|soviet union|moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|sverdlovsk|yekaterinburg)\b|(?:^|[\s,;(])(?:россия|ссср|москва|ленинград|санкт-петербург)(?:$|[\s,;)])/],
+  ['Hungary', /\b(hungary|budapest)\b/],
+  ['Czech Republic', /\b(czech republic|czechia|prague|praha|bohemia|moravia)\b/],
+  ['Slovakia', /\b(slovakia|bratislava)\b/],
+  ['Romania', /\b(romania|bucharest|bucuresti)\b/],
+  ['Poland', /\b(poland|polska|polish|silesia|pomerania|warsaw|warszawa|krakow|lodz|gdansk|wroclaw|poznan|bialystok)\b/],
   ['United Kingdom', /\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin|manchester|liverpool)\b/],
-  ['Portugal', /\b(portugal|portuguese|lisbon|porto|azores|madeira)\b/],
-  ['Spain', /\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia|castile|seville|valencia)\b/],
-  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|alberta)\b/],
+  ['Brazil', /\b(brazil|brasil|sao paulo|rio de janeiro|bahia|minas gerais|pernambuco|rio grande do sul|parana|ceara)\b/],
+  ['Portugal', /\b(portugal|portuguese|lisbon|porto|azores|acores|madeira)\b/],
+  ['Trinidad and Tobago', /\b(trinidad|tobago)\b/],
+  ['Jamaica', /\b(jamaica)\b/],
+  ['Barbados', /\b(barbados)\b/],
+  ['Haiti', /\b(haiti)\b/],
+  ['Guyana', /\b(guyana|british guiana)\b/],
+  ['Nigeria', /\b(nigeria|lagos|ibadan|anambra|oyo)\b/],
+  ['Ghana', /\b(ghana|gold coast|accra)\b/],
+  ['Kenya', /\b(kenya|nairobi)\b/],
+  ['Ethiopia', /\b(ethiopia|abyssinia|addis ababa)\b/],
+  ['South Africa', /\b(south africa|cape town|johannesburg)\b/],
+  ['DR Congo', /\b(dr congo|democratic republic of the congo|zaire|kinshasa)\b/],
+  ['Spain', /\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia,?\s+(?:spain|espana)|castile|seville|valencia)\b/],
   ['Mexico', /\b(mexico|ciudad de mexico|jalisco|guadalajara|monterrey|veracruz|oaxaca|yucatan)\b/],
 ];
 

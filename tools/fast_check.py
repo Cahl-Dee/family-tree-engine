@@ -60,10 +60,13 @@ def main() -> None:
         ("languages_test.py", [sys.executable, "tests/languages_test.py"]),
         ("media_integrity_test.py", [sys.executable, "tests/media_integrity_test.py"]),
         ("research_tools_test.py", [sys.executable, "tests/research_tools_test.py"]),
+        ("research_local_sources_test.py", [sys.executable, "tests/research_local_sources_test.py"]),
         ("bottlenecks_test.py", [sys.executable, "tests/bottlenecks_test.py"]),
         ("bio_integrity_test.py", [sys.executable, "tests/bio_integrity_test.py"]),
         ("verify_html_test.py", [sys.executable, "tests/verify_html_test.py"]),
         ("gedcom_test.py", [sys.executable, "tests/gedcom_test.py"]),
+        ("global_ancestries_test.py", [sys.executable, "tests/global_ancestries_test.py"]),
+        ("init_tree_test.py", [sys.executable, "tests/init_tree_test.py"]),
     ]
 
     results = []

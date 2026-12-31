@@ -940,7 +940,7 @@ function buildPersonalChapters(viewerId){
       }
     }
     const bn=N[brId];
-    const hasRichRoot=bn&&!bn.lv&&((bn.no&&bn.no.length)||(bn.cr&&bn.cr.length)||(bn.med&&bn.med.length));
+    const hasRichRoot=bn&&!bn.lv&&((bn.no&&bn.no.length)||(bn.cr&&bn.cr.length)||(bn.med&&bn.med.length)||bn.pl||((bn.b||bn.d)&&bn.s&&bn.s.length));
     if(mergedAnc.size>=2||hasRichRoot){
       const auto=_autoBranchChapter(brId,mergedAnc,true,'',partner,viewerId);
       if(auto)mine.push(auto);
