@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import sqlite3
@@ -26,6 +27,15 @@ import sys
 import time
 from typing import Any
 from urllib.parse import quote_plus
+
+# Allow global `--data DIR` anywhere on the command line before research_index binds ROOT/DB_PATH.
+for _i, _arg in enumerate(sys.argv[1:], start=1):
+    if _arg == "--data" and _i + 1 < len(sys.argv):
+        os.environ["FAMILY_TREE_DATA"] = sys.argv[_i + 1]
+        break
+    if _arg.startswith("--data="):
+        os.environ["FAMILY_TREE_DATA"] = _arg.split("=", 1)[1]
+        break
 
 import research_index as ri
 
@@ -333,56 +343,112 @@ def split_name(full_name: str) -> tuple[str, str]:
     return parts[0], parts[-1]
 
 
+_OBIT_TERMS: dict[str, str] = {
+    "Spain": "esquela OR defuncion",
+    "Mexico": "esquela OR defuncion OR obituario",
+    "Argentina": "esquela OR obituario",
+    "Colombia": "esquela OR obituario",
+    "Peru": "esquela OR obituario",
+    "Venezuela": "obituario OR defuncion",
+    "France": "necrologie OR avis de deces",
+    "Germany": "Todesanzeige OR Traueranzeige",
+    "Switzerland": "Todesanzeige OR necrologie",
+    "Italy": "necrologio OR atto di morte",
+    "Brazil": "obito OR necrologio",
+    "Portugal": "obito OR necrologio",
+    "Poland": "nekrolog",
+    "Netherlands": "overlijdensbericht",
+    "Norway": "dodsannonse OR nekrolog",
+    "Sweden": "dodsannons",
+}
+
+
 def classify_news_career_tier(p: sqlite3.Row) -> str:
     byr = p["born_year"]
     dyr = p["died_year"]
-    ctry = p["birth_country"] or ""
-    lin = p["lineage"] or ""
-    if p["living"] or (dyr and dyr >= 1960) or (byr and byr >= 1910):
-        if ctry == "Venezuela":
-            return "modern_venezuela"
-        return "modern_us"
-    if ctry == "USA" or (byr and byr >= 1820 and lin in ("maternal", "paternal", "other")):
-        return "historical_us"
-    return "historical_europe_records"
+    if p["living"] or (dyr and dyr >= 1950) or (byr and byr >= 1910):
+        return "modern"
+    if (byr and byr >= 1820) or (dyr and dyr >= 1850):
+        return "historical"
+    return "pre_modern"
 
 
 def build_news_career_urls(p: sqlite3.Row) -> dict[str, str]:
     given, surname = split_name(p["name"])
     full = f"{given} {surname}".strip() or p["name"]
     place = p["birthplace"] or ""
+    ctry = p["birth_country"] or ""
     byr = p["born_year"]
     dyr = p["died_year"]
     tier = classify_news_career_tier(p)
     urls: dict[str, str] = {}
     q_exact = f'"{full}"'
-    if tier == "modern_venezuela":
-        urls["web_news_es"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' Venezuela')}"
-        tsj_suffix = ' (TSJ OR "Gaceta Oficial" OR Inpreabogado)'
-        urls["tsj_gaceta"] = f"https://www.google.com/search?q={quote_plus(q_exact + tsj_suffix)}"
-    elif tier == "modern_us":
-        loc_hint = "New York" if any(k in ri.fold(place) for k in ("new york", "brooklyn", "queens", "manhattan", "long island")) else (place.split(",")[-1].strip() if "," in place else "")
+    loc_short = place.split(",")[0].strip() if place else ctry
+    if tier == "modern":
+        loc_hint = ctry or loc_short
         urls["web_career_news"] = f"https://www.google.com/search?q={quote_plus(q_exact + (' ' + loc_hint if loc_hint else ''))}"
         if not p["living"]:
-            urls["obituary_search"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' obituary' + (f' {dyr}' if dyr else ''))}"
-    elif tier == "historical_us":
-        yr_from = max(1836, (byr or 1850) + 15)
-        yr_to = min(1963, (dyr or (byr + 75 if byr else 1950)) + 2)
-        urls["chronicling_america"] = f"https://chroniclingamerica.loc.gov/search/pages/results/?proxtext={quote_plus(full)}&date1={yr_from}&date2={yr_to}&dateFilterType=yearRange"
-        urls["web_historical_news"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' ' + (place.split(',')[0] if place else ''))}"
+            obit_kw = _OBIT_TERMS.get(ctry, "obituary")
+            urls["obituary_search"] = f"https://www.google.com/search?q={quote_plus(q_exact + ' ' + obit_kw + (f' {dyr}' if dyr else ''))}"
+    elif tier == "historical":
+        urls["web_historical_news"] = f"https://www.google.com/search?q={quote_plus(q_exact + (' ' + loc_short if loc_short else ''))}"
+        if ctry == "USA":
+            yr_from = max(1836, (byr or 1850) + 15)
+            yr_to = min(1963, (dyr or (byr + 75 if byr else 1950)) + 2)
+            urls["chronicling_america"] = f"https://chroniclingamerica.loc.gov/search/pages/results/?proxtext={quote_plus(full)}&date1={yr_from}&date2={yr_to}&dateFilterType=yearRange"
+        elif ctry == "Australia":
+            urls["trove_newspapers"] = f"https://trove.nla.gov.au/search/category/newspapers?keyword={quote_plus(q_exact)}"
+        elif ctry == "New Zealand":
+            urls["papers_past"] = f"https://paperspast.natlib.govt.nz/newspapers?query={quote_plus(q_exact)}"
     else:
-        urls["note"] = "Pre-modern European ancestor: extract occupation from existing local civil/parish/catasto scans & notes first."
+        urls["note"] = "Pre-modern ancestor: check civil/parish/notarial registers, local histories, or family papers first."
     return urls
 
 
 def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
     given, surname = split_name(p["name"])
+    full = f"{given} {surname}".strip() or p["name"]
     byr = p["born_year"]
+    dyr = p["died_year"]
     place = p["birthplace"] or ""
     country = p["birth_country"] or ""
     urls: dict[str, str] = {}
 
-    # FamilySearch Records
+    # Web-search-ready query (works for any agent with web search, no archive login required)
+    loc_hint = place.split(",")[0].strip() if place else country
+    yr_hint = str(byr or dyr or "")
+    obit_kw = _OBIT_TERMS.get(country, "obituary OR census OR birth")
+    web_q = " ".join(x for x in (f'"{full}"', loc_hint, yr_hint, obit_kw) if x)
+    urls["web_search_query"] = web_q
+
+    q_exact = f'"{full}"'
+    # Open-access regional portals (no paywall)
+    if country == "Australia":
+        urls["trove"] = f"https://trove.nla.gov.au/search/category/newspapers?keyword={quote_plus(q_exact)}"
+    elif country == "New Zealand":
+        urls["papers_past"] = f"https://paperspast.natlib.govt.nz/newspapers?query={quote_plus(q_exact)}"
+    elif country == "Ireland":
+        urls["irish_genealogy"] = f"https://www.irishgenealogy.ie/en/"
+        urls["ireland_census_1901_1911"] = f"https://www.census.nationalarchives.ie/search/results.jsp?surname={quote_plus(surname)}&firstname={quote_plus(given)}"
+    elif country == "United Kingdom":
+        urls["freebmd"] = "https://www.freebmd.org.uk/cgi/search.pl"
+    elif country == "Italy":
+        urls["antenati_name"] = f"https://antenati.cultura.gov.it/search-nominative/?cognome={quote_plus(surname)}&nome={quote_plus(given)}"
+    elif country == "France":
+        urls["matchid_deces"] = f"https://deces.matchid.io/search?q={quote_plus(full)}"
+    elif country == "Netherlands":
+        urls["openarchives"] = f"https://www.openarchieven.nl/search.php?name={quote_plus(full)}"
+    elif country == "India":
+        urls["fibis"] = f"https://search.fibis.org/bin/aps_browse_sources.php"
+
+    # Find a Grave (global memorial index, open web)
+    if not p["living"] and (not dyr or dyr >= 1850):
+        fg_q = f"firstname={quote_plus(given)}&lastname={quote_plus(surname)}"
+        if byr:
+            fg_q += f"&birthyear={byr}&birthyearfilter=3"
+        urls["findagrave"] = f"https://www.findagrave.com/memorial/search?{fg_q}"
+
+    # FamilySearch Records (free account required for full images)
     fs_params = []
     if given:
         fs_params.append(f"q.givenName={quote_plus(given)}")
@@ -393,23 +459,6 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
     if place:
         fs_params.append(f"q.birthLikePlace={quote_plus(place)}")
     urls["familysearch_records"] = "https://www.familysearch.org/search/record/results?" + "&".join(fs_params)
-
-    # FamilySearch Full-Text
-    ft_q = f'+{given} +{surname}' if (given and surname) else p["name"]
-    urls["familysearch_fulltext"] = f"https://www.familysearch.org/en/search/full-text/results?q.text={quote_plus(ft_q)}"
-
-    # Find a Grave
-    if country in ("USA", "Germany", "Switzerland", "") or (p["died_year"] and p["died_year"] >= 1870):
-        fg_q = f"firstname={quote_plus(given)}&lastname={quote_plus(surname)}"
-        if byr:
-            fg_q += f"&birthyear={byr}&birthyearfilter=3"
-        urls["findagrave"] = f"https://www.findagrave.com/memorial/search?{fg_q}"
-
-    # Country-specific primary portals
-    if country == "Italy":
-        urls["antenati_name"] = f"https://antenati.cultura.gov.it/search-nominative/?cognome={quote_plus(surname)}&nome={quote_plus(given)}"
-    if "new york" in ri.fold(place) or "brooklyn" in ri.fold(place) or "manhattan" in ri.fold(place) or "queens" in ri.fold(place):
-        urls["nyc_hvr"] = f"https://a860-historicalvitalrecords.nyc.gov/search?q={quote_plus(surname)}"
 
     return urls
 
@@ -1407,6 +1456,16 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
         add_led = patch.get("add_ledger") or {}
         if add_led:
             ledger_changed = True
+            existing_ex = {
+                (ri.fold(e.get("target")), ri.fold(e.get("archive")))
+                for e in ledger.get("exhausted_searches", [])
+            }
+            for e in add_led.get("exhausted_searches", []):
+                key = (ri.fold(e.get("target")), ri.fold(e.get("archive")))
+                if key not in existing_ex:
+                    ledger.setdefault("exhausted_searches", []).append(e)
+                    existing_ex.add(key)
+                    summary.append(f"ledger exhausted_search added: {e.get('target')}")
             existing_ro = {ri.fold(r.get("name")) for r in ledger.get("ruled_out", [])}
             for r in add_led.get("ruled_out", []):
                 if ri.fold(r.get("name")) not in existing_ro:
@@ -1508,7 +1567,8 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                 r = str(row.get("result", "")).replace("|", "\\|")
                 lines.append(f"| {w} | {q} | {r} |")
             chunks.append("\n".join(lines))
-        sl_path.write_text(sl_path.read_text(encoding="utf-8").rstrip() + "\n" + "\n".join(chunks) + "\n", encoding="utf-8")
+        existing_sl = sl_path.read_text(encoding="utf-8").rstrip() if sl_path.exists() else "# Search Log"
+        sl_path.write_text(existing_sl + "\n" + "\n".join(chunks) + "\n", encoding="utf-8")
 
     print(f"APPLIED {len(patches)} patch(es), {len(summary)} change(s).")
     if not no_rebuild:
@@ -1516,8 +1576,65 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
         print(f"Refreshed research.db in {dt * 1000:.1f} ms. Run `python3 research.py verify --base origin/main` before committing.")
 
 
+APPLY_PATCH_SCHEMA = {
+    "upsert_sources": {
+        "src_example_obit": {
+            "title": "Newspaper obituary (Archive Name, 1953)",
+            "url": "https://example.org/record/123",
+        }
+    },
+    "upsert_people": [
+        {
+            "id": "ancestor_id",
+            "name": "Full Name",
+            "gen": 3,
+            "living": False,
+            "born": "1885",
+            "died": "1953",
+            "birthplace": "Town, Region, Country",
+            "parents": [{"id": "parent_id", "status": "confirmed"}],
+            "spouses": [{"id": "spouse_id", "status": "confirmed"}],
+            "sources": ["src_example_obit"],
+        }
+    ],
+    "upgrade_links": [
+        {
+            "person": "child_id",
+            "field": "parents",
+            "target": "parent_id",
+            "status": "confirmed",
+            "source": "src_example_obit",
+        }
+    ],
+    "add_ledger": {
+        "exhausted_searches": [
+            {"target": "Ancestor Name", "archive": "Archive Name", "result": "0 hits", "gap_or_next": "Check parish books"}
+        ],
+        "negative_archives": [
+            {"archive": "Archive Name", "branch": "surname", "target": "parents", "status": "exhausted_negative", "gap_or_next": "..."}
+        ],
+        "ruled_out": [
+            {"name": "Lookalike Name (1880)", "branch": "surname", "reason": "Different parents", "keywords": ["Lookalike"]}
+        ],
+        "spelling_variants": {"Surname": ["Surname", "Variant"]},
+        "checked_news_careers": {
+            "ancestor_id": {"checked": "2026-12-31", "tier": "online_press", "status": "no_hits", "notes": "..."}
+        },
+    },
+    "append_search_log": {
+        "heading": "2026-12-31 — Ancestor pass",
+        "rows": [{"where": "Trove", "query": "\"Full Name\"", "result": "Found obituary"}],
+    },
+}
+
+
 def cmd_apply(args: argparse.Namespace) -> None:
     """Transactional, privacy-enforced, reciprocal-link-safe batch capture engine."""
+    if getattr(args, "schema", False):
+        print(json.dumps(APPLY_PATCH_SCHEMA, indent=2, ensure_ascii=False))
+        return
+    if not args.patch:
+        sys.exit("Usage: python3 research.py apply <patch.json|-> (or --schema to print the patch template)")
     raw = sys.stdin.read() if args.patch == "-" else pathlib.Path(args.patch).read_text(encoding="utf-8")
     _apply_patches([json.loads(raw)], args.dry_run, args.no_rebuild, shard_strict=getattr(args, "shard_strict", False))
 
@@ -2284,6 +2401,7 @@ def cmd_bench(_args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="100x-faster SQLite+FTS5 genealogy research & capture CLI.")
+    parser.add_argument("--data", help="Data directory containing people.json and sources.json (overrides FAMILY_TREE_DATA)")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_i = sub.add_parser("index", help="Build or verify local SQLite+FTS5 index (research.db)")
@@ -2342,8 +2460,9 @@ def main() -> None:
     p_pl.add_argument("--json", action="store_true")
     p_pl.set_defaults(func=cmd_plan)
 
-    p_ap = sub.add_parser("apply", help="Transactional, privacy-safe batch capture from a JSON patch (or '-' for stdin)")
-    p_ap.add_argument("patch", help="Path to JSON patch file, or '-' for stdin")
+    p_ap = sub.add_parser("apply", help="Transactional, privacy-safe batch capture from a JSON patch (use --schema for template)")
+    p_ap.add_argument("patch", nargs="?", help="Path to JSON patch file, or '-' for stdin")
+    p_ap.add_argument("--schema", action="store_true", help="Print a complete JSON patch template and exit")
     p_ap.add_argument("--dry-run", action="store_true", help="Validate and preview without modifying any files")
     p_ap.add_argument("--no-rebuild", action="store_true", help="Skip refreshing research.db")
     p_ap.add_argument("--shard-strict", action="store_true", help="Restrict upsert_people entries strictly to {id, careers, news, sources}")

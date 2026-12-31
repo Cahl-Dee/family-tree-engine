@@ -47,15 +47,15 @@ def slugify_id(name: str, existing: set[str], fallback: str = "person") -> str:
     return cid
 
 
-def _parse_person_spec(spec: str) -> tuple[str, str, str, str]:
-    """Parse 'Name|born|died|birthplace' (fields after Name optional)."""
+def _parse_person_spec(spec: str) -> tuple[str, str, str, str, str]:
+    """Parse 'Name|born|died|birthplace[|parent_id]' (fields after Name optional)."""
     parts = [p.strip() for p in spec.split("|")]
-    while len(parts) < 4:
+    while len(parts) < 5:
         parts.append("")
-    name, born, died, birthplace = parts[0], parts[1], parts[2], parts[3]
+    name, born, died, birthplace, parent_id = parts[0], parts[1], parts[2], parts[3], parts[4]
     if not name:
         raise ValueError(f"Person spec missing name: {spec!r}")
-    return name, born, died, birthplace
+    return name, born, died, birthplace, parent_id
 
 
 def _sanitize_living_born(born: str) -> str:
@@ -124,8 +124,9 @@ def scaffold_tree(
 
     parent_links: list[dict] = []
     parent_records: list[dict] = []
+    parent_by_id: dict[str, dict] = {}
     for spec in parents or []:
-        name, born, died, birthplace = _parse_person_spec(spec)
+        name, born, died, birthplace, _ = _parse_person_spec(spec)
         pid = slugify_id(name, used_ids, fallback="parent")
         is_living = not bool(died)
         rec: dict = {
@@ -151,7 +152,25 @@ def scaffold_tree(
             if birthplace:
                 rec["birthplace"] = birthplace
         parent_records.append(rec)
+        parent_by_id[pid] = rec
         parent_links.append({"id": pid, "status": "confirmed"})
+
+    # If ancestors are supplied without any --parent, auto-create a minimal living
+    # placeholder parent so the pedigree tree and research.py queue/bottlenecks
+    # connect root -> parent -> ancestors right on Turn 1.
+    if ancestors and not parent_records:
+        ph_id = slugify_id("parent_placeholder", used_ids, fallback="parent")
+        ph_rec: dict = {
+            "id": ph_id,
+            "name": "Parent (living)",
+            "gen": 1,
+            "living": True,
+            "adult": True,
+            "sources": ["src_family_seed"],
+        }
+        parent_records.append(ph_rec)
+        parent_by_id[ph_id] = ph_rec
+        parent_links.append({"id": ph_id, "status": "confirmed"})
 
     if parent_links:
         root_person["parents"] = parent_links
@@ -161,23 +180,29 @@ def scaffold_tree(
 
     ancestor_ids: list[str] = []
     for spec in ancestors or []:
-        name, born, died, birthplace = _parse_person_spec(spec)
+        name, born, died, birthplace, target_parent_id = _parse_person_spec(spec)
         aid = slugify_id(name, used_ids, fallback="ancestor")
         rec = {
             "id": aid,
             "name": name,
             "gen": 2,
             "living": False,
+            # Always set died so privacy_rules.is_living_privacy() never
+            # conservatively redacts an undated deceased ancestor at gen <= 3.
+            "died": died or "deceased",
             "sources": ["src_family_seed"],
         }
         if born:
             rec["born"] = born
-        if died:
-            rec["died"] = died
         if birthplace:
             rec["birthplace"] = birthplace
         people.append(rec)
         ancestor_ids.append(aid)
+
+        # Wire ancestor as a parent of the specified parent (or first parent)
+        attach_parent = parent_by_id.get(target_parent_id) if target_parent_id else (parent_records[0] if parent_records else None)
+        if attach_parent is not None:
+            attach_parent.setdefault("parents", []).append({"id": aid, "status": "confirmed"})
 
     site: dict = {
         "languages": ["en"],

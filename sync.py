@@ -30,6 +30,7 @@ def main():
     parser.add_argument("--data", default=".", help="Data directory containing people.json, sources.json, site.json")
     parser.add_argument("--out", default=".", help="Target repo output directory")
     parser.add_argument("--no-build", action="store_true", help="Only sync runtime JS files without running build/explorer")
+    parser.add_argument("--geocode", action="store_true", help="Pass --geocode to explorer.py to resolve uncached towns via Nominatim")
     args = parser.parse_args()
 
     data_dir = pathlib.Path(args.data).resolve()
@@ -44,10 +45,11 @@ def main():
     print(f"Synced {len(SYNC_FILES)} runtime files from {ENGINE_ROOT.name} -> {out_dir}")
 
     if not args.no_build:
-        procs = [
-            subprocess.Popen([sys.executable, str(ENGINE_ROOT / script), "--data", str(data_dir), "--out", str(out_dir)])
-            for script in ("build.py", "explorer.py")
-        ]
+        build_cmd = [sys.executable, str(ENGINE_ROOT / "build.py"), "--data", str(data_dir), "--out", str(out_dir)]
+        exp_cmd = [sys.executable, str(ENGINE_ROOT / "explorer.py"), "--data", str(data_dir), "--out", str(out_dir)]
+        if args.geocode:
+            exp_cmd.append("--geocode")
+        procs = [subprocess.Popen(build_cmd), subprocess.Popen(exp_cmd)]
         for proc in procs:
             rc = proc.wait()
             if rc != 0:

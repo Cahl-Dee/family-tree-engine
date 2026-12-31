@@ -49,7 +49,7 @@ Create a **private** local repo (never put real family data inside `family-tree-
 **Before opening `explorer.html`**, run a focused public-records research pass so the very first build contains real discoveries:
 
 - **If seeded from names:** Research the 1–3 deceased ancestors the user provided.
-- **If seeded from a GEDCOM:** Run `python3 engine/research.py stats` (or `python3 engine/bottlenecks.py --data .`) to pick 2–3 high-value deceased end-of-line ancestors, and research them so the user immediately sees *new* findings beyond what was in their file.
+- **If seeded from a GEDCOM:** Run `python3 engine/research.py --data . stats` (or `python3 engine/research.py --data . bottlenecks`) to pick 2–3 high-value deceased end-of-line ancestors, and research them so the user immediately sees *new* findings beyond what was in their file.
 
 ### Search in the ancestor's local language, naming conventions & region
 - **Use local-language keywords** alongside English: e.g. `obituary` / `death notice` (English), `esquela` / `acta de nacimiento` / `defunciones` (Spanish), `nécrologie` / `avis de décès` (French), `Todesanzeige` / `Standesamt` (German), `necrologio` / `atto di nascita` (Italian), `óbito` / `certidão` (Portuguese), `nekrolog` (Polish/Scandinavian).
@@ -81,11 +81,11 @@ Create a **private** local repo (never put real family data inside `family-tree-
 ## 4. Build, Verify, Open `explorer.html`, and Deliver the Reveal
 
 ```bash
-python3 engine/sync.py --data . --out .
+python3 engine/sync.py --data . --out . --geocode
 python3 engine/check_integrity.py --data .
 ```
 
-> **Small-town geocoding tip:** If `check_integrity.py` reports a geocoding gap for a smaller town not in the offline gazetteer, run `python3 engine/explorer.py --data . --out . --geocode` (which caches coordinates in `geocode_cache.json`) and re-run `check_integrity.py`.
+> **Offline/sandbox tip:** If Nominatim isn't reachable, drop `--geocode`; `check_integrity.py` will warn (not fail) on uncached small towns so `explorer.html` still opens right away.
 
 Open `explorer.html` immediately, then give the user a crisp **"What I just found"** reveal:
 1. **Totals line + branch summary table** (per `AGENTS.md`: new people added, links confirmed, details updated, media archived).
@@ -104,6 +104,6 @@ Only walk through Vercel, Resend, and The Grid **after** the user asks for step 
 ## 5. Deep Research Expansion (Once the User Confirms)
 
 As soon as the user confirms the initial branch looks right and says to go deeper:
-- Work systematically branch by branch (or use `python3 engine/bottlenecks.py --data .` / `python3 engine/research.py stats` to target the highest-value dead ends).
-- Trace earlier generations, spouses, siblings, migrations, careers, education, and newspaper/archive mentions; log every exhausted search in `research_ledger.json` so future sessions never repeat work.
-- Rebuild (`sync.py`), geocode any new small towns (`explorer.py --geocode` if needed), verify (`check_integrity.py`), and report each batch with the branch summary table so the user watches their tree grow live.
+- Work systematically branch by branch (or use `python3 engine/research.py --data . bottlenecks` / `python3 engine/research.py --data . queue` to target the highest-value dead ends).
+- Capture findings safely with `python3 engine/research.py --data . apply patch.json` (run `python3 engine/research.py apply --schema` to see the exact patch format) and log exhausted searches in `research_ledger.json` so future sessions never repeat work.
+- Rebuild (`python3 engine/sync.py --data . --out . --geocode`), verify (`check_integrity.py`), and report each batch with the branch summary table so the user watches their tree grow live.

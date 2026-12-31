@@ -394,6 +394,7 @@ def check_current_tree(
     errors: list[str],
     warnings: list[str] | None = None,
     infos: list[str] | None = None,
+    strict_geo: bool = False,
 ):
     if warnings is None:
         warnings = []
@@ -633,8 +634,13 @@ def check_current_tree(
             elif ".." in lf.split("/") or not _local_isfile(lf):
                 errors.append(f"Broken or unsafe source local_file: {sid} -> {lf}")
 
-    # Guard against unmapped or country-fallback birthplaces in people.json
-    errors.extend(audit_birthplaces(data_dir, rules))
+    # Guard against unmapped or country-fallback birthplaces in people.json.
+    # Treated as a warning during local first-run builds unless --strict-geo or --base is set.
+    geo_issues = audit_birthplaces(data_dir, rules)
+    if strict_geo:
+        errors.extend(geo_issues)
+    else:
+        warnings.extend(geo_issues)
 
     # Guard key engine features against accidental reversion
     explorer_src = _read_explorer_bundle()
@@ -900,13 +906,20 @@ def main():
     parser.add_argument("--exports", help="Directory containing compiled HTML/API/GEDCOM exports (default: --data)")
     parser.add_argument("--gedcom", nargs="+", help="Explicit GEDCOM export file(s) to scan for privacy leaks")
     parser.add_argument("--public", help="Optional Vercel public/ directory to scan for leaked child assets")
+    parser.add_argument(
+        "--strict-geo",
+        action="store_true",
+        help="Treat unmapped or country-fallback birthplaces as fatal errors (also enabled automatically with --base)",
+    )
     args = parser.parse_args()
 
     data_dir = pathlib.Path(args.data).resolve()
     errors: list[str] = []
     warnings: list[str] = []
     infos: list[str] = []
-    people, sources = check_current_tree(data_dir, errors, warnings, infos)
+    people, sources = check_current_tree(
+        data_dir, errors, warnings, infos, strict_geo=bool(args.strict_geo or args.base)
+    )
     if args.base and people and sources:
         check_against_base(data_dir, args.base, people, sources, errors)
 

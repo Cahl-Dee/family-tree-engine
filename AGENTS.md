@@ -56,7 +56,7 @@ Once a tree grows beyond a handful of people, **use `engine/research.py` (SQLite
 
 - **Before searching:** `research.py check-log <name>` (skips ruled-out lookalikes and already-exhausted archives) and `research.py person <id>` / `search <query>` / `path <id1> <id2>` (sub-millisecond lookups).
 - **Pick highest-value targets:** `research.py queue` (open leads & brick walls), `research.py bottlenecks` (ranks load-bearing unproven/probable links by upstream blast radius), `research.py migrations --gaps`, and `research.py stats`.
-- **Capture safely (single or parallel agents):** `research.py apply patch.json` (transactional, privacy-checked writes) or `research.py apply-dir shards/` (zero-conflict merge of parallel subagent patches), plus `research.py archive-media` for archiving public records/photos and `research.py fix-links` for reciprocal links.
+- **Capture safely (single or parallel agents):** `research.py --data . apply patch.json` (transactional, privacy-checked writes; run `research.py apply --schema` to print the JSON patch template) or `research.py --data . apply-dir shards/` (zero-conflict merge of parallel subagent patches), plus `research.py --data . archive-media` for archiving public records/photos and `research.py --data . fix-links` for reciprocal links.
 - **Verify & hand off:** `research.py verify` (runs `build.py`, `explorer.py`, and `check_integrity.py`) and `research.py handoff` (`<500`-token snapshot when switching sessions or models).
 
 ### Spanish Translation (`languages`)
