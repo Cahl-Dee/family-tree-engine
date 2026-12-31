@@ -1327,9 +1327,13 @@ def _resolve_note(val: str, note_records: dict[str, str]) -> str:
     return val
 
 
+_GED_SLUG_EXTRA = str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"})
+
+
 def _slugify(name: str, fallback: str = "person") -> str:
-    ascii_s = "".join(c for c in unicodedata.normalize("NFKD", name or "") if not unicodedata.combining(c))
-    slug = re.sub(r"[^a-z0-9]+", "_", ascii_s.lower()).strip("_")
+    folded = (name or "").casefold().translate(_GED_SLUG_EXTRA)
+    ascii_s = "".join(c for c in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(c))
+    slug = re.sub(r"[^a-z0-9]+", "_", ascii_s).strip("_")
     return slug or fallback
 
 

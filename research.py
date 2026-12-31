@@ -117,27 +117,15 @@ _SQL_UNSAFE_RE = re.compile(r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|ATTACH|DETACH)\
 
 _CLEAN_SITE_TITLES = _RULES.get("clean_site_titles") or {}
 _HIDDEN_SITE_SOURCES = frozenset(_RULES.get("hidden_site_sources") or ())
-_HIDDEN_SOURCE_PREFIXES = tuple(_RULES.get("hidden_source_prefixes") or DEFAULT_HIDDEN_PREFIXES)
-_HIDDEN_TITLE_SUBS = tuple(s.lower() for s in (_RULES.get("hidden_source_title_substrings") or DEFAULT_HIDDEN_TITLE_SUBS))
-_EXTRA_REGION_STATES = build_extra_region_states(_RULES)
-_EXTRA_REGION_REGEXES = [
-    (
-        ctry_orig,
-        _EXTRA_REGION_STATES.get(ri.fold(ctry_orig), set()),
-        re.compile(rf"\b([A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+(?:\s+[A-Za-záéíóúñ]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"),
-    )
-    for ctry_orig in (_RULES.get("extra_region_states") or {})
-]
-_CITY_LEAK_RE = build_city_leak_re(_RULES)
+from privacy_rules import (
+    check_living_pii_text as _pr_check_living_pii_text,
+    is_private_site_source as _pr_is_private_site_source,
+    validate_living_career_place as _pr_validate_living_career_place,
+)
 
 
 def is_private_site_source(sid: str, title: str = "") -> bool:
-    if sid in _CLEAN_SITE_TITLES:
-        return False
-    if sid in _HIDDEN_SITE_SOURCES or sid.startswith(_HIDDEN_SOURCE_PREFIXES):
-        return True
-    tl = (title or "").lower()
-    return any(sub in tl for sub in _HIDDEN_TITLE_SUBS)
+    return _pr_is_private_site_source(sid, title, _RULES)
 
 
 def is_living_privacy(p: dict) -> bool:
@@ -145,49 +133,11 @@ def is_living_privacy(p: dict) -> bool:
 
 
 def validate_living_career_place(place: str) -> bool:
-    parts = [x.strip() for x in (place or "").split(",") if x.strip()]
-    if len(parts) == 1:
-        return ri.fold(parts[0]) in BARE_COUNTRIES_FOLD
-    if len(parts) == 2:
-        reg, ctry = ri.fold(parts[0]), ri.fold(parts[1])
-        if ctry in US_COUNTRIES_FOLD and reg in US_ST_FOLD:
-            return True
-        if ctry == "canada" and reg in CA_PROVS_FOLD:
-            return True
-        if ctry in ("united kingdom", "uk") and reg in UK_REGIONS_FOLD:
-            return True
-        if ctry in _EXTRA_REGION_STATES and reg in _EXTRA_REGION_STATES[ctry]:
-            return True
-    return False
+    return _pr_validate_living_career_place(place, _RULES)
 
 
 def check_living_pii_text(text: str, label: str) -> list[str]:
-    errs: list[str] = []
-    if not text:
-        return errs
-    if "private_archive" in text.lower():
-        errs.append(f"{label} references private_archive")
-    if EMAIL_RE.search(text):
-        errs.append(f"{label} contains email address")
-    if PHONE_RE.search(text):
-        errs.append(f"{label} contains phone number")
-    if ZIP_RE.search(text):
-        errs.append(f"{label} contains ZIP code")
-    if STREET_RE.search(text):
-        errs.append(f"{label} contains street address")
-    if MONTH_DAY_RE.search(text) or NUMERIC_DOB_RE.search(text):
-        errs.append(f"{label} contains exact month/day date")
-    if HEALTH_RE.search(text):
-        errs.append(f"{label} contains health/medical details")
-    if TOWN_US_RE.search(text):
-        errs.append(f"{label} contains US city/town + state")
-    for ctry_orig, st_fold, rx in _EXTRA_REGION_REGEXES:
-        for m in rx.finditer(text):
-            if ri.fold(m.group(1)) not in st_fold:
-                errs.append(f"{label} contains {ctry_orig} city/town ({m.group(0)!r})")
-    if _CITY_LEAK_RE and _CITY_LEAK_RE.search(text):
-        errs.append(f"{label} contains city/town or local school name")
-    return errs
+    return _pr_check_living_pii_text(text, label, _RULES)
 
 
 def validate_careers_news_person(p: dict[str, Any], sources: dict[str, dict], root: pathlib.Path = ROOT) -> list[str]:
@@ -348,12 +298,20 @@ def expand_terms(
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
 _CJK_COMPOUND_SURNAMES = frozenset({
-    "歐陽", "欧阳", "司馬", "司马", "上官", "諸葛", "诸葛", "東方", "东方",
+    "歐陽", "欧阳", "司馬", "司马", "司徒", "上官", "諸葛", "诸葛", "東方", "东方",
     "皇甫", "慕容", "宇文", "長孫", "长孙", "夏侯", "公孫", "公孙",
 })
 _NAME_SUFFIXES = frozenset({"jr.", "sr.", "jr", "sr", "ii", "iii", "iv", "filho", "neto", "sobrinho", "junior", "júnior"})
-_SURNAME_PARTICLES = frozenset({"di", "de", "del", "della", "dello", "degli", "da", "do", "dos", "das", "la", "lo", "le", "du", "des", "van", "von", "san", "santa", "st."})
-_TWO_WORD_PARTICLES = frozenset({("de", "la"), ("de", "los"), ("de", "las"), ("van", "der"), ("van", "den"), ("van", "de")})
+_SURNAME_PARTICLES = frozenset({
+    "di", "de", "del", "della", "dello", "degli", "da", "do", "dos", "das",
+    "dela", "delos", "delas", "la", "lo", "le", "du", "des",
+    "van", "von", "zu", "zum", "zur", "san", "santa", "st.",
+})
+_TWO_WORD_PARTICLES = frozenset({
+    ("de", "la"), ("de", "los"), ("de", "las"),
+    ("van", "der"), ("van", "den"), ("van", "de"),
+    ("von", "der"), ("von", "dem"),
+})
 
 
 def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]:
@@ -366,13 +324,20 @@ def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]
             return clean[2:], clean[:2]
         return clean[1:], clean[0]
 
-    parts = [w for w in clean.split() if w and w.lower() not in _NAME_SUFFIXES]
+    parts = [w for w in clean.split() if w]
+    while len(parts) >= 3 and parts[-1].lower() in _NAME_SUFFIXES:
+        parts.pop()
     if not parts:
         return "", ""
     if len(parts) == 1:
         return parts[0], ""
 
-    order = name_order or ((_SITE.get("name_conventions") or {}).get("default_order") or "given-first")
+    if name_order:
+        order = name_order
+    elif _CJK_RE.search(clean):
+        order = "family-first"
+    else:
+        order = (_SITE.get("name_conventions") or {}).get("default_order") or "given-first"
     if order == "family-first":
         return " ".join(parts[1:]), parts[0]
 
@@ -418,6 +383,7 @@ _OBIT_TERMS: dict[str, str] = {
     "Brazil": "obito OR necrologio",
     "Portugal": "obito OR necrologio",
     "Poland": "nekrolog",
+    "Russia": 'некролог OR "Память народа" OR "Открытый список" OR obituary',
     "Netherlands": "overlijdensbericht",
     "Norway": "dodsannonse OR nekrolog",
     "Sweden": "dodsannons",
@@ -434,6 +400,7 @@ _BIRTH_CIVIL_TERMS: dict[str, str] = {
     "Germany": "Standesamt OR Kirchenbuch OR Todesanzeige",
     "Austria": "Matriken OR Standesamt OR Todesanzeige",
     "Poland": "urodzenia OR akt urodzenia OR nekrolog",
+    "Russia": '"метрическая книга" OR "ревизская сказка" OR "Память народа" OR birth',
     "Brazil": "nascimento OR certidao OR obito",
     "Portugal": "batismo OR nascimento OR obito",
     "China": "族譜 OR 族谱 OR 籍貫 OR census OR obituary",
@@ -545,20 +512,35 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
     elif country == "Canada" and _is_quebec_place(place):
         urls["banq"] = f"https://numerique.banq.qc.ca/patrimoine/archives?q={quote_plus(q_exact)}"
     elif country == "Italy":
-        urls["antenati_name"] = f"https://antenati.cultura.gov.it/search-nominative/?cognome={quote_plus(surname)}&nome={quote_plus(given)}"
-        if loc_hint:
+        it_surname = surname
+        m_maiden = re.search(r"\(([^)]+)\)", p["name"] or "")
+        if m_maiden:
+            cand = re.sub(r"^(?:n[eé]e|born)\s+", "", m_maiden.group(1).strip(), flags=re.I).strip()
+            if cand and cand.lower() not in _NAME_SUFFIXES and not re.match(r"^(?:wife of|married to)\b", cand, re.I):
+                it_surname = cand
+        urls["antenati_name"] = f"https://antenati.cultura.gov.it/search-nominative/?cognome={quote_plus(it_surname)}&nome={quote_plus(given)}"
+        if loc_hint and ri.fold(loc_hint) not in ri._COUNTRY_ALIASES:
             urls["antenati_registry"] = f"https://antenati.cultura.gov.it/search-registry/?localita={quote_plus(loc_hint)}"
     elif country == "France":
-        if not dyr or dyr >= 1970:
+        if (dyr and dyr >= 1970) or (not dyr and (not byr or byr >= 1865)):
             urls["matchid_deces"] = f"https://deces.matchid.io/search?q={quote_plus(full)}"
     elif country == "Germany":
         urls["matricula"] = "https://data.matricula-online.eu/en/suchen/"
     elif country == "Austria":
         urls["matricula"] = "https://data.matricula-online.eu/en/suchen/"
         urls["anno_newspapers"] = f"https://anno.onb.ac.at/anno-suche#searchMode=simple&query={quote_plus(q_exact)}"
+        if any(k in ri.fold(place) for k in ("galicia", "bukovina", "lwow", "lviv", "krakow")):
+            urls["geneteka"] = "https://geneteka.genealodzy.pl/"
+            urls["jri_poland"] = "https://www.jri-poland.org/"
+            urls["jewishgen"] = "https://www.jewishgen.org/"
     elif country == "Netherlands":
         urls["openarchives"] = f"https://www.openarchieven.nl/search.php?name={quote_plus(full)}"
-    elif country in ("Poland", "Ukraine", "Belarus", "Lithuania", "Russia", "Hungary", "Slovakia", "Romania"):
+    elif country == "Russia":
+        urls["pamyat_naroda"] = "https://pamyat-naroda.ru/heroes/"
+        urls["obd_memorial"] = "https://obd-memorial.ru/html/"
+        urls["openlist"] = f"https://ru.openlist.wiki/index.php?search={quote_plus(full)}"
+        urls["yandex_archive"] = f"https://yandex.ru/archive/search?text={quote_plus(q_exact)}"
+    elif country in ("Poland", "Ukraine", "Belarus", "Lithuania", "Hungary", "Slovakia", "Romania"):
         urls["geneteka"] = "https://geneteka.genealodzy.pl/"
         urls["szukaj_w_archiwach"] = "https://www.szukajwarchiwach.gov.pl/"
         urls["jri_poland"] = "https://www.jri-poland.org/"
@@ -570,6 +552,10 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
         urls["arquivo_nacional"] = "https://sian.an.gov.br/"
     elif country in ("India", "Pakistan", "Bangladesh", "Sri Lanka"):
         urls["fibis"] = "https://search.fibis.org/bin/aps_browse_sources.php"
+    elif country in ("Singapore", "Malaysia"):
+        urls["newspapersg"] = f"https://eresources.nlb.gov.sg/newspapers/search?q={quote_plus(q_exact)}"
+    elif country in ("China", "Taiwan"):
+        urls["nara_exclusion"] = f"https://catalog.archives.gov/search?q={quote_plus(q_exact + ' Chinese Exclusion')}"
 
     # Find a Grave (global memorial index, open web)
     if not p["living"] and (not dyr or dyr >= 1850):
@@ -827,8 +813,9 @@ def cmd_person(args: argparse.Namespace) -> None:
             print(f"        {s['url']}")
 
     # Surface any unlinked local files that mention this person's surname+given name
-    given, surname = split_name(p["name"])
-    if given and surname and len(surname) >= 4:
+    raw_p = json.loads(p["raw_json"]) if "raw_json" in p.keys() and p["raw_json"] else {}
+    given, surname = split_name(p["name"], name_order=raw_p.get("name_order"))
+    if given and surname:
         lf_q = ri.fts_query_for_terms([f"{given} {surname}"])
         unlinked = con.execute(
             "SELECT l.path, l.title_hint FROM fts_all f JOIN local_files l ON l.path=f.entity_id "
@@ -1337,7 +1324,8 @@ def cmd_plan(args: argparse.Namespace) -> None:
 
     targets = []
     for p in rows:
-        given, surname = split_name(p["name"])
+        raw_p = json.loads(p["raw_json"]) if "raw_json" in p.keys() and p["raw_json"] else {}
+        given, surname = split_name(p["name"], name_order=raw_p.get("name_order"))
         if surname:
             variants = variants_cache.get(surname)
             if variants is None:
@@ -1347,7 +1335,7 @@ def cmd_plan(args: argparse.Namespace) -> None:
             variants = []
 
         alerts: list[str] = []
-        if surname and len(surname) >= 4:
+        if surname and (len(surname) >= 4 or len(variants) > 1 or _CJK_RE.search(surname)):
             # Exclude ultra-common given names (like "jose") when matching ledger alerts by surname
             alert_terms = tuple(v for v in (variants or [ri.fold(surname)]) if v not in ("jose", "joes", "anna", "maria"))
             if alert_terms:

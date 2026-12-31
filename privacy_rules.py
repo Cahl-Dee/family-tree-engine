@@ -20,7 +20,7 @@ US_ST = {
     "AZ": "Arizona", "Arizona": "Arizona", "AR": "Arkansas", "Arkansas": "Arkansas",
     "CA": "California", "California": "California", "CO": "Colorado", "Colorado": "Colorado",
     "CT": "Connecticut", "Connecticut": "Connecticut", "DE": "Delaware", "Delaware": "Delaware",
-    "DC": "District of Columbia", "District of Columbia": "District of Columbia",
+    "DC": "District of Columbia", "D.C.": "District of Columbia", "District of Columbia": "District of Columbia",
     "FL": "Florida", "Florida": "Florida", "GA": "Georgia", "Georgia": "Georgia",
     "HI": "Hawaii", "Hawaii": "Hawaii", "ID": "Idaho", "Idaho": "Idaho",
     "IL": "Illinois", "Illinois": "Illinois", "IN": "Indiana", "Indiana": "Indiana",
@@ -77,6 +77,17 @@ def _load_gazetteer_places() -> tuple[frozenset[str], dict[str, frozenset[str]]]
         countries.add(ck)
         if isinstance(regs, dict):
             admin1[ck] = frozenset(_f(r) for r in regs)
+    for alias, target in (raw.get("country_aliases") or {}).items():
+        tk = _f(target)
+        if tk in admin1:
+            admin1.setdefault(_f(alias), admin1[tk])
+    for alias, target in (
+        ("deutschland", "germany"), ("osterreich", "austria"), ("schweiz", "switzerland"),
+        ("italia", "italy"), ("espana", "spain"), ("brasil", "brazil"), ("polska", "poland"),
+        ("rossiya", "russia"),
+    ):
+        if target in admin1:
+            admin1.setdefault(alias, admin1[target])
     return frozenset(countries), admin1
 
 
@@ -99,6 +110,7 @@ _MON_NAMES = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?
 MONTH_DAY_RE = re.compile(rf"\b(?:\d{{1,2}}\s+{_MON_NAMES}\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b)", re.I)
 NUMERIC_DOB_RE = re.compile(
     r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{2}\b"
+    r"|\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b"
     r"|\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2}\b"
     r"|\b(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12]\d|3[01])\b"
 )
@@ -106,14 +118,16 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
 ZIP_RE = re.compile(
     r"(?<![$,.\d])\b\d{5}(?:-\d{4})?\b(?![,\d])"
     r"|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b"
+    r"|\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\s*\d[ABCEGHJ-NPRSTV-Z]\d\b"
 )
 PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)\s*|\b\d{3,4}[\s.-])\d{3,4}[\s.-]\d{4}\b|\b\d{3}-\d{4}\b")
 STREET_RE = re.compile(
     r"\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9.'-]*(?:\s+[A-Z0-9][A-Za-z0-9.'-]*){0,3}\s+"
     r"(?:St(?:reet)?|Ave(?:nue)?|Rd|Road|Blvd|Boulevard|Dr(?:ive)?|Ln|Lane|Ct|Court|Pl(?:ace)?|Way|Pkwy|Parkway|Cir(?:cle)?|Ter(?:race)?|Hwy|Highway)\b\.?"
     r"|\bP\.?\s*O\.?\s*Box\s+\d+\b"
-    r"|\b(?:Calle|Avenida|Rua|Rue)\s+(?:\d+|[A-ZÀ-ÖØ-Þ][\w.'-]+)\s*(?:#|No\.?|N°|n\.º)?\s*\d+\b"
-    r"|\b[A-ZÄÖÜ][A-Za-zäöüß-]+(?:straße|strasse|str\.|gasse)\s+\d+[a-z]?\b",
+    r"|\b(?:Calle|Avenida|Av\.|Rua|Rue)\s+(?:\d+|[A-ZÀ-ÖØ-Þ][\w.'-]+(?:\s+[\w.'-]+){0,4}),?\s*(?:#|No\.?|N°|n\.º)?\s*\d+\b"
+    r"|\b\d{1,6}(?:\s*(?:bis|ter))?\s+(?:rue|avenue|ave\.?|boulevard|boul\.?|blvd\.?|allée|allee|chemin|impasse|place)\s+(?:de\s+la\s+|de\s+l['’]|des?\s+|du\s+|d['’])?[^\W\d_][\w.'-]+"
+    r"|\b[A-ZÄÖÜ][A-Za-zäöüß-]+\s?(?:straße|strasse|str\.|gasse)\s+\d+[a-z]?\b",
     re.I,
 )
 HEALTH_RE = re.compile(
@@ -323,6 +337,9 @@ def build_city_leak_re(rules: dict | None = None):
     return _get_compiled_rules(rules).city_leak_re
 
 
+_ADMIN1_SUFFIX_RE = re.compile(r"\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr)$", re.I)
+
+
 def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
     if not place:
         return False
@@ -343,8 +360,12 @@ def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
         if st_set is not None and reg in st_set:
             return True
         gz_regs = _GZ_ADMIN1_FOLD.get(ctry)
-        if gz_regs is not None and reg in gz_regs:
-            return True
+        if gz_regs is not None:
+            if reg in gz_regs:
+                return True
+            reg_stripped = _ADMIN1_SUFFIX_RE.sub("", reg).strip()
+            if reg_stripped and reg_stripped in gz_regs:
+                return True
     return False
 
 
@@ -377,15 +398,16 @@ def living_place(place: str | None, rules: dict | None = None) -> str:
         return f"{parts[-3]}, {country}" if len(parts) >= 3 else country
     known = _KNOWN_REGION_MAPS.get(ctry)
     extra_known = cr.extra_region_states.get(ctry)
+    reg_f = fold(region)
     if known and extra_known:
         has_known = True
-        in_known = fold(region) in known or fold(region) in extra_known
+        in_known = reg_f in known or reg_f in extra_known
     elif known:
         has_known = True
-        in_known = fold(region) in known
+        in_known = reg_f in known
     elif extra_known:
         has_known = True
-        in_known = fold(region) in extra_known
+        in_known = reg_f in extra_known
     else:
         has_known = False
         in_known = False

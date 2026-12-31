@@ -29,7 +29,7 @@ ROOT = pathlib.Path(os.environ.get("FAMILY_TREE_DATA") or ".").resolve()
 DB_PATH = ROOT / "research.db"
 _SITE, _RULES = load_site_and_rules(ROOT)
 _EXTRA_MD = list(_RULES.get("extra_markdown_files") or [])
-SCHEMA_VERSION = "7"
+SCHEMA_VERSION = "8"
 
 TRACKED_FILES = [
     "people.json",
@@ -66,7 +66,7 @@ COUNTRY_HINTS = [
     ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv")),
     ("Belarus", ("belarus", "minsk", "grodno", "brest")),
     ("Lithuania", ("lithuania", "vilnius", "vilna", "kaunas", "kovno")),
-    ("Russia", ("russia", "moscow", "st. petersburg", "saint petersburg", "russian empire")),
+    ("Russia", ("russia", "россия", "moscow", "москва", "st. petersburg", "saint petersburg", "leningrad", "ленинград", "petrograd", "stalingrad", "volgograd", "sverdlovsk", "yekaterinburg", "ussr", "ссср", "soviet union", "russian empire")),
     ("Hungary", ("hungary", "budapest")),
     ("Czech Republic", ("czech republic", "czechia", "prague", "praha")),
     ("Slovakia", ("slovakia", "bratislava")),
@@ -205,6 +205,10 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "belarus": "Belarus",
     "lithuania": "Lithuania",
     "russia": "Russia",
+    "россия": "Russia",
+    "ussr": "Russia",
+    "ссср": "Russia",
+    "soviet union": "Russia",
     "russian empire": "Russia",
     "hungary": "Hungary",
     "czech republic": "Czech Republic",
@@ -685,6 +689,7 @@ def rebuild_index(db_path: pathlib.Path = DB_PATH) -> tuple[sqlite3.Connection, 
             title,
             body,
             extra UNINDEXED,
+            folded,
             tokenize = 'unicode61 remove_diacritics 2'
         );
         """
@@ -1103,9 +1108,17 @@ def rebuild_index(db_path: pathlib.Path = DB_PATH) -> tuple[sqlite3.Connection, 
     if log_rows:
         con.executemany("INSERT INTO log_lines (file, line_no, heading, text) VALUES (?,?,?,?)", log_rows)
 
-    # 8. Populate FTS5 in one bulk batch
+    # 8. Populate FTS5 in one bulk batch (populate `folded` for non-decomposing ß/ł/đ/ø so ASCII queries match)
     if fts_rows:
-        con.executemany("INSERT INTO fts_all (entity_type, entity_id, title, body, extra) VALUES (?,?,?,?,?)", fts_rows)
+        _non_decomp = re.compile(r"[łŁđĐøØßẞ]")
+        fts_with_fold = [
+            (et, eid, t, b, ex, fold(f"{t} {b}") if (_non_decomp.search(t or "") or _non_decomp.search(b or "")) else "")
+            for et, eid, t, b, ex in fts_rows
+        ]
+        con.executemany(
+            "INSERT INTO fts_all (entity_type, entity_id, title, body, extra, folded) VALUES (?,?,?,?,?,?)",
+            fts_with_fold,
+        )
 
     # 9. Build all secondary, covering, and partial indexes in one sequential pass after bulk load
     con.executescript(
@@ -1187,6 +1200,9 @@ def ensure_index(force: bool = False) -> tuple[sqlite3.Connection, bool, float]:
     return con, True, elapsed
 
 
+_CJK_TOK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
+
+
 def fts_query_for_terms(terms: list[str]) -> str:
     """Build a safe FTS5 OR query from folded search terms."""
     parts = []
@@ -1196,7 +1212,9 @@ def fts_query_for_terms(terms: list[str]) -> str:
             continue
         tokens = cleaned.split()
         if len(tokens) == 1:
-            parts.append(f'"{tokens[0]}"*')
+            tok = tokens[0]
+            # Exact-token match for short 2-3 char Latin surnames (Wu/Ng/Li/Ho) to avoid noisy prefix hits
+            parts.append(f'"{tok}"*' if (len(tok) >= 4 or _CJK_TOK_RE.search(tok)) else f'"{tok}"')
         else:
             phrase = " ".join(f'"{tok}"' for tok in tokens)
             parts.append(f"({phrase})")

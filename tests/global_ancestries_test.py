@@ -115,6 +115,48 @@ class GlobalAncestriesTest(unittest.TestCase):
         self.assertIn("wu", expanded)
         self.assertIn("goh", expanded)
 
+        # 2-word Lusophone surname "Neto" is not stripped; spaced CJK defaults to family-first
+        self.assertEqual(research.split_name("Agostinho Neto"), ("Agostinho", "Neto"))
+        self.assertEqual(research.split_name("黃 金山"), ("金山", "黃"))
+        self.assertEqual(research.split_name("司徒 雷登"), ("雷登", "司徒"))
+
+    def test_russia_cyrillic_and_round2_regressions(self) -> None:
+        # Cyrillic transliteration in init_tree slugify_id
+        self.assertEqual(slugify_id("Иван Петрович Смирнов", set()), "ivan_petrovich_smirnov")
+
+        # research.validate_living_career_place delegates to privacy_rules (global admin1 + oblast + aliases)
+        for place in (
+            "Maharashtra, India", "Guangdong, China", "Bayern, Germany", "Bayern, Deutschland",
+            "Puglia, Italy", "São Paulo, Brasil", "Lagos, Nigeria", "Bretagne, France",
+            "Sverdlovsk Oblast, Russia", "District of Columbia, United States",
+        ):
+            self.assertTrue(research.validate_living_career_place(place), f"research.validate({place!r})")
+
+        # Living place & PII regexes (UK DD/MM/YYYY, French & Portuguese streets, D.C., Canadian postal)
+        self.assertEqual(pr.living_place("Washington, D.C."), "District of Columbia, United States")
+        self.assertEqual(pr.living_place("Munich, Bayern, Germany"), "Bayern, Germany")
+        self.assertTrue(pr.check_living_pii_text("Born 25/04/1982", "notes"))
+        self.assertTrue(pr.check_living_pii_text("Lives at 12 rue de la Paix", "notes"))
+        self.assertTrue(pr.check_living_pii_text("Lives at Rua Augusta, 1200", "notes"))
+        self.assertTrue(pr.check_living_pii_text("Postal H2X 1Y4", "notes"))
+
+        # Geocoder Round 2 fixes (New France, Atlanta GA vs Caucasus, Northern Ireland, Zaire, Trinidad, Russia)
+        gc = geocoder.Geocoder()
+        ll, label, level, _ = gc.resolve("Montréal, Nouvelle-France")
+        self.assertEqual(label, "Montreal")
+        ll, label, level, _ = gc.resolve("Atlanta, Georgia")
+        self.assertEqual(label, "Georgia")
+        self.assertLess(ll[1], 0)  # Western hemisphere (US Georgia, not Caucasus)
+        ll, label, level, _ = gc.resolve("Northern Ireland")
+        self.assertEqual(label, "Northern Ireland")
+        self.assertTrue(gc.needs_geocoding("Bath, England"))
+        self.assertIsNotNone(gc.resolve("Kinshasa, Zaire")[0])
+        self.assertEqual(ri.infer_country("Port of Spain, Trinidad"), "Trinidad and Tobago")
+        self.assertEqual(gc.resolve("Yekaterinburg, Sverdlovsk Oblast, Russia")[1], "Yekaterinburg")
+        self.assertEqual(gc.resolve("Stalingrad, USSR")[1], "Stalingrad")
+        self.assertEqual(gc.resolve("Hong Kong, China")[2], "locality")
+        self.assertEqual(ri.infer_country("Stalingrad"), "Russia")
+
 
 if __name__ == "__main__":
     unittest.main()

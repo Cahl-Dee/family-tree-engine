@@ -79,7 +79,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MD_LINK=/\[([^\]]+)\]\(((?:https?:\/\/|documents\/|ancestry\/media\/)(?:[^\s()]+|\([^\s()]*\))+)\)/g;
 function fmtNote(s){const raw=String(s??'');let out='',last=0,m;MD_LINK.lastIndex=0;while((m=MD_LINK.exec(raw))){out+=esc(raw.slice(last,m.index))+`<a class="nlink" href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">${esc(m[1])} &#8599;</a>`;last=MD_LINK.lastIndex}return out+esc(raw.slice(last))}
 function fmtPlain(s){return esc(String(s??'').replace(MD_LINK,(_,lbl)=>lbl))}
-const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const fold=s=>String(s||'').replace(/[łŁ]/g,'l').replace(/[ßẞ]/g,'ss').replace(/[đĐ]/g,'d').replace(/[øØ]/g,'o').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const HAS_ES=Boolean(C.es);
 /* Locale registry: English and Spanish are written inline as tr(en,es). Other languages come from
    locales/<code>.json, keyed by the English text; anything missing shows in English. */
@@ -1013,12 +1013,12 @@ const CO_REGION_RX=[
   ['jp',/\b(tokyo|osaka|kyoto|yokohama|hiroshima|okinawa|hokkaido)\b/],
   ['cn',/\b(beijing|shanghai|guangdong|canton|fujian|guangzhou|sichuan|zhejiang)\b/],
   ['in',/\b(punjab|gujarat|mumbai|bombay|delhi|calcutta|kolkata|kerala|tamil nadu|bengal)\b/],
-  ['ph',/\b(manila|cebu|luzon|ilocos|mindanao)\b/],
+  ['ph',/\b(manila|cebu|luzon|iloilo|cavite|davao|ilocos|visayas|mindanao|bulacan|pampanga|batangas|laguna|negros|pangasinan|baguio|zamboanga)\b/],
   ['br',/\b(sao paulo|rio de janeiro|bahia|minas gerais)\b/],
   ['ar',/\b(buenos aires|cordoba|rosario|mendoza)\b/],
   ['co',/\b(bogota|medellin|antioquia|cartagena|cali)\b/],
   ['lb',/\b(beirut|mount lebanon|tripoli)\b/],
-  ['ru',/\b(moscow|st\.? petersburg|siberia)\b/],
+  ['ru',/\b(moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|volgograd|sverdlovsk|yekaterinburg|siberia|ussr|soviet union)\b/],
   ['ua',/\b(kyiv|kiev|odessa|lviv|kharkiv)\b/],
   ['cz',/\b(prague|praha|brno)\b/],
   ['hu',/\b(budapest|debrecen)\b/],
