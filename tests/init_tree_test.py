@@ -344,6 +344,17 @@ class InitTreeTest(unittest.TestCase):
             self.assertEqual(mary["died"], "deceased")
             self.assertFalse(is_living_privacy(mary, {}))
 
+            # Building explorer.html must NOT leak "dd":"deceased" into the UI
+            exp = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "explorer.py"), "--data", str(out), "--out", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(exp.returncode, 0, f"{exp.stdout}\n{exp.stderr}")
+            html = (out / "explorer.html").read_text(encoding="utf-8")
+            self.assertNotIn('"dd":"deceased"', html)
+            self.assertNotIn('"dd": "deceased"', html)
+
 
 if __name__ == "__main__":
     unittest.main()

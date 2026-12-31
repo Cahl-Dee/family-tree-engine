@@ -310,6 +310,7 @@ def exact_date(s):
     s=(s or '').strip()
     if not s: return ''
     y=when(s)
+    if not y: return ''
     # Return full date when it contains more detail than just the year (e.g. day/month)
     return s if s.lower()!=y.lower() and _EXACT_ALPHA_RE.search(s) and not _EXACT_QUAL_RE.match(s) else ''
 

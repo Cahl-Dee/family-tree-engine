@@ -1,7 +1,10 @@
 {
   "src_family_note": {
     "title": "Demo family tree notes (synthetic example data)",
-    "title_es": "Notas del árbol familiar demo (datos sintéticos de ejemplo)"
+    "title_es": "Notas del árbol familiar demo (datos sintéticos de ejemplo)",
+    "type": "oral_testimony",
+    "informant": "Alder & Morales demo family notes",
+    "recorded": "2026"
   },
   "src_child_photo": {
     "title": "Sample child photo (stripped at deploy time)",
