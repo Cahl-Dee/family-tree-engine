@@ -806,9 +806,6 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(n.hp){
     oH+=`<h3>${tr('Naming','Nombres')}</h3><div class="ltags">`+n.hp.map(([k,v])=>`<span class="ltag"><small>${esc(tr(...(HOUSE_LBL[k]||[k,k])))}</small> ${esc(v)}</span>`).join('')+'</div>';
   }
-  if(n.lt){
-    oH+=`<h3>${tr('Lineage & roots','Linaje y raíces')}</h3><div class="ltags">`+n.lt.map(([k,v])=>`<span class="ltag"><small>${esc(k)}</small> ${esc(v)}</span>`).join('')+'</div>';
-  }
   if(n.lv){
     oH+=`<div class="ppriv-box">${tr('Living or presumed living: exact birth dates, street addresses, and contact details are omitted.','Persona viva o presuntamente viva: se omiten fechas exactas de nacimiento, direcciones y datos de contacto.')}<button type="button" data-privacy="1">${tr('Learn more about data privacy.','Más sobre privacidad de datos.')}</button></div>`;
   }
@@ -838,6 +835,9 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
       const rem=dispNotes.length-leadEnd;
       oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+dispNotes.slice(leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('')+'</div>';
     }
+  }
+  if(n.lt){
+    oH+=`<div><button type="button" class="pnotes-tog" data-ptog="lineage" aria-expanded="false"><span>${tr('Lineage & roots','Linaje y raíces')}</span>${PCHEV}</button><div class="ltags" data-ptog-box="lineage" hidden>`+n.lt.map(([k,v])=>`<span class="ltag"><small>${esc(k)}</small> ${esc(v)}</span>`).join('')+'</div></div>';
   }
   if(hasOpenResearch&&rcuesPref==='unset'){
     oH+=`<div class="optin-card"><p>${tr('We track which archives are exhausted vs. still open on branches like this. Want to see research clues across the site?','Llevamos registro de qué archivos ya están agotados y cuáles siguen abiertos. ¿Quieres ver las pistas de investigación en todo el sitio?')}</p><div class="row" style="margin-top:2px"><button type="button" class="act on" data-rc="on">${tr('Turn on research clues','Activar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep it clean','Mantener limpio')}</button></div><div class="hint">${tr('Change anytime in the top-left As: menu.','Cámbialo cuando quieras en el menú Como: arriba a la izquierda.')}</div></div>`;

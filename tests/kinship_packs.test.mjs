@@ -49,6 +49,13 @@ assert.equal(word(ta, 'parallel'), 'Anna', 'parallel cousins are addressed like 
 
 assert.equal(word(load('ml'), 'young_son'), 'Cheriyachan');
 assert.equal(word(load('te'), 'elder_son'), 'Pedananna');
+const kn = load('kn');
+for (const [t, w] of [['elder_son', 'Doddappa'], ['young_son', 'Chikkappa'], ['dad_sis', 'Atte'], ['gg_dad', 'Muttajja'],
+  ['parallel', 'Anna'], ['cross', 'Bhava']]) assert.equal(word(kn, t, t === 'gg_dad' ? 'dad' : 'me'), w, `kn ${t}`);
+
+// an unmarried partner gets no in-law word
+N.dad_sis.sp[0][2] = N.dad_sis_husband.sp[0][2] = 'partner';
+assert.equal(word(hi, 'dad_sis_husband'), '');
 assert.equal(load('')('dad', 'me'), '', 'English only adds nothing');
 
 // Pedigree collapse: shared ancestors are counted once and the walk ends

@@ -29,6 +29,18 @@ const KIN_PACKS={
     S:['Magan','மகன்'],D:['Magal','மகள்'],CS:['Peran','பேரன்'],CD:['Pethi','பேத்தி'],SW:['Marumagal','மருமகள்'],DH:['Marumagan','மருமகன்'],
     xS:['Marumagan','மருமகன்'],xD:['Marumagal','மருமகள்'],
     H:['Kanavar','கணவர்'],W:['Manaivi','மனைவி'],HF:['Mamanar','மாமனார்'],WF:['Mamanar','மாமனார்'],HM:['Mamiyar','மாமியார்'],WM:['Mamiyar','மாமியார்'],'B+W':['Anni','அண்ணி']}},
+  kn:{label:'Kannada',lang:'kn',dravidian:true,t:{
+    F:['Appa','ಅಪ್ಪ'],M:['Amma','ಅಮ್ಮ'],FF:['Thatha','ತಾತ'],MF:['Thatha','ತಾತ'],FM:['Ajji','ಅಜ್ಜಿ'],MM:['Ajji','ಅಜ್ಜಿ'],
+    GGF:['Muttajja','ಮುತ್ತಜ್ಜ'],GGM:['Muttajji','ಮುತ್ತಜ್ಜಿ'],
+    'B+':['Anna','ಅಣ್ಣ'],'B-':['Thamma','ತಮ್ಮ'],'Z+':['Akka','ಅಕ್ಕ'],'Z-':['Thangi','ತಂಗಿ'],
+    'FB+':['Doddappa','ದೊಡ್ಡಪ್ಪ'],'FB-':['Chikkappa','ಚಿಕ್ಕಪ್ಪ'],'FB+W':['Doddamma','ದೊಡ್ಡಮ್ಮ'],'FB-W':['Chikkamma','ಚಿಕ್ಕಮ್ಮ'],
+    'MZ+':['Doddamma','ದೊಡ್ಡಮ್ಮ'],'MZ-':['Chikkamma','ಚಿಕ್ಕಮ್ಮ'],'MZ+H':['Doddappa','ದೊಡ್ಡಪ್ಪ'],'MZ-H':['Chikkappa','ಚಿಕ್ಕಪ್ಪ'],
+    MB:['Mava','ಮಾವ'],MBW:['Atte','ಅತ್ತೆ'],FZ:['Atte','ಅತ್ತೆ'],FZH:['Mava','ಮಾವ'],
+    S:['Maga','ಮಗ'],D:['Magalu','ಮಗಳು'],CS:['Mommaga','ಮೊಮ್ಮಗ'],CD:['Mommagalu','ಮೊಮ್ಮಗಳು'],SW:['Sose','ಸೊಸೆ'],DH:['Aliya','ಅಳಿಯ'],
+    xS:['Aliya','ಅಳಿಯ'],xD:['Sose','ಸೊಸೆ'],
+    'xc:mB+':['Bhava','ಭಾವ'],'xc:mB-':['Bhavamaida','ಭಾವಮೈದ'],'xc:fB+':['Bhava','ಭಾವ'],'xc:fB-':['Maiduna','ಮೈದುನ'],
+    'xc:mZ+':['Attige','ಅತ್ತಿಗೆ'],'xc:mZ-':['Nadini','ನಾದಿನಿ'],'xc:fZ+':['Attige','ಅತ್ತಿಗೆ'],'xc:fZ-':['Nadini','ನಾದಿನಿ'],
+    H:['Ganda','ಗಂಡ'],W:['Hendati','ಹೆಂಡತಿ'],HF:['Mava','ಮಾವ'],WF:['Mava','ಮಾವ'],HM:['Atte','ಅತ್ತೆ'],WM:['Atte','ಅತ್ತೆ'],'B+W':['Attige','ಅತ್ತಿಗೆ']}},
   ml:{label:'Malayalam',lang:'ml',dravidian:true,oppositeCrossOnly:true,t:{
     F:['Achan','അച്ഛൻ'],M:['Amma','അമ്മ'],FF:['Muthachan','മുത്തച്ഛൻ'],MF:['Muthachan','മുത്തച്ഛൻ'],FM:['Muthassi','മുത്തശ്ശി'],MM:['Muthassi','മുത്തശ്ശി'],
     'B+':['Chettan','ചേട്ടൻ'],'B-':['Aniyan','അനിയൻ'],'Z+':['Chechi','ചേച്ചി'],'Z-':['Aniyathi','അനിയത്തി'],
@@ -143,7 +155,8 @@ function kinTermsBlood(pack,r,e,t){
 function kinTerms(t,e){
   const pack=KIN_PACKS[kinPack];
   if(!pack||!N[t]||!N[e]||t===e)return [];
-  const spouses=i=>N[i].sp.filter(x=>x[2]!=='divorced'&&N[x[0]]).map(x=>x[0]);
+  // family words for in-laws assume a marriage, so unmarried partners get none
+  const spouses=i=>N[i].sp.filter(x=>x[2]!=='divorced'&&x[2]!=='partner'&&N[x[0]]).map(x=>x[0]);
   const HW=i=>_sexL(i,'H','W');
   const lookup=c=>{
     if(pack.t[c])return [pack.t[c]];

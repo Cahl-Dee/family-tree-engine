@@ -42,8 +42,10 @@ function syncSlider(pill,instant){
   const nx=on.offsetLeft,nw=on.offsetWidth;
   if(!nw)return;
   pill.classList.add('has-slider');
+  const rows=pill.classList.contains('wraps'); // the highlight also has to follow the row
   const fresh=!bg||!pill._slInit;
   if(!bg){bg=document.createElement('span');bg.className='pill-bg';bg.setAttribute('aria-hidden','true');pill.prepend(bg)}
+  if(rows){bg.style.top=on.offsetTop+'px';bg.style.height=on.offsetHeight+'px'}
   const key=_pillKey(pill),prev=key?_pillPos.get(key):null;
   if(!instant&&!REDUCED()&&fresh&&prev&&prev.w>0&&(prev.x!==nx||prev.w!==nw)){
     pill.classList.add('no-anim');

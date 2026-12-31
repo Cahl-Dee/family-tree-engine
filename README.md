@@ -50,7 +50,7 @@ Help me launch my own private family tree site using https://github.com/Cahl-Dee
 
 - **Own your family history in Git.** Store people, relationships, migrations, citations, stories, and primary record scans in plain JSON + local files. Every edit is diffable, reviewable, and portable — no proprietary database or recurring subscription.
 - **Privacy by construction.** Living people are automatically redacted at build time to birth year and state/country only. Children under 13 (flagged explicitly or detected dynamically by birth year) are stripped to name and relationships only, with their photos removed from deploys via `child_photos.txt` and excluded from `thumbs/`, annotations, and AI responses. Hosted sites fail closed (`503`) unless sign-in is configured.
-- **Zero-dependency single-file output.** One Python standard-library command compiles your tree into a fast, portable `explorer.html` with pan/zoom Canvas+SVG charts, geographic clustering map, dark mode, opt-in bilingual English/Spanish UI (plus partial Hindi, Tamil and Telugu), and responsive mobile layout.
+- **Zero-dependency single-file output.** One Python standard-library command compiles your tree into a fast, portable `explorer.html` with pan/zoom Canvas+SVG charts, geographic clustering map, dark mode, opt-in bilingual English/Spanish UI (plus partial Hindi, Tamil, Telugu and Kannada), and responsive mobile layout.
 - **Mixed heritage in one tree.** Native-script names, naming conventions, lineage details, South Asian family words and Partition-era places are set per person or chosen by the viewer, so one branch's customs never apply to another's. See [Multi-heritage and South Asian families](#multi-heritage-and-south-asian-families).
 - **Stories, not just charts.** Each relative gets an illustrated family story in Scroll or Book mode, built automatically from your records and enriched by any chapters you write yourself.
 - **Clean two-repo architecture.** Keep your family's real data in a **private** repository and pull `family-tree-engine` in as a git submodule (`engine/`). Fork, contribute, and upgrade the engine without ever touching private family records.
@@ -84,7 +84,7 @@ Every person, portrait, document, and illustration below is 100% fictional (`dem
 
 | | |
 |---|---|
-| **Multi-heritage profiles**<br>Name in its own script, family word beside the English relation, date in another calendar, naming and lineage details.<br>![Profile of a fictional Tamil grandmother](docs/screenshots/multi-heritage.jpg) | **Family words in the `As:` menu**<br>Each viewer picks English only, Hindi, Tamil, Malayalam or Telugu.<br>![Kinship word choices in the As: menu](docs/screenshots/kinship-words.jpg) |
+| **Multi-heritage profiles**<br>Name in its own script, family word beside the English relation, date in another calendar and naming details; lineage sits closed below.<br>![Profile of a fictional Tamil grandmother](docs/screenshots/multi-heritage.jpg) | **Family words in the `As:` menu**<br>Each viewer picks English only, Hindi, Tamil, Kannada, Malayalam or Telugu.<br>![Kinship word choices in the As: menu](docs/screenshots/kinship-words.jpg) |
 
 <details>
 <summary><strong>More screenshots: Tree Color Modes, Careers Drawer, Book Mode, Lightbox, Tory, Map Drawer, Research Clues &amp; Spanish UI (13 shots)</strong></summary>
@@ -108,7 +108,7 @@ Every person, portrait, document, and illustration below is 100% fictional (`dem
 </details>
 
 > [!TIP]
-> Regenerate all 27 screenshots anytime with `python3 tools/screenshots.py` (requires Playwright + Chromium, and fonts for Devanagari, Gurmukhi, Tamil, Malayalam and Telugu). It reads strictly from `demo/` and mocks `/api/auth/me` + `/api/ask` in-memory over Playwright routing — zero network calls and zero private data ever touch screenshots.
+> Regenerate all 27 screenshots anytime with `python3 tools/screenshots.py` (requires Playwright + Chromium, and fonts for Devanagari, Gurmukhi, Tamil, Kannada, Malayalam and Telugu). It reads strictly from `demo/` and mocks `/api/auth/me` + `/api/ask` in-memory over Playwright routing — zero network calls and zero private data ever touch screenshots.
 
 ---
 
@@ -171,6 +171,7 @@ All field names are listed under [Data Schema](#data-schema).
 
 - **Privacy:** lineage tags, original-calendar dates and "(now …)" place notes are published for deceased people only. Under-13s get the native name and nothing else new.
 - **Caste:** gotra, biraderi and similar details can signal caste. Add them only if the family wants them shown.
+- **Lineage details** sit in a closed section of the profile. Labels are free text because terms differ between North and South India.
 - **Family words** need the sex of the relatives involved to be recorded, and birth years to tell elder from younger.
 - **Corrections welcome.** The words and translations were drafted with AI and need review by native speakers. Family words are in [`web/js/01b_kinship.js`](web/js/01b_kinship.js), one entry per language. Interface translations are in [`locales/`](locales/), one JSON file per language, keyed by the English text; missing text shows in English.
 
@@ -229,7 +230,7 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
    }
    ```
    Optional `site.json` fields:
-   - `languages`: Defaults to `["en"]`. Set `"languages": ["en", "es"]` to opt into Spanish UI toggles, browser language detection, and bilingual validation (with optional `title_es`, `admin_name_es`, `overview_subtitle_es`). Add `"hi"`, `"ta"` or `"te"` for partial interface translations from `locales/`.
+   - `languages`: Defaults to `["en"]`. Set `"languages": ["en", "es"]` to opt into Spanish UI toggles, browser language detection, and bilingual validation (with optional `title_es`, `admin_name_es`, `overview_subtitle_es`). Add `"hi"`, `"ta"`, `"te"` or `"kn"` for partial interface translations from `locales/`.
    - `annotate_documents`: Opt-in boolean (defaults to `false`) instructing AI research agents whether to transcribe, translate, and annotate archived deceased-only primary document scans into `documents/annotations.json`.
    - `welcome`: First-visit intro modal (enabled by default). Set `false` to disable, or pass `{ "version": "1", "en": { ... }, "es": { ... } }` to customize.
    - `ask_name`: Custom display name for the AI Historian (defaults to `"Tory"`).
@@ -269,12 +270,12 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
   - `native_name`: `"…"` or `{"text", "lang"}`, shown under the name.
   - `single_name`: `true` for a person with one name, so it is not split into given name and surname.
   - `house_or_patronymic`: `{"type", "value"}` or a list. Types: `initials`, `patronymic`, `married_name`, `inti_peru`, `tharavad`, `illom`, `clan`, `house`. Not published for under-13s.
-  - `lineage_tags`: `[{"label", "value"}]` (village, gotra, kuldevta and so on). **Deceased only.**
+  - `lineage_tags`: `[{"label", "value"}]` with whatever labels the family uses, since terms differ between regions. Shown closed until opened. **Deceased only.**
   - `birthplace_precision` / `deathplace_precision`, and `precision` on a migration or `ev`: `city` | `region` (dashed ring) | `border_shift` (dotted ring).
   - `category` on a migration or `ev`: `migration` | `partition_displacement` | `refuge` | `indenture` | `sovereignty_shift`.
   - `born_orig_date` / `died_orig_date`, and `orig_date` on a migration, `ev` or source: the date as written in another calendar. `born` / `date` stay Gregorian and drive sorting.
   - Historical South Asian city names ("Bombay", "Lyallpur") get a "(now …)" note for deceased people. Add your own with `site_rules.json` `historical_places`: `[["old", "new", year, lat, lon]]`.
-- **Kinship words:** viewers can pick Hindi, Tamil, Malayalam or Telugu family words in the `As:` menu. Limit the list with `site.json` `kinship_packs` (`[]` hides it).
+- **Kinship words:** viewers can pick Hindi, Tamil, Kannada, Malayalam or Telugu family words in the `As:` menu. Limit the list with `site.json` `kinship_packs` (`[]` hides it).
 
 </details>
 
