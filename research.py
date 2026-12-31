@@ -296,12 +296,17 @@ def expand_terms(
     return terms
 
 
-_CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]")
+_CJK_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]")
+_CJK_3CHAR_SURNAMES = frozenset({
+    "長谷川", "小笠原", "佐々木", "五十嵐", "久保田", "宇都宮", "佐久間", "伊集院", "大河内",
+})
 _CJK_COMPOUND_SURNAMES = frozenset({
     "歐陽", "欧阳", "司馬", "司马", "司徒", "上官", "諸葛", "诸葛", "東方", "东方",
     "皇甫", "慕容", "宇文", "長孫", "长孙", "夏侯", "公孫", "公孙",
     "남궁", "황보", "제갈", "사공", "선우", "독고", "서문",
 })
+_EAST_SLAVIC_PATR_RE = re.compile(r"(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$", re.I)
+_PLACE_SEP_RE = re.compile(r"[,،、，]")
 _VIET_SURNAMES = frozenset({
     "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang",
     "bui", "do", "ho", "ngo", "duong", "ly", "truong", "dinh", "doan", "lam",
@@ -322,12 +327,16 @@ _TWO_WORD_PARTICLES = frozenset({
 
 
 def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]:
-    clean = _SPLIT_NAME_RE.sub(" ", full_name or "").strip()
+    clean = _SPLIT_NAME_RE.sub(" ", (full_name or "").replace("\u3000", " ")).strip()
     if not clean:
         return "", ""
-    # Spaceless CJK / Hangul name (e.g. 黃金山, 歐陽修, 김구, 남궁민)
+    # Spaceless CJK / Hangul name (e.g. 黃金山, 歐陽修, 山田太郎, 長谷川健太, 김구, 남궁민)
     if " " not in clean and _CJK_RE.search(clean) and len(clean) >= 2:
+        if len(clean) >= 4 and clean[:3] in _CJK_3CHAR_SURNAMES:
+            return clean[3:], clean[:3]
         if len(clean) >= 3 and clean[:2] in _CJK_COMPOUND_SURNAMES:
+            return clean[2:], clean[:2]
+        if len(clean) == 4 and not any("\uac00" <= c <= "\ud7af" for c in clean):
             return clean[2:], clean[:2]
         return clean[1:], clean[0]
 
@@ -347,6 +356,18 @@ def split_name(full_name: str, name_order: str | None = None) -> tuple[str, str]
         order = (_SITE.get("name_conventions") or {}).get("default_order") or "given-first"
     if order == "family-first":
         return " ".join(parts[1:]), parts[0]
+
+    # East Slavic ФИО order (Фамилия Имя Отчество, e.g. "Ёжиков Фёдор Семёнович")
+    if len(parts) == 3 and _EAST_SLAVIC_PATR_RE.search(parts[2]) and not _EAST_SLAVIC_PATR_RE.search(parts[1]):
+        return f"{parts[1]} {parts[2]}", parts[0]
+
+    # South Indian leading initials (e.g. "S. Ramanujan" -> ("Ramanujan", ""), "A. P. J. Abdul Kalam" -> ("Abdul", "Kalam"))
+    if re.match(r"^[A-Za-z]\.$", parts[0]):
+        non_init = [w for w in parts if not re.match(r"^[A-Za-z]\.$", w)]
+        if len(non_init) == 1:
+            return non_init[0], ""
+        if len(non_init) >= 2:
+            parts = non_init
 
     # French-Canadian "dit"/"dite" surnames (e.g. Jean-Baptiste Gagnon dit Belzile -> Gagnon)
     if len(parts) >= 4 and parts[-2].lower() in ("dit", "dite"):
@@ -395,6 +416,8 @@ _OBIT_TERMS: dict[str, str] = {
     "Portugal": "obito OR necrologio",
     "Poland": "nekrolog",
     "Russia": 'некролог OR "Память народа" OR "Открытый список" OR obituary',
+    "Ukraine": 'некролог OR "метрична книга" OR "Память народа" OR obituary',
+    "Belarus": 'некролог OR "метрическая книга" OR "Память народа" OR obituary',
     "Netherlands": "overlijdensbericht",
     "Norway": "dødsannonse OR nekrolog",
     "Sweden": "dödsannons",
@@ -414,6 +437,12 @@ _OBIT_TERMS: dict[str, str] = {
     "China": "訃告 OR 讣告 OR 族譜 OR 族谱 OR obituary",
     "Taiwan": "訃告 OR 族譜 OR obituary",
     "Singapore": "訃告 OR obituary",
+    "Japan": "訃報 OR 戸籍 OR 過去帳 OR 墓碑 OR obituary",
+    "India": "obituary OR श्रद्धांजलि OR शोक OR वंशावली OR census",
+    "Pakistan": "obituary OR انتقال OR وفات OR شجرہ",
+    "Bangladesh": "obituary OR শোক OR মৃত্যু OR বংশলতিকা",
+    "Sri Lanka": "obituary OR genealogy OR census",
+    "Nepal": "obituary OR वंशावली OR श्रद्धांजलि",
     "South Korea": "부고 OR 족보 OR obituary",
     "North Korea": "부고 OR 족보 OR obituary",
     "Vietnam": '"cáo phó" OR "gia phả" OR obituary',
@@ -431,6 +460,8 @@ _BIRTH_CIVIL_TERMS: dict[str, str] = {
     "Austria": "Matriken OR Standesamt OR Todesanzeige",
     "Poland": "urodzenia OR akt urodzenia OR nekrolog",
     "Russia": '"метрическая книга" OR "ревизская сказка" OR "Память народа" OR birth',
+    "Ukraine": '"метрична книга" OR "сповідний розпис" OR "Память народа" OR birth',
+    "Belarus": '"метрическая книга" OR "ревизская сказка" OR "Память народа" OR birth',
     "Brazil": "nascimento OR certidao OR obito",
     "Portugal": "batismo OR nascimento OR obito",
     "Norway": "kirkebok OR folketelling OR dødsannonse",
@@ -449,6 +480,12 @@ _BIRTH_CIVIL_TERMS: dict[str, str] = {
     **{c: _AR_BIRTH for c in ("Lebanon", "Syria", "Palestine", "Egypt", "Iraq", "Morocco", "Algeria", "Tunisia", "Jordan", "Saudi Arabia")},
     "China": "族譜 OR 族谱 OR 籍貫 OR census OR obituary",
     "Taiwan": "族譜 OR 戶籍 OR obituary",
+    "Japan": "戸籍 OR 除籍 OR 過去帳 OR 家系図 OR 出身",
+    "India": "वंशावली OR जन्म OR census OR genealogy OR obituary",
+    "Pakistan": "شجرہ OR پیدائش OR census OR genealogy OR obituary",
+    "Bangladesh": "বংশলতিকা OR জন্ম OR census OR genealogy OR obituary",
+    "Sri Lanka": "birth OR census OR genealogy OR obituary",
+    "Nepal": "वंशावली OR जन्म OR genealogy OR obituary",
     "South Korea": "출생 OR 족보 OR 본관",
     "North Korea": "출생 OR 족보 OR 본관",
     "Vietnam": '"gia phả" OR sinh OR "cáo phó"',
@@ -481,7 +518,7 @@ def build_news_career_urls(p: sqlite3.Row) -> dict[str, str]:
     tier = classify_news_career_tier(p)
     urls: dict[str, str] = {}
     q_exact = f'"{full}"'
-    loc_short = place.split(",")[0].strip() if place else ctry
+    loc_short = _PLACE_SEP_RE.split(place)[0].strip() if place else ctry
     if tier == "modern":
         loc_hint = ctry or loc_short
         urls["web_career_news"] = f"https://www.google.com/search?q={quote_plus(q_exact + (' ' + loc_hint if loc_hint else ''))}"
@@ -522,7 +559,7 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
 
     # Web-search-ready query (works for any agent with web search, no archive login required).
     # Pair death year with death/obituary terms, or birth year with birth/civil-record terms.
-    loc_hint = place.split(",")[0].strip() if place else country
+    loc_hint = _PLACE_SEP_RE.split(place)[0].strip() if place else country
     if dyr:
         yr_hint = str(dyr)
         if country == "Canada" and _is_quebec_place(place):
@@ -592,6 +629,10 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
         urls["szukaj_w_archiwach"] = "https://www.szukajwarchiwach.gov.pl/"
         urls["jri_poland"] = "https://www.jri-poland.org/"
         urls["jewishgen"] = "https://www.jewishgen.org/"
+        if country in ("Ukraine", "Belarus"):
+            urls["pamyat_naroda"] = "https://pamyat-naroda.ru/heroes/"
+            urls["obd_memorial"] = "https://obd-memorial.ru/html/"
+            urls["openlist"] = f"https://ru.openlist.wiki/index.php?search={quote_plus(full)}"
     elif country == "Romania":
         urls["jewishgen"] = "https://www.jewishgen.org/"
     elif country == "Norway":
@@ -621,6 +662,9 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
         urls["newspapersg"] = f"https://eresources.nlb.gov.sg/newspapers/search?q={quote_plus(q_exact)}"
     elif country in ("China", "Taiwan"):
         urls["nara_exclusion"] = f"https://catalog.archives.gov/search?q={quote_plus(q_exact + ' Chinese Exclusion')}"
+    elif country == "Japan":
+        urls["ndl_digital"] = f"https://dl.ndl.go.jp/search/searchResult?keyword={quote_plus(full)}"
+        urls["jacar"] = "https://www.jacar.go.jp/"
 
     # Find a Grave (global memorial index, open web)
     if not p["living"] and (not dyr or dyr >= 1850):
@@ -2358,6 +2402,12 @@ def cmd_batch(args: argparse.Namespace) -> None:
                 "SELECT entity_type, entity_id, title, body FROM fts_all WHERE fts_all MATCH ? ORDER BY bm25(fts_all) LIMIT ?",
                 (fq, lim),
             ).fetchall()]
+            if not rows and _CJK_RE.search(q):
+                like_q = f"%{q}%"
+                rows = [dict(r) for r in con.execute(
+                    "SELECT entity_type, entity_id, title, body FROM fts_all WHERE title LIKE ? OR body LIKE ? LIMIT ?",
+                    (like_q, like_q, lim),
+                ).fetchall()]
             results.append({"op": op, "q": q, "hits": rows})
         elif op == "sql":
             sql = str(req.get("sql", "")).strip()

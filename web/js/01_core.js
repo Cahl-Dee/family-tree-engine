@@ -336,13 +336,20 @@ const migTag=meta=>{if(!meta)return '';let out='';
   if(meta.cat&&meta.cat!=='migration')out+=`<span class="tag cat-${esc(meta.cat)}">${esc(catLbl(meta.cat))}</span>`;
   return out+precTag(meta.pr)};
 const life=n=>n.lv?(n.bt?`${tr('born','n.')} ${n.bt}`:''):n.bt&&n.dt?`${n.bt} - ${n.dt}`:n.bt?`${tr('born','n.')} ${n.bt}`:n.dt?`${tr('died','f.')} ${n.dt}`:'';
-const _MON_NUM={jan:1,january:1,ene:1,enero:1,feb:2,february:2,febrero:2,mar:3,march:3,marzo:3,apr:4,april:4,abr:4,abril:4,may:5,mayo:5,jun:6,june:6,junio:6,jul:7,july:7,julio:7,aug:8,august:8,ago:8,agosto:8,sep:9,sept:9,september:9,septiembre:9,setiembre:9,oct:10,october:10,octubre:10,nov:11,november:11,noviembre:11,dec:12,december:12,dic:12,diciembre:12};
+const _MON_NUM={jan:1,january:1,ene:1,enero:1,январь:1,января:1,січня:1,feb:2,february:2,febrero:2,февраль:2,февраля:2,лютого:2,mar:3,march:3,marzo:3,март:3,марта:3,березня:3,apr:4,april:4,abr:4,abril:4,апрель:4,апреля:4,квітня:4,may:5,mayo:5,май:5,мая:5,травня:5,jun:6,june:6,junio:6,июнь:6,июня:6,червня:6,jul:7,july:7,julio:7,июль:7,июля:7,липня:7,aug:8,august:8,ago:8,agosto:8,август:8,августа:8,серпня:8,sep:9,sept:9,september:9,septiembre:9,setiembre:9,сентябрь:9,сентября:9,вересня:9,oct:10,october:10,octubre:10,октябрь:10,октября:10,жовтня:10,nov:11,november:11,noviembre:11,ноябрь:11,ноября:11,листопада:11,dec:12,december:12,dic:12,diciembre:12,декабрь:12,декабря:12,грудня:12};
+const _WAREKI_BASE={明治:1867,大正:1911,昭和:1925,平成:1988,令和:2018};
 function parseDate(s,yrFallback){
   const raw=String(s||'').trim();
   if(/^(?:before|after|between|from)\b/i.test(raw))return null;
   if(/\d{4}\s*[-–]\s*\d{4}/.test(raw))return null;
   const q=/^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw)||/\bbapti[sz]/i.test(raw);
-  let m=raw.match(/\b(\d{1,2})\s+(?:de\s+)?([A-Za-z]+)\.?\s+(?:de\s+)?(\d{3,4})\b/i);
+  let m=raw.match(/(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
+  if(m)return {y:_WAREKI_BASE[m[1]]+(m[2]==='元'?1:+m[2]),m:m[3]?+m[3]:null,d:m[4]?+m[4]:null,q};
+  m=raw.match(/(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
+  if(m)return {y:+m[1],m:m[2]?+m[2]:null,d:m[3]?+m[3]:null,q};
+  m=raw.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);
+  if(m)return {y:+m[3],m:+m[2],d:+m[1],q};
+  m=raw.match(/(?:^|[\s,])(\d{1,2})\s+(?:de\s+)?([\p{L}]+)\.?\s+(?:de\s+)?(\d{3,4})(?:$|[\s,.])/iu);
   if(m&&_MON_NUM[m[2].toLowerCase()])return {y:+m[3],m:_MON_NUM[m[2].toLowerCase()],d:+m[1],q};
   m=raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
   if(m&&_MON_NUM[m[1].toLowerCase()])return {y:+m[3],m:_MON_NUM[m[1].toLowerCase()],d:+m[2],q};
@@ -953,8 +960,8 @@ const CO_EXACT_RX=[
   ['gr',/\b(greece|hellas|grecia)\b|(?:^|[\s,،;(])(?:ελλαδα|ελλασ|αθηνα|θεσσαλονικη)(?:$|[\s,،;)])/],
   ['cy',/\b(cyprus|chipre|nicosia|limassol)\b|(?:^|[\s,،;(])(?:κυπροσ)(?:$|[\s,،;)])/],
   ['pl',/\b(poland|polska|polonia)\b/],
-  ['ru',/\b(russia|russian empire|ussr|soviet union|rusia)\b|(?:^|[\s,;(])(?:россия|ссср|москва|ленинград|санкт-петербург)(?:$|[\s,;)])/],
-  ['ua',/\b(ukraine|ucrania)\b/],
+  ['ru',/\b(russia|russian empire|ussr|soviet union|rusia)\b|(?:^|[\s,،、，;(])(?:россия|россииская империя|ссср|москва|ленинград|санкт-петербург|екатеринбург)(?:$|[\s,،、，;)])/],
+  ['ua',/\b(ukraine|ucrania)\b|(?:^|[\s,،、，;(])(?:украина|украіна|урср|киів|киев|львів|харків|одеса|одесса)(?:$|[\s,،、，;)])/],
   ['cz',/\b(czechia|czech republic|czechoslovakia|bohemia|moravia|chequia)\b/],
   ['sk',/\b(slovakia|eslovaquia)\b/],
   ['hu',/\b(hungary|magyarorszag|hungria)\b/],
@@ -966,20 +973,20 @@ const CO_EXACT_RX=[
   ['mk',/\b(north macedonia|macedonia del norte|skopje)\b/],
   ['bg',/\b(bulgaria)\b|(?:^|[\s,،;(])(?:българия)(?:$|[\s,،;)])/],
   ['si',/\b(slovenia|eslovenia)\b/],
-  ['by',/\b(belarus|byelorussia|bielorrusia)\b/],
+  ['by',/\b(belarus|byelorussia|bielorrusia)\b|(?:^|[\s,،、，;(])(?:беларусь|білорусь|мінськ|минск)(?:$|[\s,،、，;)])/],
   ['lt',/\b(lithuania|lituania)\b/],
   ['lv',/\b(latvia|letonia)\b/],
   ['ee',/\b(estonia)\b/],
-  ['cn',/\b(china|hong kong|macau)\b/],
-  ['tw',/\b(taiwan|formosa)\b/],
-  ['jp',/\b(japan|japon)\b/],
+  ['tw',/\b(taiwan|formosa)\b|(?:台湾|台灣|臺灣|台北|臺北|新竹|高雄)/],
+  ['cn',/\b(china|hong kong|macau)\b|(?:中国|中國|北京|上海|广东|廣東|台山|福建|廈門|厦门|香港|澳門|澳门)/],
+  ['jp',/\b(japan|japon|ryukyu)\b|(?:日本|東京|大阪|京都|広島|沖縄|北海道)/],
   ['kp',/\b(north korea|pyongyang|hwanghae)\b|(?:^|[\s,،;(])(?:평양|조선)(?:$|[\s,،;)])/],
   ['kr',/\b(south korea|korea|corea|joseon)\b|(?:^|[\s,،;(])(?:한국|대한민국|서울|부산)(?:$|[\s,،;)])/],
   ['vn',/\b(vietnam|viet nam|french indochina|indochina|cochinchina|annam|tonkin|saigon|sai gon)\b/],
   ['ph',/\b(philippines|philippine islands|filipinas)\b/],
-  ['in',/\b(india)\b/],
-  ['bd',/\b(bangladesh|banglades|east pakistan)\b/],
-  ['pk',/\b(pakistan)\b/],
+  ['bd',/\b(bangladesh|banglades|east pakistan)\b|(?:^|[\s,،;(])(?:বাংলাদেশ|ঢাকা)(?:$|[\s,،;)])/],
+  ['pk',/\b(pakistan|west pakistan)\b|(?:^|[\s,،;(])(?:پاكستان|لاہور|كراچي)(?:$|[\s,،;)])/],
+  ['in',/\b(india)\b|(?:^|[\s,،;(])(?:भारत|मुंबई|दिल्ली|कोलकाता|महाराष्ट्र|पश्चिम बंगाल|ভারত|কলকাতা)(?:$|[\s,،;)])/],
   ['lk',/\b(sri lanka|ceylon)\b/],
   ['np',/\b(nepal)\b/],
   ['id',/\b(indonesia)\b/],
@@ -1037,9 +1044,11 @@ const CO_REGION_RX=[
   ['se',/\b(stockholm|gothenburg|malmo|smaland|skane)\b/],
   ['no',/\b(oslo|bergen|trondheim|stavanger|telemark)\b/],
   ['dk',/\b(copenhagen|kobenhavn|jutland|aarhus)\b/],
-  ['jp',/\b(tokyo|osaka|kyoto|yokohama|hiroshima|okinawa|hokkaido)\b/],
+  ['jp',/\b(tokyo|edo|osaka|kyoto|yokohama|hiroshima|okinawa|hokkaido)\b/],
   ['cn',/\b(beijing|shanghai|guangdong|canton|fujian|guangzhou|sichuan|zhejiang)\b/],
-  ['in',/\b(punjab|gujarat|mumbai|bombay|delhi|calcutta|kolkata|kerala|tamil nadu|bengal)\b/],
+  ['pk',/\b(lahore|karachi|rawalpindi|islamabad|sindh)\b/],
+  ['bd',/\b(dhaka|dacca|chittagong|sylhet)\b/],
+  ['in',/\b(punjab|gujarat|mumbai|bombay|delhi|calcutta|kolkata|madras|chennai|kerala|tamil nadu|bengal)\b/],
   ['ph',/\b(manila|cebu|luzon|iloilo|cavite|davao|ilocos|visayas|mindanao|bulacan|pampanga|batangas|laguna|negros|pangasinan|baguio|zamboanga)\b/],
   ['br',/\b(sao paulo|rio de janeiro|bahia|minas gerais)\b/],
   ['ar',/\b(buenos aires|cordoba|rosario|mendoza)\b/],
@@ -1065,11 +1074,11 @@ function countryOfPlace(raw){
   const s=fold(raw||'').trim();
   if(!s)return 'unk';
   for(const [code,rx] of EXTRA_CO){if(rx.test(s))return code}
-  const parts=s.split(/[,،]/).map(p=>p.trim()).filter(Boolean);
+  const parts=s.split(/[,،、，]/).map(p=>p.trim()).filter(Boolean);
   const tail=parts[parts.length-1]||s;
   if(tail==='island')return 'is';
   if(tail==='georgia'&&parts.length>=2&&!_CAUCASUS_GE.test(s))return 'us';
-  if((tail==='korea'||tail==='joseon')&&parts.length>=2){const pre=parts.slice(0,-1).join(', ');for(const [code,rx] of CO_EXACT_RX){if(rx.test(pre))return code}}
+  if((tail==='korea'||tail==='joseon'||tail==='british india')&&parts.length>=2){const pre=parts.slice(0,-1).join(', ');for(const [code,rx] of CO_EXACT_RX){if(rx.test(pre))return code}for(const [code,rx] of CO_REGION_RX){if(rx.test(pre))return code}}
   for(const [code,rx] of CO_EXACT_RX){if(rx.test(tail))return code}
   for(const [code,rx] of CO_EXACT_RX){if(rx.test(s))return code}
   for(const [code,rx] of CO_REGION_RX){if(rx.test(s))return code}

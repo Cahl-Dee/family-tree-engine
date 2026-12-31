@@ -98,6 +98,20 @@ _STATE_FORMER_RE = re.compile(r"(([A-Z][a-z]+(?: [A-Z][a-z]+)?, USA)) \(formerly
 _STATE_ALSO_RE = re.compile(r"(([A-Z][a-z]+(?: [A-Z][a-z]+)?, USA)) \(also \2, ")
 
 
+_CJK_EXACT_DOB_RE = re.compile(r"(\d{4})\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日")
+_WAREKI_BASE_GED = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+_WAREKI_DOB_RE = re.compile(r"(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?")
+_CYR_MONTH_GED = {
+    "января": 1, "январь": 1, "січня": 1, "февраля": 2, "февраль": 2, "лютого": 2,
+    "марта": 3, "март": 3, "березня": 3, "апреля": 4, "апрель": 4, "квітня": 4,
+    "мая": 5, "май": 5, "травня": 5, "июня": 6, "июнь": 6, "червня": 6,
+    "июля": 7, "июль": 7, "липня": 7, "августа": 8, "август": 8, "серпня": 8,
+    "сентября": 9, "сентябрь": 9, "вересня": 9, "октября": 10, "октябрь": 10, "жовтня": 10,
+    "ноября": 11, "ноябрь": 11, "листопада": 11, "декабря": 12, "декабрь": 12, "грудня": 12,
+}
+_CYR_DOB_YEAR_RE = re.compile(r"\b\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\s+(\d{4})\b", re.I)
+
+
 def _scrub_year_only(text: str) -> str:
     if not text:
         return ""
@@ -105,6 +119,9 @@ def _scrub_year_only(text: str) -> str:
     s = _YEAR_ONLY_MDY_RE.sub(r"\1", s)
     s = _YEAR_ONLY_ES_RE.sub(r"\1", s)
     s = _NUMERIC_DOB_YEAR_RE.sub(r"\1", s)
+    s = _CYR_DOB_YEAR_RE.sub(r"\1", s)
+    s = _CJK_EXACT_DOB_RE.sub(r"\1", s)
+    s = _WAREKI_DOB_RE.sub(lambda m: str(_WAREKI_BASE_GED[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))), s)
     return s
 
 
@@ -146,9 +163,15 @@ def _extract_stripped_towns(place_str: str | None, rules: dict | None) -> list[s
     return [parts[0]]
 
 
+_CJK_GED_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+_CJK3_GED = {"長谷川", "小笠原", "佐々木", "五十嵐", "久保田", "宇都宮", "佐久間", "伊集院", "大河内"}
+_CJK2_GED = {"歐陽", "欧阳", "司馬", "司马", "司徒", "上官", "諸葛", "诸葛", "東方", "东方", "皇甫", "慕容", "宇文", "長孫", "长孙", "夏侯", "公孫", "公孙", "남궁", "황보", "제갈", "사공", "선우", "독고", "서문"}
+_EAST_SLAVIC_PATR_RE = re.compile(r"(?:ович|евич|ич|овна|евна|ична|івна|ївна|авіч|аўна)$", re.I)
+
+
 def _split_name_parts(p: dict) -> tuple[str, str, str, bool]:
     """Return (given, surname, suffix, family_first) from a person dict."""
-    raw = str(p.get("name") or "").strip()
+    raw = str(p.get("name") or "").strip().replace("\u3000", " ")
     clean = re.sub(r"\s+", " ", _PAREN_STRIP_RE.sub("", raw)).strip()
     family_first = p.get("name_order") == "family-first"
     g_ovr = p.get("given_name")
@@ -167,17 +190,33 @@ def _split_name_parts(p: dict) -> tuple[str, str, str, bool]:
     ws = clean.split()
     if not ws:
         return "Unknown", "", "", False
+    if p.get("single_name"):
+        return clean, "", "", family_first
     if len(ws) == 1:
-        # Spaceless CJK / Hangul name (e.g. 김구 -> ("구", "김"), 黃金山 -> ("金山", "黃"))
+        # Spaceless CJK / Hangul name (e.g. 김구 -> ("구", "김"), 黃金山 -> ("金山", "黃"), 山田太郎 -> ("太郎", "山田"))
         w0 = ws[0]
-        if len(w0) >= 2 and re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]", w0):
-            _cjk2 = {"歐陽", "欧阳", "司馬", "司马", "司徒", "上官", "諸葛", "诸葛", "남궁", "황보", "제갈", "사공", "선우", "독고", "서문"}
-            if len(w0) >= 3 and w0[:2] in _cjk2:
+        if len(w0) >= 2 and _CJK_GED_RE.search(w0):
+            if len(w0) >= 4 and w0[:3] in _CJK3_GED:
+                return w0[3:], w0[:3], "", True
+            if len(w0) >= 3 and w0[:2] in _CJK2_GED:
+                return w0[2:], w0[:2], "", True
+            if len(w0) == 4 and not any("\uac00" <= c <= "\ud7af" for c in w0):
                 return w0[2:], w0[:2], "", True
             return w0[1:], w0[0], "", True
         return w0, "", "", family_first
-    if family_first:
+    if family_first or (not p.get("name_order") and _CJK_GED_RE.search(clean)):
         return " ".join(ws[1:]), ws[0], "", True
+    # East Slavic ФИО order (Фамилия Имя Отчество, e.g. "Ёжиков Фёдор Семёнович")
+    if len(ws) == 3 and _EAST_SLAVIC_PATR_RE.search(ws[2]) and not _EAST_SLAVIC_PATR_RE.search(ws[1]):
+        return f"{ws[1]} {ws[2]}", ws[0], "", True
+    # South Indian leading initials (e.g. "S. Ramanujan", "A. P. J. Abdul Kalam")
+    hop = p.get("house_or_patronymic") if isinstance(p.get("house_or_patronymic"), dict) else {}
+    if hop.get("type") == "initials":
+        rest = [w for w in ws if not re.match(r"^[A-Za-z]\.$", w)]
+        if len(rest) == 1:
+            return rest[0], "", "", False
+        if len(rest) >= 2:
+            return " ".join(rest[:-1]), rest[-1], "", False
 
     suffix = ""
     if len(ws) >= 3 and _SUFFIX_RE.match(ws[-1]):
@@ -225,6 +264,28 @@ def _engine_single_to_ged(text: str) -> str:
     s = re.sub(r"\s+", " ", text.strip())
     if not s:
         return ""
+    m = re.match(r"^(?:生于|生於)?\s*(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?$", s)
+    if m:
+        y = int(m.group(1))
+        if m.group(2) and m.group(3) and 1 <= int(m.group(2)) <= 12:
+            return f"{int(m.group(3))} {_GED_MONTHS[int(m.group(2))]} {y}"
+        if m.group(2) and 1 <= int(m.group(2)) <= 12:
+            return f"{_GED_MONTHS[int(m.group(2))]} {y}"
+        return str(y)
+    m = _WAREKI_DOB_RE.fullmatch(s)
+    if m:
+        y = _WAREKI_BASE_GED[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
+        if m.group(3) and m.group(4) and 1 <= int(m.group(3)) <= 12:
+            return f"{int(m.group(4))} {_GED_MONTHS[int(m.group(3))]} {y}"
+        if m.group(3) and 1 <= int(m.group(3)) <= 12:
+            return f"{_GED_MONTHS[int(m.group(3))]} {y}"
+        return str(y)
+    m = re.match(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$", s)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return f"{int(m.group(1))} {_GED_MONTHS[int(m.group(2))]} {m.group(3)}"
+    m = re.match(r"^0?(\d{1,2})\s+([а-яёіїєґ]+)\s+(\d{4})(?:\s*г\.?)?$", s, re.I)
+    if m and m.group(2).lower() in _CYR_MONTH_GED:
+        return f"{int(m.group(1))} {_GED_MONTHS[_CYR_MONTH_GED[m.group(2).lower()]]} {m.group(3)}"
     m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", s)
     if m:
         y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
@@ -322,6 +383,28 @@ def _ged_single_to_eng(text: str) -> str:
     m = re.match(r"^(\d{4})$", s)
     if m:
         return m.group(1)
+    m = re.match(r"^(?:生于|生於)?\s*(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?$", s)
+    if m:
+        y = int(m.group(1))
+        if m.group(2) and m.group(3) and 1 <= int(m.group(2)) <= 12:
+            return f"{int(m.group(3))} {_GED_MONTHS[int(m.group(2))]} {y}"
+        if m.group(2) and 1 <= int(m.group(2)) <= 12:
+            return f"{_GED_MONTHS[int(m.group(2))]} {y}"
+        return str(y)
+    m = _WAREKI_DOB_RE.fullmatch(s)
+    if m:
+        y = _WAREKI_BASE_GED[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
+        if m.group(3) and m.group(4) and 1 <= int(m.group(3)) <= 12:
+            return f"{int(m.group(4))} {_GED_MONTHS[int(m.group(3))]} {y}"
+        if m.group(3) and 1 <= int(m.group(3)) <= 12:
+            return f"{_GED_MONTHS[int(m.group(3))]} {y}"
+        return str(y)
+    m = re.match(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$", s)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return f"{int(m.group(1))} {_GED_MONTHS[int(m.group(2))]} {m.group(3)}"
+    m = re.match(r"^0?(\d{1,2})\s+([а-яёіїєґ]+)\s+(\d{4})(?:\s*г\.?)?$", s, re.I)
+    if m and m.group(2).lower() in _CYR_MONTH_GED:
+        return f"{int(m.group(1))} {_GED_MONTHS[_CYR_MONTH_GED[m.group(2).lower()]]} {m.group(3)}"
     m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", s)
     if m:
         mo = int(m.group(2))
@@ -1334,6 +1417,7 @@ def _resolve_note(val: str, note_records: dict[str, str]) -> str:
     return val
 
 
+_GED_SLUG_PRE = str.maketrans({"й": "y", "ї": "yi", "ё": "e", "ў": "u"})
 _GED_SLUG_EXTRA = str.maketrans({
     "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
     "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
@@ -1342,7 +1426,7 @@ _GED_SLUG_EXTRA = str.maketrans({
     "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
     "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
     "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
-    "і": "i", "ї": "yi", "є": "ye", "ґ": "g",
+    "і": "i", "ї": "yi", "є": "ye", "ґ": "g", "ў": "u",
     "ђ": "dj", "ј": "j", "љ": "lj", "њ": "nj", "ћ": "c", "џ": "dz",
     "α": "a", "β": "v", "γ": "g", "δ": "d", "ε": "e", "ζ": "z", "η": "i", "θ": "th",
     "ι": "i", "κ": "k", "λ": "l", "μ": "m", "ν": "n", "ξ": "x", "ο": "o", "π": "p",
@@ -1350,13 +1434,34 @@ _GED_SLUG_EXTRA = str.maketrans({
     "ا": "a", "أ": "a", "إ": "i", "آ": "a", "ب": "b", "ت": "t", "ث": "th", "ج": "j",
     "ح": "h", "خ": "kh", "د": "d", "ذ": "dh", "ر": "r", "ز": "z", "س": "s", "ش": "sh",
     "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a", "غ": "gh", "ف": "f", "ق": "q",
-    "ك": "k", "ک": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ة": "a", "و": "w",
-    "ي": "y", "ی": "y", "ى": "a", "پ": "p", "چ": "ch", "ژ": "zh", "گ": "g",
+    "ك": "k", "ک": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ہ": "h", "ھ": "h",
+    "ة": "a", "و": "w", "ي": "y", "ی": "y", "ى": "a", "ے": "e", "ں": "n",
+    "پ": "p", "چ": "ch", "ژ": "zh", "گ": "g", "ٹ": "t", "ڈ": "d", "ڑ": "r",
+    "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ng", "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "ny",
+    "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n", "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+    "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m", "य": "y", "र": "r", "ल": "l", "व": "v",
+    "श": "sh", "ष": "sh", "स": "s", "ह": "h", "ा": "a", "ि": "i", "ी": "i", "ु": "u", "ू": "u",
+    "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ं": "n", "ँ": "n", "ः": "h", "्": "",
+    "অ": "a", "আ": "a", "ই": "i", "ঈ": "i", "উ": "u", "ঊ": "u", "এ": "e", "ঐ": "oi", "ও": "o", "ঔ": "ou",
+    "ক": "k", "খ": "kh", "গ": "g", "ঘ": "gh", "চ": "ch", "ছ": "chh", "জ": "j", "ঝ": "jh",
+    "ট": "t", "ঠ": "th", "ড": "d", "ঢ": "dh", "ণ": "n", "ত": "t", "থ": "th", "দ": "d", "ধ": "dh", "ন": "n",
+    "প": "p", "ফ": "ph", "ব": "b", "ভ": "bh", "ম": "m", "য": "j", "র": "r", "ল": "l",
+    "শ": "sh", "ষ": "sh", "স": "s", "হ": "h", "\u09dc": "r", "\u09df": "y",
+    "া": "a", "ি": "i", "ী": "i", "ু": "u", "ূ": "u", "ে": "e", "ৈ": "oi", "ো": "o", "ৌ": "ou", "ং": "ng", "্": "",
+    "அ": "a", "ஆ": "a", "இ": "i", "ஈ": "i", "உ": "u", "ஊ": "u", "எ": "e", "ஏ": "e", "ஐ": "ai", "ஒ": "o", "ஓ": "o", "ஔ": "au",
+    "க": "k", "ங": "ng", "ச": "ch", "ஜ": "j", "ஞ": "ny", "ட": "t", "ண": "n", "த": "t", "ந": "n", "ன": "n",
+    "ப": "p", "ம": "m", "ய": "y", "ர": "r", "ற": "r", "ல": "l", "ள": "l", "ழ": "zh", "வ": "v", "ஷ": "sh", "ஸ": "s", "ஹ": "h",
+    "ா": "a", "ி": "i", "ீ": "i", "ு": "u", "ூ": "u", "ெ": "e", "ே": "e", "ை": "ai", "ொ": "o", "ோ": "o", "ௌ": "au", "்": "",
 })
 
 
 def _slugify(name: str, fallback: str = "person") -> str:
-    decomposed = "".join(c for c in unicodedata.normalize("NFKD", (name or "").casefold()) if not unicodedata.combining(c))
+    pre = (name or "").casefold().translate(_GED_SLUG_PRE)
+    decomposed = "".join(
+        c for c in unicodedata.normalize("NFKD", pre)
+        if not ((0x0300 <= ord(c) <= 0x036F) or (0x064B <= ord(c) <= 0x065F) or ord(c) == 0x0670)
+    )
     ascii_s = decomposed.translate(_GED_SLUG_EXTRA).encode("ascii", "ignore").decode("ascii")
     slug = re.sub(r"[^a-z0-9]+", "_", ascii_s).strip("_")
     return slug or fallback

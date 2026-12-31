@@ -58,6 +58,19 @@ _RANGE_HYPHEN_RE = re.compile(r"^(.+?)(?:\s+-\s+|\s*-\s*(?=\d{4}s?$))(.+)$")
 _DECADE_RE = re.compile(r"^(\d{3}0)s$", re.I)
 _ISO_DAY_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
 _ISO_MONTH_RE = re.compile(r"^(\d{4})-(\d{1,2})$")
+_DOT_DMY_RE = re.compile(r"^(?:(?:родился|родилась|нар\.?)\s+)?(\d{1,2})\.(\d{1,2})\.(\d{4})$", re.I)
+_CJK_DATE_RE = re.compile(r"^(?:生于|生於)?\s*(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?$")
+_WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+_WAREKI_DATE_RE = re.compile(r"^(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?$")
+_CYR_MONTHS = {
+    "января": 1, "январь": 1, "січня": 1, "февраля": 2, "февраль": 2, "лютого": 2,
+    "марта": 3, "март": 3, "березня": 3, "апреля": 4, "апрель": 4, "квітня": 4,
+    "мая": 5, "май": 5, "травня": 5, "июня": 6, "июнь": 6, "червня": 6,
+    "июля": 7, "июль": 7, "липня": 7, "августа": 8, "август": 8, "серпня": 8,
+    "сентября": 9, "сентябрь": 9, "вересня": 9, "октября": 10, "октябрь": 10, "жовтня": 10,
+    "ноября": 11, "ноябрь": 11, "листопада": 11, "декабря": 12, "декабрь": 12, "грудня": 12,
+}
+_CYR_DMY_RE = re.compile(r"^(\d{1,2})\s+([а-яёіїєґ]+)\s+(\d{4})(?:\s*г\.?)?$", re.I)
 _DMY_RE = re.compile(r"^(\d{1,2})(?:st|nd|rd|th)?\s+(?:de\s+)?([A-Za-z]+)\.?(?:\s+de)?\s+(\d{4})$", re.I)
 _MDY_RE = re.compile(r"^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,|\s)\s*(\d{4})$", re.I)
 _MY_RE = re.compile(r"^([A-Za-z]+)\.?,?(?:\s+de)?\s+(\d{4})$", re.I)
@@ -132,6 +145,51 @@ def _parse_single_or_decade(text: str, inherited_approx: bool = False) -> Parsed
             min_d = datetime.date(y, mo, 1)
             max_d = datetime.date(y, mo, last_day)
             exact_level = "month"
+        elif m := _DOT_DMY_RE.match(s):
+            da, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            d = datetime.date(y, mo, da)
+            min_d = max_d = d
+            exact_level = "day"
+        elif m := _CJK_DATE_RE.match(s):
+            y = int(m.group(1))
+            if m.group(2) and m.group(3):
+                d = datetime.date(y, int(m.group(2)), int(m.group(3)))
+                min_d = max_d = d
+                exact_level = "day"
+            elif m.group(2):
+                mo = int(m.group(2))
+                last_day = calendar.monthrange(y, mo)[1]
+                min_d = datetime.date(y, mo, 1)
+                max_d = datetime.date(y, mo, last_day)
+                exact_level = "month"
+            else:
+                min_d = datetime.date(y, 1, 1)
+                max_d = datetime.date(y, 12, 31)
+                exact_level = "year"
+        elif m := _WAREKI_DATE_RE.match(s):
+            y = _WAREKI_BASE[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
+            if m.group(3) and m.group(4):
+                d = datetime.date(y, int(m.group(3)), int(m.group(4)))
+                min_d = max_d = d
+                exact_level = "day"
+            elif m.group(3):
+                mo = int(m.group(3))
+                last_day = calendar.monthrange(y, mo)[1]
+                min_d = datetime.date(y, mo, 1)
+                max_d = datetime.date(y, mo, last_day)
+                exact_level = "month"
+            else:
+                min_d = datetime.date(y, 1, 1)
+                max_d = datetime.date(y, 12, 31)
+                exact_level = "year"
+        elif m := _CYR_DMY_RE.match(s):
+            da, mon_s, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
+            mo = _CYR_MONTHS.get(mon_s)
+            if mo is None:
+                return None
+            d = datetime.date(y, mo, da)
+            min_d = max_d = d
+            exact_level = "day"
         elif m := _DMY_RE.match(s):
             da, mon_s, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
             mo = _MONTH_MAP.get(mon_s)
