@@ -109,6 +109,7 @@ function parseHash(){
 function buildHash(v,p,drawer){
   const qs=new URLSearchParams();
   if(me&&me!==defaultMe())qs.set('me',me);
+  if(kinPack)qs.set('kin',kinPack);
   if(v==='tree'){
     if(focus&&focus!==homeFocus())qs.set('focus',focus);
     if(layout!=='radial')qs.set('ly',layout);
@@ -124,6 +125,7 @@ function buildHash(v,p,drawer){
     if(mapMinYr!==null)qs.set('y0',String(mapMinYr));
     if(mapMaxYr!==null)qs.set('y1',String(mapMaxYr));
     if(mapEndpoints)qs.set('ep','1');
+    if(mapCat)qs.set('mcat',mapCat);
     if(showArcs)qs.set('arcs','1');
     if(showHeat)qs.set('heat','1');
     if(!showPhotoPins)qs.set('photos','0');
@@ -184,6 +186,13 @@ function render(){
   const {v,p,qs}=parseHash();
   const qMe=qs.get('me');
   if(qMe&&N[qMe]&&qMe!==me){me=qMe;renderMeBtn();renderFfBtn()}
+  const qKin=qs.get('kin');
+  if(qKin!==null&&qKin!==kinPack&&(!qKin||KIN_CHOICES.includes(qKin))){
+    kinPack=qKin;
+    for(const k in relCache)delete relCache[k];
+    if($('opt-kin'))document.querySelectorAll('#opt-kin button').forEach(b=>{const on=b.dataset.kin===kinPack;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+    treeDirty=true;built.t=0;built.o=0;built.s=0;
+  }
   const prevRc=rcuesPref;
   if(qs.has('rcues'))rcuesPref=qs.get('rcues')==='1'?'on':'off';
   else if(qs.has('gaps'))rcuesPref=qs.get('gaps')==='0'?'off':'on';
@@ -273,6 +282,7 @@ function render(){
     mapMinYr=qs.has('y0')&&isFinite(+qs.get('y0'))?+qs.get('y0'):null;
     mapMaxYr=qs.has('y1')&&isFinite(+qs.get('y1'))?+qs.get('y1'):null;
     mapEndpoints=qs.get('ep')==='1';
+    const qMcat=qs.get('mcat')||'';mapCat=MAP_CATS.includes(qMcat)?qMcat:'';
     showArcs=qs.get('arcs')==='1';
     showHeat=qs.get('heat')==='1';
     showPhotoPins=qs.get('photos')!=='0';

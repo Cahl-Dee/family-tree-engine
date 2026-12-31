@@ -2116,7 +2116,7 @@ if api_dir.exists():
                 out[k] = v[k]
         is_u13 = bool(v.get('u13'))
         is_lv = bool(v.get('lv'))
-        for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x', 'nn', 'hp', 'lt'):
+        for k in ('lv', 'u13', 'b', 'd', 'bt', 'dt', 'bd', 'dd', 'bp', 'dp', 'pl', 'bur', 'pa', 'sp', 'sb', 'no', 'no_es', 'on', 'cr', 'ed', 'nw', 's', 'pub', 'ev', 'x', 'nn', 'hp', 'lt', 'bpn', 'dpn', 'burn'):
             val = v.get(k)
             if val:
                 out[k] = val

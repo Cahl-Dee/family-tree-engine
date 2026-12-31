@@ -743,8 +743,8 @@ function getMapGroups(ignoreYear=false){
     else if(raw&&!g.raw){g.raw=raw;g.geo=_placeGeoInfo(name,raw,ll)}
     return g;
   };
-  const addPersonToGrp=(g,i,isBirth,pr='')=>{
-    g.prec.add(pr||'');
+  const addPersonToGrp=(g,i,isBirth,pr='',keepPrec=false)=>{
+    if(!keepPrec||!g.prec.size)g.prec.add(pr||'');
     if(isBirth)g.ids.push(i);
     g.people.add(i);mappedPeople.add(i);
     const n=N[i];
@@ -786,6 +786,17 @@ function getMapGroups(ignoreYear=false){
       else if(!n.lv||yrCut<MAP_TODAY_YR-15)continue;
     }
     shown.push(i);
+    if(mapCat){
+      for(let ei=0;ei<(n.ev||[]).length;ei++){
+        const e=n.ev[ei],ey=e[0],ell=e[5],epl=e[6],fll=e[7],fpl=e[8];
+        if(!evMeta(e)||evMeta(e).cat!==mapCat)continue;
+        if(yrCut!==null&&ey&&ey>yrCut)continue;
+        const pr=evMeta(e).pr||'';
+        if(ell&&epl)addPersonToGrp(ensureGrp(ell,epl,e[3]||''),i,false,pr);
+        if(fll&&fpl)addPersonToGrp(ensureGrp(fll,fpl,e[4]||''),i,false,'',true);
+      }
+      continue;
+    }
     if(n.ll)addPersonToGrp(ensureGrp(n.ll,n.pl,n.bp),i,true,n.bpx);
     if(mapEndpoints){
       const fin=finalStopOf(n);
@@ -798,7 +809,7 @@ function getMapGroups(ignoreYear=false){
           const pr=evMeta(e)?evMeta(e).pr:'';
           // precision describes the destination; an origin keeps whatever precision it already has
           if(ell&&epl)addPersonToGrp(ensureGrp(ell,epl,e[3]||''),i,false,pr);
-          if(fll&&fpl){const fg=ensureGrp(fll,fpl,e[4]||'');fg.people.add(i);mappedPeople.add(i);if(!fg.prec.size)fg.prec.add('')}
+          if(fll&&fpl)addPersonToGrp(ensureGrp(fll,fpl,e[4]||''),i,false,'',true);
         }
       }
       if(!n.lv&&n.dll&&n.dpl&&(yrCut===null||!n.d||n.d<=yrCut)){
@@ -828,6 +839,18 @@ function getMapGroups(ignoreYear=false){
   };
   for(let si=0;si<shown.length;si++){
     const cid=shown[si],cn=N[cid],toG=idToGrp.get(cid);
+    if(mapCat){
+      for(let ei=0;ei<(cn.ev||[]).length;ei++){
+        const e=cn.ev[ei],ey=e[0],ell=e[5],fll=e[7];
+        if(!evMeta(e)||evMeta(e).cat!==mapCat)continue;
+        if(yrCut!==null&&ey&&ey>yrCut)continue;
+        if(fll&&ell){
+          const fg=llToGrp.get(fll[0]+','+fll[1]),tg=llToGrp.get(ell[0]+','+ell[1]);
+          addEdge(fg,tg,fll,ell);
+        }
+      }
+      continue;
+    }
     if(toG!==undefined){
       const cll=cn.ll,pa=cn.pa;
       for(let pi=0;pi<pa.length;pi++){

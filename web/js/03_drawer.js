@@ -450,28 +450,31 @@ const link=k=>{
   return /^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u)?`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens record','Abrir registro')}">${esc(s.t)} &#8599;</a>`:esc(s.t);
 };
 const srcHost=u=>{if(/^documents\/|^ancestry\/media\//.test(u))return tr('Local archived scan','Documento archivado');try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}};
-const oralChip=s=>`<div class="src-oral"><span class="src-t">${esc(s.t)}</span><span class="oral-meta"><span class="tag oral">&#128483; ${tr('Oral testimony','Testimonio oral')}</span> ${tr('Told by','Contado por')} <strong>${esc(s.inf)}</strong>${s.rec?` · ${tr('Recorded','Registrado')} ${esc(fmtLocDate(s.rec))}`:''}</span></div>`;
+const oralMeta=s=>s.ty==='oral'?`<span class="oral-meta"><span class="tag oral">&#128483; ${tr('Oral testimony','Testimonio oral')}</span> ${tr('Told by','Contado por')} <strong>${esc(s.inf)}</strong>${s.rec?` · ${tr('Recorded','Registrado')} ${esc(fmtLocDate(s.rec))}`:''}</span>`:'';
+const oralChip=s=>`<div class="src-oral"><span class="src-t">${esc(s.t)}</span>${oralMeta(s)}</div>`;
 const srcItem=k=>{
   const s=S[k],{imgs,doc}=srcMedia(s);
   if(s.ty==='oral'&&!imgs.length&&!doc&&!s.u)return oralChip(s);
+  const om=oralMeta(s);
+  const wrap=html=>om?`<div class="src-oral">${html}${om}</div>`:html;
   const ext=/^https?:\/\//.test(s.u||'');
   const host=ext?srcHost(s.u):'';
   if(imgs.length){
     const subLbl=imgs.length>1?tr(`View archived scan (${imgs.length} pages)`,`Ver documento archivado (${imgs.length} págs.)`):tr('View archived scan','Ver documento archivado');
     if(ext){
-      return `<div class="src-chip has-scan"><button type="button" class="src-main" data-lbs="${esc(k)}"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${esc(subLbl)}</span></span></button><a class="src-ext" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${esc(host||tr('Link','Enlace'))} &#8599;</a></div>`;
+      return wrap(`<div class="src-chip has-scan"><button type="button" class="src-main" data-lbs="${esc(k)}"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${esc(subLbl)}</span></span></button><a class="src-ext" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${esc(host||tr('Link','Enlace'))} &#8599;</a></div>`);
     }
-    return `<button type="button" class="src-chip" style="width:100%;text-align:left" data-lbs="${esc(k)}"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${esc(subLbl)}</span></span><span class="src-arr" aria-hidden="true">&#128269;</span></button>`;
+    return wrap(`<button type="button" class="src-chip" style="width:100%;text-align:left" data-lbs="${esc(k)}"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${esc(subLbl)}</span></span><span class="src-arr" aria-hidden="true">&#128269;</span></button>`);
   }
   if(doc&&ext){
     const isPdf=/\.pdf$/i.test(doc);
-    return `<div class="src-chip has-scan"><a class="src-main" href="${esc(doc)}" target="_blank" rel="noopener noreferrer"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${isPdf?tr('Open archived PDF','Abrir PDF archivado'):tr('Open archived document','Abrir documento archivado')}</span></span></a><a class="src-ext" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${esc(host||tr('Link','Enlace'))} &#8599;</a></div>`;
+    return wrap(`<div class="src-chip has-scan"><a class="src-main" href="${esc(doc)}" target="_blank" rel="noopener noreferrer"><span><span class="src-t">${esc(s.t)}</span><span class="src-host">${isPdf?tr('Open archived PDF','Abrir PDF archivado'):tr('Open archived document','Abrir documento archivado')}</span></span></a><a class="src-ext" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Open original source','Abrir fuente original')}">${esc(host||tr('Link','Enlace'))} &#8599;</a></div>`);
   }
   if(/^(https?:\/\/|documents\/|ancestry\/media\/)/.test(s.u)){
     const h=srcHost(s.u);
-    return `<a class="src-chip" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens source','Abrir fuente')}"><span><span class="src-t">${esc(s.t)}</span>${h?`<span class="src-host">${esc(h)}</span>`:''}</span><span class="src-arr" aria-hidden="true">&#8599;</span></a>`;
+    return wrap(`<a class="src-chip" href="${esc(s.u)}" target="_blank" rel="noopener noreferrer" title="${tr('Opens source','Abrir fuente')}"><span><span class="src-t">${esc(s.t)}</span>${h?`<span class="src-host">${esc(h)}</span>`:''}</span><span class="src-arr" aria-hidden="true">&#8599;</span></a>`);
   }
-  return `<div class="src-plain">${esc(s.t)}</div>`;
+  return wrap(`<div class="src-plain">${esc(s.t)}</div>`);
 };
 function syncPanelBar(){
   const el=$('panel'),bar=el.querySelector('.bar'),h2=el.querySelector('.ph h2,h2');
