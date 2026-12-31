@@ -1880,12 +1880,14 @@ def import_gedcom(
                 if bp_val:
                     p_obj["birthplace"] = bp_val
         else:
+            p_obj["living"] = False
             if rd["birt_date"]:
                 p_obj["born"] = rd["birt_date"]
             if rd["birt_place"]:
                 p_obj["birthplace"] = rd["birt_place"]
-            if rd["deat_date"]:
-                p_obj["died"] = rd["deat_date"]
+            # Always set died on clearly deceased people so privacy_rules.is_living_privacy()
+            # never conservatively redacts undated DEAT Y / BURI ancestors at gen <= 3.
+            p_obj["died"] = rd["deat_date"] or "deceased"
             if rd["deat_place"]:
                 p_obj["deathplace"] = rd["deat_place"]
             if rd["buri_place"]:
@@ -1974,6 +1976,25 @@ def import_gedcom(
     (out_dir / "people.json").write_text(json.dumps(people_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "sources.json").write_text(json.dumps(sources, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out_dir / "site.json").write_text(json.dumps(site_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "documents").mkdir(parents=True, exist_ok=True)
+    ledger_path = out_dir / "research_ledger.json"
+    if not ledger_path.exists():
+        ledger_out = {
+            "description": f"Research ledger for {site_out['title']}.",
+            "updated": datetime.date.today().isoformat(),
+            "exhausted_searches": [],
+            "negative_archives": [],
+            "ruled_out": [],
+            "spelling_variants": {},
+            "checked_news_careers": {},
+        }
+        ledger_path.write_text(json.dumps(ledger_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    gitignore_path = out_dir / ".gitignore"
+    if not gitignore_path.exists():
+        gitignore_path.write_text(
+            "# Family Tree Engine generated / local artifacts\n__pycache__/\n*.pyc\nresearch.db\n.env*\npublic/\n",
+            encoding="utf-8",
+        )
 
     # 8. Post-import diagnostics (geocoding gaps + bio/chronology warnings)
     gc = Geocoder(out_dir, rules)
@@ -2026,6 +2047,8 @@ def _print_import_summary(summary: dict[str, Any], out_dir: pathlib.Path) -> Non
         print("  Chronology warnings: 0")
     for info in summary["bio_infos"][:5]:
         print(f"    {info}")
+    print("Next: build and open your interactive explorer:")
+    print(f"  python3 engine/sync.py --data {out_dir} --out {out_dir} --geocode && open {out_dir / 'explorer.html'}")
 
 
 # ---------------------------------------------------------------------------

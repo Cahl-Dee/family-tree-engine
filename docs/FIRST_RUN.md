@@ -74,7 +74,7 @@ Create a **private** local repo (never put real family data inside `family-tree-
 - **Verify on ≥2 independent signals** (e.g., full name + approximate year + town, spouse, or child) before adding a discovered parent, date, or fact. Put uncertain leads in your chat summary as open leads, not as confirmed links in `people.json`.
 - **Cite every discovery** in `sources.json` (with `title` and `url`) and attach the source ID to every new or updated person.
 - **Log dead ends** in `research_ledger.json` (`exhausted_searches` / `ruled_out`) so future sessions never repeat them.
-- **Optional visual polish (15 seconds):** If you confirmed 1–2 ancestral hometowns, run `python3 engine/find_photos.py` (or add a Wikimedia Commons place photo) so the Map and Family Stories feel alive on first open.
+- **Optional visual polish (15 seconds):** If you confirmed 1–2 ancestral hometowns, grab an openly licensed place photo with `python3 engine/find_photos.py search "<town>"` and `python3 engine/find_photos.py get "File:..." --data . --as <slug>` (which prints the snippet to add to `site_rules.json` `place_context` or `stories.json`).
 
 ---
 

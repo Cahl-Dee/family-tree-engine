@@ -162,7 +162,7 @@ def scaffold_tree(
         ph_id = slugify_id("parent_placeholder", used_ids, fallback="parent")
         ph_rec: dict = {
             "id": ph_id,
-            "name": "Parent (living)",
+            "name": "Parent",
             "gen": 1,
             "living": True,
             "adult": True,

@@ -517,8 +517,25 @@ def check_current_tree(
                     if not other_sib or pid not in other_sib:
                         errors.append(f"Asymmetric sibling link: {pid} -> {sib} (run `python3 research.py fix-links`)")
         born = p.get("born", "")
-        if p.get("living") and born and MONTH_RE.search(born):
+        if p.get("living") and born and (
+            MONTH_RE.search(born) or re.search(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", born)
+        ):
             errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({born!r})")
+        # Anti-hallucination signal: warn when a deceased ancestor at gen >= 3 has confirmed parents
+        # backed only by uncited placeholder/seed sources (never warns on oral_testimony or cited URLs/files).
+        if not p.get("living") and (p.get("gen") or 0) >= 3 and any(r.get("status") == "confirmed" for r in p.get("parents", ())):
+            p_srcs = [sources[sid] for sid in p.get("sources", ()) if isinstance(sources.get(sid), dict)]
+            has_evidence = any(
+                (s.get("url") or "").strip()
+                or (s.get("local_file") or "").strip()
+                or s.get("type") == "oral_testimony"
+                for s in p_srcs
+            )
+            if p_srcs and not has_evidence:
+                warnings.append(
+                    f"Uncited deep lineage: {pid} (gen {p.get('gen')}) has confirmed parents backed only by "
+                    f"seed/uncited source(s) (add a URL, local_file, or type='oral_testimony')"
+                )
         if p.get("under13"):
             for forbidden in ("born", "birthplace", "died", "buried", "careers", "education", "news", "migrations"):
                 if p.get(forbidden):

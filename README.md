@@ -2,9 +2,9 @@
 
 # Family Tree Engine
 
-**A privacy-first, zero-dependency static site generator, research CLI, and optional AI Historian for Git-backed family history.**
+**Turn 2–3 grandparent names or a GEDCOM export into an AI-researched, privacy-first family history site, migration map, and illustrated story book.**
 
-Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`) with illustrated family stories, a geographic migration map, an interactive document reader, SQLite+FTS5 research database, and passwordless private Vercel hosting — without locking your family's history into a subscription service.
+A zero-dependency static site generator, SQLite+FTS5 genealogy research CLI, and optional AI Historian (Tory) for Git-backed family history. Compile plain JSON and archived document scans into a single-file interactive explorer (`explorer.html`) with passwordless private Vercel hosting — without locking your family's history into a subscription service.
 
 [![CI](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Cahl-Dee/family-tree-engine/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Explore_Now-1d6f42?style=flat)](https://cahl-dee.github.io/family-tree-engine/)
@@ -45,6 +45,19 @@ Your #1 goal on this first run is to surprise me with verified public-record dis
 4. Scaffold the repo in one command (`python3 engine/tools/init_tree.py ...` or `python3 engine/tools/gedcom.py import ...`), then IMMEDIATELY run a focused public-records research pass on my deceased ancestors in their local language and region (obituaries/death notices, civil/parish/census archives, digitized newspapers, immigration/memorial records). Add every verified discovery (matched on >=2 signals) with source citations to people.json and sources.json, and log dead ends in research_ledger.json.
 5. Run `python3 engine/sync.py --data . --out . --geocode` (omit `--geocode` if offline) and `python3 engine/check_integrity.py --data .`, open the generated explorer.html right away, and show me what you discovered. Ask me to confirm the match looks right — and once I confirm, offer to kick off a deeper multi-generation research pass (or optional private Vercel hosting + Tory AI Historian via https://thegrid.ai).
 ```
+
+<details>
+<summary><strong>Already have a GEDCOM export (Ancestry / FamilySearch / MyHeritage) or only using a web chat?</strong></summary>
+
+- **From a `.ged` GEDCOM export (no AI agent required — 2 commands):**
+  ```bash
+  python3 engine/tools/gedcom.py import path/to/tree.ged --out . --redact-living-places
+  python3 engine/sync.py --data . --out . --geocode && open explorer.html
+  ```
+  Exports back out anytime with `python3 engine/tools/gedcom.py export --data . --out tree.ged --format 7.0` (with living-person privacy verified automatically).
+- **Web chat only (ChatGPT, Grok, Gemini web without a local terminal):** Ask your chat model (with web search on) to research 2–3 **deceased** grandparents and return a JSON patch (`upsert_sources` + `upsert_people`), or open a free [GitHub Codespace](https://github.com/features/codespaces) on your private repo to run the commands above in the browser.
+
+</details>
 
 ---
 

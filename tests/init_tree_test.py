@@ -251,6 +251,110 @@ class InitTreeTest(unittest.TestCase):
         for place, expected in cases:
             self.assertEqual(ri.infer_country(place), expected, f"infer_country({place!r})")
 
+    def test_apply_iso_dob_rejected_and_uncited_deep_lineage_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td)
+            scaffold_tree(out_dir=out, family="Alder", root_name="Sam Alder", root_born="1982")
+
+            # ISO living DOB must be rejected at apply time
+            bad_patch = out / "bad.json"
+            bad_patch.write_text(json.dumps({
+                "upsert_people": [{"id": "sam_alder", "born": "1982-05-12"}]
+            }), encoding="utf-8")
+            bad = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "apply", str(bad_patch), "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("Privacy violation", bad.stderr)
+
+            # Uncited gen>=3 confirmed parents triggers anti-hallucination warning (not error)
+            deep_patch = out / "deep.json"
+            deep_patch.write_text(json.dumps({
+                "upsert_people": [
+                    {"id": "great_grandpa", "name": "Great Grandpa", "gen": 3, "living": False, "died": "1950",
+                     "parents": [{"id": "gg_grandpa", "status": "confirmed"}], "sources": ["src_family_seed"]},
+                    {"id": "gg_grandpa", "name": "GG Grandpa", "gen": 4, "living": False, "died": "1910",
+                     "sources": ["src_family_seed"]},
+                ]
+            }), encoding="utf-8")
+            ok = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "apply", str(deep_patch), "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            ci = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "check_integrity.py"), "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ci.returncode, 0, ci.stderr)
+            self.assertIn("Uncited deep lineage", ci.stderr)
+
+            # Marking the source as oral_testimony clears the uncited warning
+            srcs = json.loads((out / "sources.json").read_text())
+            srcs["src_family_seed"].update({
+                "type": "oral_testimony",
+                "informant": "Sam Alder",
+                "recorded": "2026",
+            })
+            (out / "sources.json").write_text(json.dumps(srcs, indent=2) + "\n")
+            ci2 = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "check_integrity.py"), "--data", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ci2.returncode, 0, ci2.stderr)
+            self.assertNotIn("Uncited deep lineage", ci2.stderr)
+
+    def test_gedcom_import_undated_deat_y_and_scaffold(self) -> None:
+        from privacy_rules import is_living_privacy
+
+        ged = (
+            "0 HEAD\n1 SOUR TEST\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"
+            "0 @I1@ INDI\n1 NAME Alex /Thomas/\n1 BIRT\n2 DATE 1985\n1 FAMC @F1@\n"
+            "0 @I2@ INDI\n1 NAME Arthur /Thomas/\n1 BIRT\n2 DATE 1925\n1 DEAT Y\n1 FAMS @F1@\n"
+            "0 @I3@ INDI\n1 NAME Mary /Thomas/\n1 BIRT\n2 DATE 1927\n1 BURI\n2 PLAC Sydney, Australia\n1 FAMS @F1@\n"
+            "0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I3@\n1 CHIL @I1@\n"
+            "0 TRLR\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            ged_path = root / "sample.ged"
+            ged_path.write_text(ged, encoding="utf-8")
+            out = root / "repo"
+            proc = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "tools/gedcom.py"), "import", str(ged_path), "--out", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, f"{proc.stdout}\n{proc.stderr}")
+            self.assertTrue((out / "research_ledger.json").is_file())
+            self.assertTrue((out / ".gitignore").is_file())
+            self.assertTrue((out / "documents").is_dir())
+            people = {p["name"]: p for p in json.loads((out / "people.json").read_text())}
+            arthur = people["Arthur Thomas"]
+            mary = people["Mary Thomas"]
+            self.assertEqual(arthur["living"], False)
+            self.assertTrue(arthur.get("died"))
+            self.assertFalse(is_living_privacy(arthur, {}))
+            self.assertEqual(mary["living"], False)
+            self.assertEqual(mary["died"], "deceased")
+            self.assertFalse(is_living_privacy(mary, {}))
+
+            # Building explorer.html must NOT leak "dd":"deceased" into the UI
+            exp = subprocess.run(
+                [sys.executable, str(ENGINE_ROOT / "explorer.py"), "--data", str(out), "--out", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(exp.returncode, 0, f"{exp.stdout}\n{exp.stderr}")
+            html = (out / "explorer.html").read_text(encoding="utf-8")
+            self.assertNotIn('"dd":"deceased"', html)
+            self.assertNotIn('"dd": "deceased"', html)
+
 
 if __name__ == "__main__":
     unittest.main()
