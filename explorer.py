@@ -477,8 +477,19 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
         res = bool(rx.search(_loc_text_cache[pid]) or rx.search(_notes_cache[pid]))
         if not res:
             for par_id, _ in n.get('pa', []):
-                if par_id in _loc_text_cache and rx.search(_loc_text_cache[par_id]):
+                if par_id in _loc_text_cache and (rx.search(_loc_text_cache[par_id]) or rx.search(_notes_cache[par_id])):
                     res = True
+                    break
+        if not res:
+            for par_id, _ in n.get('pa', []):
+                par_n = N_map.get(par_id)
+                if not par_n:
+                    continue
+                for gp_id, _ in par_n.get('pa', []):
+                    if gp_id in _loc_text_cache and rx.search(_loc_text_cache[gp_id]):
+                        res = True
+                        break
+                if res:
                     break
         if not res:
             for sp_e in n.get('sp', []):
@@ -616,18 +627,32 @@ def apply_localized_names(N_map, raw_people, site_cfg=None):
             elif (len(ws)>=3 and not suffix and (is_span or is_port)
                   and _fold_name(ws[-2]) not in _COMMON_GIVEN_FOLDED
                   and ws[-2].lower() not in _SURNAME_PARTICLES and not ws[-2].endswith('.')
-                  and not (ns and ns[0] in ('born','formerly'))
-                  and not _MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}")):
-                is_two=True
-                if len(ws)==3:
-                    rel_ids=[p for p,_ in n.get('pa',[])]+children.get(pid,[])
-                    for p,_ in n.get('pa',[]): rel_ids+=children.get(p,[])
-                    rel_surns=set()
-                    for rid in rel_ids:
-                        if rid!=pid and rid in N_map: rel_surns|=_surname_tokens(N_map[rid]['n'])
-                    w1f=_fold_name(ws[-2])
-                    if not _surn_match({w1f},rel_surns) and not re.search(r'[aeio]z$',w1f):
-                        is_two=False
+                  and not (ns and ns[0] in ('born','formerly'))):
+                w2f, w1f = _fold_name(ws[-2]), _fold_name(ws[-1])
+                pa_surn_sets = [_surname_tokens(N_map[p]['n']) for p, _ in n.get('pa', []) if p in N_map]
+                matches_both_parents = False
+                if len(pa_surn_sets) >= 2 and w2f != w1f:
+                    for ia in range(len(pa_surn_sets)):
+                        for ib in range(len(pa_surn_sets)):
+                            if ia != ib and _surn_match({w2f}, pa_surn_sets[ia]) and _surn_match({w1f}, pa_surn_sets[ib]):
+                                matches_both_parents = True
+                                break
+                        if matches_both_parents:
+                            break
+                in_married_dest = bool(_MARRIED_DEST_RE.search(f"{rp.get('birthplace') or n.get('bp','')} {rp.get('deathplace','')}"))
+                matches_par_paternal = any(_surn_match({w2f}, ps_set) for ps_set in pa_surn_sets) and w2f != w1f
+                if in_married_dest and not (matches_both_parents or (len(ws) >= 4 and matches_par_paternal)):
+                    is_two = False
+                else:
+                    is_two = True
+                    if len(ws) == 3 and not matches_both_parents:
+                        rel_ids = [p for p, _ in n.get('pa', [])] + children.get(pid, [])
+                        for p, _ in n.get('pa', []): rel_ids += children.get(p, [])
+                        rel_surns = set()
+                        for rid in rel_ids:
+                            if rid != pid and rid in N_map: rel_surns |= _surname_tokens(N_map[rid]['n'])
+                        if not _surn_match({w2f}, rel_surns) and not re.search(r'[aeio]z$', w2f):
+                            is_two = False
                 if is_two:
                     fn=ws[0]; ln=f'{ws[-2]} {ws[-1]}'
                     # Spanish: paternal (first) surname is primary; Portuguese/Brazilian: paternal (last) surname is primary
