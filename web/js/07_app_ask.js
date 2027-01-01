@@ -1185,6 +1185,7 @@ function toggleWelcome(on){
   else{try{localStorage.setItem('ft_welcome_'+(D.W.v||'1'),'1')}catch{}}
   $('welcome').classList.toggle('on',on);
   if(on){$('welcome-box').scrollTop=0;const cta=$('welcome-cta');if(cta)cta.focus()}
+  else if(view==='story'&&storyView==='book'&&storyBookCh==='cover'&&$('v-story')){$('v-story').scrollTop=0}
 }
 function togglePrivacy(on,mode){
   if(on){const p=D.P[lang==='es'?'es':'en'];
