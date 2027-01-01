@@ -487,6 +487,18 @@ def main():
                     page.evaluate("() => jumpToStoryCh('__COVER__', false)")
                     if not page.locator('#story .st-ctoc-row.is-read').count():
                         problems.append(f"Book Cover TOC did not mark read chapters at width {width}")
+                # Verify Full-Screen reading mode toggles cleanly on desktop & mobile
+                if not page.locator('#story .st-bbar [data-stfs]').count():
+                    problems.append(f"Book bar missing full-screen toggle button at width {width}")
+                else:
+                    page.locator('#story .st-bbar [data-stfs]').first.click()
+                    if not page.evaluate("() => document.body.classList.contains('story-fs')"):
+                        problems.append(f"Clicking full-screen toggle did not enable body.story-fs at width {width}")
+                    if page.locator('header').is_visible():
+                        problems.append(f"Full-screen mode did not hide header at width {width}")
+                    page.locator('#story .st-bbar [data-stfs]').first.click()
+                    if page.evaluate("() => document.body.classList.contains('story-fs')"):
+                        problems.append(f"Clicking full-screen toggle a second time did not exit body.story-fs at width {width}")
                 # Switch to Scroll mode to exercise continuous scroll, rail, and all-chapters link/media audits
                 page.locator('#story [data-stv="scroll"]').click()
                 if not page.locator('#story .st-ch').count():
