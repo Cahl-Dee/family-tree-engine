@@ -27,13 +27,24 @@ FULL_DATE_ES = re.compile(r'\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|j
 ABBR = re.compile(r'\b(?:St|Sr|Jr|Mr|Mrs|Dr|S|W|U)\.')
 
 
-WORD = re.compile(r'\w+')
+WORD = re.compile(r'[\w\u0590-\u05ff\u0900-\u109f\u1200-\u137f\u1780-\u17ff]+')
+_NON_BOUND_RE = re.compile(r'[\u0e00-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]')
 
 
 def fold(s):
     if s.isascii():
         return s.lower()
-    return ''.join(c for c in unicodedata.normalize('NFD', s) if not unicodedata.combining(c)).lower()
+    s2 = s.replace('\u02bb', '').replace('\u02bc', '')
+    stripped = ''.join(
+        c for c in unicodedata.normalize('NFKD', s2)
+        if not (
+            (0x0300 <= ord(c) <= 0x036F)
+            or (0x0591 <= ord(c) <= 0x05C7)
+            or (0x064B <= ord(c) <= 0x065F)
+            or ord(c) == 0x0670
+        )
+    )
+    return unicodedata.normalize('NFC', stripped).lower()
 
 
 def load_names(people):
@@ -43,7 +54,15 @@ def load_names(people):
         parts = re.sub(r'\([^)]*\)|"[^"]*"', ' ', p.get('name') or '').split()
         if len(parts) > 1:
             names[fold(f'{parts[0]} {parts[-1]}')] = p['id']
+            if len(parts) > 2:
+                names[fold(' '.join(parts))] = p['id']
     return names
+
+
+def _name_rx(n):
+    if _NON_BOUND_RE.search(n):
+        return re.compile(re.escape(n))
+    return re.compile(rf'\b{re.escape(n)}\b')
 
 
 def _build_name_index(names):
@@ -52,8 +71,10 @@ def _build_name_index(names):
     fallback = []
     for n, pid in names.items():
         toks = WORD.findall(n)
-        rx = re.compile(rf'\b{re.escape(n)}\b')
-        if len(toks) >= 2:
+        rx = _name_rx(n)
+        if _NON_BOUND_RE.search(n):
+            fallback.append((pid, rx))
+        elif len(toks) >= 2:
             by_pair.setdefault((toks[0], toks[-1]), []).append((pid, rx))
         else:
             fallback.append((pid, rx))
@@ -68,7 +89,7 @@ def people_in(text, names, name_index=None):
     found = {m.group(1) for m in LINK.finditer(text)}
     rest = fold(LINK.sub(' ', text))
     if name_index is None:
-        found |= {pid for n, pid in names.items() if re.search(rf'\b{re.escape(n)}\b', rest)}
+        found |= {pid for n, pid in names.items() if _name_rx(n).search(rest)}
         return found
     first_toks, by_first, fallback = name_index
     toks = set(WORD.findall(rest))

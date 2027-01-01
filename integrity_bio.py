@@ -22,18 +22,18 @@ SUPPORTED_BIO_ALLOW_CODES = frozenset({
 })
 
 _MONTH_MAP: dict[str, int] = {
-    "jan": 1, "january": 1, "ene": 1, "enero": 1,
-    "feb": 2, "february": 2, "febrero": 2,
-    "mar": 3, "march": 3, "marzo": 3,
-    "apr": 4, "april": 4, "abr": 4, "abril": 4,
-    "may": 5, "mayo": 5,
-    "jun": 6, "june": 6, "junio": 6,
-    "jul": 7, "july": 7, "julio": 7,
-    "aug": 8, "august": 8, "ago": 8, "agosto": 8,
-    "sep": 9, "sept": 9, "september": 9, "septiembre": 9,
-    "oct": 10, "october": 10, "octubre": 10,
-    "nov": 11, "november": 11, "noviembre": 11,
-    "dec": 12, "december": 12, "dic": 12, "diciembre": 12,
+    "jan": 1, "january": 1, "ene": 1, "enero": 1, "janvier": 1, "januar": 1, "gennaio": 1, "stycznia": 1, "januari": 1, "januarie": 1, "január": 1, "ledna": 1, "janeiro": 1, "ינואר": 1, "มกราคม": 1,
+    "feb": 2, "february": 2, "febrero": 2, "février": 2, "fevrier": 2, "februar": 2, "febbraio": 2, "lutego": 2, "februari": 2, "februarie": 2, "február": 2, "února": 2, "fevereiro": 2, "פברואר": 2, "กุมภาพันธ์": 2,
+    "mar": 3, "march": 3, "marzo": 3, "mars": 3, "märz": 3, "marz": 3, "marca": 3, "maart": 3, "március": 3, "března": 3, "março": 3, "marco": 3, "maret": 3, "mac": 3, "מרץ": 3, "מרס": 3, "มีนาคม": 3,
+    "apr": 4, "april": 4, "abr": 4, "abril": 4, "avril": 4, "aprile": 4, "kwietnia": 4, "április": 4, "dubna": 4, "אפריל": 4, "เมษายน": 4,
+    "may": 5, "mayo": 5, "mai": 5, "maggio": 5, "maja": 5, "mei": 5, "május": 5, "května": 5, "maio": 5, "מאי": 5, "พฤษภาคม": 5,
+    "jun": 6, "june": 6, "junio": 6, "juin": 6, "juni": 6, "junie": 6, "giugno": 6, "czerwca": 6, "június": 6, "června": 6, "junho": 6, "יוני": 6, "มิถุนายน": 6,
+    "jul": 7, "july": 7, "julio": 7, "juillet": 7, "juli": 7, "julie": 7, "luglio": 7, "lipca": 7, "július": 7, "července": 7, "julho": 7, "julai": 7, "יולי": 7, "กรกฎาคม": 7,
+    "aug": 8, "august": 8, "ago": 8, "agosto": 8, "août": 8, "aout": 8, "sierpnia": 8, "augustus": 8, "augusztus": 8, "srpna": 8, "agustus": 8, "ogos": 8, "אוגוסט": 8, "สิงหาคม": 8,
+    "sep": 9, "sept": 9, "september": 9, "septiembre": 9, "setiembre": 9, "septembre": 9, "settembre": 9, "września": 9, "szeptember": 9, "září": 9, "setembro": 9, "ספטמבר": 9, "กันยายน": 9,
+    "oct": 10, "october": 10, "octubre": 10, "octobre": 10, "oktober": 10, "ottobre": 10, "października": 10, "október": 10, "října": 10, "outubro": 10, "אוקטובר": 10, "ตุลาคม": 10,
+    "nov": 11, "november": 11, "noviembre": 11, "novembre": 11, "listopada": 11, "listopadu": 11, "novembro": 11, "nopember": 11, "נובמבר": 11, "พฤศจิกายน": 11,
+    "dec": 12, "december": 12, "dic": 12, "diciembre": 12, "décembre": 12, "decembre": 12, "dezember": 12, "dicembre": 12, "grudnia": 12, "desember": 12, "disember": 12, "prosince": 12, "dezembro": 12, "דצמבר": 12, "ธันวาคม": 12,
 }
 
 _SKIPPABLE_VALUES = frozenset({
@@ -58,9 +58,24 @@ _RANGE_HYPHEN_RE = re.compile(r"^(.+?)(?:\s+-\s+|\s*-\s*(?=\d{4}s?$))(.+)$")
 _DECADE_RE = re.compile(r"^(\d{3}0)s$", re.I)
 _ISO_DAY_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
 _ISO_MONTH_RE = re.compile(r"^(\d{4})-(\d{1,2})$")
-_DMY_RE = re.compile(r"^(\d{1,2})(?:st|nd|rd|th)?\s+(?:de\s+)?([A-Za-z]+)\.?(?:\s+de)?\s+(\d{4})$", re.I)
-_MDY_RE = re.compile(r"^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,|\s)\s*(\d{4})$", re.I)
-_MY_RE = re.compile(r"^([A-Za-z]+)\.?,?(?:\s+de)?\s+(\d{4})$", re.I)
+_DOT_DMY_RE = re.compile(r"^(?:(?:родился|родилась|нар\.?)\s+)?(\d{1,2})\.(\d{1,2})\.(\d{4})$", re.I)
+_CJK_DATE_RE = re.compile(r"^(?:生于|生於)?\s*(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?$")
+_WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+_WAREKI_DATE_RE = re.compile(r"^(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?$")
+_CYR_MONTHS = {
+    "января": 1, "январь": 1, "січня": 1, "февраля": 2, "февраль": 2, "лютого": 2,
+    "марта": 3, "март": 3, "березня": 3, "апреля": 4, "апрель": 4, "квітня": 4,
+    "мая": 5, "май": 5, "травня": 5, "июня": 6, "июнь": 6, "червня": 6,
+    "июля": 7, "июль": 7, "липня": 7, "августа": 8, "август": 8, "серпня": 8,
+    "сентября": 9, "сентябрь": 9, "вересня": 9, "октября": 10, "октябрь": 10, "жовтня": 10,
+    "ноября": 11, "ноябрь": 11, "листопада": 11, "декабря": 12, "декабрь": 12, "грудня": 12,
+}
+_CYR_DMY_RE = re.compile(r"^(\d{1,2})\s+([а-яёіїєґ]+)\s+(\d{4})(?:\s*г\.?)?$", re.I)
+_THAI_BE_YEAR_RE = re.compile(r"^(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})$", re.I)
+_HU_YMD_RE = re.compile(r"^(\d{4})\.\s*([^\W\d_]+)\s+(\d{1,2})\.?$", re.I)
+_DMY_RE = re.compile(r"^(\d{1,2})(?:st|nd|rd|th|\.)?\s+(?:de\s+|ב-?)?([^\W\d_]+)\.?(?:\s+de)?\s+(\d{4})$", re.I)
+_MDY_RE = re.compile(r"^([^\W\d_]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,|\s)\s*(\d{4})$", re.I)
+_MY_RE = re.compile(r"^([^\W\d_]+)\.?,?(?:\s+de)?\s+(\d{4})$", re.I)
 _YEAR_RE = re.compile(r"^(\d{4})$")
 
 
@@ -132,11 +147,71 @@ def _parse_single_or_decade(text: str, inherited_approx: bool = False) -> Parsed
             min_d = datetime.date(y, mo, 1)
             max_d = datetime.date(y, mo, last_day)
             exact_level = "month"
+        elif m := _DOT_DMY_RE.match(s):
+            da, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            d = datetime.date(y, mo, da)
+            min_d = max_d = d
+            exact_level = "day"
+        elif m := _CJK_DATE_RE.match(s):
+            y = int(m.group(1))
+            if m.group(2) and m.group(3):
+                d = datetime.date(y, int(m.group(2)), int(m.group(3)))
+                min_d = max_d = d
+                exact_level = "day"
+            elif m.group(2):
+                mo = int(m.group(2))
+                last_day = calendar.monthrange(y, mo)[1]
+                min_d = datetime.date(y, mo, 1)
+                max_d = datetime.date(y, mo, last_day)
+                exact_level = "month"
+            else:
+                min_d = datetime.date(y, 1, 1)
+                max_d = datetime.date(y, 12, 31)
+                exact_level = "year"
+        elif m := _WAREKI_DATE_RE.match(s):
+            y = _WAREKI_BASE[m.group(1)] + (1 if m.group(2) == "元" else int(m.group(2)))
+            if m.group(3) and m.group(4):
+                d = datetime.date(y, int(m.group(3)), int(m.group(4)))
+                min_d = max_d = d
+                exact_level = "day"
+            elif m.group(3):
+                mo = int(m.group(3))
+                last_day = calendar.monthrange(y, mo)[1]
+                min_d = datetime.date(y, mo, 1)
+                max_d = datetime.date(y, mo, last_day)
+                exact_level = "month"
+            else:
+                min_d = datetime.date(y, 1, 1)
+                max_d = datetime.date(y, 12, 31)
+                exact_level = "year"
+        elif m := _CYR_DMY_RE.match(s):
+            da, mon_s, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
+            mo = _CYR_MONTHS.get(mon_s)
+            if mo is None:
+                return None
+            d = datetime.date(y, mo, da)
+            min_d = max_d = d
+            exact_level = "day"
+        elif m := _THAI_BE_YEAR_RE.match(s):
+            y = int(m.group(1)) - 543
+            min_d = datetime.date(y, 1, 1)
+            max_d = datetime.date(y, 12, 31)
+            exact_level = "year"
+        elif m := _HU_YMD_RE.match(s):
+            y, mon_s, da = int(m.group(1)), m.group(2).lower(), int(m.group(3))
+            mo = _MONTH_MAP.get(mon_s)
+            if mo is None:
+                return None
+            d = datetime.date(y, mo, da)
+            min_d = max_d = d
+            exact_level = "day"
         elif m := _DMY_RE.match(s):
             da, mon_s, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
             mo = _MONTH_MAP.get(mon_s)
             if mo is None:
                 return None
+            if y >= 2400 and any("\u0e00" <= c <= "\u0e7f" for c in mon_s):
+                y -= 543
             d = datetime.date(y, mo, da)
             min_d = max_d = d
             exact_level = "day"
@@ -159,6 +234,8 @@ def _parse_single_or_decade(text: str, inherited_approx: bool = False) -> Parsed
             exact_level = "month"
         elif m := _YEAR_RE.match(s):
             y = int(m.group(1))
+            if 5000 <= y <= 5999:
+                y -= 3760
             min_d = datetime.date(y, 1, 1)
             max_d = datetime.date(y, 12, 31)
             exact_level = "year"

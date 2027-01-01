@@ -63,34 +63,72 @@ COUNTRY_HINTS = [
     ("France", ("france", "paris", "lyon", "marseille", "bordeaux", "normandy", "brittany", "alsace", "lorraine")),
     ("Netherlands", ("netherlands", "holland", "amsterdam", "rotterdam", "utrecht", "friesland", "zeeland")),
     ("Poland", ("poland", "polska", "warsaw", "warszawa", "krakow", "gdansk", "galicia", "poznan", "posen", "silesia", "lodz", "wroclaw", "bialystok", "congress poland")),
-    ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv")),
-    ("Belarus", ("belarus", "minsk", "grodno", "brest")),
+    ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv", "czernowitz", "bukovina", "украина", "украіна", "урср", "киів", "киев", "львів", "харків", "одеса", "одесса")),
+    ("Belarus", ("belarus", "minsk", "grodno", "brest", "беларусь", "білорусь", "мінськ", "минск")),
     ("Lithuania", ("lithuania", "vilnius", "vilna", "kaunas", "kovno")),
-    ("Russia", ("russia", "россия", "moscow", "москва", "st. petersburg", "saint petersburg", "leningrad", "ленинград", "petrograd", "stalingrad", "volgograd", "sverdlovsk", "yekaterinburg", "ussr", "ссср", "soviet union", "russian empire")),
-    ("Hungary", ("hungary", "budapest")),
-    ("Czech Republic", ("czech republic", "czechia", "prague", "praha")),
+    ("Moldova", ("moldova", "kishinev", "chisinau", "bessarabia")),
+    ("Russia", ("russia", "россия", "россииская империя", "moscow", "москва", "st. petersburg", "saint petersburg", "санкт-петербург", "leningrad", "ленинград", "petrograd", "stalingrad", "volgograd", "sverdlovsk", "yekaterinburg", "екатеринбург", "свердловская", "ussr", "ссср", "soviet union", "russian empire")),
+    ("Hungary", ("hungary", "magyarorszag", "budapest")),
+    ("Czech Republic", ("czech republic", "czechia", "cesko", "ceska republika", "prague", "praha")),
     ("Slovakia", ("slovakia", "bratislava")),
     ("Romania", ("romania", "bucharest", "bucuresti")),
     ("Spain", ("spain", "espana", "madrid", "barcelona", "andalusia", "catalonia", "valencia", "sevilla", "bilbao", "a coruna", "pontevedra")),
     ("Brazil", ("brazil", "brasil", "sao paulo", "rio de janeiro", "minas gerais", "bahia", "rio grande do sul", "porto alegre", "pernambuco", "recife", "parana", "curitiba", "ceara", "fortaleza", "salvador", "santa catarina", "goias", "para")),
     ("Portugal", ("portugal", "lisbon", "lisboa", "porto", "azores", "acores", "madeira")),
-    ("Norway", ("norway", "norge", "oslo", "bergen", "trondheim", "stavanger")),
-    ("Sweden", ("sweden", "sverige", "stockholm", "gothenburg", "malmo", "skane")),
+    ("Norway", ("norway", "norge", "oslo", "bergen", "trondheim", "trondelag", "stavanger", "telemark")),
+    ("Sweden", ("sweden", "sverige", "stockholm", "gothenburg", "goteborg", "malmo", "skane", "smaland")),
+    ("Denmark", ("denmark", "danmark", "copenhagen", "kobenhavn", "aarhus", "arhus", "jylland", "sjaelland", "fyn")),
+    ("Finland", ("finland", "suomi", "helsinki", "grand duchy of finland", "turku", "tampere")),
+    ("Iceland", ("iceland", "reykjavik")),
+    ("Greece", ("greece", "ελλαδα", "ελλασ", "athens", "thessaloniki", "salonika", "θεσσαλονικη", "crete", "heraklion", "peloponnese")),
+    ("Cyprus", ("cyprus", "κυπροσ", "nicosia", "limassol")),
+    ("Serbia", ("serbia", "srbija", "belgrade", "yugoslavia")),
+    ("Croatia", ("croatia", "hrvatska", "zagreb", "split", "dalmatia")),
+    ("Bulgaria", ("bulgaria", "sofia", "plovdiv")),
+    ("Turkey", ("turkey", "turkiye", "ottoman empire", "istanbul", "constantinople", "izmir", "smyrna", "ankara")),
+    ("Lebanon", ("lebanon", "mount lebanon", "beirut", "bsharri", "لبنان", "بيروت")),
+    ("Syria", ("syria", "ottoman syria", "damascus", "aleppo", "سوريا", "دمشق", "حلب")),
+    ("Palestine", ("palestine", "ottoman palestine", "mandatory palestine", "jerusalem", "فلسطين", "القدس")),
+    ("Egypt", ("egypt", "cairo", "alexandria", "dakahlia", "مصر", "القاهرة")),
+    ("Iran", ("iran", "persia", "tehran", "isfahan", "shiraz", "ايران", "تهران")),
+    ("Iraq", ("iraq", "baghdad", "basra", "mosul", "العراق", "بغداد")),
+    ("Morocco", ("morocco", "casablanca", "rabat", "fez", "marrakech", "المغرب")),
+    ("North Korea", ("north korea", "조선", "pyongyang", "평양", "hwanghae", "haeju")),
+    ("South Korea", ("south korea", "korea", "joseon", "한국", "대한민국", "seoul", "서울", "busan", "pusan", "부산", "gyeonggi")),
+    ("Vietnam", ("vietnam", "viet nam", "south vietnam", "north vietnam", "french indochina", "indochina", "cochinchina", "annam", "tonkin", "hanoi", "ha noi", "saigon", "sai gon", "ho chi minh", "da nang", "hue", "nghe an")),
     ("Mexico", ("mexico", "ciudad de mexico", "jalisco", "guadalajara", "monterrey", "oaxaca", "puebla", "veracruz", "guanajuato", "michoacan")),
     ("Argentina", ("argentina", "buenos aires", "cordoba", "rosario", "mendoza")),
     ("Colombia", ("colombia", "bogota", "medellin", "cali", "antioquia", "cartagena")),
     ("Peru", ("peru", "lima", "cusco", "arequipa")),
     ("Venezuela", ("venezuela", "caracas", "aragua", "anzoategui", "monagas", "sucre", "nueva esparta", "bolivar", "miranda", "zulia")),
-    ("Pakistan", ("pakistan", "west pakistan", "lahore", "karachi", "sindh", "rawalpindi", "faisalabad", "lyallpur", "islamabad")),
-    ("Bangladesh", ("bangladesh", "east pakistan", "dhaka", "dacca", "chittagong", "sylhet")),
+    ("Pakistan", ("pakistan", "west pakistan", "lahore", "karachi", "sindh", "rawalpindi", "faisalabad", "lyallpur", "islamabad", "پاكستان", "لاہور", "كراچي")),
+    ("Bangladesh", ("bangladesh", "east pakistan", "dhaka", "dacca", "chittagong", "sylhet", "বাংলাদেশ", "ঢাকা")),
     ("Sri Lanka", ("sri lanka", "ceylon", "colombo", "jaffna", "kandy")),
-    ("Nepal", ("nepal", "kathmandu")),
-    ("India", ("india", "british india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune")),
-    ("Taiwan", ("taiwan", "taipei", "kaohsiung", "tainan", "formosa")),
+    ("Nepal", ("nepal", "kathmandu", "नेपाल")),
+    ("India", ("india", "british india", "punjab", "maharashtra", "gujarat", "tamil nadu", "kerala", "bengal", "karnataka", "delhi", "mumbai", "bombay", "kolkata", "calcutta", "chennai", "madras", "hyderabad", "pune", "भारत", "मुंबई", "दिल्ली", "कोलकाता", "महाराष्ट्र", "पश्चिम बंगाल", "ভারত", "কলকাতা", "இந்தியா", "தமிழ்நாடு", "சென்னை")),
+    ("Taiwan", ("taiwan", "taipei", "kaohsiung", "tainan", "formosa", "台湾", "台灣", "臺灣", "台北", "臺北", "新竹", "高雄")),
     ("Singapore", ("singapore",)),
-    ("Malaysia", ("malaysia", "penang", "kuala lumpur", "malacca", "melaka", "sarawak", "sabah")),
-    ("China", ("china", "guangdong", "guangzhou", "canton", "fujian", "xiamen", "amoy", "shanghai", "beijing", "hong kong", "macau", "macao", "taishan", "toishan", "hoisan", "chaozhou", "teochew", "hainan", "zhejiang")),
-    ("Japan", ("japan", "tokyo", "kyoto", "osaka", "hokkaido", "gifu", "kanagawa", "fukuoka", "nagasaki", "hiroshima")),
+    ("Israel", ("israel", "ישראל", "ארץ ישראל", "tel aviv", "תל אביב", "haifa", "חיפה", "ירושלים")),
+    ("Armenia", ("armenia", "հայաստան", "yerevan", "երևան", "армения", "ереван")),
+    ("Georgia", ("georgia", "საქართველო", "tbilisi", "თბილისი", "tiflis", "batumi", "kutaisi", "грузия", "тбилиси")),
+    ("Azerbaijan", ("azerbaijan", "azərbaycan", "baku", "baki", "азербайджан", "баку")),
+    ("Kazakhstan", ("kazakhstan", "қазақстан", "almaty", "алматы")),
+    ("Uzbekistan", ("uzbekistan", "ozbekiston", "ўзбекистон", "tashkent", "toshkent", "ташкент")),
+    ("Indonesia", ("indonesia", "dutch east indies", "batavia", "jakarta", "surabaya", "java")),
+    ("Thailand", ("thailand", "siam", "bangkok", "ประเทศไทย", "กรุงเทพมหานคร")),
+    ("Malaysia", ("malaysia", "malaya", "penang", "kuala lumpur", "malacca", "melaka", "sarawak", "sabah")),
+    ("Myanmar", ("myanmar", "burma", "rangoon", "yangon")),
+    ("Cambodia", ("cambodia", "phnom penh")),
+    ("Ethiopia", ("ethiopia", "abyssinia", "addis ababa", "ኢትዮጵያ", "አዲስ አበባ")),
+    ("Eritrea", ("eritrea", "asmara")),
+    ("Somalia", ("somalia", "mogadishu")),
+    ("South Africa", ("south africa", "suid-afrika", "cape town", "kaapstad", "johannesburg", "pretoria", "natal", "transvaal", "durban")),
+    ("New Zealand", ("new zealand", "aotearoa", "auckland", "wellington", "christchurch", "rotorua")),
+    ("Samoa", ("samoa", "apia")),
+    ("Tonga", ("tonga", "nukualofa")),
+    ("Fiji", ("fiji", "suva")),
+    ("China", ("china", "guangdong", "guangzhou", "canton", "fujian", "xiamen", "amoy", "shanghai", "beijing", "hong kong", "macau", "macao", "taishan", "toishan", "hoisan", "chaozhou", "teochew", "hainan", "zhejiang", "中国", "中國", "北京", "上海", "广东", "廣東", "台山", "福建", "廈門", "厦门", "香港", "澳門", "澳门")),
+    ("Japan", ("japan", "tokyo", "edo", "kyoto", "osaka", "hokkaido", "gifu", "kanagawa", "fukuoka", "nagasaki", "hiroshima", "okinawa", "ryukyu", "日本", "東京", "大阪", "京都", "広島", "沖縄", "北海道")),
     ("Philippines", ("philippines", "philippine islands", "filipinas", "manila", "cebu", "luzon", "iloilo", "davao", "quezon", "cavite", "bulacan", "pampanga", "batangas", "laguna", "ilocos", "pangasinan", "negros", "visayas", "mindanao", "baguio", "zamboanga")),
     ("South Africa", ("south africa", "cape town", "johannesburg", "natal", "transvaal", "durban")),
 ] + [(k, tuple(v)) for k, v in (_RULES.get("research_country_hints") or {}).items()]
@@ -108,7 +146,17 @@ def local_source_exists(path: str) -> bool:
     return public_root.is_relative_to(ROOT) and resolved.is_relative_to(public_root) and resolved.is_file()
 
 
-_FOLD_EXTRA = str.maketrans({"ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ø": "o", "Ø": "o"})
+_FOLD_EXTRA = str.maketrans({
+    "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
+    "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
+    "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
+    "\u02bb": "", "\u02bc": "",
+})
+
+
+def _is_strip_mark(c: str) -> bool:
+    o = ord(c)
+    return (0x0300 <= o <= 0x036F) or (0x0591 <= o <= 0x05C7) or (0x064B <= o <= 0x065F) or o == 0x0670
 
 
 def fold(text: str | None) -> str:
@@ -119,21 +167,56 @@ def fold(text: str | None) -> str:
         return s.lower()
     s = s.casefold().translate(_FOLD_EXTRA)
     nfkd = unicodedata.normalize("NFKD", s)
-    return "".join(c for c in nfkd if not unicodedata.combining(c))
+    stripped = "".join(c for c in nfkd if not _is_strip_mark(c))
+    return unicodedata.normalize("NFC", stripped)
+
+
+_WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+_WAREKI_RE = re.compile(r"(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年")
+_THAI_DIGITS_RI = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+_THAI_BE_RE = re.compile(r"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})|(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})", re.I)
+_CJK_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})\s*年")
 
 
 def extract_year(text: str | None) -> int | None:
     if not text:
         return None
-    m = YEAR_RE.search(str(text))
-    return int(m.group(1)) if m else None
+    s = str(text)
+    if any("\u0e50" <= c <= "\u0e59" for c in s):
+        s = s.translate(_THAI_DIGITS_RI)
+    mw = _WAREKI_RE.search(s)
+    if mw:
+        return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
+    mt = _THAI_BE_RE.search(s)
+    if mt:
+        return int(mt.group(1) or mt.group(2)) - 543
+    m = YEAR_RE.search(s) or _CJK_YEAR_RE.search(s)
+    if m:
+        return int(m.group(1))
+    m4 = _YR_RE.findall(s)
+    if m4:
+        y = int(m4[-1])
+        if 5000 <= y <= 5999:
+            return y - 3760
+    return None
 
 
 def _yr(s: str | None) -> int | None:
     if not s:
         return None
+    if any("\u0e50" <= c <= "\u0e59" for c in s):
+        s = s.translate(_THAI_DIGITS_RI)
+    mw = _WAREKI_RE.search(s)
+    if mw:
+        return _WAREKI_BASE[mw.group(1)] + (1 if mw.group(2) == "元" else int(mw.group(2)))
+    mt = _THAI_BE_RE.search(s)
+    if mt:
+        return int(mt.group(1) or mt.group(2)) - 543
     m = _YR_RE.findall(s)
-    return int(m[-1]) if m else None
+    if not m:
+        return None
+    y = int(m[-1])
+    return y - 3760 if 5000 <= y <= 5999 else y
 
 
 def is_child_person(p: dict[str, Any], _cur_year: int | None = None) -> bool:
@@ -219,6 +302,65 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "norge": "Norway",
     "sweden": "Sweden",
     "sverige": "Sweden",
+    "denmark": "Denmark",
+    "danmark": "Denmark",
+    "finland": "Finland",
+    "suomi": "Finland",
+    "grand duchy of finland": "Finland",
+    "iceland": "Iceland",
+    "island": "Iceland",
+    "greece": "Greece",
+    "ελλαδα": "Greece",
+    "ελλασ": "Greece",
+    "cyprus": "Cyprus",
+    "κυπροσ": "Cyprus",
+    "serbia": "Serbia",
+    "srbija": "Serbia",
+    "yugoslavia": "Serbia",
+    "croatia": "Croatia",
+    "hrvatska": "Croatia",
+    "bulgaria": "Bulgaria",
+    "austrian empire": "Austria",
+    "turkey": "Turkey",
+    "turkiye": "Turkey",
+    "ottoman empire": "Turkey",
+    "lebanon": "Lebanon",
+    "لبنان": "Lebanon",
+    "syria": "Syria",
+    "سوريا": "Syria",
+    "ottoman syria": "Syria",
+    "palestine": "Palestine",
+    "فلسطين": "Palestine",
+    "ottoman palestine": "Palestine",
+    "mandatory palestine": "Palestine",
+    "egypt": "Egypt",
+    "مصر": "Egypt",
+    "iran": "Iran",
+    "persia": "Iran",
+    "ايران": "Iran",
+    "iraq": "Iraq",
+    "العراق": "Iraq",
+    "morocco": "Morocco",
+    "المغرب": "Morocco",
+    "south korea": "South Korea",
+    "korea": "South Korea",
+    "joseon": "South Korea",
+    "한국": "South Korea",
+    "대한민국": "South Korea",
+    "north korea": "North Korea",
+    "조선": "North Korea",
+    "vietnam": "Vietnam",
+    "viet nam": "Vietnam",
+    "south vietnam": "Vietnam",
+    "north vietnam": "Vietnam",
+    "french indochina": "Vietnam",
+    "indochina": "Vietnam",
+    "cochinchina": "Vietnam",
+    "annam": "Vietnam",
+    "tonkin": "Vietnam",
+    "puerto rico": "Puerto Rico",
+    "dominican republic": "Dominican Republic",
+    "republica dominicana": "Dominican Republic",
     "mexico": "Mexico",
     "brazil": "Brazil",
     "brasil": "Brazil",
@@ -228,26 +370,75 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "venezuela": "Venezuela",
     "india": "India",
     "british india": "India",
+    "भारत": "India",
+    "ভারত": "India",
+    "இந்தியா": "India",
     "pakistan": "Pakistan",
     "west pakistan": "Pakistan",
+    "پاكستان": "Pakistan",
     "bangladesh": "Bangladesh",
     "east pakistan": "Bangladesh",
+    "বাংলাদেশ": "Bangladesh",
     "sri lanka": "Sri Lanka",
     "ceylon": "Sri Lanka",
     "nepal": "Nepal",
     "taiwan": "Taiwan",
+    "台湾": "Taiwan",
+    "台灣": "Taiwan",
+    "臺灣": "Taiwan",
     "singapore": "Singapore",
     "malaysia": "Malaysia",
     "japan": "Japan",
+    "日本": "Japan",
+    "ryukyu kingdom": "Japan",
     "china": "China",
+    "中国": "China",
+    "中國": "China",
     "hong kong": "China",
+    "香港": "China",
     "macau": "China",
     "macao": "China",
+    "澳門": "China",
+    "澳门": "China",
+    "россииская империя": "Russia",
+    "украіна": "Ukraine",
+    "украина": "Ukraine",
+    "урср": "Ukraine",
+    "білорусь": "Belarus",
+    "беларусь": "Belarus",
     "philippines": "Philippines",
     "philippine islands": "Philippines",
     "filipinas": "Philippines",
     "islas filipinas": "Philippines",
     "south africa": "South Africa",
+    "suid-afrika": "South Africa",
+    "transvaal": "South Africa",
+    "dutch east indies": "Indonesia",
+    "siam": "Thailand",
+    "ประเทศไทย": "Thailand",
+    "malaya": "Malaysia",
+    "burma": "Myanmar",
+    "israel": "Israel",
+    "ישראל": "Israel",
+    "ארץ ישראל": "Israel",
+    "bessarabia": "Moldova",
+    "bukovina": "Ukraine",
+    "հայաստան": "Armenia",
+    "армения": "Armenia",
+    "საქართველო": "Georgia",
+    "грузия": "Georgia",
+    "қазақстан": "Kazakhstan",
+    "ўзбекистон": "Uzbekistan",
+    "ozbekiston": "Uzbekistan",
+    "azərbaycan": "Azerbaijan",
+    "азербайджан": "Azerbaijan",
+    "ኢትዮጵያ": "Ethiopia",
+    "aotearoa": "New Zealand",
+    "kingdom of hawaii": "USA",
+    "indian territory": "USA",
+    "cesko": "Czech Republic",
+    "ceska republika": "Czech Republic",
+    "magyarorszag": "Hungary",
 }
 
 def _load_gz_country_map() -> dict[str, str]:
@@ -271,12 +462,13 @@ def _load_gz_country_map() -> dict[str, str]:
 _GZ_COUNTRY_MAP = _load_gz_country_map()
 from privacy_rules import US_ST_FOLD as _US_ST_FOLD  # noqa: E402
 
+_CJK_HINT_RE = re.compile(r"[\u0e00-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]")
 _COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         country,
         re.compile(
             "|".join(
-                ((r"(?<!\w)" if n[0].isalnum() else "") + re.escape(n) + r"(?!\w)")
+                re.escape(n) if _CJK_HINT_RE.search(n) else ((r"(?<!\w)" if n[0].isalnum() else "") + re.escape(n) + r"(?!\w)")
                 for n in needles
             )
         ),
@@ -286,6 +478,13 @@ _COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+_AMBIGUOUS_HISTORICAL_TAILS = frozenset({"ottoman empire", "russian empire", "korea", "joseon", "british india"})
+_CAUCASUS_GE_HINTS = frozenset({
+    "tbilisi", "batumi", "kutaisi", "rustavi", "gori", "sukhumi", "zugdidi", "telavi", "poti",
+    "adjara", "imereti", "kakheti", "abkhazia", "samegrelo", "guria", "kartli", "caucasus", "tiflis",
+})
+
+
 @functools.lru_cache(maxsize=4096)
 def infer_country(place: str | None) -> str:
     fp = fold(place)
@@ -293,9 +492,16 @@ def infer_country(place: str | None) -> str:
         return ""
     # 1. Check trailing comma-separated country token first (prevents e.g. "London, Ontario, Canada" -> UK,
     #    "Port of Spain, Trinidad and Tobago" -> Spain, and covers all 50 US states & all world countries).
-    parts = [seg.strip() for seg in fp.split(",") if seg.strip()]
+    parts = [seg.strip() for seg in re.split(r"[,،、，]", fp) if seg.strip()]
     if parts:
         last = parts[-1]
+        if last == "georgia" and (len(parts) == 1 or any(p in _CAUCASUS_GE_HINTS for p in parts[:-1])):
+            return "Georgia"
+        if last in _AMBIGUOUS_HISTORICAL_TAILS and len(parts) >= 2:
+            prefix = ", ".join(parts[:-1])
+            for country, pat in _COUNTRY_HINT_PATTERNS:
+                if pat.search(prefix):
+                    return country
         if last in _COUNTRY_ALIASES:
             return _COUNTRY_ALIASES[last]
         if last in _US_ST_FOLD:

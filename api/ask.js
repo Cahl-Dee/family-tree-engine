@@ -81,8 +81,10 @@ function foldAscii(s) {
   return String(s || '')
     .replace(/[łŁ]/g, 'l')
     .replace(/[ßẞ]/g, 'ss')
+    .replace(/[\u0591-\u05c7\u064b-\u065f\u0670\u02bb\u02bc]/g, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
     .toLowerCase();
 }
 
