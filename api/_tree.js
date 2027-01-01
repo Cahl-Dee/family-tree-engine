@@ -122,7 +122,23 @@ const fold = (s) => {
   if (!s) return '';
   const str = typeof s === 'string' ? s : String(s);
   return NON_ASCII_RE.test(str)
-    ? str.normalize('NFD').replace(DIACRITIC_RE, '').toLowerCase()
+    ? str
+        .replace(/[łŁ]/g, 'l')
+        .replace(/[ßẞ]/g, 'ss')
+        .replace(/[đĐðÐ]/g, 'd')
+        .replace(/[øØ]/g, 'o')
+        .replace(/[æÆ]/g, 'ae')
+        .replace(/[þÞ]/g, 'th')
+        .replace(/ı/g, 'i')
+        .replace(/[\u0591-\u05c7\u064b-\u065f\u0670\u02bb\u02bc]/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ی/g, 'ي')
+        .replace(/ک/g, 'ك')
+        .normalize('NFD')
+        .replace(DIACRITIC_RE, '')
+        .normalize('NFC')
+        .toLowerCase()
+        .replace(/ς/g, 'σ')
     : str.toLowerCase();
 };
 
@@ -130,24 +146,17 @@ const STOP_WORDS = new Set([
   'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'from', 'any', 'did', 'was', 'were',
 ]);
 
+const UNICODE_ALNUM_RE = /[\p{L}\p{N}\p{M}]/u;
+
 function isAlphaNum(code) {
-  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || (code >= 128 && UNICODE_ALNUM_RE.test(String.fromCharCode(code)));
 }
 
+const TOKEN_RE = /[\p{L}\p{N}\p{M}]+/gu;
+const CJK_KANA_RE = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/;
+
 function extractTokens(foldedStr) {
-  const out = [];
-  const len = foldedStr.length;
-  let start = -1;
-  for (let i = 0; i < len; i++) {
-    if (isAlphaNum(foldedStr.charCodeAt(i))) {
-      if (start === -1) start = i;
-    } else if (start !== -1) {
-      out.push(foldedStr.slice(start, i));
-      start = -1;
-    }
-  }
-  if (start !== -1) out.push(foldedStr.slice(start));
-  return out;
+  return foldedStr ? (foldedStr.match(TOKEN_RE) || []) : [];
 }
 
 function tokenize(s, dropStop = false) {
@@ -161,6 +170,7 @@ function tokenize(s, dropStop = false) {
 }
 
 function hasWordPrefix(hay, word) {
+  if (CJK_KANA_RE.test(word)) return hay.includes(word);
   let pos = 0;
   while ((pos = hay.indexOf(word, pos)) !== -1) {
     if (pos === 0 || !isAlphaNum(hay.charCodeAt(pos - 1))) return true;
@@ -319,20 +329,150 @@ const EXTRA_COUNTRY_PATTERNS = Object.entries(SITE.country_patterns || {}).flatM
 
 const COUNTRY_PATTERNS = [
   ...EXTRA_COUNTRY_PATTERNS,
-  ['Italy', /\b(italy|italia|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto|apulia|puglia)\b/],
+  ['Italy', /\b(italy|italia|two sicilies|campania|salerno|napoli|naples|avellino|benevento|caserta|calabria|sicily|sicilia|palermo|molise|lazio|roma|rome|tuscany|lombardy|piedmont|veneto|apulia|puglia)\b/],
   ['Switzerland', /\b(switzerland|schweiz|suisse|bern|zurich|basel|geneva|lucerne|aargau|valais|ticino)\b/],
-  ['Germany', /\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich)\b/],
-  ['United States', /\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/],
+  ['Austria', /\b(austria|osterreich|austria-hungary|vienna|wien|graz|salzburg|tyrol|tirol|steiermark|styria)\b/],
+  ['Germany', /\b(germany|deutschland|holy roman empire|hesse|hessen|prussia|preussen|bavaria|bayern|wurttemberg|baden|saxony|saxe|hanover|westphalia|rhineland|alsace|palatinate|franconia|berlin|hamburg|munich|munchen)\b/],
+  ['United States', /\b(united states|usa|u\.s\.|new york|brooklyn|queens|manhattan|bronx|long island|new jersey|illinois|indiana|ohio|pennsylvania|virginia|maryland|connecticut|massachusetts|rhode island|hawaii|kingdom of hawaii|honolulu|hilo|alaska|oklahoma|indian territory|tahlequah|california|florida|texas|michigan|wisconsin|missouri|kentucky|tennessee|north carolina|south carolina|georgia|delaware|vermont|maine|oregon|washington|colorado|minnesota|iowa|kansas|nebraska|alabama|louisiana|arizona|utah|nevada)\b/],
   ['Venezuela', /\b(venezuela|caracas|maracaibo|valencia|zulia|merida|aragua|anzoategui|bolivar|sucre|miranda)\b/],
+  ['Indonesia', /\b(indonesia|dutch east indies|batavia|jakarta|surabaya|java)\b/],
   ['Netherlands', /\b(netherlands|holland|dutch|utrecht|gelderland|brabant|flanders|amsterdam|rotterdam)\b/],
+  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|prince edward island|alberta|nouvelle-france|new france|acadie|acadia|bas-canada|lower canada)\b/],
+  ['Vietnam', /\b(vietnam|viet nam|south vietnam|north vietnam|french indochina|indochina|cochinchina|annam|tonkin|hanoi|ha noi|saigon|sai gon|ho chi minh|da nang|hue|nghe an)\b/],
   ['France', /\b(france|french|paris|normandy|lorraine|burgundy|aquitaine|champagne|lyon|marseille|brittany)\b/],
-  ['Poland', /\b(poland|polish|silesia|galicia|pomerania|warsaw|krakow)\b/],
+  ['Ukraine', /\b(ukraine|kyiv|kiev|lviv|lwow|odessa|kharkiv|czernowitz|bukovina)\b|(?:^|[\s,،、，;(])(?:украина|украіна|урср|киів|киев|львів|харків|одеса|одесса)(?:$|[\s,،、，;)])/],
+  ['Belarus', /\b(belarus|minsk|grodno|brest)\b|(?:^|[\s,،、，;(])(?:беларусь|білорусь|мінськ|минск)(?:$|[\s,،、，;)])/],
+  ['Lithuania', /\b(lithuania|vilnius|vilna|kaunas)\b/],
+  ['Moldova', /\b(moldova|kishinev|chisinau|bessarabia)\b/],
+  ['Russia', /\b(russia|russian empire|ussr|soviet union|moscow|st\.? petersburg|saint petersburg|leningrad|petrograd|stalingrad|sverdlovsk|yekaterinburg)\b|(?:^|[\s,،、，;(])(?:россия|россииская империя|ссср|москва|ленинград|санкт-петербург|екатеринбург|свердловская)(?:$|[\s,،、，;)])/],
+  ['Hungary', /\b(hungary|magyarorszag|budapest)\b/],
+  ['Czech Republic', /\b(czech republic|czechia|cesko|ceska republika|prague|praha|bohemia|moravia)\b/],
+  ['Slovakia', /\b(slovakia|bratislava)\b/],
+  ['Romania', /\b(romania|bucharest|bucuresti)\b/],
+  ['Poland', /\b(poland|polska|polish|silesia|pomerania|warsaw|warszawa|krakow|lodz|gdansk|wroclaw|poznan|bialystok)\b/],
   ['United Kingdom', /\b(united kingdom|england|scotland|wales|ireland|britain|london|edinburgh|dublin|manchester|liverpool)\b/],
-  ['Portugal', /\b(portugal|portuguese|lisbon|porto|azores|madeira)\b/],
-  ['Spain', /\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia|castile|seville|valencia)\b/],
-  ['Canada', /\b(canada|ontario|quebec|toronto|montreal|vancouver|nova scotia|alberta)\b/],
+  ['Brazil', /\b(brazil|brasil|sao paulo|rio de janeiro|bahia|minas gerais|pernambuco|rio grande do sul|parana|ceara)\b/],
+  ['Portugal', /\b(portugal|portuguese|lisbon|porto|azores|acores|madeira)\b/],
+  ['Trinidad and Tobago', /\b(trinidad|tobago)\b/],
+  ['Jamaica', /\b(jamaica)\b/],
+  ['Barbados', /\b(barbados)\b/],
+  ['Haiti', /\b(haiti)\b/],
+  ['Guyana', /\b(guyana|british guiana)\b/],
+  ['Nigeria', /\b(nigeria|lagos|ibadan|anambra|oyo)\b/],
+  ['Ghana', /\b(ghana|gold coast|accra)\b/],
+  ['Kenya', /\b(kenya|nairobi)\b/],
+  ['Ethiopia', /\b(ethiopia|abyssinia|addis ababa)\b|(?:^|[\s,،;(])(?:ኢትዮጵያ|አዲስ አበባ)(?:$|[\s,،;)])/],
+  ['Eritrea', /\b(eritrea|asmara)\b/],
+  ['Somalia', /\b(somalia|mogadishu)\b/],
+  ['Tanzania', /\b(tanzania|tanganyika|dar es salaam)\b/],
+  ['Uganda', /\b(uganda|kampala)\b/],
+  ['South Africa', /\b(south africa|suid-afrika|cape town|kaapstad|johannesburg|pretoria|transvaal)\b/],
+  ['DR Congo', /\b(dr congo|democratic republic of the congo|zaire|kinshasa)\b/],
+  ['Spain', /\b(spain|espana|madrid|barcelona|andalusia|catalonia|galicia,?\s+(?:spain|espana)|castile|seville|valencia)\b/],
   ['Mexico', /\b(mexico|ciudad de mexico|jalisco|guadalajara|monterrey|veracruz|oaxaca|yucatan)\b/],
+  ['Argentina', /\b(argentina|buenos aires|cordoba|rosario|mendoza)\b/],
+  ['Colombia', /\b(colombia|bogota|medellin|cali|antioquia|cartagena|magdalena)\b/],
+  ['Peru', /\b(peru|lima|cusco|arequipa|la libertad)\b/],
+  ['Chile', /\b(chile|santiago de chile|valparaiso|coquimbo)\b/],
+  ['Cuba', /\b(cuba|havana|la habana|santiago de cuba)\b/],
+  ['Puerto Rico', /\b(puerto rico|san juan|ponce|carolina)\b/],
+  ['Dominican Republic', /\b(dominican republic|republica dominicana|santo domingo)\b/],
+  ['Ecuador', /\b(ecuador|quito|guayaquil)\b/],
+  ['Uruguay', /\b(uruguay|montevideo)\b/],
+  ['Bolivia', /\b(bolivia|la paz|cochabamba|santa cruz)\b/],
+  ['Paraguay', /\b(paraguay|asuncion)\b/],
+  ['Costa Rica', /\b(costa rica|san jose)\b/],
+  ['Guatemala', /\b(guatemala|ciudad de guatemala)\b/],
+  ['Panama', /\b(panama)\b/],
+  ['El Salvador', /\b(el salvador|san salvador)\b/],
+  ['Honduras', /\b(honduras|tegucigalpa)\b/],
+  ['Nicaragua', /\b(nicaragua|managua)\b/],
+  ['Sweden', /\b(sweden|sverige|stockholm|gothenburg|goteborg|malmo|smaland|skane)\b/],
+  ['Norway', /\b(norway|norge|oslo|bergen|trondheim|trondelag|stavanger|telemark)\b/],
+  ['Denmark', /\b(denmark|danmark|copenhagen|kobenhavn|aarhus|arhus|jylland|sjaelland|fyn)\b/],
+  ['Finland', /\b(finland|suomi|helsinki|grand duchy of finland|turku|tampere)\b/],
+  ['Iceland', /\b(iceland|reykjavik)\b/],
+  ['Greece', /\b(greece|hellas|athens|thessaloniki|salonika|crete|heraklion|peloponnese)\b|(?:^|[\s,،;(])(?:ελλαδα|ελλασ|θεσσαλονικη|αθηνα)(?:$|[\s,،;)])/],
+  ['Cyprus', /\b(cyprus|nicosia|limassol)\b|(?:^|[\s,،;(])(?:κυπροσ)(?:$|[\s,،;)])/],
+  ['Serbia', /\b(serbia|srbija|belgrade|yugoslavia)\b/],
+  ['Croatia', /\b(croatia|hrvatska|zagreb|split|dalmatia)\b/],
+  ['Bosnia and Herzegovina', /\b(bosnia|herzegovina|sarajevo)\b/],
+  ['Bulgaria', /\b(bulgaria|sofia|plovdiv)\b/],
+  ['Albania', /\b(albania|tirana)\b/],
+  ['Lebanon', /\b(lebanon|mount lebanon|beirut|bsharri)\b|(?:^|[\s,،;(])(?:لبنان|بيروت)(?:$|[\s,،;)])/],
+  ['Syria', /\b(syria|ottoman syria|damascus|aleppo)\b|(?:^|[\s,،;(])(?:سوريا|دمشق|حلب)(?:$|[\s,،;)])/],
+  ['Israel', /\b(israel|tel aviv|haifa)\b|(?:^|[\s,،;(])(?:ישראל|ארץ ישראל|תל אביב|חיפה)(?:$|[\s,،;)])/],
+  ['Palestine', /\b(palestine|ottoman palestine|mandatory palestine|jerusalem)\b|(?:^|[\s,،;(])(?:فلسطين|القدس|ירושלים)(?:$|[\s,،;)])/],
+  ['Egypt', /\b(egypt|cairo|alexandria|dakahlia)\b|(?:^|[\s,،;(])(?:مصر|القاهرة)(?:$|[\s,،;)])/],
+  ['Iran', /\b(iran|persia|tehran|isfahan|shiraz)\b|(?:^|[\s,،;(])(?:ايران|تهران)(?:$|[\s,،;)])/],
+  ['Iraq', /\b(iraq|baghdad|basra|mosul)\b|(?:^|[\s,،;(])(?:العراق|بغداد)(?:$|[\s,،;)])/],
+  ['Turkey', /\b(turkey|turkiye|ottoman empire|istanbul|constantinople|izmir|smyrna|ankara)\b/],
+  ['Morocco', /\b(morocco|casablanca|rabat|fez|marrakech)\b|(?:^|[\s,،;(])(?:المغرب)(?:$|[\s,،;)])/],
+  ['Algeria', /\b(algeria|algiers)\b/],
+  ['Tunisia', /\b(tunisia|tunis)\b/],
+  ['Jordan', /\b(jordan|amman)\b/],
+  ['Saudi Arabia', /\b(saudi arabia|riyadh|jeddah|mecca|medina)\b/],
+  ['North Korea', /\b(north korea|pyongyang|hwanghae|haeju)\b|(?:^|[\s,،;(])(?:조선|평양)(?:$|[\s,،;)])/],
+  ['South Korea', /\b(south korea|korea|joseon|seoul|busan|pusan|gyeonggi)\b|(?:^|[\s,،;(])(?:한국|대한민국|서울|부산)(?:$|[\s,،;)])/],
+  ['Taiwan', /\b(taiwan|taipei|kaohsiung|tainan|formosa)\b|(?:台湾|台灣|臺灣|台北|臺北|新竹|高雄)/],
+  ['China', /\b(china|guangdong|guangzhou|canton|fujian|xiamen|amoy|shanghai|beijing|hong kong|macau|macao|taishan|zhejiang)\b|(?:中国|中國|北京|上海|广东|廣東|台山|福建|廈門|厦门|香港|澳門|澳门)/],
+  ['Japan', /\b(japan|tokyo|edo|kyoto|osaka|hokkaido|hiroshima|nagasaki|okinawa|ryukyu|yokohama|fukuoka)\b|(?:日本|東京|大阪|京都|広島|沖縄|北海道)/],
+  ['Pakistan', /\b(pakistan|west pakistan|lahore|karachi|sindh|rawalpindi|islamabad)\b|(?:^|[\s,،;(])(?:پاكستان|لاہور|كراچي)(?:$|[\s,،;)])/],
+  ['Bangladesh', /\b(bangladesh|east pakistan|dhaka|dacca|chittagong|sylhet)\b|(?:^|[\s,،;(])(?:বাংলাদেশ|ঢাকা)(?:$|[\s,،;)])/],
+  ['Sri Lanka', /\b(sri lanka|ceylon|colombo|jaffna|kandy)\b/],
+  ['Nepal', /\b(nepal|kathmandu)\b|(?:^|[\s,،;(])(?:नेपाल)(?:$|[\s,،;)])/],
+  ['India', /\b(india|british india|punjab|maharashtra|gujarat|tamil nadu|kerala|bengal|karnataka|delhi|mumbai|bombay|kolkata|calcutta|chennai|madras|hyderabad|pune)\b|(?:^|[\s,،;(])(?:भारत|मुंबई|दिल्ली|कोलकाता|महाराष्ट्र|पश्चिम बंगाल|ভারত|কলকাতা|இந்தியா|தமிழ்நாடு|சென்னை)(?:$|[\s,،;)])/],
+  ['Thailand', /\b(thailand|siam|bangkok)\b|(?:ประเทศไทย|กรุงเทพมหานคร)/],
+  ['Malaysia', /\b(malaysia|malaya|kuala lumpur|penang|malacca)\b/],
+  ['Singapore', /\b(singapore)\b/],
+  ['Philippines', /\b(philippines|philippine islands|filipinas|manila|cebu|luzon)\b/],
+  ['Myanmar', /\b(myanmar|burma|rangoon|yangon)\b/],
+  ['Cambodia', /\b(cambodia|phnom penh)\b/],
+  ['Laos', /\b(laos|vientiane)\b/],
+  ['Australia', /\b(australia|sydney|melbourne|brisbane|perth|adelaide|new south wales|queensland|tasmania)\b/],
+  ['New Zealand', /\b(new zealand|aotearoa|auckland|wellington|christchurch|rotorua)\b/],
+  ['Samoa', /\b(samoa|apia)\b/],
+  ['Tonga', /\b(tonga|nukualofa)\b/],
+  ['Fiji', /\b(fiji|suva)\b/],
+  ['Armenia', /\b(armenia|yerevan)\b|(?:^|[\s,،;(])(?:հայաստան|երևան|армения|ереван)(?:$|[\s,،;)])/],
+  ['Georgia', /\b(tbilisi|batumi|kutaisi|tiflis|caucasus)\b|(?:^|[\s,،;(])(?:საქართველო|თბილისი|грузия|тбилиси)(?:$|[\s,،;)])/],
+  ['Azerbaijan', /\b(azerbaijan|baku|baki)\b|(?:^|[\s,،;(])(?:azərbaycan|азербайджан|баку)(?:$|[\s,،;)])/],
+  ['Kazakhstan', /\b(kazakhstan|almaty|astana)\b|(?:^|[\s,،;(])(?:қазақстан|алматы)(?:$|[\s,،;)])/],
+  ['Uzbekistan', /\b(uzbekistan|ozbekiston|tashkent|toshkent|samarkand)\b|(?:^|[\s,،;(])(?:ўзбекистон|ташкент)(?:$|[\s,،;)])/],
+  ['Kyrgyzstan', /\b(kyrgyzstan|bishkek)\b/],
+  ['Tajikistan', /\b(tajikistan|dushanbe)\b/],
+  ['Turkmenistan', /\b(turkmenistan|ashgabat)\b/],
 ];
+
+const _AMBIGUOUS_TAILS = new Set(['ottoman empire', 'russian empire', 'korea', 'joseon', 'british india']);
+const _CAUCASUS_GE_RE = /\b(tbilisi|batumi|kutaisi|rustavi|gori|sukhumi|zugdidi|telavi|poti|adjara|imereti|kakheti|abkhazia|samegrelo|guria|kartli|caucasus|tiflis)\b/;
+
+function matchCountryStr(s) {
+  for (let i = 0; i < COUNTRY_PATTERNS.length; i++) {
+    if (COUNTRY_PATTERNS[i][1].test(s)) return COUNTRY_PATTERNS[i][0];
+  }
+  return '';
+}
+
+function resolveOriginPlace(raw) {
+  const s = fold(raw).trim();
+  if (!s) return '';
+  const parts = s.split(/[,،、，]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length) {
+    const tail = parts[parts.length - 1];
+    if (tail === 'island') return 'Iceland';
+    if (tail === 'georgia') {
+      return (parts.length === 1 || _CAUCASUS_GE_RE.test(parts.slice(0, -1).join(', '))) ? 'Georgia' : 'United States';
+    }
+    if (_AMBIGUOUS_TAILS.has(tail) && parts.length >= 2) {
+      const prefixHit = matchCountryStr(parts.slice(0, -1).join(', '));
+      if (prefixHit) return prefixHit;
+    }
+    const tailHit = matchCountryStr(tail);
+    if (tailHit) return tailHit;
+  }
+  return matchCountryStr(s);
+}
 
 const originCache = new WeakMap();
 
@@ -340,20 +480,7 @@ function originOf(n) {
   if (!n) return 'Unknown';
   const cached = originCache.get(n);
   if (cached !== undefined) return cached;
-  const bp = n.bp || '';
-  const pl = n.pl || '';
-  let res = 'Unknown';
-  if (bp || pl) {
-    const s = fold(bp && pl ? `${bp} ${pl}` : bp || pl);
-    if (s.trim()) {
-      for (let i = 0; i < COUNTRY_PATTERNS.length; i++) {
-        if (COUNTRY_PATTERNS[i][1].test(s)) {
-          res = COUNTRY_PATTERNS[i][0];
-          break;
-        }
-      }
-    }
-  }
+  const res = resolveOriginPlace(n.bp) || resolveOriginPlace(n.pl) || 'Unknown';
   originCache.set(n, res);
   return res;
 }
@@ -781,6 +908,12 @@ function queryWordIndex(index, word) {
   const lists = [];
   for (let s = 0; s < stems.length; s++) {
     const stem = stems[s];
+    if (CJK_KANA_RE.test(stem)) {
+      for (let pos = 0; pos < vocab.length; pos++) {
+        if (vocab[pos].includes(stem)) lists.push(postings[pos]);
+      }
+      continue;
+    }
     let pos = lowerBound(vocab, stem);
     while (pos < vocab.length && vocab[pos].startsWith(stem)) {
       lists.push(postings[pos]);
@@ -1452,24 +1585,57 @@ function getRelationship({ person_a, person_b }) {
 }
 
 const MON_NUM = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
-  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9,
-  september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+  jan: 1, january: 1, ene: 1, enero: 1, janvier: 1, januar: 1, gennaio: 1, stycznia: 1, januari: 1, januarie: 1, 'január': 1, ledna: 1, janeiro: 1, январь: 1, января: 1, січня: 1, 'ינואר': 1, 'มกราคม': 1,
+  feb: 2, february: 2, febrero: 2, 'février': 2, fevrier: 2, februar: 2, febbraio: 2, lutego: 2, februari: 2, februarie: 2, 'február': 2, 'února': 2, fevereiro: 2, февраль: 2, февраля: 2, лютого: 2, 'פברואר': 2, 'กุมภาพันธ์': 2,
+  mar: 3, march: 3, marzo: 3, mars: 3, 'märz': 3, marz: 3, marca: 3, maart: 3, 'március': 3, 'března': 3, 'março': 3, marco: 3, maret: 3, mac: 3, март: 3, марта: 3, березня: 3, 'מרץ': 3, 'מרס': 3, 'มีนาคม': 3,
+  apr: 4, april: 4, abr: 4, abril: 4, avril: 4, aprile: 4, kwietnia: 4, 'április': 4, dubna: 4, апрель: 4, апреля: 4, квітня: 4, 'אפריל': 4, 'เมษายน': 4,
+  may: 5, mayo: 5, mai: 5, maggio: 5, maja: 5, mei: 5, 'május': 5, 'května': 5, maio: 5, май: 5, мая: 5, травня: 5, 'מאי': 5, 'พฤษภาคม': 5,
+  jun: 6, june: 6, junio: 6, juin: 6, juni: 6, junie: 6, giugno: 6, czerwca: 6, 'június': 6, 'června': 6, junho: 6, июнь: 6, июня: 6, червня: 6, 'יוני': 6, 'มิถุนายน': 6,
+  jul: 7, july: 7, julio: 7, juillet: 7, juli: 7, julie: 7, luglio: 7, lipca: 7, 'július': 7, 'července': 7, julho: 7, julai: 7, июль: 7, июля: 7, липня: 7, 'יולי': 7, 'กรกฎาคม': 7,
+  aug: 8, august: 8, ago: 8, agosto: 8, 'août': 8, aout: 8, sierpnia: 8, augustus: 8, augusztus: 8, srpna: 8, agustus: 8, ogos: 8, август: 8, августа: 8, серпня: 8, 'אוגוסט': 8, 'สิงหาคม': 8,
+  sep: 9, sept: 9, september: 9, septiembre: 9, setiembre: 9, septembre: 9, settembre: 9, 'września': 9, szeptember: 9, 'září': 9, setembro: 9, сентябрь: 9, сентября: 9, вересня: 9, 'ספטמבר': 9, 'กันยายน': 9,
+  oct: 10, october: 10, octubre: 10, octobre: 10, oktober: 10, ottobre: 10, 'października': 10, 'október': 10, 'října': 10, outubro: 10, октябрь: 10, октября: 10, жовтня: 10, 'אוקטובר': 10, 'ตุลาคม': 10,
+  nov: 11, november: 11, noviembre: 11, novembre: 11, listopada: 11, listopadu: 11, novembro: 11, nopember: 11, ноябрь: 11, ноября: 11, листопада: 11, 'נובמבר': 11, 'พฤศจิกายน': 11,
+  dec: 12, december: 12, dic: 12, diciembre: 12, 'décembre': 12, decembre: 12, dezember: 12, dicembre: 12, grudnia: 12, desember: 12, disember: 12, prosince: 12, dezembro: 12, декабрь: 12, декабря: 12, грудня: 12, 'דצמבר': 12, 'ธันวาคม': 12,
 };
+const WAREKI_BASE = { 明治: 1867, 大正: 1911, 昭和: 1925, 平成: 1988, 令和: 2018 };
+
+const TH_ABBR = { 'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12 };
 
 function parseDate(s, yrFallback) {
-  const raw = String(s || '').trim();
+  const raw = String(s || '').replace(/[๐-๙]/g, (ch) => String(ch.charCodeAt(0) - 0x0e50)).trim();
   if (/^(?:before|after|between|from)\b/i.test(raw)) return null;
   if (/\d{4}\s*[-–]\s*\d{4}/.test(raw)) return null;
   const q = /^(?:c\.|c\d|about|abt\.?|circa)\b/i.test(raw) || /\bbapti[sz]/i.test(raw);
-  let m = raw.match(/\b(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{3,4})\b/);
-  if (m && MON_NUM[m[2].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[2].toLowerCase()], d: +m[1], q };
+  let m = raw.match(/(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
+  if (m) return { y: WAREKI_BASE[m[1]] + (m[2] === '元' ? 1 : +m[2]), m: m[3] ? +m[3] : null, d: m[4] ? +m[4] : null, q };
+  m = raw.match(/(?:^|\s)(?:(\d{1,2})\s+)?(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(2[456]\d{2})(?:$|\s)/);
+  if (m) return { y: +m[3] - 543, m: TH_ABBR[m[2]], d: m[1] ? +m[1] : null, q };
+  m = raw.match(/(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{2})/i);
+  if (m) return { y: +m[1] - 543, m: null, d: null, q };
+  m = raw.match(/(\d{4})\s*年(?:\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日)?)?/);
+  if (m) return { y: +m[1], m: m[2] ? +m[2] : null, d: m[3] ? +m[3] : null, q };
+  m = raw.match(/\b(\d{4})\.\s*([\p{L}\p{M}]+)\s+(\d{1,2})\.?/u);
+  if (m && MON_NUM[m[2].toLowerCase()]) return { y: +m[1], m: MON_NUM[m[2].toLowerCase()], d: +m[3], q };
+  m = raw.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);
+  if (m) return { y: +m[3], m: +m[2], d: +m[1], q };
+  m = raw.match(/(?:^|[\s,])(\d{1,2})\.?\s+(?:de\s+|ב-?)?([\p{L}\p{M}]+)\.?\s+(?:de\s+)?(\d{3,4})(?:$|[\s,.])/u);
+  if (m && MON_NUM[m[2].toLowerCase()]) {
+    let y = +m[3];
+    if (y >= 2400 && /[\u0e00-\u0e7f]/.test(m[2])) y -= 543;
+    return { y, m: MON_NUM[m[2].toLowerCase()], d: +m[1], q };
+  }
   m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{3,4})\b/);
   if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[3], m: MON_NUM[m[1].toLowerCase()], d: +m[2], q };
-  m = raw.match(/\b([A-Za-z]+)\.?\s+(\d{3,4})\b/);
-  if (m && MON_NUM[m[1].toLowerCase()]) return { y: +m[2], m: MON_NUM[m[1].toLowerCase()], d: null, q };
+  m = raw.match(/(?:^|[\s,])([\p{L}\p{M}]+)\.?\s+(?:de\s+)?(\d{3,4})(?:$|[\s,.])/iu);
+  if (m && MON_NUM[m[1].toLowerCase()]) {
+    let y = +m[2];
+    if (y >= 2400 && /[\u0e00-\u0e7f]/.test(m[1])) y -= 543;
+    return { y, m: MON_NUM[m[1].toLowerCase()], d: null, q };
+  }
   const ym = raw.match(/\b(\d{3,4})\b/);
-  const y = ym ? +ym[1] : (yrFallback || null);
+  let y = ym ? +ym[1] : (yrFallback || null);
+  if (y && y >= 5000 && y <= 5999) y -= 3760;
   return y ? { y, m: null, d: null, q } : null;
 }
 

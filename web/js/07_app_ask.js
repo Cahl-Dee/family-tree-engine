@@ -766,7 +766,7 @@ function fitMapPins(animate=true){
   if(!lls.length)return drawMap(false,true);
   const las=lls.map(x=>x[0]),los=lls.map(x=>x[1]),m=$('map'),W=mapVisibleW(),H=m.clientHeight||innerHeight;
   const la0=Math.min(...las),la1=Math.max(...las),lo0=Math.min(...los),lo1=Math.max(...los);
-  let top=innerWidth<=860?96:88,bot=innerWidth<=860?124:84;
+  let top=innerWidth<=860?136:156,bot=innerWidth<=860?124:84;
   const side=innerWidth<=860?40:64;
   const fitK=Math.min((W-side*2)/((lo1-lo0)*KX||1e-9),Math.max(80,H-top-bot)/((la1-la0)||1e-9));
   const k=Math.max(mapMinK(),(la1-la0<0.05&&lo1-lo0<0.05)?60:Math.min(120,fitK));

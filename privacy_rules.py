@@ -20,7 +20,7 @@ US_ST = {
     "AZ": "Arizona", "Arizona": "Arizona", "AR": "Arkansas", "Arkansas": "Arkansas",
     "CA": "California", "California": "California", "CO": "Colorado", "Colorado": "Colorado",
     "CT": "Connecticut", "Connecticut": "Connecticut", "DE": "Delaware", "Delaware": "Delaware",
-    "DC": "District of Columbia", "District of Columbia": "District of Columbia",
+    "DC": "District of Columbia", "D.C.": "District of Columbia", "District of Columbia": "District of Columbia",
     "FL": "Florida", "Florida": "Florida", "GA": "Georgia", "Georgia": "Georgia",
     "HI": "Hawaii", "Hawaii": "Hawaii", "ID": "Idaho", "Idaho": "Idaho",
     "IL": "Illinois", "Illinois": "Illinois", "IN": "Indiana", "Indiana": "Indiana",
@@ -54,29 +54,133 @@ CA_PROVS_FOLD = {
     "northwest territories", "nt", "nunavut", "nu", "yukon", "yt",
 }
 UK_REGIONS_FOLD = {"england", "scotland", "wales", "northern ireland"}
-BARE_COUNTRIES_FOLD = US_COUNTRIES_FOLD | {
-    "venezuela", "canada", "united kingdom", "uk", "england", "scotland", "wales",
-    "northern ireland", "ireland", "italy", "spain", "france", "germany", "switzerland",
-    "netherlands", "portugal", "mexico", "colombia", "argentina", "chile", "brazil",
-    "panama", "dominican republic", "puerto rico", "costa rica", "peru", "ecuador",
-    "australia", "new zealand", "japan", "china", "india", "israel", "poland",
-    "austria", "belgium", "sweden", "norway", "denmark",
+def _load_gazetteer_places() -> tuple[frozenset[str], dict[str, frozenset[str]]]:
+    """Load world country names/aliases and admin1 regions from gazetteer.json once."""
+    gz_path = pathlib.Path(__file__).resolve().parent / "gazetteer.json"
+    if not gz_path.exists():
+        return frozenset(), {}
+    try:
+        raw = json.loads(gz_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset(), {}
+    def _f(s: str) -> str:
+        s2 = s.casefold().translate(str.maketrans({
+            "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ð": "d", "Ð": "d",
+            "ø": "o", "Ø": "o", "æ": "ae", "Æ": "ae", "þ": "th", "Þ": "th", "ı": "i",
+            "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
+            "\u02bb": "", "\u02bc": "",
+        }))
+        stripped = "".join(
+            c for c in unicodedata.normalize("NFKD", s2)
+            if not (
+                (0x0300 <= ord(c) <= 0x036F)
+                or (0x0591 <= ord(c) <= 0x05C7)
+                or (0x064B <= ord(c) <= 0x065F)
+                or ord(c) == 0x0670
+            )
+        )
+        return unicodedata.normalize("NFC", stripped)
+    countries: set[str] = set()
+    for name in raw.get("countries", ()):
+        countries.add(_f(name))
+    for alias in raw.get("country_aliases", ()):
+        countries.add(_f(alias))
+    admin1: dict[str, frozenset[str]] = {}
+    for c_name, regs in (raw.get("admin1") or {}).items():
+        ck = _f(c_name)
+        countries.add(ck)
+        if isinstance(regs, dict):
+            admin1[ck] = frozenset(_f(r) for r in regs)
+    for alias, target in (raw.get("country_aliases") or {}).items():
+        tk = _f(target)
+        if tk in admin1:
+            admin1.setdefault(_f(alias), admin1[tk])
+    for alias, target in (
+        ("deutschland", "germany"), ("osterreich", "austria"), ("schweiz", "switzerland"),
+        ("italia", "italy"), ("espana", "spain"), ("brasil", "brazil"), ("polska", "poland"),
+        ("rossiya", "russia"), ("россия", "russia"),
+    ):
+        if target in admin1:
+            admin1.setdefault(alias, admin1[target])
+    return frozenset(countries), admin1
+
+
+_GZ_COUNTRIES_FOLD, _GZ_ADMIN1_FOLD = _load_gazetteer_places()
+
+BARE_COUNTRIES_FOLD = US_COUNTRIES_FOLD | UK_REGIONS_FOLD | _GZ_COUNTRIES_FOLD | {
+    "uk", "taiwan", "hong kong", "macau", "macao", "singapore", "malaysia",
+    "philippines", "pakistan", "bangladesh", "sri lanka", "nepal",
+    "deutschland", "osterreich", "schweiz", "italia", "espana", "brasil", "polska",
+    "ukraine", "украина", "украіна", "belarus", "беларусь", "білорусь",
+    "lithuania", "russia", "россия", "hungary", "czech republic", "czechia",
+    "slovakia", "romania", "latvia", "estonia", "moldova",
+    "nigeria", "ghana", "kenya", "south africa", "ethiopia", "jamaica", "barbados",
+    "trinidad and tobago", "haiti", "guyana", "puerto rico",
+    "中国", "中國", "台湾", "台灣", "臺灣", "香港", "澳门", "澳門", "日本",
+    "भारत", "ভারত", "இந்தியா", "বাংলাদেশ", "پاکستان",
+    "ประเทศไทย", "ישראל", "ארץ ישראל", "հայաստան", "საქართველო",
+    "қазақстан", "ўзбекистон", "azərbaycan", "ኢትዮጵያ", "suid-afrika", "aotearoa",
 }
 
 DEFAULT_HIDDEN_PREFIXES = ("own_", "email_", "drive_")
 DEFAULT_HIDDEN_TITLE_SUBS = ("(private", "private)", "family email", "google drive:")
 
 _MON_NAMES = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
-MONTH_DAY_RE = re.compile(rf"\b(?:\d{{1,2}}\s+{_MON_NAMES}\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b)", re.I)
-NUMERIC_DOB_RE = re.compile(r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{2}\b")
+_MON_EURO_NAMES = (
+    r"(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|"
+    r"janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre|"
+    r"januar|februar|m[aä]rz|april|juni|juli|oktober|dezember|"
+    r"gennaio|febbraio|aprile|maggio|giugno|luglio|settembre|ottobre|dicembre|"
+    r"stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|wrze[sś]nia|pa[zź]dziernika|listopada|grudnia|"
+    r"januari|februari|maart|mei|augustus|januarie|februarie|junie|julie|desember|"
+    r"janu[aá]r|febru[aá]r|m[aá]rcius|[aá]prilis|m[aá]jus|j[uú]nius|j[uú]lius|augusztus|szeptember|okt[oó]ber|"
+    r"ledna|[uú]nora|b[rř]ezna|dubna|kv[eě]tna|[cč]ervna|[cč]ervence|srpna|z[aá][rř][ií]|[rř][ií]jna|listopadu|prosince|"
+    r"janeiro|fevereiro|mar[cç]o|maio|junho|julho|setembro|outubro|novembro|dezembro|"
+    r"maret|mac|jun|julai|agustus|ogos|nopember|disember)"
+)
+_MON_CYR_NAMES = r"(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)"
+_MON_HE_NAMES = r"(?:ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר|תשרי|חשון|חשוון|כסלו|טבת|שבט|אדר|ניסן|אייר|סיון|סיוון|תמוז|אב|אלול)"
+_MON_TH_NAMES = r"(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)"
+MONTH_DAY_RE = re.compile(
+    rf"\b(?:\d{{1,2}}\.?\s+(?:de\s+)?(?:{_MON_NAMES}|{_MON_EURO_NAMES}|{_MON_CYR_NAMES})\b|{_MON_NAMES}\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\b)"
+    rf"|\b(?:19|20)\d{{2}}\.\s*{_MON_EURO_NAMES}\s+\d{{1,2}}\."
+    rf"|\d{{1,2}}\s+ב?-?{_MON_HE_NAMES}\s+\d{{4}}|(?:[א-ת]{{1,2}}[״\"']?[א-ת]?)\s+ב{_MON_HE_NAMES}\s+[א-ת]{{2,5}}[״\"'][א-ת]"
+    rf"|\d{{1,2}}\s+{_MON_TH_NAMES}\s+\d{{4}}"
+    r"|\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日"
+    r"|(?:明治|大正|昭和|平成|令和)\s*(?:元|\d{1,2})\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日",
+    re.I,
+)
+NUMERIC_DOB_RE = re.compile(
+    r"\b(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)\d{2}\b"
+    r"|\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b"
+    r"|\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2}\b"
+    r"|\b(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12]\d|3[01])\b"
+)
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+")
-ZIP_RE = re.compile(r"(?<![$,.\d])\b\d{5}(?:-\d{4})?\b(?![,\d])")
-PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)\s*|\b\d{3,4}[\s.-])\d{3,4}[\s.-]\d{4}\b|\b\d{3}-\d{4}\b")
+ZIP_RE = re.compile(
+    r"(?<![$,.\d])\b\d{5}(?:-\d{4})?\b(?![,\d])"
+    r"|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b"
+    r"|\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\s*\d[ABCEGHJ-NPRSTV-Z]\d\b"
+)
+PHONE_RE = re.compile(
+    r"(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)\s*|\b\d{3,4}[\s.-])\d{3,4}[\s.-]\d{4}\b"
+    r"|\b\d{3}-\d{4}\b|\b0[346]-\d{4}-\d{4}\b|\b0(?:[23489]|5\d)-?\d{7}\b|\+972[\s.-]?\d{1,2}[\s.-]?\d{7}\b"
+)
 STREET_RE = re.compile(
     r"\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Z0-9][A-Za-z0-9.'-]*(?:\s+[A-Z0-9][A-Za-z0-9.'-]*){0,3}\s+"
     r"(?:St(?:reet)?|Ave(?:nue)?|Rd|Road|Blvd|Boulevard|Dr(?:ive)?|Ln|Lane|Ct|Court|Pl(?:ace)?|Way|Pkwy|Parkway|Cir(?:cle)?|Ter(?:race)?|Hwy|Highway)\b\.?"
     r"|\bP\.?\s*O\.?\s*Box\s+\d+\b"
-    r"|\b(?:Calle|Avenida)\s+(?:\d+|[A-Z][\w.-]+)\s*(?:#|No\.?|N°|n\.º)?\s*\d+\b",
+    r"|\b(?:Calle|Avenida|Av\.|Carrera|Cra\.|Jir[oó]n|Jr\.|Pasaje|Diagonal|Transversal|Rua|Rue|Via|Viale|Corso|Piazza|Jalan|Jl\.|Lorong)\s+(?:\d+|[A-ZÀ-ÖØ-Þ][\w.'-]+(?:\s+[\w.'-]+){0,4}),?\s*(?:#|No\.?|N°|n\.º)?\s*\d+(?:-\d+)?\b"
+    r"|\b\d{1,6}(?:\s*(?:bis|ter))?\s+(?:rue|avenue|ave\.?|boulevard|boul\.?|blvd\.?|allée|allee|chemin|impasse|place)\s+(?:de\s+la\s+|de\s+l['’]|des?\s+|du\s+|d['’])?[^\W\d_][\w.'-]+"
+    r"|\b[A-ZÄÖÜ][A-Za-zäöüß-]+\s?(?:straße|strasse|str\.|gasse)\s+\d+[a-z]?\b"
+    r"|\b(?:\d{1,5}\s+)?[A-ZÀ-ÖØ-Þ][\w'-]+(?:straat|laan|weg|gracht|plein)(?:\s+\d+[a-z]?)?\b(?=\s*,|\s+\d|\s|$)"
+    r"|\b[\w'-]+\s+(?:utca|út|tér|körút)\s+\d+[a-z]?\b"
+    r"|\b(?:ul|ulica|al|aleja)\.?\s+[\w.'-]+(?:\s+[\w.'-]+){0,3}\s+\d+[a-z]?\b"
+    r"|\b(?:ул|улица|вул|вулиця|пр-т|проспект|пер|переулок|пров)\.?\s+[\w.'-]+(?:\s+[\w.'-]+){0,3},?\s*(?:д\.?\s*)?\d+"
+    r"|[\u4e00-\u9fff]+(?:路|街|道|巷|弄|胡同)\s*\d+\s*[号號]"
+    r"|\d+\s*丁目\s*\d+\s*番(?:\s*\d+\s*号)?"
+    r"|(?:ถนน|ซอย)\s*[\u0e00-\u0e7f]+(?:\s*\d+)?"
+    r"|(?:רחוב|רח['׳״]|שדרות|שד['׳״]|דרך|סמטת)\s+[\u0590-\u05ff\"'-]+(?:\s+[\u0590-\u05ff\"'-]+){0,2}\s+\d+",
     re.I,
 )
 HEALTH_RE = re.compile(
@@ -87,7 +191,7 @@ HEALTH_RE = re.compile(
     r"hospice|palliative|medical condition|health condition|health issues|health problems|chronic pain|covid-19|pneumonia|stroke survivor)\b",
     re.I,
 )
-_US_ST_CASE = tuple(US_ST.keys()) + ("D.C.",)
+_US_ST_CASE = tuple(US_ST.keys()) + ("D.C.", "Hawai\u02bbi", "Hawai'i")
 _ST_PAT = "|".join(re.escape(k) for k in sorted(_US_ST_CASE, key=len, reverse=True))
 _TW_PAT = r"(?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)|St\.)(?: (?:[A-Z](?:[a-z][\w'-]*|'[A-Z][a-z][\w'-]*)))*"
 _CRED_PAT = r"(?:CCC-SLP|SLP|RN|LCSW|LMHC|LMSW|Ph\.?D|M\.?D|D\.?O|M\.?S|M\.?A|M\.?S\.?W|B\.?S|B\.?A|B\.?S\.?E\.?E|M\.?B\.?A|M\.?Ed|Ed\.?D|Psy\.?D|J\.?D|CPA|Esq|Jr|Sr|II|III|IV|DDS|DVM|DPT|OTR|PT|NP|PE|PA-C|FACS|FACP)"
@@ -103,9 +207,45 @@ _KNOWN_REGION_MAPS = {
 }
 
 
+_FOLD_EXTRA = str.maketrans({
+    "ł": "l", "Ł": "l",
+    "đ": "d", "Đ": "d",
+    "ð": "d", "Ð": "d",
+    "ø": "o", "Ø": "o",
+    "æ": "ae", "Æ": "ae",
+    "þ": "th", "Þ": "th",
+    "ı": "i",
+    "أ": "ا", "إ": "ا", "آ": "ا", "ی": "ي", "ک": "ك",
+    "\u02bb": "", "\u02bc": "",
+})
+
+_WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
+_WAREKI_RE = re.compile(r"(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年")
+_THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+_THAI_BE_RE = re.compile(
+    rf"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{{2}})|(?:{_MON_TH_NAMES})\s*(2[456]\d{{2}})",
+    re.I,
+)
+_PLACE_SEP_RE = re.compile(r"[,،、，]")
+_CAUCASUS_GE_FOLD = frozenset({
+    "tbilisi", "batumi", "kutaisi", "rustavi", "gori", "sukhumi", "zugdidi", "telavi", "poti",
+    "adjara", "imereti", "kakheti", "abkhazia", "samegrelo", "guria", "kartli", "caucasus", "tiflis",
+})
+_US_ST_BY_FOLD = {k.lower(): v for k, v in US_ST.items()}
+
+
+def _is_strip_mark(c: str) -> bool:
+    o = ord(c)
+    return (0x0300 <= o <= 0x036F) or (0x0591 <= o <= 0x05C7) or (0x064B <= o <= 0x065F) or o == 0x0670
+
+
 @lru_cache(maxsize=4096)
 def _fold_non_ascii(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower()
+    # casefold() turns ß/ẞ -> ss; _FOLD_EXTRA handles non-decomposing Latin/Arabic/Persian letters and ʻokina.
+    # Only strip Latin diacritics, Hebrew niqqud & Arabic harakat (preserving Indic viramas and Japanese dakuten).
+    s = s.casefold().translate(_FOLD_EXTRA)
+    stripped = "".join(c for c in unicodedata.normalize("NFKD", s) if not _is_strip_mark(c))
+    return unicodedata.normalize("NFC", stripped)
 
 
 def fold(text: str | None) -> str:
@@ -121,9 +261,21 @@ def extract_year(s: str | None) -> int | None:
     if not s:
         return None
     if len(s) == 4 and s.isascii() and s.isdigit():
-        return int(s)
-    m = _YEAR_RE.findall(s)
-    return int(m[-1]) if m else None
+        y = int(s)
+        return y - 3760 if 5000 <= y <= 5999 else y
+    s_norm = s.translate(_THAI_DIGITS) if any("\u0e50" <= c <= "\u0e59" for c in s) else s
+    mw = _WAREKI_RE.search(s_norm)
+    if mw:
+        yr_num = 1 if mw.group(2) == "元" else int(mw.group(2))
+        return _WAREKI_BASE[mw.group(1)] + yr_num
+    mt = _THAI_BE_RE.search(s_norm)
+    if mt:
+        return int(mt.group(1) or mt.group(2)) - 543
+    m = _YEAR_RE.findall(s_norm)
+    if not m:
+        return None
+    y = int(m[-1])
+    return y - 3760 if 5000 <= y <= 5999 else y
 
 
 class _CompiledRules:
@@ -157,7 +309,7 @@ class _CompiledRules:
             st_fold = frozenset(fold(st) for st in states)
             extra_states[fold(ctry_orig)] = st_fold
             rx = re.compile(
-                rf"\b([A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+(?:\s+[A-Za-záéíóúñ]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"
+                rf"\b([^\W\d_][\w'-]+(?:\s+[^\W\d_][\w'-]+){{0,3}}),\s*{re.escape(ctry_orig)}\b"
             )
             extra_regexes.append((ctry_orig, st_fold, rx))
         self.extra_region_states = extra_states
@@ -277,10 +429,16 @@ def build_city_leak_re(rules: dict | None = None):
     return _get_compiled_rules(rules).city_leak_re
 
 
+_ADMIN1_SUFFIX_RE = re.compile(
+    r"(?:\s+(?:oblast|krai|kray|guberniya|governorate|republic|ssr|область|край|губерния|губернія)|-(?:do|ken|fu|to))$",
+    re.I,
+)
+
+
 def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
     if not place:
         return False
-    parts = [x.strip() for x in place.split(",") if x.strip()]
+    parts = [x.strip() for x in _PLACE_SEP_RE.split(place) if x.strip()]
     n = len(parts)
     if n == 1:
         return fold(parts[0]) in BARE_COUNTRIES_FOLD
@@ -296,6 +454,13 @@ def validate_living_career_place(place: str, rules: dict | None = None) -> bool:
         st_set = extra.get(ctry)
         if st_set is not None and reg in st_set:
             return True
+        gz_regs = _GZ_ADMIN1_FOLD.get(ctry)
+        if gz_regs is not None:
+            if reg in gz_regs:
+                return True
+            reg_stripped = _ADMIN1_SUFFIX_RE.sub("", reg).strip()
+            if reg_stripped and reg_stripped in gz_regs:
+                return True
     return False
 
 
@@ -303,38 +468,45 @@ def living_place(place: str | None, rules: dict | None = None) -> str:
     """Reduce a living person's place to state/region and country. When unsure, keep only the country."""
     if not place:
         return ""
-    parts = [x.strip() for x in place.split(",") if x.strip()]
+    parts = [x.strip() for x in _PLACE_SEP_RE.split(place) if x.strip()]
     if not parts:
         return ""
     last = parts[-1]
-    if fold(last) in US_COUNTRIES_FOLD:
+    last_f = fold(last)
+    if last_f in US_COUNTRIES_FOLD:
         if len(parts) == 1:
             return "United States"
         prev = parts[-2]
-        st = US_ST.get(prev)
+        st = US_ST.get(prev) or _US_ST_BY_FOLD.get(fold(prev))
         return f"{st}, United States" if st else "United States"
-    st = US_ST.get(last)
+    # Disambiguate "Tbilisi, Georgia" (Caucasus country) vs "Atlanta, Georgia" (US state)
+    if last_f == "georgia" and len(parts) >= 2 and any(fold(p) in _CAUCASUS_GE_FOLD for p in parts[:-1]):
+        return "Georgia"
+    st = US_ST.get(last) or _US_ST_BY_FOLD.get(last_f)
     if st:
         return f"{st}, United States"
     country = last
     if len(parts) == 1:
         return country if fold(country) in BARE_COUNTRIES_FOLD else ""
     ctry, region = fold(country), parts[-2]
+    if ctry in UK_REGIONS_FOLD:
+        return country
     cr = _get_compiled_rules(rules)
     cities = cr.strip_cities_by_country.get(ctry)
     if cities and fold(region) in cities:
         return f"{parts[-3]}, {country}" if len(parts) >= 3 else country
     known = _KNOWN_REGION_MAPS.get(ctry)
     extra_known = cr.extra_region_states.get(ctry)
+    reg_f = fold(region)
     if known and extra_known:
         has_known = True
-        in_known = fold(region) in known or fold(region) in extra_known
+        in_known = reg_f in known or reg_f in extra_known
     elif known:
         has_known = True
-        in_known = fold(region) in known
+        in_known = reg_f in known
     elif extra_known:
         has_known = True
-        in_known = fold(region) in extra_known
+        in_known = reg_f in extra_known
     else:
         has_known = False
         in_known = False
@@ -361,6 +533,8 @@ def check_living_pii_text(text: str, label: str, rules: dict | None = None) -> l
             errs.append(f"{label} contains street address")
         if MONTH_DAY_RE.search(text) or NUMERIC_DOB_RE.search(text):
             errs.append(f"{label} contains exact month/day date")
+    elif MONTH_DAY_RE.search(text):
+        errs.append(f"{label} contains exact month/day date")
     if HEALTH_RE.search(text):
         errs.append(f"{label} contains health/medical details")
     cr = _get_compiled_rules(rules)

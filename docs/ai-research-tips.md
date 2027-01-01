@@ -4,6 +4,8 @@ The tree, sources and search history live in plain files, so you can stop with o
 
 ## Which agent to use
 
+**Make sure your agent has both local file/terminal access and web search (or browsing) enabled.** The engine stores your tree in plain files — it does not scrape records by itself; your AI agent does the research using its web tools and writes verified citations into `people.json` and `sources.json`. If an agent only asks you to enter details manually, check that web search is enabled and point it to [docs/FIRST_RUN.md](FIRST_RUN.md).
+
 **For researching a whole tree, start with something other than Claude, such as Gemini or ChatGPT.** Claude's safety checks can flag ordinary ancestor research and switch you to a different model partway through. The workarounds mean small sessions and frequent restarts, which is slow across a whole tree. This recommendation comes from the maintainer's own experience, not a formal comparison.
 
 This is about researching ancestors, not about working on the site or the engine code.
@@ -41,4 +43,9 @@ Starting points to give an agent, or to search yourself:
 - **[FIBIS](https://www.fibis.org)** (Families in British India Society): records of people who lived in British India.
 - **Family testimony:** often the only source for a village or a Partition journey. Record it early, with `"type": "oral_testimony"`, `informant` and `recorded`.
 
-For general research methods, [ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) is a separate project. It is not specific to India and none of it is bundled here.
+## Country & Regional Research Guides (Optional)
+
+We intentionally keep `family-tree-engine`'s built-in research guidance lean — frontier models already know how to search most public archives, and heavy per-country playbooks can bloat context or go stale.
+
+- **Optional deeper country skills:** If you hit a wall on a specific country's civil or parish records, see [ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) — a separate community project with country-specific genealogy research skills (not bundled here).
+- **Contribute a tip (keep it lean):** If a free public archive or local-language search term unlocked a branch for you (or you spot a broken link), a 1-line PR to the regional table in [docs/FIRST_RUN.md](FIRST_RUN.md) or this page is always welcome. To avoid maintenance drag, keep additions here to **short, high-signal starting pointers for free public archives** — put full per-country playbooks or skill files upstream in [genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) instead.

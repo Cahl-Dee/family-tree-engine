@@ -487,7 +487,7 @@ function pedCardText(id,subtitle,maxCh=19){
     const yrs=([n2.b,n2.d].some(Boolean)?`${n2.b||'?'} – ${n2.d||'?'}`:'')+(n2.pl?` · ${n2.pl}`:'');
     rawMeta=bf?(n2.b?`${bf.flag} ${yrs}`:(yrs?`${yrs} · ${tr('born','n.')} ${bf.flag}`:`${tr('born','n.')} ${bf.flag}`)):yrs;
   }
-  const maxMeta=bf?maxCh+4:maxCh+5;
+  const maxMeta=bf?maxCh+10:maxCh+6;
   const meta=rawMeta.length>maxMeta?rawMeta.slice(0,maxMeta-1).replace(/[\uD800-\uDBFF]$/,'').replace(/\s*·\s*born[^·]*$/,'')+'…':rawMeta;
   const title=`${dispName(id)}${rel(id)?' ('+rel(id)+')':''}${bf?' · '+tr(`Born in ${bf.name}`,`Nacido/a en ${bf.name}`):''}`;
   return {lines:ls,meta,nn:ls.length===1&&n2.nn?n2.nn.t:'',imgUrl:n2.img||'',title};

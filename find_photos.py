@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 API = 'https://commons.wikimedia.org/w/api.php?'
-AGENT = {'User-Agent': 'family-tree-engine photo finder'}
+AGENT = {'User-Agent': 'family-tree-engine/1.0 (https://github.com/Cahl-Dee/family-tree-engine)'}
 OPEN = re.compile(r'^(public domain|pd|cc0|cc by(-sa)? )', re.I)
 
 
@@ -50,7 +50,10 @@ def search(terms, limit):
         print('##', term)
         pages = query(generator='search', gsrsearch=term, gsrnamespace=6, gsrlimit=limit)
         for page in sorted(pages, key=lambda p: p.get('index', 0)):
-            info = page['imageinfo'][0]
+            infos = page.get('imageinfo') or []
+            if not infos:
+                continue
+            info = infos[0]
             lic = meta(info, 'LicenseShortName')
             if OPEN.match(lic) and page['title'].lower().endswith(('.jpg', '.jpeg', '.png', '.tif')):
                 print(f"{page['title']} | {info['width']}x{info['height']} | {lic} | {meta(info, 'DateTimeOriginal')[:40]}")
@@ -58,7 +61,11 @@ def search(terms, limit):
 
 
 def get(title, data_dir, name):
-    info = next(iter(query(titles=title)))['imageinfo'][0]
+    pages = list(query(titles=title))
+    infos = (pages[0].get('imageinfo') or []) if pages else []
+    if not infos:
+        sys.exit(f'No Wikimedia Commons image found for: {title}')
+    info = infos[0]
     lic = meta(info, 'LicenseShortName')
     if not OPEN.match(lic):
         sys.exit(f'Not an open license: {lic}')
@@ -70,8 +77,12 @@ def get(title, data_dir, name):
     artist = meta(info, 'Artist')
     artist = 'Unknown photographer' if not artist or 'unknown' in artist.lower() else artist[:60]
     lic = 'public domain' if re.match(r'public domain|pd', lic, re.I) else lic
+    credit = f'{artist} · {lic}'
+    print('# stories.json scene block:')
     print(json.dumps({'type': 'scene', 'url': path.as_posix(), 'caption': {'en': '', 'es': ''},
-                      'credit': f'{artist} · {lic}', 'source': info['descriptionurl']}, ensure_ascii=False))
+                      'credit': credit, 'source': info['descriptionurl']}, ensure_ascii=False))
+    print('# or site_rules.json place_context photo:')
+    print(json.dumps({'photo': {'url': path.as_posix(), 'credit': credit, 'source': info['descriptionurl']}}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

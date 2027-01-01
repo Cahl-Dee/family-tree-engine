@@ -837,10 +837,10 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(dispNotes.length){
     let leadEnd=1,leadChars=dispNotes[0].length;
     while(leadEnd<dispNotes.length&&leadChars<260&&leadEnd<3){leadChars+=dispNotes[leadEnd].length;leadEnd++}
-    oH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+dispNotes.slice(0,leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('');
+    oH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+dispNotes.slice(0,leadEnd).map(t=>`<p dir="auto">${fmtNote(t)}</p>`).join('');
     if(dispNotes.length>leadEnd){
       const rem=dispNotes.length-leadEnd;
-      oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+dispNotes.slice(leadEnd).map(t=>`<p>${fmtNote(t)}</p>`).join('')+'</div>';
+      oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+dispNotes.slice(leadEnd).map(t=>`<p dir="auto">${fmtNote(t)}</p>`).join('')+'</div>';
     }
   }
   if(n.lt){
