@@ -15,7 +15,7 @@
   "Places": "स्थान",
   "Born": "जन्म",
   "Died": "निधन",
-  "Buried": "समाधि",
+  "Buried": "दफ़न स्थान",
   "Parents": "माता-पिता",
   "Children": "संतान",
   "Spouse": "जीवनसाथी",
@@ -25,7 +25,7 @@
   "All family": "पूरा परिवार",
   "What we know": "हम क्या जानते हैं",
   "Lineage & roots": "वंश और जड़ें",
-  "Naming": "नामकरण",
+  "Naming": "नाम-परंपरा",
   "Language": "भाषा",
   "Kinship words": "रिश्तों के नाम",
   "English only": "केवल अंग्रेज़ी",
@@ -65,8 +65,8 @@
   "Data privacy": "डेटा गोपनीयता",
   "Region only": "केवल क्षेत्र ज्ञात",
   "Borders moved; family stayed": "सीमा बदली; परिवार वहीं रहा",
-  "Partner": "साथी",
-  "Partners": "साथी",
-  "Spouses & partners": "जीवनसाथी और साथी"
+  "Partner": "पार्टनर",
+  "Partners": "पार्टनर",
+  "Spouses & partners": "जीवनसाथी और पार्टनर"
  }
 }

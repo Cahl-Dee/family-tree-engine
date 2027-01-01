@@ -821,9 +821,18 @@ function _closeFamilyChapter(viewerId){
   const coEs=_joinList(cos.map(c=>COUNTRIES[c][2]),true);
   const earliest=[...vAnc.keys()].filter(k=>k!==viewerId&&N[k]&&!N[k].lv&&!N[k].pub&&N[k].b&&N[k].b>=1550).sort((a,b)=>N[a].b-N[b].b)[0];
 
+  // only a marriage makes someone a "spouse"
+  const spouseHead=(v,ids)=>{
+    const kind=ids.map(k=>N[v].sp.find(x=>x[0]===k)?.[2]),many=ids.length>1;
+    if(kind.every(k=>k==='divorced'||k==='ex'))return many?tr('Former spouses','Ex cónyuges'):tr('Former spouse','Ex cónyuge');
+    const part=kind.map(k=>k==='partner');
+    if(part.every(Boolean))return many?tr('Partners','Parejas'):tr('Partner','Pareja');
+    if(part.some(Boolean))return tr('Spouses & partners','Cónyuges y parejas');
+    return many?tr('Spouses','Cónyuges'):tr('Spouse','Cónyuge');
+  };
   const groups=[
     parents.length?[tr('Parents','Padres'),parents]:null,
-    spouses.length?[tr('Partner','Pareja'),spouses]:null,
+    spouses.length?[spouseHead(viewerId,spouses),spouses]:null,
     siblings.length?[tr('Siblings','Hermanos'),siblings]:null,
     children.length?[tr('Children','Hijos'),children]:null,
     grandkids.length?[tr('Grandchildren','Nietos'),grandkids]:null,
@@ -1138,7 +1147,7 @@ function storyTreeDown(chId,model,wide,room){
       const it={x:0,w,h,row,st:nd.st,id:nd.id,pill,title:''};
       if(isFold)return Object.assign(it,{fold:true,key,label:'⋯ '+tr(`${run.length} generations`,`${run.length} generaciones`),title:run.map(r=>dispName(r.id)).join(' → ')});
       it.name=pill?(nd.id===(model.viewer||storyMe())?tr('You','Tú'):chipName(nd.id)):shortName(nd.id);
-      const bf=birthFlag(n2),dc=n2.dp?countryOfPlace(n2.dp):'unk',df=(dc!=='unk'&&COUNTRIES[dc]&&COUNTRIES[dc][0])?COUNTRIES[dc][0]:'';
+      const bf=birthFlag(n2),dc=n2.dp&&!preSplit(n2.dp,n2.d)?countryOfPlace(n2.dp):'unk',df=(dc!=='unk'&&COUNTRIES[dc]&&COUNTRIES[dc][0])?COUNTRIES[dc][0]:'';
       let yrs='';
       if(!n2.lv&&[n2.b,n2.d].some(Boolean)){
         const bPart=`${bf?bf.flag+' ':''}${n2.b||'?'}`;

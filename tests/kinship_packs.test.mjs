@@ -37,7 +37,7 @@ const word = (label, t, e = 'me') => label(t, e).replace(/ \(.*\)$/, '');
 
 const hi = load('hi');
 for (const [t, w] of [['dad', 'Papa'], ['groom', 'Dada'], ['bride', 'Dadi'], ['elder_son', 'Tau'], ['young_son', 'Chacha'],
-  ['dad_sis', 'Bua'], ['dad_sis_husband', 'Phupha'], ['cross', 'Phupera bhai']]) assert.equal(word(hi, t), w, `hi ${t}`);
+  ['dad_sis', 'Bua'], ['dad_sis_husband', 'Phupha'], ['cross', 'Phuphera bhai']]) assert.equal(word(hi, t), w, `hi ${t}`);
 assert.equal(word(hi, 'unknown_sex'), '', 'no term without a recorded sex');
 
 const pa = load('pa');
@@ -55,7 +55,7 @@ assert.equal(word(load('ml'), 'young_son'), 'Cheriyachan');
 assert.equal(word(load('te'), 'elder_son'), 'Pedananna');
 const kn = load('kn');
 for (const [t, w] of [['elder_son', 'Doddappa'], ['young_son', 'Chikkappa'], ['dad_sis', 'Atte'], ['gg_dad', 'Muttajja'],
-  ['parallel', 'Anna'], ['cross', 'Bhava']]) assert.equal(word(kn, t, t === 'gg_dad' ? 'dad' : 'me'), w, `kn ${t}`);
+  ['parallel', 'Anna']]) assert.equal(word(kn, t, t === 'gg_dad' ? 'dad' : 'me'), w, `kn ${t}`);
 
 // an unmarried partner gets no in-law word
 N.dad_sis.sp[0][2] = N.dad_sis_husband.sp[0][2] = 'partner';
@@ -96,5 +96,48 @@ assert.equal(word(hi, 'gg_dad', 'bride'), 'Dada', 'the same ancestor, reached th
   // birth order decides elder and younger when there are no years
   Object.assign(M.gf_bro, { b: 0, bo: 2 }); Object.assign(M.gf, { b: 0, bo: 1 });
   assert.equal(word(h, 'gf_bro', 'dad'), 'Chacha');
+}
+// second cousins: parallel or cross depends on both linking generations (Dravidian)
+for (const [p1, p2, q1, q2, want] of [
+  ['m', 'm', 'm', 'm', 'Anna'], // fathers are brothers' sons
+  ['m', 'm', 'f', 'm', 'Athai paiyan'], // parallel cousins of opposite sex: children are cross
+  ['m', 'f', 'm', 'm', 'Mama paiyan'], // cross cousins of the same sex: children are cross
+  ['m', 'f', 'f', 'm', 'Anna'], // cross cousins of opposite sex: children are parallel
+]) {
+  // gg -> (brother g1, sibling g2) -> (parents p, q) -> (me, them)
+  const fam = { gg: ['m', 1880], g1: [p1, 1910, 'gg'], g2: [p2, 1912, 'gg'], p: [q2 && 'm', 1940, 'g1'],
+    q: [q1, 1938, 'g2'], me: ['m', 1970, 'p'], them: ['m', 1965, 'q'] };
+  const M = Object.fromEntries(Object.entries(fam).map(([id, [x, b, pa]]) =>
+    [id, { x, b, pa: pa ? [[pa, 'confirmed']] : [], sp: [], sb: [] }]));
+  const t = new Function('N', 'C', 'location', 'localStorage', 'parseDate', `${code}; return kinLabel;`)(
+    M, {}, { search: '?kin=ta' }, { getItem: () => null }, (s, y) => (y ? { y, m: null, d: null } : null));
+  assert.equal(word(t, 'them'), want, `second cousin ${p1}${p2}${q1}`);
+}
+
+// age unknown: a word that only fits the elder or the younger is not guessed
+{
+  const M = { me: { x: 'm', b: 0, pa: [], sp: [['w', 'confirmed']], sb: [] }, w: { x: 'f', b: 0, pa: [['d', 'confirmed']], sp: [['me', 'confirmed']], sb: [] },
+    d: { x: 'm', b: 0, pa: [], sp: [], sb: [] }, ws: { x: 'f', b: 0, pa: [['d', 'confirmed']], sp: [], sb: [] },
+    wb: { x: 'm', b: 0, pa: [['d', 'confirmed']], sp: [], sb: [] } };
+  const get = pack => new Function('N', 'C', 'location', 'localStorage', 'parseDate', `${code}; return kinLabel;`)(
+    M, {}, { search: `?kin=${pack}` }, { getItem: () => null }, () => null);
+  assert.equal(word(get('ta'), 'ws'), '');
+  assert.equal(word(get('kn'), 'wb'), 'Bhava / Bhavamaida');
+}
+// elder/younger is not read from half-sibling numbering, "bef." dates or close "about" dates
+{
+  const run = (dadExtra, uncleExtra, sameMother = true) => {
+    const p = (x, b, pa = [], e = {}) => ({ x, b, pa: pa.map(i => [i, 'confirmed']), sp: [], sb: [], ...e });
+    const M = { gf: p('m', 1900), gm: p('f', 1902), gm2: p('f', 1920),
+      dad: p('m', 1948, ['gf', 'gm'], dadExtra), u: p('m', 1950, ['gf', sameMother ? 'gm' : 'gm2'], uncleExtra), me: p('m', 1975, ['dad']) };
+    const parse = (s, y) => ({ y, m: null, d: null, q: /^abt/.test(s || '') });
+    return word(new Function('N', 'C', 'location', 'localStorage', 'parseDate', `${code}; return kinLabel;`)(
+      M, {}, { search: '?kin=hi' }, { getItem: () => null }, parse), 'u');
+  };
+  assert.equal(run({}, {}), 'Chacha');
+  assert.equal(run({}, { bt: 'bef. 1950' }), 'Tau / Chacha');
+  assert.equal(run({}, { bt: 'abt 1950' }), 'Tau / Chacha');
+  assert.equal(run({ bo: 2 }, { bo: 1 }), 'Tau');
+  assert.equal(run({ bo: 2 }, { bo: 1 }, false), 'Chacha');
 }
 console.log('kinship pack tests passed');

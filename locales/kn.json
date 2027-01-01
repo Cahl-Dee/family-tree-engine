@@ -5,7 +5,7 @@
   "Search": "ಹುಡುಕಿ",
   "Overview": "ಅವಲೋಕನ",
   "Life": "ಜೀವನ",
-  "Media": "ಮಾಧ್ಯಮ",
+  "Media": "ಮೀಡಿಯಾ",
   "Family": "ಕುಟುಂಬ",
   "Sources": "ಆಧಾರಗಳು",
   "Tree": "ವೃಕ್ಷ",
@@ -30,12 +30,12 @@
   "Kinship words": "ಸಂಬಂಧ ಪದಗಳು",
   "English only": "ಇಂಗ್ಲಿಷ್ ಮಾತ್ರ",
   "View relationships as": "ಯಾರ ದೃಷ್ಟಿಯಿಂದ ಸಂಬಂಧಗಳು",
-  "Pick yourself or any relative to see how everyone connects to you.": "ಎಲ್ಲರೂ ಹೇಗೆ ಸಂಬಂಧಿಗಳು ಎಂದು ನೋಡಲು ನಿಮ್ಮನ್ನು ಅಥವಾ ಯಾವುದೇ ಸಂಬಂಧಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+  "Pick yourself or any relative to see how everyone connects to you.": "ನಿಮ್ಮನ್ನು ಅಥವಾ ಯಾವುದೇ ಸಂಬಂಧಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಎಲ್ಲರೂ ಅವರಿಗೆ ಏನಾಗಬೇಕು ಎಂದು ನೋಡಿ.",
   "Search any name…": "ಯಾವುದೇ ಹೆಸರು ಹುಡುಕಿ…",
   "Names, towns, years, or jobs": "ಹೆಸರು, ಊರು, ವರ್ಷ ಅಥವಾ ಉದ್ಯೋಗ",
   "Ancestor tree": "ಪೂರ್ವಜರ ವೃಕ್ಷ",
   "Ancestor map": "ಪೂರ್ವಜರ ನಕ್ಷೆ",
-  "As": "ದೃಷ್ಟಿ",
+  "As": "ವೀಕ್ಷಕ",
   "Life timeline": "ಜೀವನ ಕಾಲರೇಖೆ",
   "Work": "ಕೆಲಸ",
   "School": "ಶಿಕ್ಷಣ",
@@ -67,6 +67,6 @@
   "Borders moved; family stayed": "ಗಡಿ ಬದಲಾಯಿತು; ಕುಟುಂಬ ಅಲ್ಲೇ ಇತ್ತು",
   "Partner": "ಸಂಗಾತಿ",
   "Partners": "ಸಂಗಾತಿಗಳು",
-  "Spouses & partners": "ಬಾಳಸಂಗಾತಿಗಳು ಮತ್ತು ಸಂಗಾತಿಗಳು"
+  "Spouses & partners": "ಬಾಳಸಂಗಾತಿಗಳು ಮತ್ತು ಪಾರ್ಟ್‌ನರ್‌ಗಳು"
  }
 }
