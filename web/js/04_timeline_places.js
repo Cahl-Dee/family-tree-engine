@@ -609,8 +609,19 @@ function renderMapOpts(shownCount){
   if($('m-layers')){
     $('m-layers').innerHTML=`<button type="button" role="switch" class="sw-row" data-ml="heat" aria-checked="${showHeat}"><span class="sw-copy"><b>${tr('Heatmap','Mapa de calor')}</b><small>${tr('Soft glow where more relatives lived','Halo donde vivieron más familiares')}</small></span><span class="sw-tog" aria-hidden="true"></span></button>`;
   }
+  if($('og-mov')){
+    $('og-mov').hidden=!OVS.length;
+    if($('l-mov'))$('l-mov').textContent=tr('Historical maps','Mapas históricos');
+    if($('m-overlays')&&OVS.length){
+      $('m-overlays').innerHTML=OVS.map(ov=>{
+        const on=activeMapOvId===ov.id;
+        const lbl=ov.year?`${locTxt(ov.title)} (${ov.year})`:locTxt(ov.title);
+        return `<button type="button" class="chip${on?' on':''}" data-mov="${esc(ov.id)}" aria-pressed="${on}">${esc(lbl)}</button>`;
+      }).join('');
+    }
+  }
   if($('m-rst'))$('m-rst').disabled=!active;
-  $('moptbtn').classList.toggle('active',active);
+  $('moptbtn').classList.toggle('active',active||Boolean(activeMapOvId));
   syncMapDock();
   $('moptlbl').textContent=tr('Filters','Filtros');
   const chips=[];
@@ -619,8 +630,101 @@ function renderMapOpts(shownCount){
   if(mapEndpoints)chips.push(`<button type="button" class="fchip" data-mclr="ep">${tr('Birth & final','Origen y destino')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(mapCat)chips.push(`<button type="button" class="fchip" data-mclr="cat">${esc(catLbl(mapCat))} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(showHeat)chips.push(`<button type="button" class="fchip" data-mclr="heat">${tr('Heatmap','Calor')} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  if(activeMapOvId){
+    const curOv=OVS.find(o=>o.id===activeMapOvId);
+    if(curOv)chips.push(`<button type="button" class="fchip" data-mclr="ov">${esc(locTxt(curOv.title))} <span class="fx" aria-hidden="true">&times;</span></button>`);
+  }else if(OVS.length){
+    chips.push(`<button type="button" class="fchip mov-launch" data-mov="${esc(OVS[0].id)}">${tr('Historical map','Mapa histórico')}</button>`);
+  }
   if($('map-chips'))$('map-chips').innerHTML=chips.join('');
   $('moptbtn').setAttribute('aria-label',tr('Filters','Filtros'));
+}
+
+let activeMapOvId=null,mapOvMode='blend',mapOvOpacity=78,mapOvWipe=50;
+const _ovImgs=new Map();
+function getActiveMapOv(){return activeMapOvId?OVS.find(o=>o.id===activeMapOvId)||null:null}
+function _fmtOvErr(m){
+  if(typeof m!=='number'||!isFinite(m)||m<=0)return '';
+  const val=m>=1000?`${(m/1000).toFixed(1)} km`:`${Math.round(m)} m`;
+  return tr(`±${val} typical error`,`±${val} error típico`);
+}
+function zoomToOverlay(ov){
+  if(!ov||!ov.bounds||ov.bounds.length!==4)return;
+  const [w,s,e,n]=ov.bounds;
+  const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
+  const kLon=(W*0.62)/Math.max(0.02,(e-w)*KX);
+  const kLat=(H*0.58)/Math.max(0.02,(n-s));
+  animateMapTo({lon:(w+e)/2,lat:(s+n)/2,k:Math.min(kLon,kLat)},420);
+}
+function syncMapOvBar(){
+  const ov=getActiveMapOv(),bar=$('mapov-bar'),wline=$('map-wipe-line');
+  if(!bar)return;
+  if(!ov){
+    bar.hidden=true;
+    if(wline)wline.hidden=true;
+    return;
+  }
+  bar.hidden=false;
+  const tEl=$('mapov-title'),eEl=$('mapov-err'),rng=$('mapov-range'),pct=$('mapov-pct'),zBtn=$('mapov-zoom'),pill=$('mapov-pill');
+  if(tEl)tEl.textContent=ov.year?`${locTxt(ov.title)} (${ov.year})`:locTxt(ov.title);
+  const errTxt=_fmtOvErr(ov.error_m);
+  if(eEl){eEl.textContent=errTxt;eEl.hidden=!errTxt}
+  if(zBtn)zBtn.textContent=tr('Zoom','Acercar');
+  if(pill){
+    pill.querySelectorAll('button').forEach(b=>{
+      b.classList.toggle('on',b.dataset.movmode===mapOvMode);
+      b.textContent=b.dataset.movmode==='wipe'?tr('Wipe','Dividir'):tr('Blend','Fundir');
+    });
+    requestAnimationFrame(()=>syncSlider(pill));
+  }
+  const curVal=mapOvMode==='wipe'?mapOvWipe:mapOvOpacity;
+  if(rng){rng.value=String(Math.round(curVal))}
+  if(pct){pct.textContent=`${Math.round(curVal)}%`}
+  if(wline){
+    wline.hidden=mapOvMode!=='wipe';
+    const stage=$('v-places');
+    if(stage&&mapOvMode==='wipe'){
+      initWipeSlider(stage,wline,{start:mapOvWipe,label:true,onChange:v=>{mapOvWipe=v;if(rng)rng.value=String(Math.round(v));if(pct)pct.textContent=`${Math.round(v)}%`;renderMapCanvas()}});
+      if(wline._setWipe)wline._setWipe(mapOvWipe);
+    }
+  }
+}
+function setMapOverlay(id,doZoom=true){
+  if(!id||activeMapOvId===id){
+    activeMapOvId=null;
+    syncMapOvBar();
+    renderMapOpts();
+    renderMapCanvas();
+    return;
+  }
+  const ov=OVS.find(o=>o.id===id);
+  if(!ov)return;
+  activeMapOvId=ov.id;
+  if(!_ovImgs.has(ov.url)){
+    const im=new Image();
+    im.decoding='async';
+    im.onload=()=>renderMapCanvas();
+    im.src=ov.url;
+    _ovImgs.set(ov.url,im);
+  }
+  syncMapOvBar();
+  renderMapOpts();
+  if(doZoom)zoomToOverlay(ov);
+  renderMapCanvas();
+}
+if($('mapov-range')){
+  $('mapov-range').addEventListener('input',e=>{
+    const v=Number(e.target.value||0);
+    if(mapOvMode==='wipe'){
+      mapOvWipe=v;
+      const wl=$('map-wipe-line');
+      if(wl&&wl._setWipe)wl._setWipe(v);
+    }else{
+      mapOvOpacity=v;
+    }
+    if($('mapov-pct'))$('mapov-pct').textContent=`${Math.round(v)}%`;
+    renderMapCanvas();
+  });
 }
 
 let mapAnimRaf=0,clusterAnimRaf=0,arcFlowRaf=0,animTargetK=null;
@@ -1047,6 +1151,32 @@ function renderMapCanvas(){
   ctx.lineWidth=1/M.k;
   ctx.strokeRect(wx,-85,ww,147);
   ctx.restore();
+
+  // 1b. Georeferenced historical map overlay (beneath arcs & pins; supports Blend opacity or Wipe split)
+  const activeOv=getActiveMapOv();
+  if(activeOv&&activeOv.bounds){
+    const im=_ovImgs.get(activeOv.url);
+    if(im&&im.complete&&im.naturalWidth>0){
+      const [ow,os,oe,on]=activeOv.bounds;
+      const [ox0,oy0]=w2s(on,ow),[ox1,oy1]=w2s(os,oe);
+      if(ox1>0&&oy1>0&&ox0<W&&oy0<H){
+        ctx.save();
+        if(mapOvMode==='wipe'){
+          ctx.beginPath();
+          ctx.rect(0,0,W*(mapOvWipe/100),H);
+          ctx.clip();
+          ctx.globalAlpha=0.96;
+        }else{
+          ctx.globalAlpha=Math.max(0,Math.min(1,mapOvOpacity/100));
+        }
+        ctx.drawImage(im,ox0,oy0,ox1-ox0,oy1-oy0);
+        ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.45)':'rgba(31,33,29,0.4)';
+        ctx.lineWidth=1;
+        ctx.strokeRect(ox0,oy0,ox1-ox0,oy1-oy0);
+        ctx.restore();
+      }
+    }
+  }
 
   const {rawGroups}=getMapGroups();
   // 2. Opt-in heatmap glow layer (OFF by default)

@@ -87,5 +87,20 @@
   },
   "maternal_snapshot": {
     "file": "maternal_ancestors.json"
-  }
+  },
+  "map_overlays": [
+    {
+      "id": "brooklyn_1898",
+      "title": {
+        "en": "1898 Brooklyn Harbor District",
+        "es": "Distrito del Puerto de Brooklyn 1898"
+      },
+      "year": 1898,
+      "url": "documents/places/demo_brooklyn_1898_map.png",
+      "bounds": [-74.08, 40.58, -73.88, 40.76],
+      "error_m": 85,
+      "credit": "Synthetic demo historical overlay",
+      "source": "https://example.org/demo-brooklyn-1898"
+    }
+  ]
 }

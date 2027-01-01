@@ -61,6 +61,25 @@
           }
         },
         {
+          "type": "wipe",
+          "before": "documents/places/sample_naples_postcard.png",
+          "after": "documents/places/demo_harbor.png",
+          "before_label": {
+            "en": "1930s postcard",
+            "es": "Postal años 30"
+          },
+          "after_label": {
+            "en": "Harbor view",
+            "es": "Vista del puerto"
+          },
+          "caption": {
+            "en": "Drag the divider to compare two views of the departure harbor (demo illustrations)",
+            "es": "Desliza el divisor para comparar dos vistas del puerto de partida (ilustraciones demo)"
+          },
+          "credit": "Illustrations made for this demo",
+          "start": 50
+        },
+        {
           "type": "p",
           "en": "The family says he carried one thing he could not replace: his sourdough starter, in a jam jar. A starter is flour and water kept alive by feeding. Leave it for long on a sea crossing and it dies, and the taste of home dies with it.[^src_family_note]",
           "es": "La familia cuenta que llevaba algo que no podía reemplazar: su masa madre, en un frasco de mermelada. La masa madre es harina y agua que se mantienen vivas alimentándolas. Si se descuida en una travesía, muere, y con ella el sabor de casa.[^src_family_note]"
