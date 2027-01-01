@@ -1,0 +1,27 @@
+[
+  {
+    "id": "pippin_alder",
+    "name": "Pippin",
+    "species": "dog",
+    "breed": "Beagle mix",
+    "breed_es": "Mestizo de Beagle",
+    "sex": "m",
+    "color": "tricolor",
+    "color_es": "tricolor",
+    "born": "2021",
+    "adopted": "2021",
+    "owners": ["sam_alder", "elena_morales"],
+    "place": "Massachusetts, United States",
+    "summary": "Sam and Elena's cheerful rescue beagle mix who loves autumn trails.",
+    "summary_es": "El alegre perro mestizo rescatado de Sam y Elena, amante de los senderos de otoño.",
+    "traits": ["Trail runner", "Treat enthusiast"],
+    "traits_es": ["Corredor de senderos", "Fan de los premios"],
+    "notes": [
+      "Adopted as a puppy in 2021; greets every visitor at the door with a favorite squeaky toy."
+    ],
+    "notes_es": [
+      "Adoptado de cachorro en 2021; recibe a cada visita en la puerta con su juguete favorito."
+    ],
+    "sources": ["src_family_note"]
+  }
+]

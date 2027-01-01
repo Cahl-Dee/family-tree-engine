@@ -18,6 +18,7 @@ try {
 } catch {}
 const N = DATA.N || {};
 const S = DATA.S || {};
+const PE = DATA.PE || [];
 const RQ = DATA.RQ || RESEARCH.rq || {};
 const PLACE_LL = DATA.place_ll || {};
 const EMPTY_ARR = Object.freeze([]);
@@ -1503,6 +1504,16 @@ function getPerson({ id }, viewer, lang = 'en') {
     return out;
   });
   const docs = !n.lv ? getPersonDocs(l).get(pid) || [] : [];
+  const personPets = PE.filter((pt) => Array.isArray(pt.ow) && pt.ow.includes(pid)).map((pt) => ({
+    id: pt.id,
+    name: pt.n,
+    species: pt.sp || 'other',
+    breed: l === 'es' ? pt.br_es || pt.br || '' : pt.br || '',
+    born: pt.b || '',
+    adopted: pt.ad || '',
+    died: pt.d || '',
+    summary: l === 'es' ? pt.sum_es || pt.sum || '' : pt.sum || '',
+  }));
 
   return {
     id: pid,
@@ -1560,9 +1571,76 @@ function getPerson({ id }, viewer, lang = 'en') {
     notes: n.no || [],
     has_portrait: Boolean(n.hasImg),
     media_count: n.medCnt || 0,
+    ...(personPets.length ? { pets: personPets } : {}),
     ...(docs.length ? { documents: docs } : {}),
     sources,
   };
+}
+
+function getPets({ query, species, owner_id } = {}, viewer, lang = 'en') {
+  const l = lang === 'es' ? 'es' : 'en';
+  const oid = owner_id ? resolveId(owner_id) : null;
+  const spFilter = species ? String(species).trim().toLowerCase() : '';
+  const qWords = query ? fold(query).split(/\s+/).filter(Boolean) : [];
+  const out = [];
+  for (const pt of PE) {
+    if (oid && !(pt.ow || []).includes(oid)) continue;
+    if (spFilter && String(pt.sp || '').toLowerCase() !== spFilter) continue;
+    const ownerList = (pt.ow || [])
+      .filter((id) => N[id] && !N[id].u13)
+      .map((id) => ({
+        id,
+        name: cleanName(id),
+        relation_to_viewer: viewer ? relationLabel(id, viewer) : '',
+      }));
+    if (qWords.length) {
+      const hay = fold(
+        [
+          pt.n,
+          ...(pt.on || []),
+          pt.sp,
+          pt.br,
+          pt.br_es,
+          pt.co,
+          pt.pl,
+          pt.sum,
+          pt.sum_es,
+          ...(pt.tr || []),
+          ...(pt.tr_es || []),
+          ...(pt.no || []),
+          ...(pt.no_es || []),
+          ...ownerList.map((o) => o.name),
+        ]
+          .filter(Boolean)
+          .join(' ')
+      );
+      if (!qWords.every((w) => hay.includes(w))) continue;
+    }
+    const srcs = (pt.s || [])
+      .filter((k) => S[k])
+      .map((k) => ({ id: k, title: S[k].t || '', url: S[k].u || '' }));
+    out.push({
+      id: pt.id,
+      name: pt.n,
+      ...(pt.on && pt.on.length ? { other_names: pt.on } : {}),
+      species: pt.sp || 'other',
+      breed: l === 'es' ? pt.br_es || pt.br || '' : pt.br || '',
+      sex: pt.x || null,
+      color: l === 'es' ? pt.co_es || pt.co || '' : pt.co || '',
+      born: pt.b || '',
+      adopted: pt.ad || '',
+      died: pt.d || '',
+      place: pt.pl || '',
+      owners: ownerList,
+      ...(pt.ped ? { pedigree: pt.ped } : {}),
+      summary: l === 'es' ? pt.sum_es || pt.sum || '' : pt.sum || '',
+      traits: l === 'es' && pt.tr_es && pt.tr_es.length ? pt.tr_es : pt.tr || [],
+      notes: l === 'es' && pt.no_es && pt.no_es.length ? pt.no_es : pt.no || [],
+      photo_count: (pt.med || []).length,
+      sources: srcs,
+    });
+  }
+  return { count: out.length, pets: out };
 }
 
 function getRelationship({ person_a, person_b }) {
@@ -3480,6 +3558,7 @@ module.exports = {
   getUnder13Entries,
   searchPeople,
   getPerson,
+  getPets,
   getRelationship,
   getAncestors,
   getDescendants,

@@ -836,6 +836,15 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
       }).join('')+'</div>');
   }
   if(ovCardParts.length)oH+=`<div class="pov-card">${ovCardParts.join('')}</div>`;
+  const myPets=(!n.u13&&PETS_BY_OWNER[i])?PETS_BY_OWNER[i]:[];
+  if(myPets.length){
+    oH+=`<h3>${tr('Pets','Mascotas')} (${myPets.length})</h3><div class="pet-strip">`+myPets.map(pt=>{
+      const br=lang==='es'&&(pt.br_es||pt.br)?(pt.br_es||pt.br):(pt.br||petSpLbl(pt.sp));
+      const lf=petLife(pt);
+      const av=pt.img?`<img class="pet-ava-sm" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" loading="lazy" decoding="async">`:`<span class="pet-ava-sm pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+      return `<button type="button" class="pet-chip" data-pet="${esc(pt.id)}">${av}<span class="pet-chip-b"><b>${esc(pt.n)}</b><small>${esc([br,lf].filter(Boolean).join(' · '))}</small></span><span class="pet-chev" aria-hidden="true">&#8250;</span></button>`;
+    }).join('')+'</div>';
+  }
   if(n.hp){
     oH+=`<h3>${tr('Naming','Nombres')}</h3><div class="ltags">`+n.hp.map(([k,v])=>`<span class="ltag"><small>${esc(tr(...(HOUSE_LBL[k]||[k,k])))}</small> ${esc(v)}</span>`).join('')+'</div>';
   }
@@ -1039,6 +1048,68 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     });
   }
   mark()}
+function petPanel(pid){
+  const pt=PET_BY_ID[pid];if(!pt)return;
+  const el=$('panel');sel=null;activePet=pid;activePlace=null;activeFlist=null;activeGap=null;
+  if($('tip'))$('tip').hidden=true;
+  curMed=(pt.med||[]).map(m=>({...m,i:null}));
+  const imgIdx=pt.img?curMed.findIndex(m=>m.u===pt.img):-1;
+  const avaEl=pt.img?`<img class="ava pet-ava" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" data-lb="p:${imgIdx>=0?imgIdx:0}" decoding="async">`:`<span class="ava pet-ava pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+  const spLbl=petSpLbl(pt.sp);
+  const br=lang==='es'?(pt.br_es||pt.br||''):(pt.br||'');
+  const co=lang==='es'?(pt.co_es||pt.co||''):(pt.co||'');
+  const sx=pt.x==='m'?tr('Male','Macho'):pt.x==='f'?tr('Female','Hembra'):'';
+  const subParts=[br||spLbl,co,sx].filter(Boolean);
+  const lf=petLife(pt);
+  const akaHtml=(pt.on&&pt.on.length)?`<div class="sm mut" style="margin-top:3px">${tr('Also known as','También conocido como')}: <strong>${esc(pt.on.join(', '))}</strong></div>`:'';
+  let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${petIco(pt.sp)} ${esc(pt.n)}</span>${lf?`<span class="bar-s">${esc(lf)}</span>`:''}</button><button class="ib cp" data-copy-pet="${esc(pt.id)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  <div class="ph">${avaEl}<div><h2>${esc(pt.n)}</h2><div class="mut">${esc(subParts.join(' · '))}${lf?`<br>${esc(lf)}`:''}</div>${akaHtml}</div></div>`;
+  const vitals=[];
+  if(pt.b)vitals.push(`<div class="pvital"><small>${tr('Born','Nac.')}</small><span>${esc(fmtLocDate(pt.b))}</span></div>`);
+  if(pt.ad)vitals.push(`<div class="pvital"><small>${tr('Adopted','Adopt.')}</small><span>${esc(fmtLocDate(pt.ad))}</span></div>`);
+  if(pt.d)vitals.push(`<div class="pvital"><small>${tr('Passed','Fall.')}</small><span>${esc(fmtLocDate(pt.d))}</span></div>`);
+  if(pt.pl)vitals.push(`<div class="pvital"><small>${tr('Home','Hogar')}</small><span>${esc(pt.pl)}</span></div>`);
+  if(vitals.length)h+=`<div class="pvitals">${vitals.join('')}</div>`;
+  const askAct=askEnabled?`<div class="row acts"><button class="act" data-ask-pet="${esc(pt.id)}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about ${esc(pt.n)}`,`Preguntar a ${esc(askName())} sobre ${esc(pt.n)}`)}</span></button></div>`:'';
+  h+=askAct;
+  const owners=(pt.ow||[]).filter(oid=>N[oid]&&!N[oid].u13);
+  if(owners.length){
+    h+=`<div class="pov-card"><div class="pfam-hd"><small>${tr('Family','Familia')}</small></div><div class="pfam-chips" style="margin-top:6px">`+owners.map(oid=>ppChip(oid,{label:esc(shortName(oid))})).join('')+'</div></div>';
+  }
+  const sum=lang==='es'?(pt.sum_es||pt.sum||''):(pt.sum||'');
+  if(sum)h+=`<p class="pet-sum" dir="auto">${fmtNote(sum)}</p>`;
+  const traits=lang==='es'&&pt.tr_es&&pt.tr_es.length?pt.tr_es:(pt.tr||[]);
+  if(traits.length){
+    h+=`<h3>${tr('Traits &amp; habits','Rasgos y costumbres')}</h3><div class="ltags pet-traits">`+traits.map(t=>`<span class="ltag">${esc(t)}</span>`).join('')+'</div>';
+  }
+  if(pt.ped){
+    const pedRows=[];
+    if(pt.ped.sire)pedRows.push(`<span class="ltag"><small>${tr('Sire','Padre')}</small> ${esc(pt.ped.sire)}</span>`);
+    if(pt.ped.dam)pedRows.push(`<span class="ltag"><small>${tr('Dam','Madre')}</small> ${esc(pt.ped.dam)}</span>`);
+    if(pt.ped.kennel)pedRows.push(`<span class="ltag"><small>${tr('Breeder','Criador')}</small> ${esc(pt.ped.kennel)}</span>`);
+    if(pt.ped.registry)pedRows.push(`<span class="ltag"><small>${tr('Registry','Registro')}</small> ${esc(pt.ped.registry)}</span>`);
+    if(pedRows.length)h+=`<h3>${tr('Pedigree','Pedigrí')}</h3><div class="ltags pet-ped">${pedRows.join('')}</div>`;
+  }
+  const pNotes=lang==='es'&&pt.no_es&&pt.no_es.length?pt.no_es:(pt.no||[]);
+  if(pNotes.length){
+    h+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+pNotes.map(t=>`<p dir="auto">${fmtNote(t)}</p>`).join('');
+  }
+  if(curMed.length){
+    h+=`<div class="psec-hd"><h3>${tr('Photos','Fotos')} (${curMed.length})</h3></div><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+  }
+  const pSrcs=(pt.s||[]).filter(k=>S[k]);
+  if(pSrcs.length){
+    h+=`<h3>${tr('Sources','Fuentes')} (${pSrcs.length})</h3><div class="psrc-list">`+pSrcs.map(k=>{
+      const s=S[k],u=safeHref(s.u);
+      return `<div class="psrc-it">${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a>`:`<span>${esc(s.t)}</span>`}</div>`;
+    }).join('')+'</div>';
+  }
+  const wasOpen=el.classList.contains('on');
+  el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}>${h}</div>`;
+  el.classList.add('on');el.scrollTop=0;
+  el.setAttribute('aria-label',tr('Details for ','Detalles de ')+pt.n);
+  mark();
+}
 const mark=()=>{if(view==='tree')schedPlace()};
 
 /* ---------- records & photo gallery ---------- */

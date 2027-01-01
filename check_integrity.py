@@ -913,6 +913,75 @@ def check_current_tree(
     except (subprocess.CalledProcessError, FileNotFoundError):
         pass
 
+    # Optional pets.json validation
+    pets_path = data_dir / "pets.json"
+    if pets_path.exists():
+        try:
+            pets_raw = json.loads(pets_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            errors.append(f"pets.json is not valid JSON: {e}")
+            pets_raw = None
+        if pets_raw is not None:
+            if not isinstance(pets_raw, list):
+                errors.append("pets.json must be a JSON array")
+            else:
+                seen_pet_ids = set()
+                for idx, pet in enumerate(pets_raw):
+                    if not isinstance(pet, dict):
+                        errors.append(f"pets.json[{idx}] must be an object")
+                        continue
+                    pid = str(pet.get("id") or "").strip()
+                    pname = str(pet.get("name") or "").strip()
+                    if not pid:
+                        errors.append(f"pets.json[{idx}] missing id")
+                        continue
+                    if pid in seen_pet_ids:
+                        errors.append(f"Duplicate pet id in pets.json: {pid}")
+                    seen_pet_ids.add(pid)
+                    if not pname:
+                        errors.append(f"pets.json[{pid}] missing name")
+                    owners = pet.get("owners") or []
+                    if not isinstance(owners, list):
+                        errors.append(f"pets.json[{pid}].owners must be a list")
+                        owners = []
+                    any_living_owner = False
+                    for oid in owners:
+                        if oid not in by_id:
+                            errors.append(f"pets.json[{pid}] references unknown owner '{oid}'")
+                        else:
+                            op = by_id[oid]
+                            if is_child_person(op):
+                                errors.append(f"pets.json[{pid}] must not list under-13 child '{oid}' as owner")
+                            if is_living_privacy(op, rules):
+                                any_living_owner = True
+                    for sid in (pet.get("sources") or []):
+                        if sid not in sources:
+                            errors.append(f"pets.json[{pid}] references unknown source '{sid}'")
+                    for fld in ("photo",):
+                        val = str(pet.get(fld) or "").strip()
+                        if val:
+                            if ".." in val or not val.startswith(("documents/", "ancestry/media/")):
+                                errors.append(f"pets.json[{pid}].{fld} invalid local path: {val}")
+                            elif not (data_dir / val).exists():
+                                errors.append(f"pets.json[{pid}].{fld} missing file: {val}")
+                    for ph in (pet.get("photos") or []):
+                        if isinstance(ph, dict) and ph.get("file"):
+                            fval = str(ph["file"]).strip()
+                            if ".." in fval or not fval.startswith(("documents/", "ancestry/media/")):
+                                errors.append(f"pets.json[{pid}].photos invalid local path: {fval}")
+                            elif not (data_dir / fval).exists():
+                                errors.append(f"pets.json[{pid}].photos missing file: {fval}")
+                    if any_living_owner:
+                        for fld in ("place", "summary", "summary_es"):
+                            val = str(pet.get(fld) or "").strip()
+                            if val:
+                                for msg in check_living_pii_text(val, f"pets.json[{pid}].{fld}", rules):
+                                    errors.append(msg)
+                        for fld in ("notes", "notes_es", "traits", "traits_es"):
+                            for ni, nv in enumerate(pet.get(fld) or []):
+                                for msg in check_living_pii_text(str(nv), f"pets.json[{pid}].{fld}[{ni}]", rules):
+                                    errors.append(msg)
+
     return people, sources
 
 
@@ -944,6 +1013,27 @@ def check_against_base(data_dir: pathlib.Path, base_ref: str, people: list, sour
     dropped_sources = sorted(set(base_sources) - set(sources))
     if dropped_sources:
         errors.append(f"Sources dropped compared to {base_ref}: {', '.join(dropped_sources)}")
+
+    # Optional monotonic guard for pets.json
+    pets_rel = rel("pets.json")
+    try:
+        base_pets = git_show_json_batch(repo_root, base_ref, [pets_rel])[pets_rel]
+    except (subprocess.CalledProcessError, ValueError, KeyError):
+        base_pets = None
+    if isinstance(base_pets, list) and base_pets:
+        cur_pets_path = data_dir / "pets.json"
+        if not cur_pets_path.exists():
+            errors.append(f"pets.json was deleted compared to {base_ref}")
+        else:
+            try:
+                cur_pets = json.loads(cur_pets_path.read_text(encoding="utf-8"))
+                base_pet_ids = {p["id"] for p in base_pets if isinstance(p, dict) and p.get("id")}
+                cur_pet_ids = {p["id"] for p in cur_pets if isinstance(p, dict) and p.get("id")}
+                dropped_pets = sorted(base_pet_ids - cur_pet_ids)
+                if dropped_pets:
+                    errors.append(f"Pets dropped compared to {base_ref}: {', '.join(dropped_pets)}")
+            except Exception as e:
+                errors.append(f"Could not compare pets.json against {base_ref}: {e}")
 
     def _local_asset(src_obj) -> str:
         if not isinstance(src_obj, dict):

@@ -1551,3 +1551,29 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
   #mapov-bar{bottom:calc(68px + env(safe-area-inset-bottom,0px));width:calc(100% - 20px);padding:9px 10px}
   .mov-ctrl{gap:8px}
 }
+
+/* ---------- pets ---------- */
+.pet-strip{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.pet-chip{display:flex;align-items:center;gap:10px;width:100%;padding:8px 11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.pet-chip:hover{border-color:var(--ac);background:var(--card);transform:translateY(-1px)}
+.pet-chip-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pet-chip-b b{font-size:14px;font-weight:600;color:var(--ink)}
+.pet-chip-b small{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pet-chev{color:var(--mut);font-size:17px;line-height:1;flex-shrink:0}
+.pet-ava-sm,.pet-card-ava{width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid var(--line)}
+.pet-card-ava{width:46px;height:46px}
+.pet-sp-ico{display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ac) 11%,var(--bg));font-size:20px;line-height:1}
+.pet-ava.pet-sp-ico{font-size:30px}
+.pet-sum{margin:12px 0 4px;line-height:1.55}
+.ov-pet-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pet-f-pill{font-size:12.5px}
+.pet-f-pill button b{font-weight:500;opacity:.65;margin-left:3px;font-size:11px}
+.pet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:12px}
+.pet-card{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-top:3px solid var(--ac)}
+.pet-card-top{display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.pet-card-top:hover .pet-card-hd h4{color:var(--ac)}
+.pet-card-hd{flex:1;min-width:0}
+.pet-card-hd h4{margin:0;font-size:16px;font-weight:650;line-height:1.25;transition:color .15s}
+.pet-card-sum{margin:0;font-size:13.5px;line-height:1.48;color:var(--ink)}
+.pet-card-tr{display:flex;flex-wrap:wrap;gap:5px}
+.pet-card-ow{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid var(--line);margin-top:auto}
