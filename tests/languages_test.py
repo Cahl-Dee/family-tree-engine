@@ -78,6 +78,8 @@ def test_story_check_and_build_modes():
         site_path = data / "site.json"
         site = json.loads(site_path.read_text(encoding="utf-8"))
         site.pop("languages", None)
+        site.pop("welcome", None)
+        site.pop("launch", None)
         site_path.write_text(json.dumps(site), encoding="utf-8")
 
         errs_en = story_check.check(data)

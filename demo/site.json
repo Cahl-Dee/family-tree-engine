@@ -23,5 +23,84 @@
     "Europe": ["Europe", "Europa"],
     "World": ["World", "Mundo"],
     "SouthAsia": ["India & South Asia", "India y Asia del Sur"]
+  },
+  "welcome": {
+    "version": "demo-2",
+    "en": {
+      "title": "Family Tree Engine — Live Demo",
+      "intro": "Explore a 100% fictional multi-heritage family tree built from plain Git-backed JSON — no accounts or subscriptions.",
+      "items": [
+        {
+          "label": "Switch perspectives",
+          "text": "Open As: to see relations from anyone's eyes, try South Asian kinship words, or switch to Spanish."
+        },
+        {
+          "label": "Tree, Story, Map & Scans",
+          "text": "Compare Fan vs. Classic trees, read the illustrated Family Story, play migration arcs, or zoom into annotated records."
+        },
+        {
+          "label": "Privacy built in",
+          "text": "Living people show birth year & state only; kids under 13 show name & family links only."
+        }
+      ],
+      "privacyNote": "",
+      "cta": "Explore the demo",
+      "menuLabel": "About this demo"
+    },
+    "es": {
+      "title": "Family Tree Engine — Demo",
+      "intro": "Explora un árbol familiar 100% ficticio creado con archivos JSON en Git, sin cuentas ni suscripciones.",
+      "items": [
+        {
+          "label": "Cambia de perspectiva",
+          "text": "Abre Como: para ver parentescos desde cualquier persona, probar términos familiares o cambiar de idioma."
+        },
+        {
+          "label": "Árbol, Historia, Mapa y Actas",
+          "text": "Explora Abanico o Clásico, la Historia ilustrada, el mapa de migraciones y documentos anotados."
+        },
+        {
+          "label": "Privacidad integrada",
+          "text": "Las personas vivas muestran solo año y estado; los menores de 13 años solo nombre y vínculos."
+        }
+      ],
+      "privacyNote": "",
+      "cta": "Explorar la demo",
+      "menuLabel": "Acerca de esta demo"
+    }
+  },
+  "launch": {
+    "repo_url": "https://github.com/Cahl-Dee/family-tree-engine",
+    "prompt": "Help me launch my own private family tree site using https://github.com/Cahl-Dee/family-tree-engine.\n\nYour #1 goal on this first run is to surprise me with verified public-record discoveries about my deceased ancestors — NOT to act like a passive data-entry form that only echoes back what I type.\n\n1. Read engine/docs/FIRST_RUN.md (and follow engine/AGENTS.md + engine/SECURITY.md for schema and privacy: living people = birth year + region/country only, never researched; children under 13 = name & relationships only, zero photos). If you don't have web search enabled in this environment, tell me upfront in one sentence.\n2. Create a new PRIVATE local Git repository for my family's data (never put real personal info in the public engine repo) and add https://github.com/Cahl-Dee/family-tree-engine.git as a git submodule at engine/.\n3. Ask me ONE quick question only: my name (and region/country) plus 1–3 DECEASED grandparents or great-grandparents (names + rough years/places) — OR a .ged GEDCOM file if I have one. Do NOT ask about Vercel, hosting, or optional config yet.\n4. Scaffold the repo in one command (`python3 engine/tools/init_tree.py ...` or `python3 engine/tools/gedcom.py import ...`), then IMMEDIATELY run a focused public-records research pass on my deceased ancestors in their local language and region (obituaries/death notices, civil/parish/census archives, digitized newspapers, immigration/memorial records). Add every verified discovery (matched on >=2 signals) with source citations to people.json and sources.json, and log dead ends in research_ledger.json.\n5. Run `python3 engine/sync.py --data . --out . --geocode` (omit `--geocode` if offline) and `python3 engine/check_integrity.py --data .`, open the generated explorer.html right away, and show me what you discovered. Ask me to confirm the match looks right — and once I confirm, offer to kick off a deeper multi-generation research pass (or optional private Vercel hosting + Tory AI Historian via https://thegrid.ai).",
+    "en": {
+      "navLabel": "Build yours",
+      "menuLabel": "Build your own tree",
+      "badge": "Open Source · Free",
+      "title": "Build your own private family tree",
+      "subtitle": "Paste this single prompt into Antigravity, Claude Code, Codex, or Cursor to spin up a private Git-backed tree for your family in minutes.",
+      "copyLabel": "Copy agent prompt",
+      "copiedLabel": "Copied! Paste into your AI agent",
+      "viewLabel": "View prompt",
+      "repoLabel": "GitHub",
+      "cardTitle": "Want this for your own family?",
+      "cardText": "Copy one starter prompt into your AI coding agent to launch a private, Git-backed family tree with zero subscriptions.",
+      "welcomeLabel": "Build your own in minutes",
+      "welcomeText": "Paste one prompt into Antigravity, Claude Code, Codex, or Cursor to launch your own private family tree."
+    },
+    "es": {
+      "navLabel": "Crea el tuyo",
+      "menuLabel": "Crea tu propio árbol",
+      "badge": "Código abierto · Gratis",
+      "title": "Crea tu propio árbol familiar privado",
+      "subtitle": "Pega este prompt en Antigravity, Claude Code, Codex o Cursor para lanzar un árbol privado respaldado por Git en minutos.",
+      "copyLabel": "Copiar prompt",
+      "copiedLabel": "¡Copiado! Pégalo en tu agente de IA",
+      "viewLabel": "Ver prompt",
+      "repoLabel": "GitHub",
+      "cardTitle": "¿Quieres esto para tu familia?",
+      "cardText": "Copia un solo prompt en tu agente de IA para crear un árbol familiar privado en Git, sin suscripciones.",
+      "welcomeLabel": "Crea el tuyo en minutos",
+      "welcomeText": "Pega un prompt en Antigravity, Claude Code, Codex o Cursor para lanzar tu propio árbol familiar privado."
+    }
   }
 }

@@ -254,6 +254,17 @@ def main():
                 page.reload()
                 if page.evaluate("() => document.getElementById('welcome').classList.contains('on')"):
                     problems.append(f'welcome modal reopened after dismissal at width {width}')
+            if page.evaluate("() => Boolean(typeof D !== 'undefined' && D.L && D.L.prompt)"):
+                if not _visible(page, '#launchbtn'):
+                    problems.append(f'launch button not visible at width {width}')
+                else:
+                    page.click('#launchbtn')
+                    page.wait_for_selector('#launch.on')
+                    pre_txt = page.locator('#launch-pre').inner_text()
+                    if 'family-tree-engine' not in pre_txt:
+                        problems.append(f'launch modal missing starter prompt at width {width}')
+                    page.click('#launch-x')
+                    page.wait_for_function("!document.getElementById('launch').classList.contains('on')")
             for tab in ('overview', 'tree', 'story', 'places', 'timeline'):
                 page.locator(f'#tabs [data-tab="{tab}"]').click()
                 if not _visible(page, f'#v-{tab}.on'):

@@ -2066,6 +2066,8 @@ function overview(){
     return;
   }
   const stBanner=hasStory?`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(sm))}'s Family Story`,`Lee la Historia familiar de ${esc(first(sm))}`)}</h3><p>${tr(`An illustrated book tracing ${esc(first(sm))}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado que recorre la familia cercana y cada rama ancestral directa de ${esc(first(sm))}, con mapas y actas originales.`)}</p></div><button type="button" class="act on" data-tab="story" data-stf-reset="mine">${tr('Open Story','Abrir Historia')} &rarr;</button></div>`:'';
+  const lc=typeof launchCfg==='function'?launchCfg():null;
+  const launchBanner=lc?`<div class="launch-banner"><div><h3>&#10022; ${esc(lc.cardTitle||lc.title||tr('Build your own private family tree','Crea tu propio árbol familiar privado'))}</h3><p>${esc(lc.cardText||lc.subtitle||'')}</p></div><div class="launch-banner-acts"><button type="button" class="l-copy" data-copy-launch="1">${esc(lc.copyLabel||tr('Copy agent prompt','Copiar prompt'))}</button><button type="button" class="l-sec" data-launch="1">${esc(lc.viewLabel||tr('View prompt','Ver prompt'))}</button>${D.L&&D.L.repoUrl?`<a class="l-sec" href="${esc(D.L.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(lc.repoLabel||'GitHub')} &#8599;</a>`:''}</div></div>`:'';
   const resSection=(gaps.length&&rcuesPref==='unset')
     ?`<div class="optin-card" style="margin-top:34px"><h3>${tr('Want to see where research is still open?','¿Quieres ver dónde sigue abierta la investigación?')}</h3><p>${tr(`We’re still solving ${gaps.length} closest ancestor mysteries — and some online archives are already exhausted. Turn on research clues to see open leads and share photos or memories across the site.`,`Aún estamos resolviendo ${gaps.length} líneas cercanas, y algunos archivos en línea ya están agotados. Activa las pistas para ver qué falta y compartir fotos o recuerdos.`)}</p><div class="row" style="margin-top:2px"><button type="button" class="act on" data-rc="on">${tr('Show research clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep it clean','Mantener vista limpia')}</button></div><div class="hint">${tr('Change anytime in the top-left As: menu.','Cámbialo cuando quieras en el menú Como: arriba a la izquierda.')}</div></div>`
     :'';
@@ -2077,6 +2079,7 @@ function overview(){
    <button class="stat stagger" style="--d:110ms" data-ovm="records" data-rm="src"><b data-cnt="${srcTot}">${srcTot.toLocaleString()}</b><span>${tr('Cited historical sources','Fuentes históricas citadas')}</span></button>
   </div>
   ${stBanner}
+  ${launchBanner}
   <div class="ov-sec-h"><h3>${tr('Explore by family branch','Explorar por rama familiar')}</h3></div><div class="grid">${sides.join('')}</div>
   ${resSection}
   <p class="priv-ft"><button class="priv-link" data-privacy="1"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span>${tr('Data privacy','Privacidad de datos')}</span></button></p>`;
