@@ -1715,6 +1715,13 @@ function renderStoryReader(scrollCh=null){
   const ordered=storyFilter==='mine'?mine:[...mine,...ext];
   storyMed=[];
   const isPersonal=ext.length===0||storyFilter==='mine';
+  const writtenCnt=ordered.filter(x=>!x.auto&&!x.isClose).length;
+  const autoCnt=ordered.filter(x=>x.auto&&!x.isClose).length;
+  const sampleBanner=(C.writeStories==='sample'&&autoCnt>0)?`<div class="st-sample"><div><b>${writtenCnt>0
+    ?tr(writtenCnt===1?'1 illustrated chapter written · more available':`${writtenCnt} illustrated chapters written · more available`,writtenCnt===1?'1 capítulo ilustrado escrito · hay más disponibles':`${writtenCnt} capítulos ilustrados escritos · hay más disponibles`)
+    :tr('Auto-generated from your records','Generado automáticamente desde tus registros')}</b><p>${writtenCnt>0
+    ?tr(`Your other ${autoCnt===1?'branch is':'branches are'} summarized automatically from records to save AI tokens. To craft illustrated chapters for more branches once they have enough research, set <code>"write_stories": "full"</code> in <code>site.json</code> or ask your AI agent.`,`Las otras ${autoCnt===1?'rama se resume':'ramas se resumen'} automáticamente desde los registros para ahorrar tokens. Para escribir capítulos ilustrados de más ramas cuando tengan suficiente investigación, configura <code>"write_stories": "full"</code> en <code>site.json</code> o pídeselo a tu agente de IA.`)
+    :tr(`Once a branch has enough verified sources and life details, your AI agent can craft an illustrated sample chapter (check readiness with <code>story_check.py --readiness</code>).`,`Cuando una rama tenga suficientes fuentes verificadas y detalles de vida, tu agente de IA puede escribir un capítulo ilustrado de muestra (verifica con <code>story_check.py --readiness</code>).`)}</p></div></div>`:'';
   const mountStSeg=()=>{
     const sig=lang;
     let seg=$('st-seg'),body=$('st-body');
@@ -1843,7 +1850,7 @@ function renderStoryReader(scrollCh=null){
         ?`<button type="button" class="st-nav-more" data-stf="all"><span class="chev" aria-hidden="true">&#9656;</span><span>${tr(`${ext.length} more family branches (extended & in-law)`,`${ext.length} ramas extendidas más`)}</span></button>`
         :`<button type="button" class="st-nav-more" data-stf="mine"><span class="chev" aria-hidden="true">&#9662;</span><span>${tr(`Extended & in-law family branches (${ext.length})`,`Ramas políticas y extendidas (${ext.length})`)}</span></button>`):'';
       const coverToc=tocMine.map((item,ix)=>fmtCoverRow(item,ix)).join('')+coverExpand+tocExt.map((item,ix)=>fmtCoverRow(item,mine.length+ix)).join('');
-      pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(stSub)}</p><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>${ordered.length?`<button type="button" class="act st-bnext" data-stjump="${esc(ordered[0].ch.id)}">${tr('Begin Reading','Comenzar a leer')} &rarr;</button>`:''}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>`;
+      pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(stSub)}</p><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>${ordered.length?`<button type="button" class="act st-bnext" data-stjump="${esc(ordered[0].ch.id)}">${tr('Begin Reading','Comenzar a leer')} &rarr;</button>`:''}${sampleBanner}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>`;
     }else if(bookId==='end'){
       const lastCh=ordered[ordered.length-1].ch;
       const admEn=esc(C.admin||'the site administrator');
@@ -1878,7 +1885,7 @@ function renderStoryReader(scrollCh=null){
     :'';
   const arts=ordered.map((item,ix)=>renderCh(item,ix,false)).join('')+moreCard;
   const stBody=mountStSeg();
-  stBody.innerHTML=`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
+  stBody.innerHTML=`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(stSub)}</p>${sampleBanner}<div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
   paintStoryTrees();
   if(!scrollCh)$('v-story').scrollTop=0;
   if(switchedAll)syncUrl();

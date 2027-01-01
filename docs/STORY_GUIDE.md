@@ -150,3 +150,18 @@ writes a plain sentence from `org` and `years`.
 
 Run `python3 engine/story_check.py --data .` after every story edit, and in CI. Keep your own
 log of what readers said next to your data, so a later pass does not undo it.
+
+## Readiness & opt-in modes (`write_stories`)
+
+Before writing a chapter for a branch, check whether it has enough researched material to be worth reading:
+
+```bash
+python3 engine/story_check.py --data . --readiness
+```
+
+A branch is marked `ready` when it has at least 2 deceased ancestors (or 1 richly documented ancestor), at least 2 verified non-seed sources, and at least 2 narrative hooks (bio notes, a migration/move, career/education/news/events, photos/scans, or multi-generation depth).
+
+Control how much AI effort goes into `stories.json` via `write_stories` in `site.json`:
+- `"sample"` *(default)* — write **1** standout chapter as soon as a branch is `ready`, then stop. Other branches stay auto-generated from records, and the Story page shows a subtle note explaining how to enable more.
+- `"full"` *(or `true`)* — write illustrated chapters for all `ready` branches.
+- `"off"` *(or `false`)* — rely only on auto-generated chapters.

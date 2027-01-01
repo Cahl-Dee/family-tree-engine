@@ -76,6 +76,12 @@ Create a **private** local repo (never put real family data inside `family-tree-
 - **Cite every discovery** in `sources.json` (with `title` and `url`) and attach the source ID to every new or updated person.
 - **Log dead ends** in `research_ledger.json` (`exhausted_searches` / `ruled_out`) so future sessions never repeat them.
 - **Optional visual polish (15 seconds):** If you confirmed 1–2 ancestral hometowns, grab an openly licensed place photo with `python3 engine/find_photos.py search "<town>"` and `python3 engine/find_photos.py get "File:..." --data . --as <slug>` (which prints the snippet to add to `site_rules.json` `place_context` or `stories.json`).
+- **One "wow" sample chapter (only if ready):** After saving your verified discoveries, run:
+  ```bash
+  python3 engine/story_check.py --data . --readiness
+  ```
+  - If `action=write_sample`, write **1** standout illustrated chapter in `stories.json` for `best_branch` following `engine/docs/STORY_GUIDE.md` (with `tree: true`, a place `scene` photo if available, and footnotes) and validate it with `python3 engine/story_check.py --data .`. **Stop at 1 chapter** — `write_stories` defaults to `"sample"` so you don't burn tokens writing every branch until the user wants more.
+  - If `action=need_more_research`, skip `stories.json` for now (the Story tab still auto-generates readable summaries from `people.json`, and you'll write the sample chapter once a deeper pass gathers enough material).
 
 ---
 
@@ -90,15 +96,16 @@ python3 engine/check_integrity.py --data .
 
 Open `explorer.html` immediately, then give the user a crisp **"What I just found"** reveal:
 1. **Totals line + branch summary table** (per `AGENTS.md`: new people added, links confirmed, details updated, media archived).
-2. **2–3 standout discoveries** they didn't type (with clickable source links).
+2. **2–3 standout discoveries** they didn't type (with clickable source links) — plus a pointer to the **Story** tab if you crafted their first illustrated sample chapter.
 3. **Quick confirmation + one-reply deep research kickoff:** Always ask the user to confirm the match *before* expanding further so you never waste time tracing the wrong family — and make it effortless to launch deep research right away:
    - *"Do these look like your relatives? (Let me know if any name or place is off so I don't trace the wrong branch.)"*
    - *"If they look right, just say **'go deeper'** — or pick one of these next moves:"*
      - *"1. **Deep research pass:** Trace your confirmed lines back as far as public records go, adding spouses, siblings, migrations, careers, digitized newspapers, and hometown photos"*
      - *"2. **Focus on one branch:** Dig deeper into [Ancestor / Surname] in [Place/Archive]"*
-     - *"3. **Share privately:** Deploy to Vercel with passwordless email sign-in + optional Tory AI Historian"*
+     - *"3. **Write more illustrated story chapters:** Enable `"write_stories": "full"` in `site.json` so I craft rich chapters for every researched branch"*
+     - *"4. **Share privately:** Deploy to Vercel with passwordless email sign-in + optional Tory AI Historian"*
 
-Only walk through Vercel, Resend, and The Grid **after** the user asks for step 3 (or explicitly asks to deploy upfront).
+Only walk through Vercel, Resend, and The Grid **after** the user asks for step 4 (or explicitly asks to deploy upfront).
 
 ---
 
@@ -108,3 +115,4 @@ As soon as the user confirms the initial branch looks right and says to go deepe
 - Work systematically branch by branch (or use `python3 engine/research.py --data . bottlenecks` / `python3 engine/research.py --data . queue` to target the highest-value dead ends).
 - Capture findings safely with `python3 engine/research.py --data . apply patch.json` (run `python3 engine/research.py apply --schema` to see the exact patch format) and log exhausted searches in `research_ledger.json` so future sessions never repeat work.
 - Rebuild (`python3 engine/sync.py --data . --out . --geocode`), verify (`check_integrity.py`), and report each batch with the branch summary table so the user watches their tree grow live.
+- Re-run `python3 engine/story_check.py --data . --readiness`: if no sample chapter has been written yet and a branch is now `ready`, craft that 1 standout chapter (then stop unless the user sets `"write_stories": "full"` in `site.json`).

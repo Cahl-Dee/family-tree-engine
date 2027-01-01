@@ -1412,7 +1412,7 @@ _WELCOME_DEFAULT = {
                     else 'Open the As: menu to pick yourself and see how everyone connects.'
                 ),
             },
-            {'label': 'Tree, Map & Timeline', 'text': 'Tap anyone in Fan or Classic view, explore the Map, or browse the Timeline.'},
+            {'label': 'Tree, Story, Map & Timeline', 'text': 'Tap anyone in Fan or Classic view, read the Family Story, explore the Map, or browse the Timeline.'},
             {'label': '✦ {ask_name}', 'text': 'Tap {ask_name} for fun facts and (when hosted) live AI historian Q&A about relatives, places, or records.'},
             {'label': 'Help grow it', 'text': 'Spot a fix or have photos to share? Reach out to {admin_name} anytime.'},
         ],
@@ -1425,7 +1425,7 @@ _WELCOME_DEFAULT = {
         'intro': 'Un archivo privado y en crecimiento con fotos, registros e historias de nuestra familia.',
         'items': [
             {'label': 'Hazlo personal', 'text': 'Abre el menú Como: para elegirte y ver cómo se conectan todos, o cambiar de idioma.'},
-            {'label': 'Árbol, Mapa y Cronología', 'text': 'Toca a alguien en Abanico o Clásico, explora el Mapa o recorre la Cronología.'},
+            {'label': 'Árbol, Historia, Mapa y Cronología', 'text': 'Toca a alguien en Abanico o Clásico, lee la Historia familiar, explora el Mapa o recorre la Cronología.'},
             {'label': '✦ {ask_name}', 'text': 'Toca {ask_name} para ver datos curiosos y (al alojarlo) chatear con el historiador con IA sobre familiares o registros.'},
             {'label': 'Ayuda a crecerlo', 'text': '¿Ves un error o tienes fotos para compartir? Avísale a {admin_name_es} cuando quieras.'},
         ],
@@ -1470,9 +1470,17 @@ if isinstance(_launch_cfg, dict) and isinstance(_launch_cfg.get('prompt'), str) 
     LAUNCH = _l_obj
 
 _ask_name = str(SITE.get('ask_name') or 'Tory').strip() or 'Tory'
+_ws_raw = SITE.get('write_stories', 'sample')
+if _ws_raw is True or str(_ws_raw).strip().lower() in ('full', 'all', 'true'):
+    _write_stories = 'full'
+elif _ws_raw is False or str(_ws_raw).strip().lower() in ('off', 'none', 'false'):
+    _write_stories = 'off'
+else:
+    _write_stories = 'sample'
 SITE_JS = {
     'es': _es_on,
     'askName': _ask_name,
+    'writeStories': _write_stories,
     'title': _site_title,
     'titleEs': _site_title_es,
     'admin': _admin_name,

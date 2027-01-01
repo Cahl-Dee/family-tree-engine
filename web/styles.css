@@ -782,6 +782,10 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-nav-more .chev{font-size:10px;opacity:.75;transition:transform 140ms ease}
 .st-more{margin-top:8px;padding:16px 0 4px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .st-more p{margin:0;font-size:13.5px;color:var(--mut)}
+.st-sample{margin:14px 0 8px;padding:12px 16px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--ac) 42%,var(--line));background:color-mix(in srgb,var(--ac) 5%,var(--card));text-align:left}
+.st-sample b{display:block;font-size:13.5px;margin-bottom:3px;color:var(--ink)}
+.st-sample p{margin:0;font-size:12.5px;line-height:1.45;color:var(--mut)}
+.st-sample code{font-size:11.5px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .ov-hero{margin:10px 0 22px}
 .ov-hero h2{margin:0 0 6px}
 .ov-hero p{margin:0}

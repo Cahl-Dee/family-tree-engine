@@ -406,10 +406,304 @@ def check(data_dir):
     return errors
 
 
+_SEED_SRC_ID_RE = re.compile(r'^(?:src_)?(?:user_seed|initial_seed|family_seed)$', re.I)
+_SEED_SRC_TITLE_RE = re.compile(r'\b(?:user[- ]provided|initial seed|family input|seed input)\b', re.I)
+
+
+def normalize_write_stories(site):
+    """Return normalized write_stories mode: 'sample' (default), 'full', or 'off'."""
+    raw = (site or {}).get('write_stories', 'sample')
+    if raw is True or str(raw).strip().lower() in ('full', 'all', 'true'):
+        return 'full'
+    if raw is False or str(raw).strip().lower() in ('off', 'none', 'false'):
+        return 'off'
+    return 'sample'
+
+
+def _is_verified_source(sid, src):
+    """Return True if a source entry represents researched/cited evidence rather than a bare user-seed stub."""
+    if not isinstance(src, dict):
+        return False
+    title = str(src.get('title') or '').strip()
+    if src.get('url') or src.get('local_file'):
+        return True
+    if src.get('type') == 'oral_testimony' and src.get('informant'):
+        return True
+    if _SEED_SRC_ID_RE.match(str(sid)) or _SEED_SRC_TITLE_RE.search(title):
+        return False
+    # Plain family-knowledge stubs without URL, local scan, or named informant don't count as researched evidence.
+    if title.lower() in ('family knowledge', 'family records', 'family memory', 'personal knowledge'):
+        return False
+    return bool(title)
+
+
+def _norm_town(place):
+    if not place:
+        return ''
+    return fold(str(place).split(',')[0].strip())
+
+
+def _chapter_pids(ch, by_id):
+    pids = set()
+    bp = ch.get('branch_person')
+    if bp and bp in by_id:
+        pids.add(bp)
+    for b in ch.get('blocks') or []:
+        if b.get('type') == 'p':
+            for lang in ('en', 'es'):
+                for m in LINK.finditer(str(b.get(lang) or '')):
+                    if m.group(1) in by_id:
+                        pids.add(m.group(1))
+    return pids
+
+
+def readiness(data_dir):
+    """Assess whether each family branch has enough researched material for a compelling written chapter."""
+    sys.path.insert(0, str(ENGINE))
+    from privacy_rules import (
+        is_child_person,
+        is_living_privacy,
+        is_private_site_source,
+        load_site_and_rules,
+    )
+
+    data_dir = Path(data_dir).resolve()
+    people = load(data_dir, 'people.json', [])
+    sources = load(data_dir, 'sources.json', {})
+    stories = load(data_dir, 'stories.json', {})
+    site, rules = load_site_and_rules(data_dir)
+
+    mode = normalize_write_stories(site)
+    by_id = {p['id']: p for p in people if isinstance(p, dict) and p.get('id')}
+    living = {p['id'] for p in people if isinstance(p, dict) and p.get('id') and is_living_privacy(p, rules)}
+    children = {p['id'] for p in people if isinstance(p, dict) and p.get('id') and is_child_person(p)}
+    hidden = {k for k, v in sources.items() if isinstance(v, dict) and is_private_site_source(k, v.get('title', ''), rules)}
+    place_ctx = rules.get('place_context') or {}
+    place_photo_keys = {fold(k) for k, v in place_ctx.items() if isinstance(v, dict) and (v.get('photo') or {}).get('url')}
+
+    chapters = [ch for ch in (stories.get('chapters') or []) if isinstance(ch, dict) and ch.get('id')]
+    ch_pids = [(ch, _chapter_pids(ch, by_id)) for ch in chapters]
+
+    def up(start_id):
+        seen = {start_id: 0}
+        q = [start_id]
+        i = 0
+        while i < len(q):
+            cur = q[i]
+            i += 1
+            d = seen[cur]
+            for par in (by_id.get(cur) or {}).get('parents') or []:
+                pid = par.get('id') if isinstance(par, dict) else par
+                if pid in by_id and pid not in seen:
+                    seen[pid] = d + 1
+                    q.append(pid)
+        return seen
+
+    # Pick primary viewer(s): site.json root_ids, else lowest-gen non-child person
+    roots = [rid for rid in (site.get('root_ids') or []) if rid in by_id and rid not in children]
+    if not roots:
+        non_kids = [p for p in people if isinstance(p, dict) and p.get('id') and p['id'] not in children]
+        non_kids.sort(key=lambda p: (p.get('gen', 99), p['id']))
+        if non_kids:
+            roots = [non_kids[0]['id']]
+
+    # Mirror buildPersonalChapters: collect grandparents (falling back to parents) of root(s)
+    branch_roots = []
+    for rid in roots:
+        for par in (by_id[rid].get('parents') or []):
+            pid = par.get('id') if isinstance(par, dict) else par
+            if pid not in by_id:
+                continue
+            gps = [
+                (g.get('id') if isinstance(g, dict) else g)
+                for g in (by_id[pid].get('parents') or [])
+            ]
+            gps = [g for g in gps if g in by_id]
+            if gps:
+                for g in gps:
+                    if g not in branch_roots:
+                        branch_roots.append(g)
+            elif pid not in branch_roots:
+                branch_roots.append(pid)
+
+    # Fallback for flat/partial trees without parent links from root
+    if not branch_roots:
+        for p in people:
+            if isinstance(p, dict) and p.get('id') and p['id'] not in living and p['id'] not in children:
+                branch_roots.append(p['id'])
+        branch_roots = branch_roots[:4]
+
+    branches = []
+    for br_id in branch_roots:
+        br_anc = up(br_id)
+        deceased = [by_id[pid] for pid in br_anc if pid not in living and pid not in children]
+        dec_ids = {p['id'] for p in deceased}
+
+        # Check if already covered by an existing hand-written chapter
+        covered_by = None
+        for ch, pids in ch_pids:
+            bp = ch.get('branch_person')
+            if (bp and bp in br_anc) or len(pids & set(br_anc.keys())) >= 2:
+                covered_by = ch['id']
+                break
+
+        verified_srcs = set()
+        has_bio = False
+        has_migration = False
+        has_life_detail = False
+        has_media = False
+        gens = set()
+
+        for p in deceased:
+            if p.get('gen') is not None:
+                gens.add(p['gen'])
+            for sid in p.get('sources') or []:
+                if sid in sources and sid not in hidden and _is_verified_source(sid, sources[sid]):
+                    verified_srcs.add(sid)
+                    if sources[sid].get('local_file'):
+                        has_media = True
+            notes = str(p.get('notes') or '').strip()
+            if len(notes) >= 80:
+                has_bio = True
+            if p.get('migrations'):
+                has_migration = True
+            else:
+                bp_t = _norm_town(p.get('birthplace'))
+                dp_t = _norm_town(p.get('deathplace') or p.get('buried'))
+                if bp_t and dp_t and bp_t != dp_t:
+                    has_migration = True
+            if p.get('careers') or p.get('education') or p.get('news') or p.get('ev'):
+                has_life_detail = True
+            if p.get('photo'):
+                has_media = True
+            for pl_field in ('birthplace', 'deathplace'):
+                if _norm_town(p.get(pl_field)) in place_photo_keys:
+                    has_media = True
+
+        hooks = []
+        if has_bio:
+            hooks.append('bio_notes')
+        if has_migration:
+            hooks.append('migration')
+        if has_life_detail:
+            hooks.append('life_detail')
+        if has_media:
+            hooks.append('media')
+        if len(gens) >= 2 or len(deceased) >= 3:
+            hooks.append('multi_gen')
+
+        missing = []
+        if len(deceased) < 2 and not (len(deceased) == 1 and len(hooks) >= 3 and len(verified_srcs) >= 2):
+            missing.append('more deceased ancestors (at least 2, or 1 richly documented)')
+        if len(verified_srcs) < 2:
+            missing.append(f'more verified sources ({len(verified_srcs)}/2)')
+        if len(hooks) < 2:
+            missing.append(f'more narrative details — bio notes, migration, career/news, or photos ({len(hooks)}/2)')
+
+        if not missing:
+            status = 'ready'
+        elif len(deceased) >= 1 and (len(verified_srcs) >= 1 or len(hooks) >= 1):
+            status = 'almost'
+        else:
+            status = 'too_thin'
+
+        score = len(hooks) * 10 + min(len(verified_srcs), 10) * 3 + min(len(deceased), 10) * 2
+        branches.append({
+            'id': br_id,
+            'name': by_id[br_id].get('name') or br_id,
+            'status': status,
+            'score': score,
+            'covered': bool(covered_by),
+            'covered_by': covered_by,
+            'deceased_count': len(deceased),
+            'verified_sources': len(verified_srcs),
+            'hooks': hooks,
+            'missing': missing,
+        })
+
+    branches.sort(key=lambda b: (b['covered'], b['status'] != 'ready', -b['score'], b['id']))
+    ready_uncovered = [b for b in branches if b['status'] == 'ready' and not b['covered']]
+    best = ready_uncovered[0] if ready_uncovered else None
+
+    if mode == 'off':
+        action = 'skip_off'
+    elif mode == 'sample' and len(chapters) >= 1:
+        action = 'sample_done'
+    elif mode == 'sample' and best:
+        action = 'write_sample'
+    elif mode == 'full' and best:
+        action = 'write_more'
+    elif mode == 'full' and branches and all(b['covered'] for b in branches):
+        action = 'all_covered'
+    else:
+        action = 'need_more_research'
+
+    return {
+        'write_stories': mode,
+        'written_chapters': len(chapters),
+        'recommended_action': action,
+        'best_branch': best['id'] if best else None,
+        'ready_count': len(ready_uncovered),
+        'branches': branches,
+    }
+
+
+def _format_readiness(rep):
+    lines = [
+        f"story readiness: mode={rep['write_stories']} · written={rep['written_chapters']} · action={rep['recommended_action']}"
+    ]
+    if rep['recommended_action'] == 'write_sample' and rep['best_branch']:
+        b = next(x for x in rep['branches'] if x['id'] == rep['best_branch'])
+        lines.append(
+            f"  -> Ready for 1 standout sample chapter: {b['name']} ({b['id']}) "
+            f"[{b['deceased_count']} deceased, {b['verified_sources']} verified sources, hooks: {', '.join(b['hooks'])}]"
+        )
+    elif rep['recommended_action'] == 'sample_done':
+        more = rep['ready_count']
+        lines.append(
+            f"  -> Sample chapter already written ({rep['written_chapters']}). "
+            + (
+                f"{more} more branch(es) are ready — set \"write_stories\": \"full\" in site.json when the user wants more."
+                if more
+                else 'No additional branches are ready yet.'
+            )
+        )
+    elif rep['recommended_action'] == 'write_more' and rep['best_branch']:
+        b = next(x for x in rep['branches'] if x['id'] == rep['best_branch'])
+        lines.append(
+            f"  -> Next ready branch ({rep['ready_count']} remaining): {b['name']} ({b['id']}) "
+            f"[{b['deceased_count']} deceased, {b['verified_sources']} verified sources, hooks: {', '.join(b['hooks'])}]"
+        )
+    elif rep['recommended_action'] == 'need_more_research':
+        lines.append('  -> No branch has enough verified material yet; skip stories.json until more research is added.')
+    elif rep['recommended_action'] == 'skip_off':
+        lines.append('  -> write_stories is off in site.json.')
+    elif rep['recommended_action'] == 'all_covered':
+        lines.append('  -> All direct branches already have written chapters.')
+
+    for b in rep['branches']:
+        tag = f"covered:{b['covered_by']}" if b['covered'] else b['status']
+        detail = f"hooks={','.join(b['hooks']) or 'none'}"
+        if b['missing'] and not b['covered']:
+            detail += f" · needs: {'; '.join(b['missing'])}"
+        lines.append(
+            f"  - [{tag:8s}] {b['name']} ({b['id']}): "
+            f"{b['deceased_count']} deceased, {b['verified_sources']} sources, {detail}"
+        )
+    return '\n'.join(lines)
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--data', default='.', type=Path)
-    data_dir = ap.parse_args().data.resolve()
+    ap.add_argument('--readiness', action='store_true', help='Assess which family branches have enough research for a written chapter')
+    ap.add_argument('--json', action='store_true', help='Output readiness report as JSON (use with --readiness)')
+    args = ap.parse_args()
+    data_dir = args.data.resolve()
+    if args.readiness:
+        rep = readiness(data_dir)
+        print(json.dumps(rep, ensure_ascii=False, indent=2) if args.json else _format_readiness(rep))
+        sys.exit(0)
     problems = check(data_dir)
     bare = unillustrated(data_dir)
     if bare:
