@@ -1716,6 +1716,64 @@ function jumpToStoryCh(cid,smooth=false){
   _stJumpMaxTm=setTimeout(()=>{if(storyJumpTarget===cid){align(false);cancelStoryJump()}},2800);
 }
 const _STORY_PROG_KEY='ft_story_prog';
+const _FS_ENTER_ICO='<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>';
+const _FS_EXIT_ICO='<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5V6H2.5M10 2.5V6h3.5M13.5 10H10v3.5M2.5 10H6v3.5"/></svg>';
+function _syncStoryFsBtns(){
+  const lbl=storyFs?tr('Exit full screen','Salir de pantalla completa'):tr('Full screen','Pantalla completa');
+  const shortLbl=storyFs?tr('Exit','Salir'):tr('Full screen','Pantalla');
+  document.querySelectorAll('[data-stfs]').forEach(b=>{
+    b.setAttribute('aria-pressed',String(storyFs));
+    b.setAttribute('aria-label',lbl);
+    b.setAttribute('title',lbl);
+    const ico=storyFs?_FS_EXIT_ICO:_FS_ENTER_ICO;
+    const sp=b.querySelector('.st-fs-lbl');
+    if(sp){b.innerHTML=`${ico}<span class="st-fs-lbl">${esc(shortLbl)}</span>`}
+    else{b.innerHTML=ico}
+  });
+}
+function setStoryFs(on,fromNative=false){
+  const next=Boolean(on);
+  storyFs=next;
+  document.body.classList.toggle('story-fs',storyFs);
+  _syncStoryFsBtns();
+  if(!fromNative&&typeof document!=='undefined'){
+    if(storyFs){
+      const el=document.documentElement;
+      if(el&&el.requestFullscreen&&!document.fullscreenElement){el.requestFullscreen().catch(()=>{})}
+    }else if(document.fullscreenElement&&document.exitFullscreen){
+      document.exitFullscreen().catch(()=>{});
+    }
+  }
+}
+if(typeof document!=='undefined'){
+  document.addEventListener('fullscreenchange',()=>{
+    if(!document.fullscreenElement&&storyFs)setStoryFs(false,true);
+  });
+}
+function _bindStorySwipe(){
+  if(storySwipeBound)return;
+  const v=$('v-story');
+  if(!v)return;
+  storySwipeBound=true;
+  let sx=0,sy=0,st=0,tracking=false;
+  v.addEventListener('touchstart',e=>{
+    if(view!=='story'||storyView!=='book'||e.touches.length!==1)return;
+    if($('panel').classList.contains('on')||$('lb').classList.contains('on')||$('askpanel').classList.contains('on'))return;
+    if(e.target.closest&&e.target.closest('.st-tree-scroll,.mstrip,.st-map,input,select,textarea'))return;
+    const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=Date.now();tracking=true;
+  },{passive:true});
+  v.addEventListener('touchend',e=>{
+    if(!tracking||!e.changedTouches.length)return;
+    tracking=false;
+    if(view!=='story'||storyView!=='book')return;
+    const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy,dt=Date.now()-st;
+    if(dt>600||Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.6)return;
+    const selBtn=dx<0?'.st-upnext.st-bnext, .st-bnav .st-bnext, .st-cover .st-bnext':'.st-bnav .st-bprev';
+    const btn=document.querySelector(selBtn);
+    if(btn)btn.click();
+  },{passive:true});
+  v.addEventListener('touchcancel',()=>{tracking=false},{passive:true});
+}
 function _storyProgLoad(){try{const raw=localStorage.getItem(_STORY_PROG_KEY);const d=raw&&JSON.parse(raw);return d&&typeof d==='object'?d:{}}catch{return {}}}
 function _storyProgGet(vid){const d=_storyProgLoad();const e=d[vid];return {last:e&&typeof e.last==='string'?e.last:null,read:new Set(Array.isArray(e&&e.read)?e.read:[])}}
 function _storyProgMark(vid,cid){
@@ -1760,16 +1818,22 @@ function renderStoryReader(scrollCh=null){
   const prog=_storyProgGet(viewer);
   const partMap=new Map();
   ((STORY&&STORY.parts)||[]).forEach((pt,idx)=>{if(pt&&pt.id)partMap.set(pt.id,{...pt,num:idx+1})});
+  const fsBtnHtml=(withLbl=false)=>{
+    const lbl=storyFs?tr('Exit full screen','Salir de pantalla completa'):tr('Full screen','Pantalla completa');
+    const shortLbl=storyFs?tr('Exit','Salir'):tr('Full screen','Pantalla');
+    return `<button type="button" class="st-fs-btn" data-stfs="1" aria-pressed="${storyFs?'true':'false'}" aria-label="${esc(lbl)}" title="${esc(lbl)}">${storyFs?_FS_EXIT_ICO:_FS_ENTER_ICO}${withLbl?`<span class="st-fs-lbl">${esc(shortLbl)}</span>`:''}</button>`;
+  };
   const mountStSeg=()=>{
     const sig=lang;
     let seg=$('st-seg'),body=$('st-body');
     if(!seg||!body||seg.dataset.sig!==sig){
-      $('story').innerHTML=`<div class="seg" id="st-seg" data-sig="${sig}" style="margin-bottom:14px"><div class="pill" data-pk="st-fmt" aria-label="${tr('Reading format','Formato de lectura')}"><button data-stv="book" class="${storyView==='book'?'on':''}">${tr('Book','Libro')}</button><button data-stv="scroll" class="${storyView==='scroll'?'on':''}">${tr('Scroll','Desplazar')}</button></div></div><div id="st-body"></div>`;
+      $('story').innerHTML=`<div class="seg st-seg-row" id="st-seg" data-sig="${sig}" style="margin-bottom:14px"><div class="pill" data-pk="st-fmt" aria-label="${tr('Reading format','Formato de lectura')}"><button data-stv="book" class="${storyView==='book'?'on':''}">${tr('Book','Libro')}</button><button data-stv="scroll" class="${storyView==='scroll'?'on':''}">${tr('Scroll','Desplazar')}</button></div>${fsBtnHtml(true)}</div><div id="st-body"></div>`;
       seg=$('st-seg');body=$('st-body');
       syncSlider(seg.querySelector('.pill'),true);
     }else{
       seg.querySelectorAll('[data-stv]').forEach(b=>b.classList.toggle('on',b.dataset.stv===storyView));
       syncSlider(seg.querySelector('.pill'));
+      _syncStoryFsBtns();
     }
     return body;
   };
@@ -1958,7 +2022,8 @@ function renderStoryReader(scrollCh=null){
       pageBody=renderCh(ordered[bookIx],bookIx,true)+upNextHtml+`<nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(prevId)}">&larr; <span>${esc(prevLbl)}</span></button><span class="st-bnav-pg">${pgLbl}</span>${nextItem?(bookIx>0?`<button type="button" class="st-bnext-sm" data-stjump="__COVER__"><span>${tr('Contents','Índice')}</span></button>`:'<span></span>'):`<button type="button" class="st-bnext" data-stjump="__END__"><span>${esc(nextLbl)}</span> &rarr;</button>`}</nav>`;
     }
     const stBody=mountStSeg();
-    stBody.innerHTML=`<div class="st-book" style="animation:fadeUp 200ms var(--ease-out) both"><div class="st-bbar-wrap"><div class="st-bbar"><button type="button" class="st-toc-btn" id="st-toc-btn" aria-expanded="${storyTocOpen?'true':'false'}">&#9776; ${tr('Contents','Índice')} <span class="chev" aria-hidden="true">&#9662;</span></button>${curTitle?`<span class="st-btitle">${esc(curTitle)}</span>`:''}<span class="st-bpos">${esc(posLbl)}</span></div><nav class="st-btoc" id="st-btoc" aria-label="${tr('Table of Contents','Índice')}"${storyTocOpen?'':' hidden'}>${tocItems}</nav></div><div class="st-page"><div class="st-bprog"><i style="width:${pct}%"></i></div>${pageBody}</div><div class="st-bhint" aria-hidden="true">&larr; / &rarr; ${tr('to turn pages','para pasar de página')}</div></div>`;
+    stBody.innerHTML=`<div class="st-book" style="animation:fadeUp 200ms var(--ease-out) both"><div class="st-bbar-wrap"><div class="st-bbar"><button type="button" class="st-toc-btn" id="st-toc-btn" aria-expanded="${storyTocOpen?'true':'false'}">&#9776; ${tr('Contents','Índice')} <span class="chev" aria-hidden="true">&#9662;</span></button>${curTitle?`<span class="st-btitle">${esc(curTitle)}</span>`:''}<div class="st-bbar-r"><span class="st-bpos">${esc(posLbl)}</span>${fsBtnHtml(false)}</div></div><nav class="st-btoc" id="st-btoc" aria-label="${tr('Table of Contents','Índice')}"${storyTocOpen?'':' hidden'}>${tocItems}</nav></div><div class="st-page"><div class="st-bprog"><i style="width:${pct}%"></i></div>${pageBody}</div><div class="st-bhint" aria-hidden="true"><span class="st-bhint-desk">&larr; / &rarr; ${tr('to turn pages','para pasar de página')}</span><span class="st-bhint-touch">${tr('Swipe left or right to turn pages','Desliza a izquierda o derecha para pasar de página')}</span></div></div>`;
+    _bindStorySwipe();
     paintStoryTrees();
     $('v-story').scrollTop=0;
     if(switchedAll)syncUrl();
@@ -1988,7 +2053,7 @@ function renderStoryReader(scrollCh=null){
     :'';
   const arts=ordered.map((item,ix)=>renderCh(item,ix,false)).join('')+moreCard;
   const stBody=mountStSeg();
-  stBody.innerHTML=`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(authoredSub||stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
+  stBody.innerHTML=`<button type="button" class="st-fs-exit" data-stfs="1" aria-label="${tr('Exit full screen','Salir de pantalla completa')}">${_FS_EXIT_ICO}<span class="st-fs-lbl">${tr('Exit','Salir')}</span></button><h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(authoredSub||stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
   paintStoryTrees();
   if(!scrollCh)$('v-story').scrollTop=0;
   if(switchedAll)syncUrl();
