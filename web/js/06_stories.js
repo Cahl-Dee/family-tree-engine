@@ -1899,6 +1899,15 @@ function renderStoryReader(scrollCh=null){
       if(blk.type==='crop'&&blk.box&&blk.box.length===4){
         return `<button type="button" class="st-rec" data-lburl="${esc(blk.url)}" data-lbbox="${blk.box.join(',')}">${DOC_SVG}<span>${esc(locTxt(blk.caption))} <span class="st-rec-go" aria-hidden="true">&#8599;</span></span></button>`;
       }
+      if(blk.type==='wipe'&&blk.before&&blk.after){
+        const stPct=Math.max(5,Math.min(95,Number(blk.start||50)));
+        const bLbl=locTxt(blk.before_label)||tr('Then','Antes');
+        const aLbl=locTxt(blk.after_label)||tr('Now','Ahora');
+        const cap=locTxt(blk.caption);
+        const cred=blk.credit?`<span class="st-cred">${esc(blk.credit)}</span>`:'';
+        const src=blk.source&&/^https?:\/\//.test(blk.source)?` <a href="${esc(safeHref(blk.source))}" target="_blank" rel="noopener noreferrer">${tr('Source','Fuente')} &#8599;</a>`:'';
+        return `<figure class="st-wipe"><div class="wipe-frame" data-wipe-start="${stPct}" style="--wipe:${stPct}%"><img class="wipe-after" src="${esc(blk.after)}" alt="${esc(aLbl)}" loading="lazy" decoding="async" draggable="false"><img class="wipe-before" src="${esc(blk.before)}" alt="${esc(bLbl)}" loading="lazy" decoding="async" draggable="false"><span class="wipe-tag left">${esc(bLbl)}</span><span class="wipe-tag right">${esc(aLbl)}</span><div class="wipe-line" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stPct}" aria-label="${esc(tr(`Compare ${bLbl} and ${aLbl}`,`Comparar ${bLbl} y ${aLbl}`))}"><span class="wipe-handle" aria-hidden="true">&#8596;</span></div></div>${(cap||cred||src)?`<figcaption>${cap?esc(cap):''}${cred}${src}</figcaption>`:''}</figure>`;
+      }
       return '';
     }).join('');
     (ch.sources||[]).forEach(sid=>{if(!fnMap.has(sid)&&S[sid]){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}});
@@ -2037,6 +2046,7 @@ function renderStoryReader(scrollCh=null){
     stBody.innerHTML=`<div class="st-book" style="animation:fadeUp 200ms var(--ease-out) both"><div class="st-bbar-wrap"><div class="st-bbar"><button type="button" class="st-toc-btn" id="st-toc-btn" aria-expanded="${storyTocOpen?'true':'false'}">&#9776; ${tr('Contents','Índice')} <span class="chev" aria-hidden="true">&#9662;</span></button>${curTitle?`<span class="st-btitle">${esc(curTitle)}</span>`:''}<div class="st-bbar-r"><span class="st-bpos">${esc(posLbl)}</span>${fsBtnHtml(false)}</div></div><nav class="st-btoc" id="st-btoc" aria-label="${tr('Table of Contents','Índice')}"${storyTocOpen?'':' hidden'}>${tocItems}</nav></div><div class="st-page"><div class="st-bprog"><i style="width:${pct}%"></i></div>${pageBody}</div><div class="st-bhint" aria-hidden="true"><span class="st-bhint-desk">&larr; / &rarr; ${tr('to turn pages','para pasar de página')}</span><span class="st-bhint-touch">${tr('Swipe left or right to turn pages','Desliza a izquierda o derecha para pasar de página')}</span></div></div>`;
     _bindStorySwipe();
     paintStoryTrees();
+    document.querySelectorAll('#story .wipe-frame').forEach(f=>initWipeSlider(f,f.querySelector('.wipe-line'),{start:Number(f.dataset.wipeStart||50),clickFrame:true,label:true}));
     $('v-story').scrollTop=0;
     if(switchedAll)syncUrl();
     return;
@@ -2067,6 +2077,7 @@ function renderStoryReader(scrollCh=null){
   const stBody=mountStSeg();
   stBody.innerHTML=`<button type="button" class="st-fs-exit" data-stfs="1" aria-label="${tr('Exit full screen','Salir de pantalla completa')}">${_FS_EXIT_ICO}<span class="st-fs-lbl">${tr('Exit','Salir')}</span></button><h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(authoredSub||stSub)}</p>${sampleBanner}<div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
   paintStoryTrees();
+  document.querySelectorAll('#story .wipe-frame').forEach(f=>initWipeSlider(f,f.querySelector('.wipe-line'),{start:Number(f.dataset.wipeStart||50),clickFrame:true,label:true}));
   if(!scrollCh)$('v-story').scrollTop=0;
   if(switchedAll)syncUrl();
   if(!storyScrollBound){

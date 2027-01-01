@@ -311,6 +311,25 @@ def check(data_dir):
                 scenes = sum(1 for x in ch.get('blocks', [])[:i + 1] if x.get('type') == 'scene')
                 if scenes == SCENES + 1:
                     errors.append(f'{cid}: more than {SCENES} photos of places or events')
+            elif btype == 'wipe':
+                kid_photos = {str(p.get('photo') or '').strip() for p in people if p.get('id') in children and p.get('photo')}
+                for side in ('before', 'after'):
+                    su = str(b.get(side) or '').strip()
+                    if not su or not (data_dir / su).is_file():
+                        errors.append(f'{where}: wipe {side} file is missing ({su!r})')
+                    elif su in kid_photos:
+                        errors.append(f'{where}: wipe {side} leaks child photo ({su!r})')
+                for lbl_k in ('before_label', 'after_label', 'caption'):
+                    val = b.get(lbl_k) or {}
+                    if isinstance(val, dict):
+                        for lang in req_langs:
+                            txt = (val.get(lang) or '').strip()
+                            if lbl_k == 'caption' and not txt:
+                                errors.append(f'{where}: wipe caption.{lang} is required')
+                            if txt:
+                                check_pii(txt, f'{where} {lbl_k}.{lang}')
+                    elif lbl_k == 'caption':
+                        errors.append(f'{where}: wipe caption must be a bilingual/localized dict')
             if btype not in ('p', 'quote'):
                 continue
             en, es = b.get('en', ''), b.get('es', '')

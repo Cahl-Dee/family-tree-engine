@@ -280,7 +280,7 @@ function renderLbSide(it){
       body+=`<div class="lb-sh">${tr('Related records','Registros relacionados')}</div><div class="lb-cmp">`+
         ann.compare.map(cm=>{
           const lbl=locTxt(cm.label).replace(/^(?:Compare|Comparar):\s*/i,'');
-          return `<button type="button" data-lbcmp="${esc(cm.url)}"><span>${esc(lbl)}</span><span>&rarr;</span></button>`;
+          return `<div class="lb-cmp-row"><button type="button" class="lb-cmp-go" data-lbcmp="${esc(cm.url)}"><span>${esc(lbl)}</span><span>&rarr;</span></button><button type="button" class="lb-cmp-wipe" data-lbwipe="${esc(cm.url)}" data-lbwlbl="${esc(lbl)}" title="${esc(tr('Split-wipe compare','Comparar con deslizador'))}">&#8596; ${tr('Wipe','Dividir')}</button></div>`;
         }).join('')+'</div>';
     }
     if(!ann&&!srcInfo){
@@ -363,7 +363,33 @@ function preloadLbAround(){
     if(_lbPreload.size>40)_lbPreload.delete(_lbPreload.keys().next().value);
   }
 }
-function showLb(dir=0){resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('lb'),it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
+function exitLbWipe(){
+  const lb=$('lb'),cmp=$('lb-img-cmp'),line=$('lb-wipe-line'),bar=$('lb-wipe-bar'),wrap=$('lb-wrap');
+  if(!lb)return;
+  lb.classList.remove('wiping');
+  if(cmp){cmp.hidden=true;cmp.removeAttribute('src')}
+  if(line)line.hidden=true;
+  if(bar)bar.hidden=true;
+  if(wrap)wrap.style.removeProperty('--wipe');
+}
+function enterLbWipe(url,label){
+  const su=safeHref(url);if(!su)return;
+  resetLb();
+  const lb=$('lb'),cmp=$('lb-img-cmp'),line=$('lb-wipe-line'),bar=$('lb-wipe-bar'),wrap=$('lb-wrap'),lblEl=$('lb-wipe-lbl');
+  if(!lb||!cmp||!line||!wrap)return;
+  cmp.src=su;
+  cmp.alt=label||tr('Comparison record','Registro comparado');
+  cmp.hidden=false;
+  line.hidden=false;
+  lb.classList.add('wiping');
+  if(bar){
+    bar.hidden=false;
+    if(lblEl)lblEl.textContent=`${tr('Original','Original')}  ⟷  ${label||tr('Compare','Comparar')}`;
+  }
+  initWipeSlider(wrap,line,{start:50,label:true});
+  if(line._setWipe)line._setWipe(50);
+}
+function showLb(dir=0){exitLbWipe();resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('lb'),it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   img.classList.remove('lb-pop','lb-next','lb-prev');
   img.alt=ttl;
   const cached=_lbPreload.get(it.u);
@@ -398,13 +424,13 @@ function showLb(dir=0){resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('l
   renderLbSide(it);
   preloadLbAround()}
 $('lb-img').addEventListener('load',()=>{if(lbPendingBox){const pb=lbPendingBox;lbPendingBox=null;focusLbBox(pb.box,pb.coId)}});
-function closeLb(){lbLoadSeq++;lbHistory=[];if(typeof lbReturn!=='undefined')lbReturn=false;$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
+function closeLb(){exitLbWipe();lbLoadSeq++;lbHistory=[];if(typeof lbReturn!=='undefined')lbReturn=false;$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
 function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d);syncUrl()}
 (()=>{
   const lb=$('lb'),st=$('lb-stage'),img=$('lb-img'),pts=new Map();let start=null,moved=0,gScale=1;
   img.addEventListener('animationend',()=>img.classList.remove('lb-pop','lb-next','lb-prev'));
   const xy=e=>[e.clientX,e.clientY];
-  st.addEventListener('pointerdown',e=>{if(e.target!==img&&e.target!==st)return;if(e.target===img)e.preventDefault();pts.set(e.pointerId,xy(e));
+  st.addEventListener('pointerdown',e=>{if(e.target.closest('#lb-wipe-line')||e.target.closest('#lb-wipe-bar'))return;if(e.target!==img&&e.target!==st)return;if(e.target===img)e.preventDefault();pts.set(e.pointerId,xy(e));
     if(pts.size===1){start=xy(e);moved=0;if(lbZ>1)lb.classList.add('dragging')}else moved=99});
   addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId),now=xy(e);
     if(pts.size===2){const o=[...pts].find(([k])=>k!==e.pointerId)[1];const d0=Math.hypot(old[0]-o[0],old[1]-o[1]),d1=Math.hypot(now[0]-o[0],now[1]-o[1]);

@@ -69,6 +69,7 @@ def main() -> None:
         ("media_safety_test.py", [sys.executable, "tests/media_safety_test.py"]),
         ("archive_and_ocr_tools_test.py", [sys.executable, "tests/archive_and_ocr_tools_test.py"]),
         ("rules_bite_test.py", [sys.executable, "tests/rules_bite_test.py"]),
+        ("wipe_and_overlays_test.py", [sys.executable, "tests/wipe_and_overlays_test.py"]),
         ("global_ancestries_test.py", [sys.executable, "tests/global_ancestries_test.py"]),
         ("init_tree_test.py", [sys.executable, "tests/init_tree_test.py"]),
         ("story_readiness_test.py", [sys.executable, "tests/story_readiness_test.py"]),

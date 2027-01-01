@@ -1733,6 +1733,26 @@ if _st_file.exists():
                         _su = _safe_local_asset(_b.get('url', ''))
                         if _su:
                             _blks.append({'type': 'scene', 'url': _su, 'caption': _b.get('caption') or {}, 'credit': _b.get('credit', ''), 'source': _b.get('source', '')})
+                    elif _bt == 'wipe':
+                        _bu = _safe_local_asset(_b.get('before', ''))
+                        _au = _safe_local_asset(_b.get('after', ''))
+                        if _bu and _au:
+                            _st_pct = _b.get('start', 50)
+                            try:
+                                _st_pct = max(5, min(95, int(_st_pct)))
+                            except (TypeError, ValueError):
+                                _st_pct = 50
+                            _blks.append({
+                                'type': 'wipe',
+                                'before': _bu,
+                                'after': _au,
+                                'before_label': _b.get('before_label') or {},
+                                'after_label': _b.get('after_label') or {},
+                                'caption': _b.get('caption') or {},
+                                'credit': _b.get('credit', ''),
+                                'source': _b.get('source', ''),
+                                'start': _st_pct,
+                            })
                     elif _bt == 'map' and isinstance(_b.get('points'), list) and len(_b['points']) >= 2:
                         _blks.append({'type': 'map', 'title': _b.get('title') or {}, 'points': _b['points']})
                     elif _bt == 'quote':
@@ -2185,6 +2205,36 @@ def _compile_place_ll():
 
 PLACE_LL = _compile_place_ll()
 
+MAP_OVERLAYS = []
+for _ov in (RULES.get('map_overlays') or ()):
+    if not isinstance(_ov, dict):
+        continue
+    _ovu = _safe_local_asset(_ov.get('url', ''))
+    _ovb = _ov.get('bounds')
+    if (
+        _ovu
+        and isinstance(_ovb, list)
+        and len(_ovb) == 4
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in _ovb)
+    ):
+        _w, _s, _e, _n = [float(v) for v in _ovb]
+        if -180 <= _w < _e <= 180 and -85 <= _s < _n <= 85:
+            _ov_entry = {
+                'id': str(_ov.get('id') or f'ov_{len(MAP_OVERLAYS) + 1}'),
+                'title': _ov.get('title') if isinstance(_ov.get('title'), dict) else {'en': str(_ov.get('title') or 'Historical map')},
+                'url': _ovu,
+                'bounds': [_w, _s, _e, _n],
+            }
+            if _ov.get('year') is not None:
+                _ov_entry['year'] = _ov['year']
+            if isinstance(_ov.get('error_m'), (int, float)) and not isinstance(_ov.get('error_m'), bool):
+                _ov_entry['error_m'] = int(round(_ov['error_m']))
+            if _ov.get('credit'):
+                _ov_entry['credit'] = str(_ov['credit'])
+            if _ov.get('source') and str(_ov['source']).startswith(('http://', 'https://')):
+                _ov_entry['source'] = str(_ov['source'])
+            MAP_OVERLAYS.append(_ov_entry)
+
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
 if LAUNCH: _payload['L'] = LAUNCH
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
@@ -2192,6 +2242,7 @@ if STORIES: _payload['ST'] = STORIES
 if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS
 if PLACE_MEDIA: _payload['PL'] = PLACE_MEDIA
 if PLACE_LL: _payload['place_ll'] = PLACE_LL
+if MAP_OVERLAYS: _payload['OV'] = MAP_OVERLAYS
 data = _js_json(_payload)
 
 def _load_web_template():

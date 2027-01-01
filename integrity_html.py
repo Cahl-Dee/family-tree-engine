@@ -1291,6 +1291,13 @@ def verify_html_and_exports(
             _check_stories_payload(dst, ctx, "explorer.html:D.ST", errors)
         if drq is not None:
             _check_research_payload(drq, ctx, rules, "explorer.html:D.RQ", errors)
+        dov = payload.get("OV")
+        if isinstance(dov, list):
+            for ov in dov:
+                if isinstance(ov, dict):
+                    ovu = str(ov.get("url") or "")
+                    if ovu in child_photos or "private_archive" in ovu.lower():
+                        errors.append(f"[explorer.html:D.OV] Map overlay leaks forbidden asset {ovu!r}")
 
     # 2. index.html fallback cards
     index_path = exp_dir / "index.html"
