@@ -544,7 +544,14 @@ def check_living_pii_text(text: str, label: str, rules: dict | None = None) -> l
         for ctry_orig, st_fold, rx in cr.extra_region_regexes:
             for m in rx.finditer(text):
                 if fold(m.group(1)) not in st_fold:
-                    errs.append(f"{label} contains {ctry_orig} city/town ({m.group(0)!r})")
+                    words = m.group(1).split()
+                    tail_ok = any(
+                        fold(" ".join(words[i:])) in st_fold
+                        and all(not w[0].isupper() for w in words[:i])
+                        for i in range(1, len(words))
+                    )
+                    if not tail_ok:
+                        errs.append(f"{label} contains {ctry_orig} city/town ({m.group(0)!r})")
     if cr.city_leak_re and cr.city_leak_re.search(text):
         errs.append(f"{label} contains city/town or local school name")
     return errs
