@@ -80,7 +80,7 @@ Create a **private** local repo (never put real family data inside `family-tree-
   ```bash
   python3 engine/story_check.py --data . --readiness
   ```
-  - If `action=write_sample`, write **1** standout illustrated chapter in `stories.json` for `best_branch` following `engine/docs/STORY_GUIDE.md` (with `tree: true`, a place `scene` photo if available, and footnotes) and validate it with `python3 engine/story_check.py --data .`. **Stop at 1 chapter** — `write_stories` defaults to `"sample"` so you don't burn tokens writing every branch until the user wants more.
+  - If `action=write_sample`, write **1** standout illustrated chapter in `stories.json` for `best_branch` following `engine/docs/STORY_GUIDE.md` — include `tree: true` + unambiguous family-facing `tree_roles`, a complete `map` (placed after its stops are introduced) if migrations exist, `timeline` cards, a curiosity-driven `ask_prompt` (not a recap), and a place `scene` photo via `find_photos.py` if available. Before saving, do a 30-second self-audit of your draft for: (a) claim-by-claim footnote date & record-type support, (b) historical borders, dates, and zero invented details, (c) fresh prose with no adjacent-paragraph repetition or hallmark closing bow. Validate with `python3 engine/story_check.py --data .` and resolve every `story tip:` before finishing. **Stop at 1 chapter** — `write_stories` defaults to `"sample"` so you don't burn tokens writing every branch until the user wants more.
   - If `action=need_more_research`, skip `stories.json` for now (the Story tab still auto-generates readable summaries from `people.json`, and you'll write the sample chapter once a deeper pass gathers enough material).
 
 ---

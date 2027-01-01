@@ -192,6 +192,77 @@ def test_explorer_emits_write_stories():
         html = (d / "explorer.html").read_text(encoding="utf-8")
         assert '"writeStories":"sample"' in html
         assert "Tree, Story, Map & Timeline" in html
+        assert "<em>$1</em>" in html
+
+
+def test_story_tips_catch_common_flaws():
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        _write(d, "site.json", {"title": "Test Tree", "root_ids": ["root_alex"]})
+        ppl = _base_tree()
+        ppl[2]["native_name"] = {"text": "ਮਤੇਓ", "lang": "pa"}
+        ppl[2]["deathplace"] = "Chicago, Illinois, USA"
+        ppl[2]["notes"] = (
+            "Mateo walked down to the harbor every single morning before sunrise carrying a tin lunchbox "
+            "and a worn leather satchel."
+        )
+        ppl[2]["sources"] = ["src_list_1972", "src_oral"]
+        _write(d, "people.json", ppl)
+        _write(
+            d,
+            "sources.json",
+            {
+                "src_user_seed": {"title": "Family knowledge"},
+                "src_list_1972": {"title": "Staff Gradation List (1972)", "url": "https://example.org/1972"},
+                "src_obit_2001": {"title": "Chicago Obituary (2001)", "url": "https://example.org/2001"},
+                "src_oral": {"title": "Interview with Pat", "type": "oral_testimony", "informant": "Pat", "recorded": "2024"},
+            },
+        )
+        _write(
+            d,
+            "stories.json",
+            {
+                "chapters": [
+                    {
+                        "id": "ch1",
+                        "branch_person": "gp_mateo",
+                        "title": {"en": "Test"},
+                        "tree": True,
+                        "tree_roles": {"gp_mateo": {"en": "Grandfather & informant"}},
+                        "blocks": [
+                            {
+                                "type": "p",
+                                "en": (
+                                    "[[gp_mateo|Mateo Rivera]] retired in 1984.[^src_list_1972] "
+                                    "Mateo walked down to the harbor every single morning before sunrise carrying a tin lunchbox.[^src_user_seed]"
+                                ),
+                            },
+                            {
+                                "type": "p",
+                                "en": "He retired in 1984 with a quiet service legacy of hope.[^src_list_1972][^src_obit_2001]",
+                            },
+                        ],
+                        "sources": ["src_list_1972", "src_obit_2001", "src_oral"],
+                    }
+                ],
+                "timeline": [
+                    {"year": 1930, "title": {"en": "Census"}, "body": {"en": "The 1930 census records Mateo in Ponce."}, "people": ["gp_mateo"], "chapter": "ch1"}
+                ],
+            },
+        )
+        tips = story_check.story_tips(d)
+        joined = "\n".join(tips)
+        assert "1984" in joined and "1972" in joined, tips
+        assert "bare seed" in joined, tips
+        assert "oral_testimony" in joined, tips
+        assert "native_name" in joined, tips
+        assert "12+ consecutive words" in joined, tips
+        assert "archival jargon" in joined, tips
+        assert "cliché" in joined, tips
+        assert "route map" in joined, tips
+        assert "record-forward" in joined, tips
+        # Co-cited 1972 + 2001 on 1984 should NOT trigger an anachronism warning for the second paragraph
+        assert sum("1984" in t for t in tips) == 1, tips
 
 
 if __name__ == "__main__":
@@ -199,4 +270,5 @@ if __name__ == "__main__":
     test_rich_branch_triggers_sample_then_stops()
     test_cli_json_and_demo_mode()
     test_explorer_emits_write_stories()
+    test_story_tips_catch_common_flaws()
     print("story_readiness_test: ok")

@@ -257,6 +257,16 @@ def check(data_dir):
                 pts = b.get('points')
                 if not isinstance(pts, list) or len(pts) < 2:
                     errors.append(f'{where}: map needs at least 2 points')
+                else:
+                    for pi, pt in enumerate(pts):
+                        if not isinstance(pt, dict) or not str(pt.get('label') or '').strip():
+                            errors.append(f'{where}: map point {pi} missing label')
+                            continue
+                        lat, lon = pt.get('lat'), pt.get('lon')
+                        if not isinstance(lat, (int, float)) or isinstance(lat, bool) or not (-90 <= lat <= 90):
+                            errors.append(f'{where}: map point {pt.get("label")!r} invalid lat {lat!r}')
+                        if not isinstance(lon, (int, float)) or isinstance(lon, bool) or not (-180 <= lon <= 180):
+                            errors.append(f'{where}: map point {pt.get("label")!r} invalid lon {lon!r}')
             elif btype == 'scene':
                 errors += check_photo(data_dir, b, where, req_langs=req_langs)
                 scenes = sum(1 for x in ch.get('blocks', [])[:i + 1] if x.get('type') == 'scene')
@@ -367,6 +377,8 @@ def check(data_dir):
                 check_pii(str(v.get(lang) or ''), f'place_context {town}.{lang}')
             ab = v.get('about') or {}
             if isinstance(ab, dict):
+                if 'cue' in ab:
+                    errors.append(f'place_context {town}: "cue" must be a sibling of "about", not nested inside "about"')
                 for lang in ('en', 'es'):
                     check_pii(str(ab.get(lang) or ''), f'place_context {town}.about.{lang}')
             if 'photo' in v:
@@ -408,6 +420,23 @@ def check(data_dir):
 
 _SEED_SRC_ID_RE = re.compile(r'^(?:src_)?(?:user_seed|initial_seed|family_seed)$', re.I)
 _SEED_SRC_TITLE_RE = re.compile(r'\b(?:user[- ]provided|initial seed|family input|seed input)\b', re.I)
+_ARCHIVE_HINT_RE = re.compile(
+    r'\b(?:census|register|archive|obituary|certificate|directory|gazette|manifest|petition|record|index|newspaper|burial|baptism|marriage|birth|death|will|probate|dossier|military|passenger|parish)\b',
+    re.I,
+)
+_ORAL_CUE_RE = re.compile(
+    r'\b(?:family says|family recalls|family remembers|family memory|family lore|remembers|remember|recalls|recalled|recounted|according to|by family|from [^.,;]{1,25} letters|recuerda|cuenta|según la familia)\b',
+    re.I,
+)
+_CLICHE_RE = re.compile(
+    r'\b(?:measured in quiet|quiet service|testament to|indelible mark|tapestry of|woven into|legacy of|steel spine|fixture of|carrying a piece of|settled into a different rhythm|alongside (?:his|her|their) memories|a (?:man|woman|grandmother|grandfather) who knew how to|still reaches .{1,30}generation|lived until (?:19|20)\d\d)\b',
+    re.I,
+)
+_ROLE_JARGON_RE = re.compile(r'\b(?:informant|subject|seed|proband)\b', re.I)
+_RECORD_FORWARD_RE = re.compile(
+    r'\b(?:the (?:\d{4} )?(?:census|directory|manifest|obituary|register|list)|census records)\s+(?:records|lists|shows|notes)\b',
+    re.I,
+)
 
 
 def normalize_write_stories(site):
@@ -431,10 +460,146 @@ def _is_verified_source(sid, src):
         return True
     if _SEED_SRC_ID_RE.match(str(sid)) or _SEED_SRC_TITLE_RE.search(title):
         return False
-    # Plain family-knowledge stubs without URL, local scan, or named informant don't count as researched evidence.
-    if title.lower() in ('family knowledge', 'family records', 'family memory', 'personal knowledge'):
-        return False
-    return bool(title)
+    # Without URL, local scan, or named oral informant, require a dated or archival citation title.
+    return bool(title and (YEAR.search(title) or _ARCHIVE_HINT_RE.search(title)))
+
+
+def story_tips(data_dir):
+    """Return non-fatal literary, grounding, and richness tips for written chapters in stories.json."""
+    data_dir = Path(data_dir).resolve()
+    data = load(data_dir, 'stories.json', {})
+    people = load(data_dir, 'people.json', [])
+    sources = load(data_dir, 'sources.json', {})
+    by_id = {p['id']: p for p in people if isinstance(p, dict) and p.get('id')}
+    tips = []
+
+    for ch in data.get('chapters') or []:
+        if not isinstance(ch, dict) or not ch.get('id'):
+            continue
+        cid = ch['id']
+        blocks = ch.get('blocks') or []
+        en_paras = [str(b.get('en') or '') for b in blocks if isinstance(b, dict) and b.get('type') == 'p']
+        full_en = '\n'.join(en_paras)
+        cited_sids = set(ch.get('sources') or [])
+        for m in NOTE.finditer(full_en):
+            cited_sids.add(m.group(1))
+        linked_pids = _chapter_pids(ch, by_id)
+
+        # 1. Anachronistic footnote year (sentence mentions year > latest co-cited source year)
+        for p_txt in en_paras:
+            marked = re.sub(
+                r'([.!?](?:["”»]|\[\^[A-Za-z0-9_-]+\])*)\s+',
+                r'\1\n',
+                ABBR.sub(lambda m: m.group(0)[:-1] + '\u0001', p_txt),
+            )
+            raw_sents = [s for s in marked.splitlines() if s.strip()]
+            for sent in raw_sents:
+                s_notes = [m.group(1) for m in NOTE.finditer(sent)]
+                if not s_notes:
+                    continue
+                s_years = [int(y) for y in YEAR.findall(plain(sent))]
+                max_y = max(s_years) if s_years else None
+                dated_sids = []
+                for sid in s_notes:
+                    src = sources.get(sid) or {}
+                    if src and not _is_verified_source(sid, src):
+                        tips.append(f'{cid}: footnote [^{sid}] cites a bare seed/unverified source — use a verified record or named oral_testimony')
+                    title = str(src.get('title') or '')
+                    src_years = [int(y) for y in YEAR.findall(title)]
+                    if src_years:
+                        dated_sids.append((sid, max(src_years)))
+                if max_y is not None and dated_sids:
+                    best_sid, best_y = max(dated_sids, key=lambda x: x[1])
+                    if max_y > best_y:
+                        tips.append(
+                            f'{cid}: footnote [^{best_sid}] ({best_y}) cited on sentence mentioning {max_y} — verify source date matches claim'
+                        )
+
+        # 2. Oral testimony attribution (missing OR over-repeated)
+        has_oral = any((sources.get(sid) or {}).get('type') == 'oral_testimony' for sid in cited_sids)
+        oral_hits = len(_ORAL_CUE_RE.findall(plain(full_en)))
+        if has_oral and oral_hits == 0:
+            tips.append(f'{cid}: cites oral_testimony without attribution wording (e.g. "his son recalls", "the family says")')
+        elif oral_hits >= 3:
+            tips.append(f'{cid}: repeats oral-attribution cues {oral_hits} times — 1–2 light cues per chapter reads more naturally')
+
+        # 2b. Verbatim notes pasting (>= 12 consecutive words copied from a linked person's notes)
+        for pid in sorted(linked_pids):
+            n_words = WORD.findall(fold(str((by_id.get(pid) or {}).get('notes') or '')))
+            if len(n_words) < 12:
+                continue
+            p_words = WORD.findall(fold(plain(full_en)))
+            if len(p_words) < 12:
+                continue
+            note_ngrams = {tuple(n_words[j:j + 12]) for j in range(len(n_words) - 11)}
+            if any(tuple(p_words[j:j + 12]) in note_ngrams for j in range(len(p_words) - 11)):
+                tips.append(f'{cid}: shares 12+ consecutive words verbatim with {pid} notes — reshape into fresh narrative prose')
+
+        # 2c. Closing-paragraph phrase echo (4+ consecutive words repeated from previous paragraph)
+        if len(en_paras) >= 2:
+            prev_w = WORD.findall(fold(plain(en_paras[-2])))
+            last_w = WORD.findall(fold(plain(en_paras[-1])))
+            if len(prev_w) >= 4 and len(last_w) >= 4:
+                prev_ng = {tuple(prev_w[j:j + 4]) for j in range(len(prev_w) - 3)}
+                echo = next((' '.join(last_w[j:j + 4]) for j in range(len(last_w) - 3) if tuple(last_w[j:j + 4]) in prev_ng), None)
+                if echo:
+                    tips.append(f'{cid}: closing paragraph echoes {echo!r} from the previous paragraph — give the ending a fresh image')
+
+        # 2d. Archival jargon in tree_roles
+        for rpid, rval in (ch.get('tree_roles') or {}).items():
+            if isinstance(rval, dict) and _ROLE_JARGON_RE.search(str(rval.get('en') or '')):
+                tips.append(f'{cid}: tree_roles[{rpid}] uses archival jargon ({rval.get("en")!r}) — keep family-facing')
+
+        # 2e. Excessive repetition of a single footnote in one short chapter
+        fn_counts = {}
+        for m in NOTE.finditer(full_en):
+            fn_counts[m.group(1)] = fn_counts.get(m.group(1), 0) + 1
+        for sid, cnt in sorted(fn_counts.items()):
+            if cnt >= 6:
+                tips.append(f'{cid}: footnote [^{sid}] repeated {cnt} times — group citations per paragraph/claim cluster to reduce clutter')
+
+        # 3. Unused native_name scripts
+        for pid in sorted(linked_pids):
+            nn = (by_id.get(pid) or {}).get('native_name')
+            nn_txt = nn.get('text', '') if isinstance(nn, dict) else (nn if isinstance(nn, str) else '')
+            nn_txt = str(nn_txt).strip()
+            if nn_txt and nn_txt not in full_en:
+                tips.append(f'{cid}: {pid} has native_name "{nn_txt}" in people.json — consider surfacing it in the chapter')
+
+        # 4. Stock AI clichés / flat tombstone lines
+        cm = _CLICHE_RE.search(plain(full_en))
+        if cm:
+            tips.append(f'{cid}: cliché or flat tombstone phrase {cm.group(0)!r} — replace with a concrete grounded image')
+
+        # 5. Missing interactive richness
+        if not ch.get('ask_prompt'):
+            tips.append(f'{cid}: missing curiosity-driven ask_prompt')
+        if not ch.get('tree'):
+            tips.append(f'{cid}: missing tree: true mini-tree')
+        has_map = any(isinstance(b, dict) and b.get('type') == 'map' for b in blocks)
+        has_mig = any(
+            (by_id.get(pid) or {}).get('migrations')
+            or (
+                _norm_town((by_id.get(pid) or {}).get('birthplace'))
+                and _norm_town((by_id.get(pid) or {}).get('deathplace') or (by_id.get(pid) or {}).get('buried'))
+                and _norm_town((by_id.get(pid) or {}).get('birthplace'))
+                != _norm_town((by_id.get(pid) or {}).get('deathplace') or (by_id.get(pid) or {}).get('buried'))
+            )
+            for pid in linked_pids
+        )
+        if has_mig and not has_map:
+            tips.append(f'{cid}: linked ancestors moved between places but chapter has no route map block')
+
+    # 6. Timeline card craft checks (keep records behind the story, not record-forward)
+    for ti_idx, ti in enumerate(data.get('timeline') or []):
+        if not isinstance(ti, dict):
+            continue
+        tb = str((ti.get('body') or {}).get('en') or '')
+        rm = _RECORD_FORWARD_RE.search(tb)
+        if rm:
+            tips.append(f'timeline[{ti_idx}]: record-forward wording {rm.group(0)!r} — tell what happened rather than what the register lists')
+
+    return tips
 
 
 def _norm_town(place):
@@ -543,7 +708,12 @@ def readiness(data_dir):
         covered_by = None
         for ch, pids in ch_pids:
             bp = ch.get('branch_person')
-            if (bp and bp in br_anc) or len(pids & set(br_anc.keys())) >= 2:
+            roles = ch.get('tree_roles') or {}
+            if (
+                (bp and bp in br_anc)
+                or len(pids & set(br_anc.keys())) >= 2
+                or (len(br_anc) == 1 and br_id in roles)
+            ):
                 covered_by = ch['id']
                 break
 
@@ -608,6 +778,30 @@ def readiness(data_dir):
             status = 'too_thin'
 
         score = len(hooks) * 10 + min(len(verified_srcs), 10) * 3 + min(len(deceased), 10) * 2
+        native_names = []
+        oral_informants = []
+        career_stories = []
+        migration_stops = []
+        for p in deceased:
+            nn = p.get('native_name')
+            nn_txt = nn.get('text', '') if isinstance(nn, dict) else (nn if isinstance(nn, str) else '')
+            if str(nn_txt).strip():
+                native_names.append(f"{p.get('name') or p['id']} ({str(nn_txt).strip()})")
+            for sid in p.get('sources') or []:
+                s = sources.get(sid) or {}
+                if s.get('type') == 'oral_testimony' and s.get('informant'):
+                    inf = str(s['informant']).strip()
+                    if inf and inf not in oral_informants:
+                        oral_informants.append(inf)
+            for c in p.get('careers') or []:
+                if isinstance(c, dict) and (c.get('story') or {}).get('en'):
+                    career_stories.append(p['id'])
+            for m in p.get('migrations') or []:
+                if isinstance(m, dict):
+                    for k in ('from', 'to'):
+                        loc = str(m.get(k) or '').strip()
+                        if loc and loc not in migration_stops:
+                            migration_stops.append(loc)
         branches.append({
             'id': br_id,
             'name': by_id[br_id].get('name') or br_id,
@@ -619,6 +813,12 @@ def readiness(data_dir):
             'verified_sources': len(verified_srcs),
             'hooks': hooks,
             'missing': missing,
+            'ingredients': {
+                'native_names': native_names,
+                'oral_informants': oral_informants,
+                'career_stories': sorted(set(career_stories)),
+                'migration_stops': migration_stops,
+            },
         })
 
     branches.sort(key=lambda b: (b['covered'], b['status'] != 'ready', -b['score'], b['id']))
@@ -658,6 +858,18 @@ def _format_readiness(rep):
             f"  -> Ready for 1 standout sample chapter: {b['name']} ({b['id']}) "
             f"[{b['deceased_count']} deceased, {b['verified_sources']} verified sources, hooks: {', '.join(b['hooks'])}]"
         )
+        ing = b.get('ingredients') or {}
+        ing_parts = []
+        if ing.get('native_names'):
+            ing_parts.append(f"native_names={'; '.join(ing['native_names'])}")
+        if ing.get('oral_informants'):
+            ing_parts.append(f"oral_testimony_by={', '.join(ing['oral_informants'])}")
+        if ing.get('career_stories'):
+            ing_parts.append(f"careers.story={','.join(ing['career_stories'])}")
+        if ing.get('migration_stops'):
+            ing_parts.append(f"route={' -> '.join(ing['migration_stops'])}")
+        if ing_parts:
+            lines.append('     story ingredients: ' + ' | '.join(ing_parts))
     elif rep['recommended_action'] == 'sample_done':
         more = rep['ready_count']
         lines.append(
@@ -708,6 +920,8 @@ if __name__ == '__main__':
     bare = unillustrated(data_dir)
     if bare:
         print('story tip: no photo of a place or event yet in', ', '.join(bare), '(see engine/find_photos.py)')
+    for tip in story_tips(data_dir):
+        print('story tip:', tip)
     for p in problems:
         print('story:', p)
     print(f'story check: {len(problems)} problem(s)' if problems else 'story check: ok')

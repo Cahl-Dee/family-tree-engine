@@ -1570,6 +1570,7 @@ addEventListener('resize',()=>requestAnimationFrame(paintStoryTrees));
 document.addEventListener('pointerout',e=>{const cv=e.target.closest&&e.target.closest('canvas[data-sttree]');if(!cv)return;const t=stTrees.get(cv.dataset.sttree);hidePeek();if(t&&t.hover){t.hover=null;paintStoryTree(cv)}});
 function _fmtStoryPara(txt,fnMap,fnOrder,chId){
   let h=esc(txt||'');
+  h=h.replace(/\*([^\s*<>](?:[^*\n<>]*[^\s*<>])?)\*/g,'<em>$1</em>');
   h=h.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g,(_,pid,lbl)=>N[pid]?`<button type="button" class="st-plink" data-go="${esc(pid)}">${lbl}</button>`:lbl);
   h=h.replace(/\[\^([a-zA-Z0-9_-]+)\]/g,(_,sid)=>{
     if(!fnMap.has(sid)){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}

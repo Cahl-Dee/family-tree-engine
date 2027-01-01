@@ -78,7 +78,7 @@ Interactive document annotations (`documents/annotations.json` — callout boxes
 
 Hand-crafted chapters in `stories.json` default to `"write_stories": "sample"` in `site.json` so agents wow the user with **1** standout chapter without burning tokens writing every branch upfront.
 - Always run `python3 engine/story_check.py --data . --readiness` before writing `stories.json` to verify a branch has enough verified sources and narrative hooks (bio notes, migrations, careers/news, media, or multi-generation depth).
-- **`"sample"` (default):** If `stories.json` has 0 chapters and `action=write_sample`, write **1** illustrated chapter for `best_branch` following [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md) and validate with `story_check.py`. Stop after 1 chapter — other branches stay auto-generated until the user opts into `"full"`.
+- **`"sample"` (default):** If `stories.json` has 0 chapters and `action=write_sample`, write **1** illustrated chapter for `best_branch` following [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md) (`tree: true` + unambiguous `tree_roles`, complete `map`, `timeline`, curiosity-driven `ask_prompt`, claim-level footnote date & record-type audit, fresh prose with zero invented details or closing-paragraph repetition) and resolve any `story tip:` from `story_check.py`. Stop after 1 chapter — other branches stay auto-generated until the user opts into `"full"`.
 - **`"full"` (`true`):** Write and maintain illustrated chapters for all `ready` branches.
 - **`"off"` (`false`):** Do not write `stories.json` chapters automatically (the UI still auto-generates chapters from `people.json`).
 
