@@ -739,7 +739,7 @@ addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(documen
   if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
   if(view==='story'&&storyView==='book'&&!$('panel').classList.contains('on')&&!$('ffpop').classList.contains('on')&&!$('askpanel').classList.contains('on')&&!$('find').classList.contains('on')){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-      const btn=document.querySelector(e.key==='ArrowLeft'?'.st-bnav .st-bprev':'.st-bnav .st-bnext, .st-cover .st-bnext');
+      const btn=document.querySelector(e.key==='ArrowLeft'?'.st-bnav .st-bprev':'.st-upnext.st-bnext, .st-bnav .st-bnext, .st-cover .st-bnext');
       if(btn){e.preventDefault();btn.click();return}
     }
   }

@@ -184,12 +184,42 @@ def check(data_dir):
             if FULL_DATE.search(pt) or FULL_DATE_ES.search(pt):
                 errors.append(f'{where}: exact date in text that names a living person')
 
+    parts = data.get('parts') or []
+    part_ids = set()
+    for idx, pt in enumerate(parts):
+        if not isinstance(pt, dict) or not pt.get('id'):
+            errors.append(f'parts[{idx}]: missing id')
+            continue
+        pid = str(pt['id'])
+        part_ids.add(pid)
+        ttl = pt.get('title') or {}
+        for lang in req_langs:
+            if not str(ttl.get(lang) or '').strip():
+                errors.append(f'parts[{idx}] ({pid}): missing title.{lang}')
+        for field in ('title', 'subtitle'):
+            val = pt.get(field) or {}
+            if isinstance(val, dict):
+                for lang in ('en', 'es'):
+                    check_pii(str(val.get(lang) or ''), f'parts[{idx}] {field}.{lang}')
+    fw = data.get('foreword')
+    if isinstance(fw, dict):
+        for lang in ('en', 'es'):
+            ftxt = str(fw.get(lang) or '')
+            if ftxt:
+                fwho = people_in(ftxt, names, name_index)
+                if fwho & children:
+                    errors.append(f'foreword.{lang}: mentions under-13 child ({", ".join(sorted(fwho & children))})')
+                check_pii(ftxt, f'foreword.{lang}', has_living=bool(fwho & living))
+
     chapters = data.get('chapters', [])
     chapter_ids = {ch.get('id') for ch in chapters if ch.get('id')}
     before_edges = {}
 
     for ch in chapters:
         cid, everyone, words = ch['id'], set(), 0
+        pt_id = ch.get('part')
+        if pt_id and part_ids and pt_id not in part_ids:
+            errors.append(f'{cid}: part {pt_id!r} is not in parts[]')
         bp = ch.get('branch_person')
         if bp:
             if bp not in by_id:
