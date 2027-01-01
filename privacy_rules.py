@@ -226,6 +226,148 @@ _THAI_BE_RE = re.compile(
     rf"(?:พ\.ศ\.|B\.?E\.?)\s*(2[456]\d{{2}})|(?:{_MON_TH_NAMES})\s*(2[456]\d{{2}})",
     re.I,
 )
+# Non-Gregorian / open-ended dates that extract_year() cannot safely convert to a bounded Gregorian birth year.
+# Fail closed to living when no death date is recorded.
+_AMBIGUOUS_CALENDAR_RE = re.compile(
+    r"@#D(?:HIJRI|FRENCH\s+R|JULIAN|UNKNOWN|JALALI|PERSIAN)@"
+    r"|\b(?:A\.?H\.?|H\.|S\.?H\.?|A\.?P\.?)\s*\d{2,4}\b"
+    r"|\b\d{3,4}\s*(?:A\.?H\.?|S\.?H\.?|A\.?P\.?)\b"
+    r"|\b(?:Muharram|Safar|Rabi(?:['’\s-]*(?:al-)?(?:Awwal|Thani|I|II))?|Jumada|Rajab|Sha['’]?ban|Ramadan|Shawwal|Dhu[\s-]+al-(?:Qa['’]?dah|Hijjah))\b"
+    r"|\b(?:Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Bahman|Esfand)\b"
+    r"|\b(?:Vend[eé]miaire|Brumaire|Frimaire|Niv[oô]se|Pluvi[oô]se|Vent[oô]se|Germinal|Flor[eé]al|Prairial|Messidor|Thermidor|Fructidor)\b",
+    re.I,
+)
+_OPEN_AFTER_BIRTH_RE = re.compile(r"^\s*(?:aft\.?|after|from)\b", re.I)
+_NON_ASCII_NON_THAI_DIGIT_RE = re.compile(r"[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]")
+_RELATIONAL_PREFIX_WORDS = (
+    r"(?:mother|father|parent|wife|husband|spouse|widow|widower|consort|"
+    r"son|daughter|child|baby|infant|brother|sister|sibling|"
+    r"grandmother|grandfather|grandparent|grandson|granddaughter|"
+    r"aunt|uncle|cousin|nephew|niece|in-law|relative|m\.|f\.|w\.|h\.|"
+    r"madre|padre|esposa|esposo|viuda|viudo|hijo|hija|hermano|hermana|"
+    r"n[eé]e|born|of|de|del|da|di|von|van)"
+)
+_NAME_PAREN_RE = re.compile(r"\s*\([^)]*\)")
+_NAME_BRACKET_RE = re.compile(r"\s*\[[^\]]*\]")
+
+
+def is_fail_closed_date_ambiguous(date_str: str | None) -> bool:
+    """Return True when a birth date uses an unconvertible calendar, non-ASCII non-Thai digits, or open-ended AFT/after."""
+    if not date_str:
+        return False
+    s = str(date_str).strip()
+    if not s:
+        return False
+    if _AMBIGUOUS_CALENDAR_RE.search(s):
+        return True
+    if _OPEN_AFTER_BIRTH_RE.search(s):
+        return True
+    if _NON_ASCII_NON_THAI_DIGIT_RE.search(s):
+        return True
+    if "@#DHEBREW@" in s.upper():
+        # Convertible only when a 5000-5999 Hebrew year is present
+        if not re.search(r"\b5\d{3}\b", s):
+            return True
+    return False
+
+
+def _clean_name_for_match(name: str) -> str:
+    s = _NAME_PAREN_RE.sub(" ", str(name or "").replace("/", " "))
+    s = _NAME_BRACKET_RE.sub(" ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _name_match_candidates(living_names, own_name: str = "") -> list[str]:
+    own_f = fold(_clean_name_for_match(own_name))
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in living_names or ():
+        cleaned = _clean_name_for_match(str(raw or ""))
+        fc = fold(cleaned)
+        if not fc or fc == own_f or fc in seen:
+            continue
+        words = [w for w in re.split(r"[\s,;/()\[\]-]+", fc) if w]
+        # Require at least 2 tokens and >=5 folded chars to avoid false positives on short single words
+        if len(words) < 2 or len(fc) < 5:
+            continue
+        seen.add(fc)
+        out.append(cleaned)
+    out.sort(key=len, reverse=True)
+    return out
+
+
+def _living_name_pattern(name: str) -> re.Pattern[str]:
+    tokens = [t for t in re.split(r"[\s/]+", name.strip()) if t]
+    # Allow optional GEDCOM slashes or whitespace/punctuation between tokens
+    body = r"[\s/]+".join(re.escape(t) for t in tokens)
+    return re.compile(rf"(?<!\w){body}(?!\w)", re.I | re.U)
+
+
+def find_living_name_mentions(text: str | None, living_names, *, own_name: str = "") -> list[str]:
+    """Return any living/private full names found embedded in a deceased relative's name/text field."""
+    if not text:
+        return []
+    s = str(text)
+    s_fold = fold(s)
+    hits: list[str] = []
+    for cand in _name_match_candidates(living_names, own_name=own_name):
+        rx = _living_name_pattern(cand)
+        if rx.search(s) or _living_name_pattern(fold(cand)).search(s_fold):
+            hits.append(cand)
+    return hits
+
+
+def scrub_living_names_from_text(text: str | None, living_names, *, own_name: str = "") -> str:
+    """Strip embedded living/private person names (and relational tails like ', mother of Alice Quill') from a name field.
+
+    Handles lowercase, Title Case ('Baby Of Alice Quill'), ALL CAPS ('MOTHER OF ALICE QUILL'),
+    and parenthetical/comma/dash relational phrases.
+    """
+    if not text:
+        return ""
+    s = str(text)
+    cands = _name_match_candidates(living_names, own_name=own_name)
+    if not cands:
+        return s
+
+    for cand in cands:
+        rx_raw = _living_name_pattern(cand)
+        rx_fold = _living_name_pattern(fold(cand))
+        if not rx_raw.search(s) and not rx_fold.search(fold(s)):
+            continue
+        tok_pat = r"[\s/]+".join(re.escape(t) for t in re.split(r"[\s/]+", cand.strip()) if t)
+        # 1. Remove parenthetical or bracketed clause containing the living name
+        s = re.sub(rf"\s*[\(\[][^\)\]]*(?<!\w){tok_pat}(?!\w)[^\)\]]*[\)\]]", "", s, flags=re.I | re.U)
+        # 2. Remove comma/semicolon/colon/dash trailing relational clause containing the living name
+        s = re.sub(rf"\s*[,;:\-–—]\s*[^,;:\-–—]*(?<!\w){tok_pat}(?!\w)[^,;:\-–—]*", "", s, flags=re.I | re.U)
+        # 3. Remove inline relational prefix + living name (case-insensitive: lowercase, Title Case, ALL CAPS)
+        s = re.sub(
+            rf"\b(?:{_RELATIONAL_PREFIX_WORDS}\s+){{1,3}}(?:of\s+|de\s+)?(?<!\w){tok_pat}(?!\w)",
+            "",
+            s,
+            flags=re.I | re.U,
+        )
+        # 4. Fallback: remove any remaining bare occurrence of the living name (including diacritic-folded matches)
+        s = rx_raw.sub("", s)
+        if rx_fold.search(fold(s)):
+            # Diacritic-insensitive fallback: drop matching token span on normalized tokens
+            words = re.split(r"(\s+)", s)
+            cand_toks = [fold(t) for t in re.split(r"[\s/]+", cand.strip()) if t]
+            n_ct = len(cand_toks)
+            word_idxs = [i for i, w in enumerate(words) if w and not w.isspace()]
+            drop: set[int] = set()
+            for wi in range(len(word_idxs) - n_ct + 1):
+                chunk = [fold(words[word_idxs[wi + j]].strip("/,.;:()[]")) for j in range(n_ct)]
+                if chunk == cand_toks:
+                    for j in range(n_ct):
+                        drop.add(word_idxs[wi + j])
+            if drop:
+                s = "".join(w for i, w in enumerate(words) if i not in drop)
+
+    s = re.sub(r"\s*[,;:\-–—]+\s*$", "", s)
+    s = re.sub(r"^\s*[,;:\-–—]+\s*", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
 _PLACE_SEP_RE = re.compile(r"[,،、，]")
 _CAUCASUS_GE_FOLD = frozenset({
     "tbilisi", "batumi", "kutaisi", "rustavi", "gori", "sukhumi", "zugdidi", "telavi", "poti",
@@ -394,12 +536,16 @@ def is_child_person(p: dict) -> bool:
 
 
 def is_living_privacy(p: dict, rules: dict | None = None) -> bool:
+    if p.get("private"):
+        return True
     if p.get("died"):
         return False
     if p.get("living"):
         return True
     born = p.get("born", "") or ""
     if "living" in born.lower():
+        return True
+    if is_fail_closed_date_ambiguous(born):
         return True
     cr = _get_compiled_rules(rules)
     y = extract_year(born)

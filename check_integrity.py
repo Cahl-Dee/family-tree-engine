@@ -25,6 +25,7 @@ from geocoder import audit_birthplaces
 import heritage
 from integrity_bio import check_bio_and_chronology
 from integrity_html import verify_html_and_exports
+from media_safety import check_magic_bytes, has_gps_metadata
 from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
@@ -250,6 +251,7 @@ def _check_media_and_annotations(
     errors: list[str],
 ) -> None:
     es_on = spanish_enabled(site)
+    checked_media_files: set[pathlib.Path] = set()
 
     # 1, 2, 4. Manifest checks: duplicates, SHA-256 dups (Find a Grave), impossible person-dates, completeness
     for rel in _MANIFEST_RELPATHS:
@@ -277,16 +279,28 @@ def _check_media_and_annotations(
                     )
                 else:
                     seen_paths[lp] = idx
-                if is_fg:
-                    fp = data_dir / lp
-                    if fp.is_file():
-                        digest = hashlib.sha256(fp.read_bytes()).hexdigest()
-                        if digest in fg_hashes:
-                            errors.append(
-                                f"Duplicate Find a Grave image bytes (SHA-256) in {rel}: {fg_hashes[digest]!r} and {lp!r}"
-                            )
+                fp = data_dir / lp
+                if fp.is_file():
+                    resolved_fp = fp.resolve()
+                    if resolved_fp not in checked_media_files:
+                        checked_media_files.add(resolved_fp)
+                        mb_err = check_magic_bytes(fp)
+                        if mb_err:
+                            errors.append(f"Invalid media file in {rel} ({lp}): {mb_err}")
                         else:
-                            fg_hashes[digest] = lp
+                            gps_err = has_gps_metadata(fp)
+                            if gps_err:
+                                errors.append(
+                                    f"Privacy violation in {rel} ({lp}): {gps_err} (strip EXIF/XMP GPS metadata before committing)"
+                                )
+                if is_fg and fp.is_file():
+                    digest = hashlib.sha256(fp.read_bytes()).hexdigest()
+                    if digest in fg_hashes:
+                        errors.append(
+                            f"Duplicate Find a Grave image bytes (SHA-256) in {rel}: {fg_hashes[digest]!r} and {lp!r}"
+                        )
+                    else:
+                        fg_hashes[digest] = lp
 
             # Impossible person-date tags (skip documents/places/ historical/modern town views)
             if not lp.startswith("documents/places/"):
@@ -387,6 +401,76 @@ def _check_media_and_annotations(
                             errors.append(
                                 f"Annotation schema error in {key}: callouts[{cidx}].box out of [0, 1] range ({box!r})"
                             )
+
+    # 4. Binary safety scan on all local media files in documents/ and photos/ (magic bytes + EXIF/XMP GPS)
+    for media_sub in ("documents", "photos"):
+        mdir = data_dir / media_sub
+        if not mdir.is_dir():
+            continue
+        for fp in sorted(mdir.rglob("*")):
+            if not fp.is_file():
+                continue
+            ext = fp.suffix.lower()
+            if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf", ".tif", ".tiff", ".jp2"):
+                continue
+            resolved_fp = fp.resolve()
+            if resolved_fp in checked_media_files:
+                continue
+            checked_media_files.add(resolved_fp)
+            rel_fp = fp.relative_to(data_dir).as_posix()
+            mb_err = check_magic_bytes(fp)
+            if mb_err:
+                errors.append(f"Invalid media file ({rel_fp}): {mb_err}")
+                continue
+            gps_err = has_gps_metadata(fp)
+            if gps_err:
+                errors.append(
+                    f"Privacy violation ({rel_fp}): {gps_err} (strip EXIF/XMP GPS metadata before committing)"
+                )
+
+
+_LEDGER_REFUSAL_RE = re.compile(
+    r"\b(?:403\s*forbidden|http\s*403|http\s*429|http\s*503|too many requests|"
+    r"cloudflare|turnstile|captcha|recaptcha|access denied|login wall|paywall|bot block|rate[- ]limit(?:ed)?)\b",
+    re.I,
+)
+_LEDGER_REFUSAL_STATUS_RE = re.compile(r"(?:refus|block|timeout|offline|unfinish|partial|error|403|429)", re.I)
+
+
+def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: list[str]) -> None:
+    """Validate research_ledger.json: ensure WAF/CAPTCHA/403 refusals aren't logged as confirmed 'not_found'."""
+    lp = data_dir / "research_ledger.json"
+    if not lp.is_file():
+        return
+    try:
+        led = load_json(lp)
+    except Exception as exc:
+        errors.append(f"Invalid research_ledger.json: {exc}")
+        return
+    if not isinstance(led, dict):
+        errors.append("research_ledger.json must be a JSON object")
+        return
+
+    for section in ("negative_archives", "exhausted_searches"):
+        items = led.get(section)
+        if not isinstance(items, list):
+            continue
+        for idx, item in enumerate(items):
+            if not isinstance(item, dict):
+                continue
+            st = str(item.get("status") or "").strip().lower()
+            blob = " ".join(
+                str(item.get(k) or "") for k in ("result", "reason", "notes", "summary", "error")
+            )
+            if _LEDGER_REFUSAL_RE.search(blob):
+                if st == "not_found":
+                    errors.append(
+                        f"research_ledger.json {section}[{idx}]: archive refusal/block (CAPTCHA/403/429/login wall) cannot be logged with status='not_found'; use status='refused' or 'unfinished'"
+                    )
+                elif not _LEDGER_REFUSAL_STATUS_RE.search(st):
+                    warnings.append(
+                        f"research_ledger.json {section}[{idx}]: looks like an archive block/refusal; set status='refused' (refused != not found)"
+                    )
 
 
 def check_current_tree(
@@ -807,6 +891,7 @@ def check_current_tree(
 
     # Guard manifests & annotations against duplicates, impossible person-dates, privacy leaks, and missing metadata
     _check_media_and_annotations(data_dir, site, rules, by_id, errors)
+    _check_research_ledger(data_dir, errors, warnings)
 
     # Biological, chronological, cycle, and pedigree-collapse sanity checks
     bio_errors, bio_warnings, bio_infos = check_bio_and_chronology(people, site, rules)

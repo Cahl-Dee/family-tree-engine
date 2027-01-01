@@ -24,7 +24,11 @@ does not have to.
     Living relatives may appear in historical context or childhood memories only when
     no current town/residence or exact birth date is exposed. Children under 13 get no story.
 11. A quotation is words someone actually set down. A summary of a record is not one.
+    Keep uncertainty markers (`[?word]`, `[a|b]`, `[illegible]`) in transcripts; never
+    silently smooth an uncertain reading into settled prose.
 12. Check the newest `origin/main` before rewriting; research sessions correct facts often.
+    Count independent voices, not copies: a death certificate and an obituary informed
+    by the same relative are one voice, not two independent proofs.
 13. Say how each person is related to someone the reader already knows. A name alone
     means nothing five generations back.
 14. A detail belongs to the date of its record. A job on a 1972 certificate is not

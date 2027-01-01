@@ -34,6 +34,7 @@ from privacy_rules import (
     build_extra_region_states,
     check_living_pii_text,
     extract_year,
+    find_living_name_mentions,
     fold,
     is_child_person,
     is_living_privacy,
@@ -1101,6 +1102,16 @@ def verify_gedcom_privacy(
 
         if not is_living:
             indi_status_by_xref[xref] = "deceased"
+            # Verify no living/under-13 person's name is embedded in a deceased relative's NAME fields
+            living_names_for_check = ctx["living_or_child_summary_names"]
+            if living_names_for_check:
+                for n_node in _ged_children(rec, "NAME"):
+                    n_val = re.sub(r"\s+", " ", str(n_node.get("value") or "").replace("/", " ")).strip()
+                    leaked = find_living_name_mentions(n_val, living_names_for_check, own_name=n_val)
+                    if leaked:
+                        errors.append(
+                            f"[{label}] Deceased INDI {xref} ({clean_name}) NAME leaks living person name {leaked[0]!r}"
+                        )
             continue
 
         indi_status_by_xref[xref] = "living"
