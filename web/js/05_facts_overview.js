@@ -655,5 +655,5 @@ function renderOvFacts(){
 
 /* ---------- overview ---------- */
 let featGal=[];
-let ovMode='dash',storyScrollBound=false,storyFilter='mine',storyView='scroll',storyBookCh=null,storyTocOpen=false,pendingStoryCh=null,activeStoryCh=null,storyMed=[];
+let ovMode='dash',storyScrollBound=false,storyFilter='mine',storyView='book',storyBookCh=null,storyTocOpen=false,pendingStoryCh=null,activeStoryCh=null,storyMed=[];
 try{const sv=localStorage.getItem('ft_story_view');if(sv==='book'||sv==='scroll')storyView=sv}catch{}

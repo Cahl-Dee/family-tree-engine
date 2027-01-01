@@ -898,16 +898,18 @@ function buildPersonalChapters(viewerId){
     ?brAnc.has(ch.branch_person)
     :_chapterPids(ch).some(pid=>brAnc.has(pid)&&pid!==viewerId);
 
-  // Pass 2a: Match editorial chapters first so we know which shallow roots are already richly told
+  // Pass 2a: Match all editorial chapters for each direct branch root so multi-chapter branches stay clustered
   const unmatchedRoots=[];
   branchRoots.forEach(brId=>{
     const brAnc=up(brId);
     brAnc.forEach((_,k)=>coveredAnc.add(k));
-    const match=allEditorial.find(ch=>!usedEditorial.has(ch.id)&&edMatchesBr(ch,brAnc));
-    if(match){
-      usedEditorial.add(match.id);
-      const bpRel=(match.branch_person&&vAnc.has(match.branch_person)?rel(match.branch_person):'')||rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`);
-      mine.push({ch:match,direct:true,bpRel});
+    const matches=allEditorial.filter(ch=>!usedEditorial.has(ch.id)&&edMatchesBr(ch,brAnc));
+    if(matches.length){
+      matches.forEach(match=>{
+        usedEditorial.add(match.id);
+        const bpRel=(match.branch_person&&vAnc.has(match.branch_person)?rel(match.branch_person):'')||rel(brId)||tr(`${first(viewerId)}'s direct line`,`Línea directa de ${first(viewerId)}`);
+        mine.push({ch:match,direct:true,bpRel});
+      });
     }else{
       unmatchedRoots.push({brId,brAnc});
     }
@@ -965,13 +967,22 @@ function buildPersonalChapters(viewerId){
     }
   });
 
-  // A chapter marked "before" reads just ahead of the chapter it names
-  for(const x of mine.filter(x=>x.ch.before)){
-    const at=mine.findIndex(y=>y.ch.id===x.ch.before);
-    if(at<0)continue;
-    mine.splice(mine.indexOf(x),1);
-    mine.splice(mine.findIndex(y=>y.ch.id===x.ch.before),0,x);
-  }
+  // A chapter marked "before" reads just ahead of the chapter it names (works for chains and both mine & ext)
+  const _applyBeforeOrder=arr=>{
+    for(let pass=0;pass<arr.length;pass++){
+      let moved=false;
+      for(const x of arr.filter(i=>i.ch.before)){
+        const cur=arr.indexOf(x),at=arr.findIndex(y=>y.ch.id===x.ch.before);
+        if(at<0||cur===at-1)continue;
+        arr.splice(cur,1);
+        arr.splice(arr.findIndex(y=>y.ch.id===x.ch.before),0,x);
+        moved=true;
+      }
+      if(!moved)break;
+    }
+  };
+  _applyBeforeOrder(mine);
+  _applyBeforeOrder(ext);
 
   // 3. Discover major researched horizontal / in-law / step-family branches for "All Stories" (e.g. Maria's branches, Elaine's branches)
   const extCandidates=[];
@@ -1704,6 +1715,34 @@ function jumpToStoryCh(cid,smooth=false){
   scheduleSettle(doSmooth?700:450);
   _stJumpMaxTm=setTimeout(()=>{if(storyJumpTarget===cid){align(false);cancelStoryJump()}},2800);
 }
+const _STORY_PROG_KEY='ft_story_prog';
+function _storyProgLoad(){try{const raw=localStorage.getItem(_STORY_PROG_KEY);const d=raw&&JSON.parse(raw);return d&&typeof d==='object'?d:{}}catch{return {}}}
+function _storyProgGet(vid){const d=_storyProgLoad();const e=d[vid];return {last:e&&typeof e.last==='string'?e.last:null,read:new Set(Array.isArray(e&&e.read)?e.read:[])}}
+function _storyProgMark(vid,cid){
+  if(!vid||!cid||cid==='__COVER__'||cid==='__END__'||cid==='cover'||cid==='end')return;
+  const d=_storyProgLoad();
+  const cur=d[vid]&&typeof d[vid]==='object'?d[vid]:{last:null,read:[]};
+  cur.last=cid;
+  const rd=Array.isArray(cur.read)?cur.read:[];
+  if(!rd.includes(cid))rd.push(cid);
+  cur.read=rd.slice(-80);
+  d[vid]=cur;
+  try{localStorage.setItem(_STORY_PROG_KEY,JSON.stringify(d))}catch{}
+}
+function _chapterThumb(ch){
+  for(const b of (ch&&ch.blocks)||[]){
+    if(b.type==='scene'&&b.url)return b.url;
+    if(b.type==='scans'&&b.items){
+      const pic=b.items.find(m=>m.u&&m.k&&m.k!=='doc');
+      if(pic)return th(pic.u);
+    }
+  }
+  return '';
+}
+function _romanNum(n){
+  const r=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+  return r[n]||String(n);
+}
 function renderStoryReader(scrollCh=null){
   cancelStoryJump();
   const viewer=storyMe();
@@ -1715,11 +1754,17 @@ function renderStoryReader(scrollCh=null){
   const ordered=storyFilter==='mine'?mine:[...mine,...ext];
   storyMed=[];
   const isPersonal=ext.length===0||storyFilter==='mine';
+  const hasClose=Boolean(ordered[0]&&ordered[0].isClose);
+  const chDispNum=ix=>hasClose?ix:ix+1;
+  const numTotal=Math.max(1,ordered.length-(hasClose?1:0));
+  const prog=_storyProgGet(viewer);
+  const partMap=new Map();
+  ((STORY&&STORY.parts)||[]).forEach((pt,idx)=>{if(pt&&pt.id)partMap.set(pt.id,{...pt,num:idx+1})});
   const mountStSeg=()=>{
     const sig=lang;
     let seg=$('st-seg'),body=$('st-body');
     if(!seg||!body||seg.dataset.sig!==sig){
-      $('story').innerHTML=`<div class="seg" id="st-seg" data-sig="${sig}" style="margin-bottom:14px"><div class="pill" data-pk="st-fmt" aria-label="${tr('Reading format','Formato de lectura')}"><button data-stv="scroll" class="${storyView==='scroll'?'on':''}">${tr('Scroll','Desplazar')}</button><button data-stv="book" class="${storyView==='book'?'on':''}">${tr('Book','Libro')}</button></div></div><div id="st-body"></div>`;
+      $('story').innerHTML=`<div class="seg" id="st-seg" data-sig="${sig}" style="margin-bottom:14px"><div class="pill" data-pk="st-fmt" aria-label="${tr('Reading format','Formato de lectura')}"><button data-stv="book" class="${storyView==='book'?'on':''}">${tr('Book','Libro')}</button><button data-stv="scroll" class="${storyView==='scroll'?'on':''}">${tr('Scroll','Desplazar')}</button></div></div><div id="st-body"></div>`;
       seg=$('st-seg');body=$('st-body');
       syncSlider(seg.querySelector('.pill'),true);
     }else{
@@ -1728,13 +1773,23 @@ function renderStoryReader(scrollCh=null){
     }
     return body;
   };
-  const stTitle=isPersonal?tr(`${first(viewer)}'s Family Story`,`Historia familiar de ${first(viewer)}`):tr('The Complete Family Story','La historia familiar completa');
+  const authoredTitle=STORY&&STORY.title?locTxt(STORY.title):'';
+  const authoredSub=STORY&&STORY.subtitle?locTxt(STORY.subtitle):'';
+  const stTitle=isPersonal?tr(`${first(viewer)}'s Family Story`,`Historia familiar de ${first(viewer)}`):(authoredTitle||tr('The Complete Family Story','La historia familiar completa'));
   const stSub=isPersonal
     ?(viewer===me
       ?tr(`Personalized for ${first(viewer)} — tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(viewer)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
       :tr(`Tracing ${first(viewer)}'s close family and every direct ancestral branch.`, `Recorriendo la familia cercana de ${first(viewer)} y cada rama ancestral directa.`))
     :tr(`Exploring ${first(viewer)}'s direct lines alongside ${ext.length} extended & in-law branches.`,`Explorando las líneas directas de ${first(viewer)} junto con ${ext.length} ramas políticas y extendidas.`);
   stTrees=new Map();
+  const partBannerFor=(ch,ix)=>{
+    if(!ch.part||!partMap.has(ch.part))return '';
+    const prevPart=ix>0?(ordered[ix-1].ch.part||''):'';
+    if(prevPart===ch.part)return '';
+    const pt=partMap.get(ch.part);
+    const ptSub=pt.subtitle?locTxt(pt.subtitle):'';
+    return `<div class="st-part-banner"><span class="st-part-k">${tr(`Part ${_romanNum(pt.num)}`,`Parte ${_romanNum(pt.num)}`)}</span><strong>${esc(locTxt(pt.title))}</strong>${ptSub?`<p>${esc(ptSub)}</p>`:''}</div>`;
+  };
   const renderCh=({ch,direct,bpRel,isClose},ix,inBook=false)=>{
     const fnMap=new Map(),fnOrder=[];
     const body=(ch.blocks||[]).map(blk=>{
@@ -1807,8 +1862,9 @@ function renderStoryReader(scrollCh=null){
     const kin=bp&&N[viewer]&&[viewer,...N[viewer].sp.map(x=>x[0])].some(b=>b===bp||(N[b]&&blood(bp,b)));
     const badge=bpRel&&!line&&!isClose&&(kin||!tree)?`<span class="st-badge"${direct?'':' style="opacity:.78"'}>${esc(bpRel)}</span>`:'';
     const div=(!inBook&&canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
-    const kicker=isClose?(viewer===me?tr('Your Close Family','Tu Familia Cercana'):tr(`${first(viewer)}'s Close Family`,`Familia Cercana de ${first(viewer)}`)):`${tr('Chapter','Capítulo')} ${ix}${ch.years?` · ${esc(ch.years)}`:''}`;
-    return `${div}<article class="st-ch${isClose?' st-close':''}" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${acts}${chCue}${stepNav}</article>`;
+    const pBanner=partBannerFor(ch,ix);
+    const kicker=isClose?(viewer===me?tr('Your Close Family','Tu Familia Cercana'):tr(`${first(viewer)}'s Close Family`,`Familia Cercana de ${first(viewer)}`)):`${tr('Chapter','Capítulo')} ${chDispNum(ix)}${ch.years?` · ${esc(ch.years)}`:''}`;
+    return `${div}${pBanner}<article class="st-ch${isClose?' st-close':''}" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${acts}${chCue}${stepNav}</article>`;
   };
   $('story').classList.add('story-mode');
   if(storyView==='book'){
@@ -1816,34 +1872,70 @@ function renderStoryReader(scrollCh=null){
     if(!ordered.length)bookId='cover';
     storyBookCh=bookId;
     activeStoryCh=(bookId==='cover'||bookId==='end')?null:bookId;
+    if(activeStoryCh){_storyProgMark(viewer,activeStoryCh);prog.last=activeStoryCh;prog.read.add(activeStoryCh)}
     const bookIx=(bookId==='cover'||bookId==='end')?-1:ordered.findIndex(x=>x.ch.id===bookId);
-    const hasClose=Boolean(ordered[0]&&ordered[0].isClose);
-    const numTotal=Math.max(1,ordered.length-(hasClose?1:0));
     const isIntro=bookIx===0&&hasClose;
-    const chNum=bookIx<0?0:(hasClose?bookIx:bookIx+1);
+    const chNum=bookIx<0?0:chDispNum(bookIx);
     const pct=bookId==='end'?100:(bookIx<0||!ordered.length?0:Math.round(((bookIx+1)/ordered.length)*100));
     const posLbl=bookId==='cover'?tr('Title Page','Portada'):(bookId==='end'?tr('To Be Continued','Continuará'):(isIntro?tr('Introduction','Introducción'):tr(`Chapter ${chNum} of ${numTotal}`,`Capítulo ${chNum} de ${numTotal}`)));
+    const curTitle=bookIx>=0?locTxt(ordered[bookIx].ch.title):'';
     const bookExpandBtn=canFilter?(storyFilter==='mine'
       ?`<button type="button" class="st-nav-more" data-stf="all"><span class="chev" aria-hidden="true">&#9656;</span><span>${tr(`${ext.length} more family branches`,`${ext.length} ramas más`)}</span></button>`
       :`<button type="button" class="st-nav-more" data-stf="mine"><span class="chev" aria-hidden="true">&#9662;</span><span>${tr(`Extended & in-law (${ext.length})`,`Extendidas (${ext.length})`)}</span></button>`):'';
     const tocMine=ordered.slice(0,mine.length);
     const tocExt=storyFilter==='all'?ordered.slice(mine.length):[];
-    const fmtTocItem=({ch,isClose},ix)=>`<button type="button" class="st-nav${ch.id===bookId?' on':''}" data-stjump="${esc(ch.id)}"><span>${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${hasClose?ix:ix+1} · ${esc(locTxt(ch.title))}`}</span><small>${esc(ch.years||(isClose?tr('Intro','Intro'):''))}</small></button>`;
+    const fmtTocList=(items,offset)=>{
+      let lastPt='';
+      return items.map((item,i)=>{
+        const ix=offset+i,{ch,isClose}=item;
+        let hdr='';
+        if(ch.part&&partMap.has(ch.part)&&ch.part!==lastPt){
+          lastPt=ch.part;
+          const pt=partMap.get(ch.part);
+          hdr=`<div class="st-toc-part">${tr(`Part ${_romanNum(pt.num)}`,`Parte ${_romanNum(pt.num)}`)} · ${esc(locTxt(pt.title))}</div>`;
+        }
+        const done=prog.read.has(ch.id)?`<span class="st-toc-done" title="${tr('Read','Leído')}">&#10003;</span>`:'';
+        return hdr+`<button type="button" class="st-nav${ch.id===bookId?' on':''}" data-stjump="${esc(ch.id)}"><span>${done}${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${chDispNum(ix)} · ${esc(locTxt(ch.title))}`}</span><small>${esc(ch.years||(isClose?tr('Intro','Intro'):''))}</small></button>`;
+      }).join('');
+    };
     const tocItems=`<button type="button" class="st-nav${bookId==='cover'?' on':''}" data-stjump="__COVER__"><span>${tr('Title Page & Contents','Portada e índice')}</span><small>${numTotal} ${tr('ch.','cap.')}</small></button>`+
-      tocMine.map((item,ix)=>fmtTocItem(item,ix)).join('')+
+      fmtTocList(tocMine,0)+
       bookExpandBtn+
-      tocExt.map((item,ix)=>fmtTocItem(item,mine.length+ix)).join('')+
+      fmtTocList(tocExt,mine.length)+
       (ordered.length?`<button type="button" class="st-nav${bookId==='end'?' on':''}" data-stjump="__END__"><span>${tr('To Be Continued','Continuará')}</span><small>${tr('End','Fin')}</small></button>`:'');
     let pageBody='';
     if(bookId==='cover'){
       const yrs=ordered.flatMap(({ch})=>(ch.years||'').match(/\d{4}/g)||[]).map(Number).filter(Boolean);
       const spanTxt=yrs.length?`${Math.min(...yrs)} – ${Math.max(...yrs)} · `:'';
-      const fmtCoverRow=({ch,isClose},ix)=>`<button type="button" class="st-ctoc-row" data-stjump="${esc(ch.id)}"><span class="st-ctoc-num">${isClose?'✦':(hasClose?ix:ix+1)}</span><span class="st-ctoc-t">${esc(locTxt(ch.title))}</span><span class="st-ctoc-dot" aria-hidden="true"></span><span class="st-ctoc-yr">${esc(ch.years||'')}</span></button>`;
+      const readCount=ordered.filter(({ch})=>prog.read.has(ch.id)).length;
+      const resumeIx=prog.last?ordered.findIndex(({ch})=>ch.id===prog.last):-1;
+      const hasResume=resumeIx>=0&&(resumeIx>0||readCount>0);
+      const startTarget=hasResume?ordered[resumeIx]:ordered[0];
+      const fmtCoverList=(items,offset)=>{
+        let lastPt='';
+        return items.map((item,i)=>{
+          const ix=offset+i,{ch,isClose}=item;
+          let hdr='';
+          if(ch.part&&partMap.has(ch.part)&&ch.part!==lastPt){
+            lastPt=ch.part;
+            const pt=partMap.get(ch.part);
+            const ptSub=pt.subtitle?locTxt(pt.subtitle):'';
+            hdr=`<div class="st-ctoc-part"><span>${tr(`Part ${_romanNum(pt.num)}`,`Parte ${_romanNum(pt.num)}`)} · ${esc(locTxt(pt.title))}</span>${ptSub?`<small>${esc(ptSub)}</small>`:''}</div>`;
+          }
+          const isRead=prog.read.has(ch.id);
+          return hdr+`<button type="button" class="st-ctoc-row${isRead?' is-read':''}" data-stjump="${esc(ch.id)}"><span class="st-ctoc-num">${isRead?'&#10003;':(isClose?'✦':chDispNum(ix))}</span><span class="st-ctoc-t">${esc(locTxt(ch.title))}</span><span class="st-ctoc-dot" aria-hidden="true"></span><span class="st-ctoc-yr">${esc(ch.years||'')}</span><span class="st-ctoc-arr" aria-hidden="true">&rarr;</span></button>`;
+        }).join('');
+      };
       const coverExpand=canFilter?(storyFilter==='mine'
         ?`<button type="button" class="st-nav-more" data-stf="all"><span class="chev" aria-hidden="true">&#9656;</span><span>${tr(`${ext.length} more family branches (extended & in-law)`,`${ext.length} ramas extendidas más`)}</span></button>`
         :`<button type="button" class="st-nav-more" data-stf="mine"><span class="chev" aria-hidden="true">&#9662;</span><span>${tr(`Extended & in-law family branches (${ext.length})`,`Ramas políticas y extendidas (${ext.length})`)}</span></button>`):'';
-      const coverToc=tocMine.map((item,ix)=>fmtCoverRow(item,ix)).join('')+coverExpand+tocExt.map((item,ix)=>fmtCoverRow(item,mine.length+ix)).join('');
-      pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(stSub)}</p><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>${ordered.length?`<button type="button" class="act st-bnext" data-stjump="${esc(ordered[0].ch.id)}">${tr('Begin Reading','Comenzar a leer')} &rarr;</button>`:''}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>`;
+      const coverToc=fmtCoverList(tocMine,0)+coverExpand+fmtCoverList(tocExt,mine.length);
+      const fwTxt=STORY&&STORY.foreword?locTxt(STORY.foreword):'';
+      const coverCta=ordered.length?(hasResume
+        ?`<div class="st-cover-cta"><button type="button" class="st-start-cta st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span>${tr('Continue Reading','Seguir leyendo')}</span><small>${startTarget.isClose?tr('Introduction','Introducción'):`${tr('Ch.','Cap.')} ${chDispNum(resumeIx)}`} · ${esc(locTxt(startTarget.ch.title))}</small><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${resumeIx>0?`<button type="button" class="st-start-sec" data-stjump="${esc(ordered[0].ch.id)}">${tr('Start from the beginning','Empezar desde el principio')}</button> · `:''}<span>${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</span></div></div>`
+        :`<div class="st-cover-cta"><button type="button" class="st-start-cta st-bnext" data-stjump="${esc(ordered[0].ch.id)}"><span>${tr('Start Reading','Empezar a leer')}</span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</div></div>`):'';
+      const coverFootNav=ordered.length?`<nav class="st-bnav st-bnav-cover" aria-label="${tr('Start reading','Comenzar lectura')}"><span></span><span class="st-bnav-pg">${readCount>0?tr(`${readCount} of ${ordered.length} read`,`${readCount} de ${ordered.length} leídos`):tr('Cover','Portada')}</span><button type="button" class="st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span>${hasResume?tr('Continue','Seguir'):tr('Start Reading','Empezar')}: ${esc(locTxt(startTarget.ch.title))}</span> &rarr;</button></nav>`:'';
+      pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(authoredSub||stSub)}</p>${authoredSub?`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')} · ${esc(isPersonal?tr(`Direct lines of ${first(viewer)}`,`Líneas directas de ${first(viewer)}`):tr(`Includes ${ext.length} extended branches`,`Incluye ${ext.length} ramas extendidas`))}</div>`:`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>`}<div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div>${fwTxt?`<p class="st-cover-fw">${esc(fwTxt)}</p>`:''}${coverCta}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>${coverFootNav}`;
     }else if(bookId==='end'){
       const lastCh=ordered[ordered.length-1].ch;
       const admEn=esc(C.admin||'the site administrator');
@@ -1857,10 +1949,16 @@ function renderStoryReader(scrollCh=null){
       const nextId=nextItem?nextItem.ch.id:'__END__';
       const nextLbl=nextItem?locTxt(nextItem.ch.title):tr('Finish Reading','Finalizar lectura');
       const pgLbl=isIntro?tr('Intro','Intro'):`${chNum} / ${numTotal}`;
-      pageBody=renderCh(ordered[bookIx],bookIx,true)+`<nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(prevId)}">&larr; <span>${esc(prevLbl)}</span></button><span class="st-bnav-pg">${pgLbl}</span><button type="button" class="st-bnext" data-stjump="${esc(nextId)}"><span>${esc(nextLbl)}</span> &rarr;</button></nav>`;
+      let upNextHtml='';
+      if(nextItem){
+        const nCh=nextItem.ch,nNum=chDispNum(bookIx+1),nSub=nCh.subtitle?locTxt(nCh.subtitle):'',nThumb=_chapterThumb(nCh);
+        const nKicker=nextItem.isClose?tr('Up Next','A continuación'):`${tr('Next Chapter','Siguiente capítulo')} · ${tr('Ch.','Cap.')} ${nNum}${nCh.years?` · ${esc(nCh.years)}`:''}`;
+        upNextHtml=`<button type="button" class="st-upnext st-bnext" data-stjump="${esc(nextId)}">${nThumb?`<img class="st-upnext-img" src="${esc(nThumb)}" alt="" loading="lazy" decoding="async">`:''}<span class="st-upnext-body"><span class="st-upnext-k">${nKicker}</span><strong class="st-upnext-t">${esc(nextLbl)}</strong>${nSub?`<span class="st-upnext-sub">${esc(nSub)}</span>`:''}</span><span class="st-upnext-go" aria-hidden="true">${tr('Read next','Seguir')} &rarr;</span></button>`;
+      }
+      pageBody=renderCh(ordered[bookIx],bookIx,true)+upNextHtml+`<nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(prevId)}">&larr; <span>${esc(prevLbl)}</span></button><span class="st-bnav-pg">${pgLbl}</span>${nextItem?(bookIx>0?`<button type="button" class="st-bnext-sm" data-stjump="__COVER__"><span>${tr('Contents','Índice')}</span></button>`:'<span></span>'):`<button type="button" class="st-bnext" data-stjump="__END__"><span>${esc(nextLbl)}</span> &rarr;</button>`}</nav>`;
     }
     const stBody=mountStSeg();
-    stBody.innerHTML=`<div class="st-book" style="animation:fadeUp 200ms var(--ease-out) both"><div class="st-bbar"><button type="button" class="st-toc-btn" id="st-toc-btn" aria-expanded="${storyTocOpen?'true':'false'}">&#9776; ${tr('Contents','Índice')} <span class="chev" aria-hidden="true">&#9662;</span></button><span class="st-bpos">${esc(posLbl)}</span></div><nav class="st-btoc" id="st-btoc" aria-label="${tr('Table of Contents','Índice')}"${storyTocOpen?'':' hidden'}>${tocItems}</nav><div class="st-page"><div class="st-bprog"><i style="width:${pct}%"></i></div>${pageBody}</div><div class="st-bhint" aria-hidden="true">&larr; / &rarr; ${tr('to turn pages','para pasar de página')}</div></div>`;
+    stBody.innerHTML=`<div class="st-book" style="animation:fadeUp 200ms var(--ease-out) both"><div class="st-bbar-wrap"><div class="st-bbar"><button type="button" class="st-toc-btn" id="st-toc-btn" aria-expanded="${storyTocOpen?'true':'false'}">&#9776; ${tr('Contents','Índice')} <span class="chev" aria-hidden="true">&#9662;</span></button>${curTitle?`<span class="st-btitle">${esc(curTitle)}</span>`:''}<span class="st-bpos">${esc(posLbl)}</span></div><nav class="st-btoc" id="st-btoc" aria-label="${tr('Table of Contents','Índice')}"${storyTocOpen?'':' hidden'}>${tocItems}</nav></div><div class="st-page"><div class="st-bprog"><i style="width:${pct}%"></i></div>${pageBody}</div><div class="st-bhint" aria-hidden="true">&larr; / &rarr; ${tr('to turn pages','para pasar de página')}</div></div>`;
     paintStoryTrees();
     $('v-story').scrollTop=0;
     if(switchedAll)syncUrl();
@@ -1869,16 +1967,28 @@ function renderStoryReader(scrollCh=null){
   const railToggle=canFilter?(storyFilter==='mine'
     ?`<button type="button" class="st-nav-more" data-stf="all"><span class="chev" aria-hidden="true">&#9656;</span><span>${tr(`${ext.length} more family branches`,`${ext.length} ramas más`)}</span></button>`
     :`<button type="button" class="st-nav-more" data-stf="mine"><span class="chev" aria-hidden="true">&#9662;</span><span>${tr(`Extended & in-law (${ext.length})`,`Extendidas (${ext.length})`)}</span></button>`):'';
-  const fmtRailItem=({ch,isClose},ix)=>`<button type="button" class="st-nav${ix===0?' on':''}" data-stjump="${esc(ch.id)}">${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${ix} · ${esc(locTxt(ch.title))}`}<small>${esc(ch.years||(isClose?tr('Close family','Familia cercana'):''))}</small></button>`;
-  const railMine=ordered.slice(0,mine.length).map((item,ix)=>fmtRailItem(item,ix)).join('');
-  const railExt=storyFilter==='all'?ordered.slice(mine.length).map((item,ix)=>fmtRailItem(item,mine.length+ix)).join(''):'';
+  const fmtRailList=(items,offset)=>{
+    let lastPt='';
+    return items.map((item,i)=>{
+      const ix=offset+i,{ch,isClose}=item;
+      let hdr='';
+      if(ch.part&&partMap.has(ch.part)&&ch.part!==lastPt){
+        lastPt=ch.part;
+        const pt=partMap.get(ch.part);
+        hdr=`<div class="st-rail-part">${tr(`Part ${_romanNum(pt.num)}`,`Parte ${_romanNum(pt.num)}`)} · ${esc(locTxt(pt.title))}</div>`;
+      }
+      return hdr+`<button type="button" class="st-nav${ix===0?' on':''}" data-stjump="${esc(ch.id)}">${isClose?esc(locTxt(ch.title)):`${tr('Ch.','Cap.')} ${chDispNum(ix)} · ${esc(locTxt(ch.title))}`}<small>${esc(ch.years||(isClose?tr('Close family','Familia cercana'):''))}</small></button>`;
+    }).join('');
+  };
+  const railMine=fmtRailList(ordered.slice(0,mine.length),0);
+  const railExt=storyFilter==='all'?fmtRailList(ordered.slice(mine.length),mine.length):'';
   const rail=`<nav class="st-rail" aria-label="${tr('Chapters','Capítulos')}"><div class="st-rail-h">${tr('Chapters','Capítulos')}</div>${railMine}${railToggle}${railExt}<div class="st-prog"><i id="st-prog-bar"></i></div></nav>`;
   const moreCard=(canFilter&&storyFilter==='mine')
     ?`<div class="st-more"><p>${tr(`${ext.length} more chapters cover extended & in-law branches.`,`${ext.length} capítulos más cubren ramas políticas y extendidas.`)}</p><button type="button" class="ov-sec-link" data-stf="all">${tr(`Show ${ext.length} more stories`,`Mostrar ${ext.length} historias más`)} &rarr;</button></div>`
     :'';
   const arts=ordered.map((item,ix)=>renderCh(item,ix,false)).join('')+moreCard;
   const stBody=mountStSeg();
-  stBody.innerHTML=`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
+  stBody.innerHTML=`<h2 style="font-size:34px">${esc(stTitle)}</h2><p class="mut">${esc(authoredSub||stSub)}</p><div class="st-wrap">${rail}<div class="st-art">${arts}</div></div>`;
   paintStoryTrees();
   if(!scrollCh)$('v-story').scrollTop=0;
   if(switchedAll)syncUrl();
@@ -1896,7 +2006,7 @@ function renderStoryReader(scrollCh=null){
       }else{
         for(const el of els){if(el.getBoundingClientRect().top<=150)cur=el.id.replace(/^ch-/,'')}
       }
-      if(cur&&cur!==activeStoryCh){activeStoryCh=cur;schedUrlSync()}
+      if(cur&&cur!==activeStoryCh){activeStoryCh=cur;_storyProgMark(storyMe(),cur);schedUrlSync()}
       document.querySelectorAll('.st-nav').forEach(b=>{
         const on=b.dataset.stjump===cur,moved=on&&!b.classList.contains('on');
         b.classList.toggle('on',on);
@@ -2065,7 +2175,20 @@ function overview(){
     }
     return;
   }
-  const stBanner=hasStory?`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(sm))}'s Family Story`,`Lee la Historia familiar de ${esc(first(sm))}`)}</h3><p>${tr(`An illustrated book tracing ${esc(first(sm))}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado que recorre la familia cercana y cada rama ancestral directa de ${esc(first(sm))}, con mapas y actas originales.`)}</p></div><button type="button" class="act on" data-tab="story" data-stf-reset="mine">${tr('Open Story','Abrir Historia')} &rarr;</button></div>`:'';
+  let stBanner='';
+  if(hasStory){
+    const ovProg=_storyProgGet(sm);
+    const {mine:ovMine,ext:ovExt}=buildPersonalChapters(sm);
+    const ovAll=[...ovMine,...ovExt];
+    const ovResume=ovProg.last?ovAll.find(x=>x.ch.id===ovProg.last):null;
+    const ovBtn=ovResume
+      ?`<button type="button" class="act on" data-stch="${esc(ovResume.ch.id)}">${tr('Continue Reading','Seguir leyendo')} &rarr;</button>`
+      :`<button type="button" class="act on" data-tab="story" data-stf-reset="mine">${tr('Start Reading','Empezar a leer')} &rarr;</button>`;
+    const ovDesc=ovResume
+      ?tr(`Pick up where you left off: “${locTxt(ovResume.ch.title)}”.`,`Retoma donde lo dejaste: «${locTxt(ovResume.ch.title)}».`)
+      :tr(`An illustrated book tracing ${first(sm)}'s close family and every direct ancestral branch, with maps and original records.`,`Un libro ilustrado que recorre la familia cercana y cada rama ancestral directa de ${first(sm)}, con mapas y actas originales.`);
+    stBanner=`<div class="st-banner"><div><h3>${tr(`Read ${esc(first(sm))}'s Family Story`,`Lee la Historia familiar de ${esc(first(sm))}`)}</h3><p>${esc(ovDesc)}</p></div>${ovBtn}</div>`;
+  }
   const lc=typeof launchCfg==='function'?launchCfg():null;
   const launchBanner=lc?`<div class="launch-banner"><div><h3>&#10022; ${esc(lc.cardTitle||lc.title||tr('Build your own private family tree','Crea tu propio árbol familiar privado'))}</h3><p>${esc(lc.cardText||lc.subtitle||'')}</p></div><div class="launch-banner-acts"><button type="button" class="l-copy" data-copy-launch="1">${esc(lc.copyLabel||tr('Copy agent prompt','Copiar prompt'))}</button><button type="button" class="l-sec" data-launch="1">${esc(lc.viewLabel||tr('View prompt','Ver prompt'))}</button>${D.L&&D.L.repoUrl?`<a class="l-sec" href="${esc(D.L.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(lc.repoLabel||'GitHub')} &#8599;</a>`:''}</div></div>`:'';
   const resSection=(gaps.length&&rcuesPref==='unset')

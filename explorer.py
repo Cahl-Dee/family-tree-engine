@@ -1742,6 +1742,7 @@ if _st_file.exists():
                 _chs.append({
                     'id': _ch['id'], 'num': _ch.get('num', len(_chs) + 1), 'years': _ch.get('years', ''),
                     'title': _ch.get('title') or {}, 'subtitle': _ch.get('subtitle') or {},
+                    'part': str(_ch.get('part') or ''),
                     'branch_person': _bp if (_bp in N and _bp not in _kid_ids) else None,
                     'map_region': _ch.get('map_region', ''), 'before': str(_ch.get('before') or ''),
                     'ask_prompt': _ch.get('ask_prompt') or {}, 'tree': bool(_ch.get('tree')),
@@ -1750,6 +1751,18 @@ if _st_file.exists():
                                    if pid in N and pid not in _kid_ids and isinstance(r, dict)},
                     'blocks': _blks, 'sources': _srcs,
                 })
+            _parts = []
+            for _pt in _raw_st.get('parts') or []:
+                if not isinstance(_pt, dict) or not _pt.get('id'): continue
+                _parts.append({
+                    'id': str(_pt['id']),
+                    'title': _pt.get('title') or {},
+                    'subtitle': _pt.get('subtitle') or {},
+                })
+            _raw_fw = _raw_st.get('foreword')
+            _fw = None
+            if isinstance(_raw_fw, dict) and (_raw_fw.get('en') or _raw_fw.get('es')):
+                _fw = {'en': _scrub_kid_links(str(_raw_fw.get('en') or '')), 'es': _scrub_kid_links(str(_raw_fw.get('es') or ''))}
             _tl = []
             for _ti in _raw_st.get('timeline') or []:
                 if not isinstance(_ti, dict) or not _ti.get('year'): continue
@@ -1765,6 +1778,8 @@ if _st_file.exists():
                 _tl.append(_item)
             if _chs or _tl:
                 STORIES = {'title': _raw_st.get('title') or {}, 'subtitle': _raw_st.get('subtitle') or {}, 'chapters': _chs, 'timeline': _tl}
+                if _parts: STORIES['parts'] = _parts
+                if _fw: STORIES['foreword'] = _fw
                 _compact_S = {k: _compact_src(v) for k, v in SRC.items() if k in used}
     except Exception as _e:
         print(f'warning: skipping stories.json: {_e}', file=sys.stderr)

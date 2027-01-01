@@ -467,10 +467,32 @@ def main():
                     _close_panel(page)
                 page.locator('#tabs [data-tab="story"]').click()
                 page.wait_for_selector('#v-story.on')
+                # Book mode is the default: verify Cover CTA, bottom Cover nav, and Up Next card
+                if not page.locator('#story .st-cover').count():
+                    problems.append(f"Family Story reader did not default to Book Cover at width {width}")
+                if not page.locator('#story .st-start-cta[data-stjump]').count():
+                    problems.append(f"Book Cover missing prominent Start Reading CTA at width {width}")
+                else:
+                    page.locator('#story .st-start-cta[data-stjump]').first.click()
+                    if not page.locator('#story .st-ch').count():
+                        problems.append(f"Clicking Start Reading CTA did not open first chapter at width {width}")
+                    if not page.locator('#story .st-fam').count():
+                        problems.append(f"Family Story reader missing Close Family section at width {width}")
+                    if page.locator('#story .st-upnext[data-stjump]').count():
+                        nxt_book = page.locator('#story .st-upnext[data-stjump]').first.get_attribute('data-stjump')
+                        page.locator('#story .st-upnext[data-stjump]').first.click()
+                        if page.evaluate("() => activeStoryCh") != nxt_book:
+                            problems.append(f"Clicking Book Up Next card did not advance to {nxt_book!r} at width {width}")
+                    # Return to Cover and verify Continue Reading progress persists
+                    page.evaluate("() => jumpToStoryCh('__COVER__', false)")
+                    if not page.locator('#story .st-ctoc-row.is-read').count():
+                        problems.append(f"Book Cover TOC did not mark read chapters at width {width}")
+                # Switch to Scroll mode to exercise continuous scroll, rail, and all-chapters link/media audits
+                page.locator('#story [data-stv="scroll"]').click()
                 if not page.locator('#story .st-ch').count():
-                    problems.append(f"Family Story reader rendered 0 chapters at width {width}")
+                    problems.append(f"Family Story scroll mode rendered 0 chapters at width {width}")
                 if not page.locator('#story .st-fam').count():
-                    problems.append(f"Family Story reader missing Close Family section at width {width}")
+                    problems.append(f"Family Story scroll mode missing Close Family section at width {width}")
                 if page.locator('#story [data-stf="all"]').count():
                     page.locator('#story [data-stf="all"]').first.click()
                 _audit_links(page, public, '#story', f'family story w={width}', problems)
@@ -1008,9 +1030,10 @@ def main():
                     if (!el || !v) return null;
                     const r = el.getBoundingClientRect(), vr = v.getBoundingClientRect();
                     const atBottom = Math.abs(v.scrollHeight - v.clientHeight - v.scrollTop) <= 4;
-                    return {top: r.top - vr.top, atBottom};
+                    return {top: r.top - vr.top, atBottom, book: storyView === 'book', bookCh: storyBookCh};
                 }""", last_ch)
-                if not ch_pos or (not ch_pos['atBottom'] and (ch_pos['top'] < 0 or ch_pos['top'] > 160)):
+                max_top = 340 if (ch_pos and ch_pos.get('book')) else 160
+                if not ch_pos or (ch_pos.get('book') and ch_pos.get('bookCh') != last_ch) or (not ch_pos['atBottom'] and (ch_pos['top'] < 0 or ch_pos['top'] > max_top)):
                     problems.append(f"HTTP delayed /api/auth/me drifted deep-link #ch-{last_ch}: {ch_pos}")
                 auth_state['pid'] = auth_id
                 auth_state['delay'] = 0.0
