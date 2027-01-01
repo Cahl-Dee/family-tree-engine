@@ -70,8 +70,8 @@ class TestMediaIntegrityGuards(unittest.TestCase):
             root = pathlib.Path(td)
             site, rules, by_id = _base_fixture(root)
             (root / "documents/findagrave").mkdir(parents=True, exist_ok=True)
-            (root / "documents/findagrave/fg_a.jpg").write_bytes(b"identical-headstone-bytes")
-            (root / "documents/findagrave/fg_b.jpg").write_bytes(b"identical-headstone-bytes")
+            (root / "documents/findagrave/fg_a.jpg").write_bytes(b"\xff\xd8\xff\xe0identical-headstone-bytes")
+            (root / "documents/findagrave/fg_b.jpg").write_bytes(b"\xff\xd8\xff\xe0identical-headstone-bytes")
             _write_json(
                 root / "documents/findagrave_manifest.json",
                 [

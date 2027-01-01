@@ -2527,13 +2527,36 @@ def _archive_one_media(
         else:
             raise SystemExit("Provide --input <file>, --from-output <output.txt>, --url <https://...>, or --batch <manifest.json>")
 
+        from media_safety import check_magic_bytes, detect_media_format, has_gps_metadata, strip_image_metadata
+
+        raw_bytes = raw_path.read_bytes()
+        detected = detect_media_format(raw_bytes)
+        if detected in ("empty", "html", "json", "unknown"):
+            raise SystemExit(
+                f"Refusing to archive {rel_out}: downloaded/input payload is {detected.upper()} (not a valid image/PDF)"
+            )
+
         sips = _shutil.which("sips")
-        if sips:
+        if sips and detected in ("jpeg", "png", "webp", "gif", "tiff", "jp2"):
             subprocess.run([sips, "-Z", str(max_px), "-s", "format", "jpeg", "-s", "formatOptions", str(quality), str(raw_path), "--out", str(dst)], check=True, stdout=subprocess.DEVNULL)
             subprocess.run([sips, "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "75", str(dst), "--out", str(thumb_dst)], check=True, stdout=subprocess.DEVNULL)
         else:
+            mb_err = check_magic_bytes(raw_bytes, dst.suffix)
+            if mb_err:
+                raise SystemExit(f"Refusing to archive {rel_out}: {mb_err}")
             _shutil.copy2(raw_path, dst)
             _shutil.copy2(raw_path, thumb_dst)
+
+        # Strip EXIF/XMP/GPS metadata from archived image and thumbnail
+        for target_p in (dst, thumb_dst):
+            tb = target_p.read_bytes()
+            cleaned_tb = strip_image_metadata(tb)
+            if cleaned_tb != tb:
+                target_p.write_bytes(cleaned_tb)
+            gps_err = has_gps_metadata(cleaned_tb)
+            if gps_err:
+                target_p.unlink(missing_ok=True)
+                raise SystemExit(f"Refusing to archive {rel_out}: {gps_err} remained after stripping")
 
     return {
         "local_file": rel_out,

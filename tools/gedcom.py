@@ -34,10 +34,12 @@ from privacy_rules import (
     extract_year,
     fold,
     is_child_person,
+    is_fail_closed_date_ambiguous,
     is_living_privacy,
     is_private_site_source,
     living_place,
     load_site_and_rules,
+    scrub_living_names_from_text,
     validate_living_career_place,
 )
 
@@ -588,6 +590,11 @@ def export_gedcom(
     living_non_child_ids: set[str] = {
         pid for pid, p in by_id.items() if pid not in child_ids and is_living_privacy(p, rules)
     }
+    living_export_names: list[str] = [
+        str(by_id[pid].get("name") or "").strip()
+        for pid in (living_non_child_ids | child_ids)
+        if str(by_id[pid].get("name") or "").strip()
+    ]
 
     # Global living DOB / town / private-source context for scrubbing
     _dob_en_mons = (
@@ -944,7 +951,20 @@ def export_gedcom(
         ix = indi_xref[pid]
         _emit_ged_line(lines, 0, "INDI", fmt=fmt, xref=ix)
 
-        given, surname, suffix, fam_first = _split_name_parts(p)
+        is_lv = pid in living_non_child_ids
+        p_for_name = p
+        if not is_lv and pid not in child_ids and living_export_names:
+            raw_nm = str(p.get("name") or "")
+            scrubbed_nm = scrub_living_names_from_text(raw_nm, living_export_names, own_name=raw_nm)
+            if scrubbed_nm != raw_nm:
+                p_for_name = dict(p)
+                p_for_name["name"] = scrubbed_nm or "Unknown"
+                for nk in ("display_name", "given_name", "surname", "primary_surname"):
+                    if p_for_name.get(nk):
+                        p_for_name[nk] = scrub_living_names_from_text(
+                            str(p_for_name[nk]), living_export_names, own_name=raw_nm
+                        )
+        given, surname, suffix, fam_first = _split_name_parts(p_for_name)
         ged_name = _format_ged_name(given, surname, suffix, family_first=fam_first)
         _emit_ged_line(lines, 1, "NAME", ged_name, fmt=fmt)
 
@@ -963,12 +983,15 @@ def export_gedcom(
         if suffix:
             _emit_ged_line(lines, 2, "NSFX", suffix, fmt=fmt)
 
-        is_lv = pid in living_non_child_ids
         if not is_lv:
             for on in p.get("other_names") or ():
                 if not isinstance(on, dict) or not on.get("name"):
                     continue
-                ak_g, ak_s, ak_suf, _ = _split_name_parts({"name": on["name"]})
+                on_raw = str(on["name"])
+                on_clean = scrub_living_names_from_text(on_raw, living_export_names, own_name=str(p.get("name") or ""))
+                if not on_clean:
+                    continue
+                ak_g, ak_s, ak_suf, _ = _split_name_parts({"name": on_clean})
                 _emit_ged_line(lines, 1, "NAME", _format_ged_name(ak_g, ak_s, ak_suf), fmt=fmt)
                 _emit_ged_line(lines, 2, "TYPE", "aka", fmt=fmt)
                 where = _clean_other_name_where(on.get("where", ""), rules)
@@ -1813,6 +1836,33 @@ def import_gedcom(
                     ev_d["place"] = e_pl
                 raw_evs.append(ev_d)
 
+        # Track explicit privacy/living flags (GEDCOM RESN, Legacy/Ancestris _PRIV/_PRIVATE, Family Historian _FLGS/__PRIVATE/__LIVING)
+        explicit_private = False
+        for r_node in _node_children(rec, "RESN"):
+            r_toks = {t.strip().lower() for t in re.split(r"[,\s]+", str(r_node.get("value") or "")) if t.strip()}
+            if r_toks & {"confidential", "privacy", "locked"}:
+                explicit_private = True
+                break
+        if not explicit_private:
+            for ptag in ("_PRIV", "_PRIVATE", "LIVING", "_LIVING"):
+                for p_node in _node_children(rec, ptag):
+                    pv = str(p_node.get("value") or "").strip().upper()
+                    if pv not in ("N", "NO", "0", "FALSE"):
+                        explicit_private = True
+                        break
+                if explicit_private:
+                    break
+        if not explicit_private:
+            for flg_node in _node_children(rec, "_FLGS"):
+                for ch in flg_node.get("children") or ():
+                    if ch.get("tag") in ("__PRIVATE", "__LIVING"):
+                        fv = str(ch.get("value") or "").strip().upper()
+                        if fv not in ("N", "NO", "0", "FALSE"):
+                            explicit_private = True
+                            break
+                if explicit_private:
+                    break
+
         # Track FAMC notes/statuses on INDI for parent link confidence
         famc_status: dict[str, str] = {}
         for fc in _node_children(rec, "FAMC"):
@@ -1830,6 +1880,7 @@ def import_gedcom(
             "given": given,
             "surname": surname,
             "sex": sex,
+            "explicit_private": explicit_private,
             "raw_birt_date": raw_birt_date,
             "birt_date": birt_date,
             "birt_place": birt_place,
@@ -1938,11 +1989,15 @@ def import_gedcom(
             for pid in gen_map:
                 gen_map[pid] -= min_g
 
-    # 5. Living & under-13 classification
+    # 5. Living & under-13 classification (fail-closed on explicit privacy flags & ambiguous/non-Gregorian birth dates)
     clearly_deceased: set[str] = set()
     pre_cutoff_anchors: set[str] = set()
+    explicit_private_pids: set[str] = {pid for pid, rd in raw_indis.items() if rd.get("explicit_private")}
     for pid, rd in raw_indis.items():
-        by = extract_year(rd["birt_date"])
+        if pid in explicit_private_pids:
+            continue
+        ambig_birt = is_fail_closed_date_ambiguous(rd["raw_birt_date"]) or is_fail_closed_date_ambiguous(rd["birt_date"])
+        by = None if ambig_birt else extract_year(rd["birt_date"])
         dy = extract_year(rd["deat_date"])
         if rd["has_deat"] or rd["has_buri"]:
             clearly_deceased.add(pid)
@@ -1952,22 +2007,27 @@ def import_gedcom(
             clearly_deceased.add(pid)
             pre_cutoff_anchors.add(pid)
 
-    # Ancestors of anyone clearly deceased/born before cutoff are also deceased
+    # Ancestors of anyone clearly deceased/born before cutoff are also deceased (unless explicitly flagged private)
     anc_q: deque[str] = deque(pre_cutoff_anchors)
     seen_anc: set[str] = set(pre_cutoff_anchors)
     while anc_q:
         u = anc_q.popleft()
         for pr in raw_indis[u]["parents"]:
             v = pr["id"]
-            clearly_deceased.add(v)
+            if v not in explicit_private_pids:
+                clearly_deceased.add(v)
             if v not in seen_anc:
                 seen_anc.add(v)
                 anc_q.append(v)
 
     today_year = datetime.date.today().year
-    living_pids: set[str] = set()
+    living_pids: set[str] = set(explicit_private_pids)
     for pid, rd in raw_indis.items():
-        if pid in clearly_deceased:
+        if pid in clearly_deceased or pid in living_pids:
+            continue
+        ambig_birt = is_fail_closed_date_ambiguous(rd["raw_birt_date"]) or is_fail_closed_date_ambiguous(rd["birt_date"])
+        if ambig_birt:
+            living_pids.add(pid)
             continue
         by = extract_year(rd["birt_date"])
         g = gen_map.get(pid, 99)
@@ -1977,7 +2037,8 @@ def import_gedcom(
     under13_pids: set[str] = set()
     for pid in living_pids:
         rd = raw_indis[pid]
-        by = extract_year(rd["birt_date"])
+        ambig_birt = is_fail_closed_date_ambiguous(rd["raw_birt_date"]) or is_fail_closed_date_ambiguous(rd["birt_date"])
+        by = None if ambig_birt else extract_year(rd["birt_date"])
         if by is not None:
             if today_year - by <= 13:
                 under13_pids.add(pid)
@@ -1990,6 +2051,32 @@ def import_gedcom(
                 and not rd["children"]
             ):
                 under13_pids.add(pid)
+
+    # Scrub any living or explicitly-private person's name embedded inside a deceased relative's NAME / AKA fields
+    all_protected_names: list[str] = [
+        raw_indis[lpid]["name"]
+        for lpid in (living_pids | under13_pids | explicit_private_pids)
+        if raw_indis[lpid].get("name")
+    ]
+    if all_protected_names:
+        for pid, rd in raw_indis.items():
+            if pid in living_pids or pid in under13_pids or pid in explicit_private_pids:
+                continue
+            orig_nm = rd["name"]
+            cleaned_nm = scrub_living_names_from_text(orig_nm, all_protected_names, own_name=orig_nm)
+            if cleaned_nm != orig_nm:
+                rd["name"] = cleaned_nm or "Unknown"
+                if rd["given"]:
+                    rd["given"] = scrub_living_names_from_text(rd["given"], all_protected_names, own_name=orig_nm)
+                if rd["surname"]:
+                    rd["surname"] = scrub_living_names_from_text(rd["surname"], all_protected_names, own_name=orig_nm)
+            if rd["aka"]:
+                clean_aka: list[dict[str, str]] = []
+                for ak in rd["aka"]:
+                    ak_nm = scrub_living_names_from_text(ak.get("name", ""), all_protected_names, own_name=orig_nm)
+                    if ak_nm and ak_nm != rd["name"]:
+                        clean_aka.append({"name": ak_nm, "where": ak.get("where", "GEDCOM")})
+                rd["aka"] = clean_aka
 
     # 6. Build people.json records respecting privacy contracts
     people_out: list[dict[str, Any]] = []
@@ -2057,7 +2144,10 @@ def import_gedcom(
         is_lv = pid in living_pids
         if is_lv:
             p_obj["living"] = True
-            by = extract_year(rd["birt_date"])
+            if pid in explicit_private_pids:
+                p_obj["private"] = True
+            ambig_birt = is_fail_closed_date_ambiguous(rd["raw_birt_date"]) or is_fail_closed_date_ambiguous(rd["birt_date"])
+            by = None if ambig_birt else extract_year(rd["birt_date"])
             if by is not None:
                 p_obj["born"] = str(by)
                 if rd["birt_date"].strip() != str(by):
