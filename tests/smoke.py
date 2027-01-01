@@ -1064,83 +1064,98 @@ def main():
             ctx.close()
 
             # 6. Exhaustive Then/Now Split-Wipe (Stories + Document Reader) & Historical Map Overlays on Desktop + Mobile
+            # Data-agnostic: auto-discovers wipe chapters, compare[] annotations, and D.OV map overlays in any repo.
             for vp_name, vp_w, vp_h in (('desktop', 1280, 800), ('mobile', 390, 844)):
                 wctx = browser.new_context(viewport={'width': vp_w, 'height': vp_h})
                 wpage = wctx.new_page()
                 wpage.on('pageerror', lambda e, vn=vp_name: problems.append(f'wipe/overlay {vn} pageerror: {e}'))
                 wpage.goto(f'{base_http}#story')
                 wpage.wait_for_selector('#story .st-book, #story .st-wrap', timeout=8000)
-                wpage.evaluate("() => { const w = document.getElementById('welcome'); if (w) w.classList.remove('on'); if (typeof jumpToStoryCh === 'function') jumpToStoryCh('demo-crossing', false); }")
-                wpage.wait_for_selector('.st-wipe .wipe-frame', timeout=8000)
+                wpage.evaluate("() => { const w = document.getElementById('welcome'); if (w) w.classList.remove('on'); }")
 
-                # 6a. Story Then/Now Split-Wipe: keyboard + pointer drag + zero horizontal overflow
-                s_line = wpage.locator('.st-wipe .wipe-line').first
-                if s_line.get_attribute('aria-valuenow') != '50':
-                    problems.append(f'wipe {vp_name}: expected initial aria-valuenow=50, got {s_line.get_attribute("aria-valuenow")}')
-                s_line.focus()
-                wpage.keyboard.press('ArrowRight')
-                if s_line.get_attribute('aria-valuenow') != '55':
-                    problems.append(f'wipe {vp_name}: ArrowRight did not advance to 55 (got {s_line.get_attribute("aria-valuenow")})')
-                wpage.keyboard.press('Home')
-                if s_line.get_attribute('aria-valuenow') != '0':
-                    problems.append(f'wipe {vp_name}: Home did not move to 0')
-                wpage.keyboard.press('End')
-                if s_line.get_attribute('aria-valuenow') != '100':
-                    problems.append(f'wipe {vp_name}: End did not move to 100')
-                box = wpage.locator('.st-wipe .wipe-frame').first.bounding_box()
-                if not box or box['width'] < 200 or box['height'] < 120:
-                    problems.append(f'wipe {vp_name}: degenerate wipe-frame box {box}')
-                else:
-                    wpage.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.5)
-                    wpage.mouse.down()
-                    wpage.mouse.move(box['x'] + box['width'] * 0.25, box['y'] + box['height'] * 0.5)
-                    wpage.mouse.up()
-                    drag_val = int(s_line.get_attribute('aria-valuenow') or '50')
-                    if not (15 <= drag_val <= 35):
-                        problems.append(f'wipe {vp_name}: pointer drag expected ~25, got {drag_val}')
-                if vp_name == 'mobile':
-                    ovf = wpage.evaluate('() => document.documentElement.scrollWidth - window.innerWidth')
-                    if ovf > 2:
-                        problems.append(f'wipe mobile: horizontal overflow {ovf}px in Stories')
+                caps = wpage.evaluate("""() => {
+                    const chs = (typeof STORY !== 'undefined' && STORY && STORY.chapters) ? STORY.chapters : [];
+                    const wipeCh = chs.find(c => (c.blocks || []).some(b => b && b.type === 'wipe'));
+                    const ann = (typeof ANNOT !== 'undefined' && ANNOT) ? ANNOT : {};
+                    const cmpDoc = Object.keys(ann).find(u => ann[u] && Array.isArray(ann[u].compare) && ann[u].compare.length > 0) || null;
+                    const ovs = (typeof OVS !== 'undefined' && Array.isArray(OVS)) ? OVS : [];
+                    return { wipeChId: wipeCh ? wipeCh.id : null, cmpDoc, hasOvs: ovs.length > 0, firstOvErr: ovs[0] && ovs[0].error_m ? ovs[0].error_m : null };
+                }""")
 
-                # 6b. Document Reader Split-Wipe (open annotated doc with compare[] -> click Wipe -> keyboard + Exit)
-                wpage.evaluate("() => openLbUrl('documents/sample_birth_cert.png')")
-                wpage.wait_for_selector('#lb.on .lb-cmp-wipe', timeout=6000)
-                wpage.locator('#lb .lb-cmp-wipe').first.click()
-                wpage.wait_for_selector('#lb.wiping #lb-wipe-line:not([hidden])', timeout=4000)
-                lb_line = wpage.locator('#lb-wipe-line')
-                lb_line.focus()
-                wpage.keyboard.press('ArrowLeft')
-                if lb_line.get_attribute('aria-valuenow') != '45':
-                    problems.append(f'lb-wipe {vp_name}: ArrowLeft expected 45, got {lb_line.get_attribute("aria-valuenow")}')
-                wpage.click('#lb-wipe-x')
-                wpage.wait_for_function("() => !document.getElementById('lb').classList.contains('wiping')")
-                wpage.keyboard.press('Escape')
-                wpage.wait_for_function("() => !document.getElementById('lb').classList.contains('on')")
+                # 6a. Story Then/Now Split-Wipe (when repo has a wipe block)
+                if caps.get('wipeChId'):
+                    wpage.evaluate("cid => { if (typeof jumpToStoryCh === 'function') jumpToStoryCh(cid, false); }", caps['wipeChId'])
+                    wpage.wait_for_selector('.st-wipe .wipe-frame', timeout=8000)
+                    s_line = wpage.locator('.st-wipe .wipe-line').first
+                    if s_line.get_attribute('aria-valuenow') != '50':
+                        problems.append(f'wipe {vp_name}: expected initial aria-valuenow=50, got {s_line.get_attribute("aria-valuenow")}')
+                    s_line.focus()
+                    wpage.keyboard.press('ArrowRight')
+                    if s_line.get_attribute('aria-valuenow') != '55':
+                        problems.append(f'wipe {vp_name}: ArrowRight did not advance to 55 (got {s_line.get_attribute("aria-valuenow")})')
+                    wpage.keyboard.press('Home')
+                    if s_line.get_attribute('aria-valuenow') != '0':
+                        problems.append(f'wipe {vp_name}: Home did not move to 0')
+                    wpage.keyboard.press('End')
+                    if s_line.get_attribute('aria-valuenow') != '100':
+                        problems.append(f'wipe {vp_name}: End did not move to 100')
+                    box = wpage.locator('.st-wipe .wipe-frame').first.bounding_box()
+                    if not box or box['width'] < 200 or box['height'] < 120:
+                        problems.append(f'wipe {vp_name}: degenerate wipe-frame box {box}')
+                    else:
+                        wpage.mouse.move(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.5)
+                        wpage.mouse.down()
+                        wpage.mouse.move(box['x'] + box['width'] * 0.25, box['y'] + box['height'] * 0.5)
+                        wpage.mouse.up()
+                        drag_val = int(s_line.get_attribute('aria-valuenow') or '50')
+                        if not (15 <= drag_val <= 35):
+                            problems.append(f'wipe {vp_name}: pointer drag expected ~25, got {drag_val}')
+                    if vp_name == 'mobile':
+                        ovf = wpage.evaluate('() => document.documentElement.scrollWidth - window.innerWidth')
+                        if ovf > 2:
+                            problems.append(f'wipe mobile: horizontal overflow {ovf}px in Stories')
 
-                # 6c. Georeferenced Historical Map Overlay: open -> Blend + LOOCV badge -> Wipe slider -> Close
-                wpage.goto(f'{base_http}#places')
-                wpage.wait_for_selector('#map-cv', timeout=8000)
-                wpage.click('#moptbtn')
-                wpage.wait_for_selector('#mapopts.on #m-overlays button[data-mov]', timeout=5000)
-                wpage.locator('#m-overlays button[data-mov]').first.click()
-                wpage.wait_for_selector('#mapov-bar:not([hidden])', timeout=5000)
-                err_txt = wpage.locator('#mapov-err').inner_text()
-                if '85 m' not in err_txt:
-                    problems.append(f'map-overlay {vp_name}: expected LOOCV error badge "85 m", got {err_txt!r}')
-                wpage.locator('#mapov-pill button[data-movmode="wipe"]').click()
-                wpage.wait_for_selector('#map-wipe-line:not([hidden])', timeout=4000)
-                m_line = wpage.locator('#map-wipe-line')
-                m_line.focus()
-                wpage.keyboard.press('ArrowRight')
-                if m_line.get_attribute('aria-valuenow') != '55':
-                    problems.append(f'map-overlay {vp_name}: Wipe ArrowRight expected 55, got {m_line.get_attribute("aria-valuenow")}')
-                if vp_name == 'mobile':
-                    bar_box = wpage.locator('#mapov-bar').bounding_box()
-                    if not bar_box or bar_box['x'] < 0 or bar_box['x'] + bar_box['width'] > vp_w + 2:
-                        problems.append(f'map-overlay mobile: #mapov-bar overflows viewport {bar_box}')
-                wpage.click('#mapov-x')
-                wpage.wait_for_function("() => document.getElementById('mapov-bar').hidden")
+                # 6b. Document Reader Split-Wipe (when repo has an annotated doc with compare[])
+                if caps.get('cmpDoc'):
+                    wpage.evaluate("u => openLbUrl(u)", caps['cmpDoc'])
+                    wpage.wait_for_selector('#lb.on .lb-cmp-wipe', timeout=6000)
+                    wpage.locator('#lb .lb-cmp-wipe').first.click()
+                    wpage.wait_for_selector('#lb.wiping #lb-wipe-line:not([hidden])', timeout=4000)
+                    lb_line = wpage.locator('#lb-wipe-line')
+                    lb_line.focus()
+                    wpage.keyboard.press('ArrowLeft')
+                    if lb_line.get_attribute('aria-valuenow') != '45':
+                        problems.append(f'lb-wipe {vp_name}: ArrowLeft expected 45, got {lb_line.get_attribute("aria-valuenow")}')
+                    wpage.click('#lb-wipe-x')
+                    wpage.wait_for_function("() => !document.getElementById('lb').classList.contains('wiping')")
+                    wpage.keyboard.press('Escape')
+                    wpage.wait_for_function("() => !document.getElementById('lb').classList.contains('on')")
+
+                # 6c. Georeferenced Historical Map Overlay (when repo defines map_overlays in site_rules.json)
+                if caps.get('hasOvs'):
+                    wpage.goto(f'{base_http}#places')
+                    wpage.wait_for_selector('#map-cv', timeout=8000)
+                    wpage.click('#moptbtn')
+                    wpage.wait_for_selector('#mapopts.on #m-overlays button[data-mov]', timeout=5000)
+                    wpage.locator('#m-overlays button[data-mov]').first.click()
+                    wpage.wait_for_selector('#mapov-bar:not([hidden])', timeout=5000)
+                    if caps.get('firstOvErr'):
+                        err_txt = wpage.locator('#mapov-err').inner_text()
+                        if not err_txt:
+                            problems.append(f'map-overlay {vp_name}: expected LOOCV error badge, got empty')
+                    wpage.locator('#mapov-pill button[data-movmode="wipe"]').click()
+                    wpage.wait_for_selector('#map-wipe-line:not([hidden])', timeout=4000)
+                    m_line = wpage.locator('#map-wipe-line')
+                    m_line.focus()
+                    wpage.keyboard.press('ArrowRight')
+                    if m_line.get_attribute('aria-valuenow') != '55':
+                        problems.append(f'map-overlay {vp_name}: Wipe ArrowRight expected 55, got {m_line.get_attribute("aria-valuenow")}')
+                    if vp_name == 'mobile':
+                        bar_box = wpage.locator('#mapov-bar').bounding_box()
+                        if not bar_box or bar_box['x'] < 0 or bar_box['x'] + bar_box['width'] > vp_w + 2:
+                            problems.append(f'map-overlay mobile: #mapov-bar overflows viewport {bar_box}')
+                    wpage.click('#mapov-x')
+                    wpage.wait_for_function("() => document.getElementById('mapov-bar').hidden")
                 wctx.close()
         finally:
             httpd.shutdown()
