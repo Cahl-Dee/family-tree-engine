@@ -183,11 +183,13 @@ class TestMediaSafety(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0, f"Expected HTML payload rejection, got: {proc.stdout}")
             self.assertFalse((root / "documents/bad.jpg").exists())
 
-            # Valid PNG with GPS -> archived & GPS stripped
-            good_png = root / "with_gps.png"
-            good_png.write_bytes(_make_minimal_png(extra_chunks=_png_chunk(b"eXIf", _make_tiff_with_gps())))
+            # Valid JPEG with EXIF GPS -> archived & GPS stripped (works on both macOS/sips and Linux)
+            exif_payload = b"Exif\x00\x00" + _make_tiff_with_gps()
+            app1 = b"\xff\xe1" + struct.pack(">H", len(exif_payload) + 2) + exif_payload
+            good_jpg = root / "with_gps.jpg"
+            good_jpg.write_bytes(_make_minimal_jpeg(extra_segments=app1))
             proc2 = subprocess.run(
-                [sys.executable, str(ENGINE_ROOT / "research.py"), "--data", str(root), "archive-media", "--input", str(good_png), "--out", "documents/clean.jpg"],
+                [sys.executable, str(ENGINE_ROOT / "research.py"), "--data", str(root), "archive-media", "--input", str(good_jpg), "--out", "documents/clean.jpg"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
