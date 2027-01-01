@@ -10,6 +10,7 @@ does not have to.
    "her brother", "eight children", or stays on the tree.
 2. **Open on a person doing something**, not on geography, an archive or a date range.
 3. **No roll calls.** Never list siblings, children or a chain of who begat whom.
+   - **Crowded branches (leave on the tree vs. split):** Leave on the tree anyone who only contributes dates, a census line, or a one-word trade (summarize as "six children", "two brothers"). Split a deep branch into **two 3–5-person chapters** (linked with `"before": "<id>"`) when it spans 2+ distinct eras or migrations that *each* have rich sourced details. **Don't default purely to the surname line** — compare spouses' and siblings' concrete details (letters, trades, objects, losses) against direct-line stubs, and spotlight the stronger human story.
 4. **Records stay behind the footnote.** Say what happened, not which register says so.
    State doubt in one plain clause ("the family says"). When citing an `"oral_testimony"` source, weave in **1–2 light attribution cues** per chapter ("his son recalls", "the family remembers") — not in every paragraph — rather than stating family memory as documentary fact. Open research questions belong in `OPEN_QUESTIONS.md`.
 5. **Feeling comes from true details** (a bracelet, a burned book, a signature).
@@ -124,14 +125,15 @@ A generated chapter shows at most one, and never repeats a photo already in the 
 
 ## Limits (enforced by `python3 story_check.py`)
 
-| Per | Limit |
-| --- | --- |
-| chapter | 450 words, 10 named people |
-| paragraph | 95 words, 4 named people |
-| sentence | 3 named people, 2 years |
-| document caption | 80 characters: say what it is, leave the contents to the document |
+| Per | Target (soft tip) | Hard limit (fails check) |
+| --- | --- | --- |
+| chapter | 250–400 words, 3–5 named people (1–3 focal deceased), ≥55 words/person | 450 words, 10 named people |
+| paragraph | — | 95 words, 4 named people |
+| sentence | — | 3 named people, 2 years |
+| document caption | — | 80 characters: say what it is, leave the contents to the document |
+| book (4+ chapters) | ≤4.5 avg people/ch, ≤25% crowded chapters, ≤3.5 unique people/ch (6+ ch), `parts[]` at 10+ ch | — |
 
-Do not raise a limit to make a draft pass. Cut the draft.
+Do not raise a limit to make a draft pass. Cut the draft — or split a rich multi-era branch into two chapters so readers aren't overwhelmed by cast fatigue across a full book.
 
 ## Military service
 

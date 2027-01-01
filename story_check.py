@@ -18,6 +18,13 @@ SENT_PEOPLE, SENT_YEARS = 3, 2
 CAPTION_CHARS = 80
 SCENES = 2
 SERVICE_WORDS = 60
+# Soft cast-budget & book-pacing targets (advisory story_tips, non-breaking)
+CHAPTER_PEOPLE_TIP = 5
+CHAPTER_DECEASED_TIP = 4
+MIN_WORDS_PER_PERSON = 55
+BOOK_AVG_PEOPLE_TIP = 4.5
+BOOK_CROWDED_SHARE_TIP = 0.25
+BOOK_UNIQUE_PER_CH_TIP = 3.5
 
 LINK = re.compile(r'\[\[([^|\]]+)\|([^\]]+)\]\]')
 NOTE = re.compile(r'\[\^([A-Za-z0-9_-]+)\]')
@@ -505,17 +512,25 @@ def _is_verified_source(sid, src):
 
 
 def story_tips(data_dir):
-    """Return non-fatal literary, grounding, and richness tips for written chapters in stories.json."""
+    """Return non-fatal literary, grounding, cast-budget, and book-pacing tips for stories.json."""
+    sys.path.insert(0, str(ENGINE))
+    from privacy_rules import is_living_privacy, load_site_and_rules
+
     data_dir = Path(data_dir).resolve()
     data = load(data_dir, 'stories.json', {})
     people = load(data_dir, 'people.json', [])
     sources = load(data_dir, 'sources.json', {})
+    _site, rules = load_site_and_rules(data_dir)
     by_id = {p['id']: p for p in people if isinstance(p, dict) and p.get('id')}
+    living = {p['id'] for p in people if isinstance(p, dict) and p.get('id') and is_living_privacy(p, rules)}
+    names = load_names(people)
+    name_index = _build_name_index(names)
     tips = []
+    chapters = [ch for ch in (data.get('chapters') or []) if isinstance(ch, dict) and ch.get('id')]
+    ch_cast_stats = []
+    book_unique_cast = set()
 
-    for ch in data.get('chapters') or []:
-        if not isinstance(ch, dict) or not ch.get('id'):
-            continue
+    for ch in chapters:
         cid = ch['id']
         blocks = ch.get('blocks') or []
         en_paras = [str(b.get('en') or '') for b in blocks if isinstance(b, dict) and b.get('type') == 'p']
@@ -524,6 +539,23 @@ def story_tips(data_dir):
         for m in NOTE.finditer(full_en):
             cited_sids.add(m.group(1))
         linked_pids = _chapter_pids(ch, by_id)
+        named_all = people_in(full_en, names, name_index)
+        named_dec = named_all - living
+        ch_words = len(plain(full_en).split())
+        ch_cast_stats.append((len(named_dec), len(named_all)))
+        book_unique_cast |= named_all
+
+        # 0. Per-chapter cast budget & anti-roll-call density floor
+        if len(named_dec) > CHAPTER_DECEASED_TIP or len(named_all) > CHAPTER_PEOPLE_TIP:
+            tips.append(
+                f'{cid}: names {len(named_all)} people ({len(named_dec)} deceased) — aim for 1–3 focal ancestors (+1–2 living anchors); leave collaterals on the tree or split into two chapters'
+            )
+        if len(named_all) >= 4 and ch_words > 0:
+            wpp = ch_words / len(named_all)
+            if wpp < MIN_WORDS_PER_PERSON:
+                tips.append(
+                    f'{cid}: only {round(wpp)} words per named person ({ch_words} words / {len(named_all)} people) — under {MIN_WORDS_PER_PERSON} reads like a roll call; cut names or deepen scenes'
+                )
 
         # 1. Anachronistic footnote year (sentence mentions year > latest co-cited source year)
         for p_txt in en_paras:
@@ -563,17 +595,23 @@ def story_tips(data_dir):
         elif oral_hits >= 3:
             tips.append(f'{cid}: repeats oral-attribution cues {oral_hits} times — 1–2 light cues per chapter reads more naturally')
 
-        # 2b. Verbatim notes pasting (>= 12 consecutive words copied from a linked person's notes)
-        for pid in sorted(linked_pids):
-            n_words = WORD.findall(fold(str((by_id.get(pid) or {}).get('notes') or '')))
-            if len(n_words) < 12:
-                continue
-            p_words = WORD.findall(fold(plain(full_en)))
-            if len(p_words) < 12:
-                continue
-            note_ngrams = {tuple(n_words[j:j + 12]) for j in range(len(n_words) - 11)}
-            if any(tuple(p_words[j:j + 12]) in note_ngrams for j in range(len(p_words) - 11)):
-                tips.append(f'{cid}: shares 12+ consecutive words verbatim with {pid} notes — reshape into fresh narrative prose')
+        # 2b. Verbatim notes or career summary pasting (>= 12 consecutive words copied verbatim)
+        p_words = WORD.findall(fold(plain(full_en)))
+        if len(p_words) >= 12:
+            for pid in sorted(linked_pids):
+                p_obj = by_id.get(pid) or {}
+                src_texts = [('notes', str(p_obj.get('notes') or ''))]
+                for c in p_obj.get('careers') or []:
+                    if isinstance(c, dict) and c.get('summary'):
+                        src_texts.append(('careers.summary', str(c['summary'])))
+                for field_lbl, raw_src in src_texts:
+                    n_words = WORD.findall(fold(raw_src))
+                    if len(n_words) < 12:
+                        continue
+                    note_ngrams = {tuple(n_words[j:j + 12]) for j in range(len(n_words) - 11)}
+                    if any(tuple(p_words[j:j + 12]) in note_ngrams for j in range(len(p_words) - 11)):
+                        tips.append(f'{cid}: shares 12+ consecutive words verbatim with {pid} {field_lbl} — reshape into fresh narrative prose')
+                        break
 
         # 2c. Closing-paragraph phrase echo (4+ consecutive words repeated from previous paragraph)
         if len(en_paras) >= 2:
@@ -638,6 +676,28 @@ def story_tips(data_dir):
         rm = _RECORD_FORWARD_RE.search(tb)
         if rm:
             tips.append(f'timeline[{ti_idx}]: record-forward wording {rm.group(0)!r} — tell what happened rather than what the register lists')
+
+    # 7. Book-wide cast pacing (only when a book has 4+ chapters)
+    n_ch = len(chapters)
+    if n_ch >= 4:
+        avg_ppl = sum(tot for _, tot in ch_cast_stats) / n_ch
+        crowded = sum(1 for dec, tot in ch_cast_stats if dec > CHAPTER_DECEASED_TIP or tot > CHAPTER_PEOPLE_TIP)
+        if avg_ppl > BOOK_AVG_PEOPLE_TIP:
+            tips.append(
+                f'book pacing: avg {avg_ppl:.1f} named people/chapter across {n_ch} chapters (target <= {BOOK_AVG_PEOPLE_TIP}) — readers suffer cast fatigue over long books'
+            )
+        if crowded / n_ch > BOOK_CROWDED_SHARE_TIP:
+            tips.append(
+                f'book pacing: {crowded}/{n_ch} chapters exceed {CHAPTER_PEOPLE_TIP} named people ({CHAPTER_DECEASED_TIP} deceased) — trim collaterals or split crowded branches'
+            )
+        if n_ch >= 6 and (len(book_unique_cast) / n_ch) > BOOK_UNIQUE_PER_CH_TIP:
+            tips.append(
+                f'book pacing: {len(book_unique_cast)} unique named people across {n_ch} chapters ({len(book_unique_cast)/n_ch:.1f}/ch, target <= {BOOK_UNIQUE_PER_CH_TIP}) — leave more collaterals on the tree and reuse familiar living anchors'
+            )
+        if n_ch >= 10 and not (data.get('parts') or []):
+            tips.append(
+                f'book pacing: {n_ch} chapters without parts[] — group into 3–5 chapter parts so readers can reset between family branches'
+            )
 
     return tips
 

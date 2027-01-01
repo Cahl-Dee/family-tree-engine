@@ -265,10 +265,56 @@ def test_story_tips_catch_common_flaws():
         assert sum("1984" in t for t in tips) == 1, tips
 
 
+def test_cast_budget_and_book_pacing_tips():
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        _write(d, "site.json", {"title": "Big Book", "root_ids": ["root_alex"]})
+        ppl = _base_tree()
+        for idx in range(1, 25):
+            ppl.append(
+                {
+                    "id": f"anc_{idx}",
+                    "name": f"Person{idx} Rivera",
+                    "gen": 4,
+                    "living": False,
+                    "born": str(1880 + idx),
+                    "died": str(1940 + idx),
+                    "sources": ["src_ok"],
+                }
+            )
+        _write(d, "people.json", ppl)
+        _write(d, "sources.json", {"src_ok": {"title": "Archive Record (1950)", "url": "https://example.org/r"}})
+        # 6 crowded chapters (each naming 6 deceased people in ~40 words -> fails cast budget, density, and book pacing)
+        chapters = []
+        for ci in range(6):
+            group = [f"anc_{ci * 4 + k + 1}" for k in range(4)] + ["gp_mateo", "ggp_luis"]
+            links = ", ".join(f"[[{pid}|Person {pid}]]" for pid in group)
+            chapters.append(
+                {
+                    "id": f"ch_{ci}",
+                    "branch_person": group[0],
+                    "title": {"en": f"Chapter {ci}"},
+                    "tree": True,
+                    "ask_prompt": {"en": "What happened next?"},
+                    "blocks": [{"type": "p", "en": f"In 1920 {links} lived in town and worked hard every day.[^src_ok]"}],
+                    "sources": ["src_ok"],
+                }
+            )
+        _write(d, "stories.json", {"chapters": chapters})
+        tips = story_check.story_tips(d)
+        joined = "\n".join(tips)
+        assert "aim for 1–3 focal ancestors" in joined, tips
+        assert "words per named person" in joined, tips
+        assert "book pacing: avg" in joined, tips
+        assert "chapters exceed 5 named people" in joined, tips
+        assert "unique named people across 6 chapters" in joined, tips
+
+
 if __name__ == "__main__":
     test_thin_tree_not_ready()
     test_rich_branch_triggers_sample_then_stops()
     test_cli_json_and_demo_mode()
     test_explorer_emits_write_stories()
     test_story_tips_catch_common_flaws()
+    test_cast_budget_and_book_pacing_tips()
     print("story_readiness_test: ok")
