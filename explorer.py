@@ -1370,6 +1370,19 @@ else:
                 _w[_lk].update(_welcome_cfg[_lk])
     WELCOME = _subst_vars(_w, _w_vars)
 
+_launch_cfg = SITE.get('launch')
+LAUNCH = None
+if isinstance(_launch_cfg, dict) and isinstance(_launch_cfg.get('prompt'), str) and _launch_cfg.get('prompt').strip():
+    _l_langs = ('en', 'es') if _es_on else ('en',)
+    _l_obj = {'prompt': _launch_cfg['prompt'].strip()}
+    _l_repo = _ext_http(_launch_cfg.get('repo_url'))
+    if _l_repo:
+        _l_obj['repoUrl'] = _l_repo
+    for _lk in _l_langs:
+        if isinstance(_launch_cfg.get(_lk), dict):
+            _l_obj[_lk] = {k: str(v) for k, v in _launch_cfg[_lk].items() if isinstance(v, str)}
+    LAUNCH = _l_obj
+
 _ask_name = str(SITE.get('ask_name') or 'Tory').strip() or 'Tory'
 SITE_JS = {
     'es': _es_on,
@@ -2067,6 +2080,7 @@ def _compile_place_ll():
 PLACE_LL = _compile_place_ll()
 
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
+if LAUNCH: _payload['L'] = LAUNCH
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
 if STORIES: _payload['ST'] = STORIES
 if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS

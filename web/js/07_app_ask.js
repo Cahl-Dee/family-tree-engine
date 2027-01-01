@@ -67,7 +67,10 @@ function applyLang(){
   $('lb-ext').innerHTML=tr('Original archive','Archivo original')+' &#8599;';
   if($('me-priv-lbl'))$('me-priv-lbl').textContent=tr('Data privacy','Privacidad de datos');
   if($('me-welc')){const wc=D.W&&D.W[lang==='es'?'es':'en'];$('me-welc').hidden=!D.W;if(wc&&$('me-welc-lbl'))$('me-welc-lbl').textContent=wc.menuLabel||tr('Welcome guide','Guía de bienvenida')}
+  if($('launchbtn')){const lc=launchCfg();$('launchbtn').hidden=!lc;if(lc){const nl=lc.navLabel||tr('Build yours','Crea el tuyo');if($('launchlbl'))$('launchlbl').textContent=nl;$('launchbtn').title=lc.title||nl;$('launchbtn').setAttribute('aria-label',lc.title||nl)}}
+  if($('me-launch')){const lc=launchCfg();$('me-launch').hidden=!lc;if(lc&&$('me-launch-lbl'))$('me-launch-lbl').textContent=lc.menuLabel||tr('Build your own tree','Crea tu propio árbol')}
   if($('welcome')&&$('welcome').classList.contains('on'))renderWelcome();
+  if($('launch')&&$('launch').classList.contains('on'))renderLaunch();
   if($('asklbl'))$('asklbl').textContent=askName();
   if($('askbtn'))$('askbtn').title=`${askName()} · ${tr('Family historian','Historiadora familiar')}`;
   if($('ask-t'))$('ask-t').textContent=askName();
@@ -361,6 +364,7 @@ document.addEventListener('click',e=>{
   if($('mepop').classList.contains('on')&&!e.target.closest('#mepop')&&!e.target.closest('#mebtn')&&!e.target.closest('#ff-sw')&&!e.target.closest('#ask-viewer-link'))toggleMePop(false);
   if(e.target.id==='priv')return togglePrivacy(false);
   if(e.target.id==='welcome')return toggleWelcome(false);
+  if(e.target.id==='launch')return toggleLaunch(false);
   if(e.target.id==='contrib-modal')return closeContribModal();
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(t.id==='cm-close')return closeContribModal();
@@ -412,6 +416,9 @@ document.addEventListener('click',e=>{
   if(t.id==='priv-x')return togglePrivacy(false);
   if(d.welcome)return toggleWelcome(true);
   if(t.id==='welcome-x'||t.id==='welcome-cta')return toggleWelcome(false);
+  if(d.launch){if($('welcome')&&$('welcome').classList.contains('on'))toggleWelcome(false);return toggleLaunch(true)}
+  if(t.id==='launch-x')return toggleLaunch(false);
+  if(d.copyLaunch)return copyLaunchPrompt(t);
   if(d.kin!==undefined){kinPack=KIN_CHOICES.includes(d.kin)?d.kin:'';try{localStorage.setItem('ft_kin',kinPack)}catch{}applyLang();return}
   if(d.lang){if(!LANGS.includes(d.lang))return;lang=d.lang;try{localStorage.setItem('ft_lang',lang)}catch{}applyLang();return}
   if(t.id==='askbtn'){askFocus=null;askOffer=false;askAttach=null;askReturn=null;return toggleAsk()}
@@ -728,7 +735,7 @@ $('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(hits,40)};$('q').onkeydown=e=
 addEventListener('keydown',e=>{const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if($('lb').classList.contains('on')){if(e.key==='Escape')return closeLb();if(e.key==='ArrowLeft')return stepLb(-1);if(e.key==='ArrowRight')return stepLb(1);if(e.key==='='||e.key==='+')return zoomLb(1.4);if(e.key==='-')return zoomLb(1/1.4);if(e.key==='0')return resetLb();return}
   if((e.key==='k'&&(e.metaKey||e.ctrlKey))||(e.key==='/'&&!typing)){e.preventDefault();search(true);return}
-  if(e.key==='Escape'){if($('contrib-modal')&&$('contrib-modal').classList.contains('on'))return closeContribModal();if($('welcome')&&$('welcome').classList.contains('on'))return toggleWelcome(false);if($('priv').classList.contains('on'))return togglePrivacy(false);if($('askpanel').classList.contains('on'))toggleAsk(false);else if($('ffpop').classList.contains('on')){if(ffPickOpen){ffPickOpen=false;const pk=$('ff-pick'),pb=$('ff-pick-btn');if(pk)pk.hidden=true;if(pb)pb.setAttribute('aria-expanded','false')}else toggleFfPop(false)}else if($('mepop').classList.contains('on'))toggleMePop(false);else if($('leg-menu')&&$('leg-menu').classList.contains('on'))toggleLegMenu(false);else if($('opts').classList.contains('on'))toggleOpts(false);else if($('mapopts').classList.contains('on'))toggleMapOpts(false);else if($('find').classList.contains('on'))search(false);else if($('panel').classList.contains('on'))go(view);else if(storyTocOpen){storyTocOpen=false;const toc=$('st-btoc'),tb=$('st-toc-btn');if(toc)toc.hidden=true;if(tb)tb.setAttribute('aria-expanded','false')}return}
+  if(e.key==='Escape'){if($('contrib-modal')&&$('contrib-modal').classList.contains('on'))return closeContribModal();if($('launch')&&$('launch').classList.contains('on'))return toggleLaunch(false);if($('welcome')&&$('welcome').classList.contains('on'))return toggleWelcome(false);if($('priv').classList.contains('on'))return togglePrivacy(false);if($('askpanel').classList.contains('on'))toggleAsk(false);else if($('ffpop').classList.contains('on')){if(ffPickOpen){ffPickOpen=false;const pk=$('ff-pick'),pb=$('ff-pick-btn');if(pk)pk.hidden=true;if(pb)pb.setAttribute('aria-expanded','false')}else toggleFfPop(false)}else if($('mepop').classList.contains('on'))toggleMePop(false);else if($('leg-menu')&&$('leg-menu').classList.contains('on'))toggleLegMenu(false);else if($('opts').classList.contains('on'))toggleOpts(false);else if($('mapopts').classList.contains('on'))toggleMapOpts(false);else if($('find').classList.contains('on'))search(false);else if($('panel').classList.contains('on'))go(view);else if(storyTocOpen){storyTocOpen=false;const toc=$('st-btoc'),tb=$('st-toc-btn');if(toc)toc.hidden=true;if(tb)tb.setAttribute('aria-expanded','false')}return}
   if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
   if(view==='story'&&storyView==='book'&&!$('panel').classList.contains('on')&&!$('ffpop').classList.contains('on')&&!$('askpanel').classList.contains('on')&&!$('find').classList.contains('on')){
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
@@ -1107,15 +1114,59 @@ function buildDynamicStarters(){
   }
   return [{kind:'q',label:tr(`Where do ${nm}'s roots come from?`,`¿De dónde vienen las raíces de ${nm}?`)}];
 }
+function launchCfg(){
+  if(!D.L||!D.L.prompt)return null;
+  return D.L[lang==='es'?'es':'en']||D.L.en||{};
+}
+function copyLaunchPrompt(btn){
+  if(!D.L||!D.L.prompt)return;
+  const lc=launchCfg()||{};
+  const done=()=>{
+    if(!btn)return;
+    const orig=btn.dataset.origLbl||btn.textContent;
+    btn.dataset.origLbl=orig;
+    btn.classList.add('copied');
+    btn.textContent='✓ '+(lc.copiedLabel||tr('Copied!','¡Copiado!'));
+    clearTimeout(btn._cpTm);
+    btn._cpTm=setTimeout(()=>{btn.classList.remove('copied');btn.textContent=orig},2200);
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(D.L.prompt).then(done).catch(()=>{
+      const ta=document.createElement('textarea');ta.value=D.L.prompt;ta.style.cssText='position:fixed;opacity:0';
+      document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch{}ta.remove();
+    });
+  }else{
+    const ta=document.createElement('textarea');ta.value=D.L.prompt;ta.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch{}ta.remove();
+  }
+}
+function renderLaunch(){
+  const lc=launchCfg();if(!lc)return;
+  const repo=D.L.repoUrl?`<a class="l-sec" href="${esc(D.L.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(lc.repoLabel||'GitHub')} &#8599;</a>`:'';
+  $('launch-box').innerHTML=
+    `<div class="l-hd"><div>${lc.badge?`<div class="l-badge">${esc(lc.badge)}</div>`:''}<h2 id="launch-t">${esc(lc.title||tr('Build your own private family tree','Crea tu propio árbol familiar privado'))}</h2></div><button class="ib" id="launch-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`+
+    (lc.subtitle?`<p class="l-sub">${esc(lc.subtitle)}</p>`:'')+
+    `<div class="l-acts"><button type="button" class="l-copy" id="launch-copy" data-copy-launch="1">${esc(lc.copyLabel||tr('Copy agent prompt','Copiar prompt'))}</button>${repo}</div>`+
+    `<pre class="l-pre" id="launch-pre">${esc(D.L.prompt)}</pre>`;
+}
+function toggleLaunch(on){
+  if(!launchCfg())return;
+  if(on){renderLaunch();toggleMePop(false)}
+  $('launch').classList.toggle('on',on);
+  if(on){$('launch-box').scrollTop=0;const b=$('launch-copy');if(b)b.focus()}
+}
 function renderWelcome(){
   if(!D.W)return;
   const w=D.W[lang==='es'?'es':'en']||D.W.en;
   const items=(w.items||[]).map(it=>typeof it==='string'?`<li>${esc(it)}</li>`:`<li>${it.label?`<strong>${esc(it.label)}:</strong> `:''}${esc(it.text||'')}</li>`).join('');
   const langCtl=HAS_ES?`<div class="w-lang" role="group" aria-label="Language"><button data-lang="en" class="${lang!=='es'?'on':''}">EN</button><button data-lang="es" class="${lang==='es'?'on':''}">ES</button></div>`:'';
+  const lc=launchCfg();
+  const launchHtml=lc?`<div class="w-launch"><div class="w-launch-hd"><span>&#10022; ${esc(lc.welcomeLabel||lc.cardTitle||tr('Build your own','Crea el tuyo'))}</span>${D.L.repoUrl?`<a href="${esc(D.L.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(lc.repoLabel||'GitHub')} &#8599;</a>`:''}</div>${lc.welcomeText?`<p>${esc(lc.welcomeText)}</p>`:''}<div class="w-launch-acts"><button type="button" class="l-copy" data-copy-launch="1">${esc(lc.copyLabel||tr('Copy agent prompt','Copiar prompt'))}</button><button type="button" class="l-sec" data-launch="1">${esc(lc.viewLabel||tr('View prompt','Ver prompt'))}</button></div></div>`:'';
   $('welcome-box').innerHTML=
     `<div class="w-hd"><h2 id="welcome-t">${esc(w.title||'')}</h2><div class="w-ctl">${langCtl}<button class="ib" id="welcome-x" aria-label="${tr('Close','Cerrar')}">&times;</button></div></div>`+
     (w.intro?`<p class="w-intro">${esc(w.intro)}</p>`:'')+
     (items?`<ul class="w-list">${items}</ul>`:'')+
+    launchHtml+
     (w.privacyNote?`<p class="w-priv">${esc(w.privacyNote)}<button type="button" data-privacy="1">${tr('Data privacy','Privacidad de datos')}</button></p>`:'')+
     `<button class="w-cta" id="welcome-cta" type="button">${esc(w.cta||tr('Start exploring','Comenzar a explorar'))}</button>`;
 }
