@@ -29,6 +29,9 @@ does not have to.
     means nothing five generations back.
 14. A detail belongs to the date of its record. A job on a 1972 certificate is not
     the job at an 1897 wedding. Read the scan before putting a detail in a scene.
+15. **Write like a lively, digestible novel, not an AI summary.** Never use em dashes
+    (`—`) or essay-style filler cadence; prefer crisp sentences, commas, and plain
+    storytelling. Inline `*italics*` and `**bold**` are supported and rendered cleanly.
 
 ## A sense of the time
 

@@ -665,8 +665,8 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
   }
   if(topPl.length){subPartsEn.push(topPl.join(' · '));subPartsEs.push(topPl.join(' · '))}
   else if(mPts&&mPts.length>=2){const rt=mPts.map(p=>p.label).join(' → ');subPartsEn.push(rt);subPartsEs.push(rt)}
-  const subEn=subPartsEn.length?subPartsEn.join(' — '):'Family roots & stories';
-  const subEs=subPartsEs.length?subPartsEs.join(' — '):'Raíces e historia familiar';
+  const subEn=subPartsEn.length?subPartsEn.join(' · '):'Family roots & stories';
+  const subEs=subPartsEs.length?subPartsEs.join(' · '):'Raíces e historia familiar';
 
   const relStr=rel(brId);
   const brLife=!bn.lv&&life(bn)?` (${life(bn)})`:'';
@@ -760,8 +760,8 @@ function _autoBranchChapter(brId,brAnc,direct,badgeLabel,partnerId=null,viewerId
     const tEs=(ann.title&&(ann.title.es||ann.title.en))||medTitle(m.t,m.te);
     const sEn=(ann.summary&&ann.summary.en)||((co.label&&co.label.en)||'');
     const sEs=(ann.summary&&ann.summary.es)||((co.label&&co.label.es)||sEn);
-    const capEn=sEn&&sEn.length<190?`${tEn} — ${sEn}`:tEn;
-    const capEs=sEs&&sEs.length<190?`${tEs} — ${sEs}`:tEs;
+    const capEn=sEn&&sEn.length<190?`${tEn}: ${sEn}`:tEn;
+    const capEs=sEs&&sEs.length<190?`${tEs}: ${sEs}`:tEs;
     blocks.push({type:'crop',url:m.u,box:co.box,caption:{en:capEn,es:capEs}});
   }
 
@@ -855,7 +855,7 @@ function _closeFamilyChapter(viewerId){
   if(vAnc.size<=1&&!isU13&&spouses.length){
     const sp0=spouses[0],spAnc=anc[sp0]||(anc[sp0]=up(sp0));
     if(spAnc.size>1){
-      sEn.push(`Through [[${sp0}|${dispName(sp0)}]], this home reaches further back — expand the additional family branches below to read them.`);
+      sEn.push(`Through [[${sp0}|${dispName(sp0)}]], this home reaches further back. Expand the additional family branches below to read them.`);
       sEs.push(`A través de [[${sp0}|${dispName(sp0)}]], este hogar llega más atrás: expande las ramas familiares adicionales abajo para leerlas.`);
     }
   }
@@ -1579,8 +1579,13 @@ document.addEventListener('pointermove',e=>{
 });
 addEventListener('resize',()=>requestAnimationFrame(paintStoryTrees));
 document.addEventListener('pointerout',e=>{const cv=e.target.closest&&e.target.closest('canvas[data-sttree]');if(!cv)return;const t=stTrees.get(cv.dataset.sttree);hidePeek();if(t&&t.hover){t.hover=null;paintStoryTree(cv)}});
+function _fmtInlineMd(h){
+  h=h.replace(/\*\*([^*\n]+?)\*\*/g,'<strong>$1</strong>');
+  h=h.replace(/\*([^*\n]+?)\*/g,'<em>$1</em>');
+  return h;
+}
 function _fmtStoryPara(txt,fnMap,fnOrder,chId){
-  let h=esc(txt||'');
+  let h=_fmtInlineMd(esc(txt||''));
   h=h.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g,(_,pid,lbl)=>N[pid]?`<button type="button" class="st-plink" data-go="${esc(pid)}">${lbl}</button>`:lbl);
   h=h.replace(/\[\^([a-zA-Z0-9_-]+)\]/g,(_,sid)=>{
     if(!fnMap.has(sid)){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}
@@ -1842,7 +1847,7 @@ function renderStoryReader(scrollCh=null){
   const stTitle=isPersonal?tr(`${first(viewer)}'s Family Story`,`Historia familiar de ${first(viewer)}`):(authoredTitle||tr('The Complete Family Story','La historia familiar completa'));
   const stSub=isPersonal
     ?(viewer===me
-      ?tr(`Personalized for ${first(viewer)} — tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(viewer)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
+      ?tr(`Personalized for ${first(viewer)}, tracing your close family and every direct ancestral branch.`, `Personalizada para ${first(viewer)}: recorriendo tu familia cercana y cada rama ancestral directa.`)
       :tr(`Tracing ${first(viewer)}'s close family and every direct ancestral branch.`, `Recorriendo la familia cercana de ${first(viewer)} y cada rama ancestral directa.`))
     :tr(`Exploring ${first(viewer)}'s direct lines alongside ${ext.length} extended & in-law branches.`,`Explorando las líneas directas de ${first(viewer)} junto con ${ext.length} ramas políticas y extendidas.`);
   stTrees=new Map();
@@ -1858,7 +1863,7 @@ function renderStoryReader(scrollCh=null){
     const fnMap=new Map(),fnOrder=[];
     const body=(ch.blocks||[]).map(blk=>{
       if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder,ch.id);
-      if(blk.type==='quote')return `<blockquote class="st-quote">${esc(locTxt(blk))}${blk.cite?`<cite>— ${esc(blk.cite)}</cite>`:''}</blockquote>`;
+      if(blk.type==='quote')return `<blockquote class="st-quote">${_fmtInlineMd(esc(locTxt(blk)))}${blk.cite?`<cite>${esc(blk.cite)}</cite>`:''}</blockquote>`;
       if(blk.type==='map')return _storyMapSvg(blk);
       // A period view of a place or event: sets the scene, never presented as the family's own
       if(blk.type==='scene'&&blk.url){
@@ -1916,7 +1921,7 @@ function renderStoryReader(scrollCh=null){
           const cLine=(lrq&&(lrq.next||lrq.sum))?fmtResearchTxt(lrq.next||lrq.sum,165):tr(`Still looking for ${dispName(leadId)}'s parents.`, `Aún buscamos a los padres de ${dispName(leadId)}.`);
           chCue=`<div class="st-rcue ${isBlk?'blk':(isExh?'exh':'open')}"><div class="st-rcue-l"><span class="rbadge ${isBlk?'rb-blk':(isExh?'rb-exh':'rb-open')}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
         }else if(rcuesPref==='unset'){
-          chCue=`<div class="st-optin"><span>${tr('This branch has open research questions — want to see research clues as you read?','Esta rama tiene preguntas de investigación abiertas — ¿quieres ver pistas mientras lees?')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="act on" data-rc="on">${tr('Show clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep clean','Seguir limpio')}</button></div></div>`;
+          chCue=`<div class="st-optin"><span>${tr('This branch has open research questions. Want to see research clues as you read?','Esta rama tiene preguntas de investigación abiertas. ¿Quieres ver pistas mientras lees?')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="act on" data-rc="on">${tr('Show clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep clean','Seguir limpio')}</button></div></div>`;
         }
       }
     }
@@ -1999,13 +2004,13 @@ function renderStoryReader(scrollCh=null){
         ?`<div class="st-cover-cta"><button type="button" class="st-start-cta st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span>${tr('Continue Reading','Seguir leyendo')}</span><small>${startTarget.isClose?tr('Introduction','Introducción'):`${tr('Ch.','Cap.')} ${chDispNum(resumeIx)}`} · ${esc(locTxt(startTarget.ch.title))}</small><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${resumeIx>0?`<button type="button" class="st-start-sec" data-stjump="${esc(ordered[0].ch.id)}">${tr('Start from the beginning','Empezar desde el principio')}</button> · `:''}<span>${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</span></div></div>`
         :`<div class="st-cover-cta"><button type="button" class="st-start-cta st-bnext" data-stjump="${esc(ordered[0].ch.id)}"><span>${tr('Start Reading','Empezar a leer')}</span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</div></div>`):'';
       const coverFootNav=ordered.length?`<nav class="st-bnav st-bnav-cover" aria-label="${tr('Start reading','Comenzar lectura')}"><span></span><span class="st-bnav-pg">${readCount>0?tr(`${readCount} of ${ordered.length} read`,`${readCount} de ${ordered.length} leídos`):tr('Cover','Portada')}</span><button type="button" class="st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span>${hasResume?tr('Continue','Seguir'):tr('Start Reading','Empezar')}: ${esc(locTxt(startTarget.ch.title))}</span> &rarr;</button></nav>`:'';
-      pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(authoredSub||stSub)}</p>${authoredSub?`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')} · ${esc(isPersonal?tr(`Direct lines of ${first(viewer)}`,`Líneas directas de ${first(viewer)}`):tr(`Includes ${ext.length} extended branches`,`Incluye ${ext.length} ramas extendidas`))}</div>`:`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>`}<div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div>${fwTxt?`<p class="st-cover-fw">${esc(fwTxt)}</p>`:''}${coverCta}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>${coverFootNav}`;
+      pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(authoredSub||stSub)}</p>${authoredSub?`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')} · ${esc(isPersonal?tr(`Direct lines of ${first(viewer)}`,`Líneas directas de ${first(viewer)}`):tr(`Includes ${ext.length} extended branches`,`Incluye ${ext.length} ramas extendidas`))}</div>`:`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>`}<div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div>${fwTxt?`<p class="st-cover-fw">${_fmtInlineMd(esc(fwTxt))}</p>`:''}${coverCta}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>${coverFootNav}`;
     }else if(bookId==='end'){
       const lastCh=ordered[ordered.length-1].ch;
       const admEn=esc(C.admin||'the site administrator');
       const admEs=esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '));
       const moreEndBtn=canFilter&&storyFilter==='mine'?`<button type="button" class="act on" data-stf="all">${tr(`Explore ${ext.length} more family branches`,`Explorar ${ext.length} ramas más`)} &rarr;</button>`:'';
-      pageBody=`<div class="st-end"><div class="st-cover-kicker">${tr('To Be Continued','Continuará')}</div><h2 style="font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:clamp(28px,4vw,36px);margin:0 0 12px">${tr('The Story So Far','La historia hasta ahora')}</h2><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><p>${tr('You’ve reached the end of the chapters we’ve written so far—and there are plenty more family stories still waiting to be told.','Has llegado al final de los capítulos escritos hasta ahora, y todavía quedan muchas más historias familiares por contar.')}</p><p class="mut">${tr('To protect everyone’s privacy, we’ve intentionally left out details about living relatives.','Para proteger la privacidad de todos, hemos dejado fuera intencionalmente los detalles sobre familiares vivos.')}</p><p>${lang==='es'?`¿Tienes historias, fotos antiguas, correcciones o comentarios para compartir? Te animamos a enviárselos ${admEs}.`:`If you have stories, old photos, information, or feedback to share, you’re warmly encouraged to send them to ${admEn}.`}</p><div class="st-acts">${moreEndBtn}<button type="button" class="act${moreEndBtn?'':' on'}" data-contrib="__STORY__">${tr('Share a story or photo','Compartir historia o foto')}</button><button type="button" class="act" data-tab="tree">${tr('Explore the Tree','Explorar el árbol')}</button><button type="button" class="act" data-tab="places">${tr('Explore Map','Explorar mapa')}</button></div></div><nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(lastCh.id)}">&larr; <span>${esc(locTxt(lastCh.title))}</span></button><span class="st-bnav-pg">${tr('End','Fin')}</span><button type="button" class="st-bnext" data-stjump="__COVER__"><span>${tr('Back to Contents','Volver al índice')}</span> &rarr;</button></nav>`;
+      pageBody=`<div class="st-end"><div class="st-cover-kicker">${tr('To Be Continued','Continuará')}</div><h2 style="font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:clamp(28px,4vw,36px);margin:0 0 12px">${tr('The Story So Far','La historia hasta ahora')}</h2><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><p>${tr('You’ve reached the end of the chapters we’ve written so far, and there are plenty more family stories still waiting to be told.','Has llegado al final de los capítulos escritos hasta ahora, y todavía quedan muchas más historias familiares por contar.')}</p><p class="mut">${tr('To protect everyone’s privacy, we’ve intentionally left out details about living relatives.','Para proteger la privacidad de todos, hemos dejado fuera intencionalmente los detalles sobre familiares vivos.')}</p><p>${lang==='es'?`¿Tienes historias, fotos antiguas, correcciones o comentarios para compartir? Te animamos a enviárselos ${admEs}.`:`If you have stories, old photos, information, or feedback to share, you’re warmly encouraged to send them to ${admEn}.`}</p><div class="st-acts">${moreEndBtn}<button type="button" class="act${moreEndBtn?'':' on'}" data-contrib="__STORY__">${tr('Share a story or photo','Compartir historia o foto')}</button><button type="button" class="act" data-tab="tree">${tr('Explore the Tree','Explorar el árbol')}</button><button type="button" class="act" data-tab="places">${tr('Explore Map','Explorar mapa')}</button></div></div><nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(lastCh.id)}">&larr; <span>${esc(locTxt(lastCh.title))}</span></button><span class="st-bnav-pg">${tr('End','Fin')}</span><button type="button" class="st-bnext" data-stjump="__COVER__"><span>${tr('Back to Contents','Volver al índice')}</span> &rarr;</button></nav>`;
     }else{
       const prevId=bookIx>0?ordered[bookIx-1].ch.id:'__COVER__';
       const prevLbl=bookIx>0?locTxt(ordered[bookIx-1].ch.title):tr('Contents','Índice');

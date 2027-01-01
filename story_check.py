@@ -210,6 +210,8 @@ def check(data_dir):
                 if fwho & children:
                     errors.append(f'foreword.{lang}: mentions under-13 child ({", ".join(sorted(fwho & children))})')
                 check_pii(ftxt, f'foreword.{lang}', has_living=bool(fwho & living))
+                if '\u2014' in ftxt:
+                    errors.append(f'foreword.{lang}: contains em dash (use commas, periods, or colons instead)')
 
     chapters = data.get('chapters', [])
     chapter_ids = {ch.get('id') for ch in chapters if ch.get('id')}
@@ -324,6 +326,10 @@ def check(data_dir):
             has_living = bool(who & living)
             check_pii(en, f'{where} (en)', has_living=has_living)
             check_pii(es, f'{where} (es)', has_living=has_living)
+            if '\u2014' in en:
+                errors.append(f'{where} (en): contains em dash (use commas, periods, or colons instead)')
+            if '\u2014' in es:
+                errors.append(f'{where} (es): contains em dash (use commas, periods, or colons instead)')
             if btype == 'quote':
                 continue
             everyone |= who
@@ -431,6 +437,10 @@ def check(data_dir):
                     errors.append(f'{where}: link [[{pid}|...]] references under-13 child')
             check_pii(en, f'{where} (en)')
             check_pii(es, f'{where} (es)')
+            if '\u2014' in en:
+                errors.append(f'{where} (en): contains em dash (use commas, periods, or colons instead)')
+            if '\u2014' in es:
+                errors.append(f'{where} (es): contains em dash (use commas, periods, or colons instead)')
             if len(plain(en).split()) > SERVICE_WORDS:
                 errors.append(f'{where}: over {SERVICE_WORDS} words')
     return errors
