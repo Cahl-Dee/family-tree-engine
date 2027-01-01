@@ -26,6 +26,9 @@ does not have to.
 12. Check the newest `origin/main` before rewriting; research sessions correct facts often.
 13. Say how each person is related to someone the reader already knows **in the prose itself** on first mention, not only inside `tree_roles` — including living informants/relatives ("his son Thomas, Maya's father") — and keep paternal/maternal modifiers consistent across a couple ("paternal great-grandfather" / "paternal great-grandmother"). Avoid ambiguous pronoun openings (cataphora) and stiff full-name possessives ("Maya's", not "Maya Alder's"). A name alone means nothing five generations back.
 14. **Audit every footnote at the claim level — both date AND record type.** A detail belongs strictly to what its record can prove: censuses don't record heirloom luggage or business openings (and the 1940 US Census dropped year of immigration); passenger manifests don't record family lore; a single-year directory proves that year (not later years hidden behind relative phrases like "until the year before"); and a mid-career staff list proves rank achieved *by that year* (not a later retirement unless co-cited). Never blindly copy a person's `sources[]` onto every sentence (even `people.json` `careers[].source` can be attached loosely), and never cite a bare "Family knowledge" seed source when a real record or named `oral_testimony` exists. Don't assume hometown = departure port, birthplace = where someone "grew up", or an overseas posting = place of discharge. Read the scan before putting a detail in a scene.
+15. **Write like a lively, digestible novel, not an AI summary.** Never use em dashes
+    (`—`) or essay-style filler cadence; prefer crisp sentences, commas, and plain
+    storytelling. Inline `*italics*` and `**bold**` are supported and rendered cleanly.
 
 ## A sense of the time
 
