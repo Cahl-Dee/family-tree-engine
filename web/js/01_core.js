@@ -1,4 +1,27 @@
-const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},ANNOT=D.A||{},STORY=D.ST||null,RQ=D.RQ||{},PL=D.PL||{},OVS=D.OV||[],$=id=>document.getElementById(id),ids=Object.keys(N);
+const D=__DATA__,N=D.N,S=D.S,GAL=D.G||[],TH=new Set(D.TH||[]),C=D.C||{},ANNOT=D.A||{},STORY=D.ST||null,RQ=D.RQ||{},PL=D.PL||{},OVS=D.OV||[],PETS=D.PE||[],$=id=>document.getElementById(id),ids=Object.keys(N);
+const PET_BY_ID=Object.fromEntries(PETS.map(p=>[p.id,p]));
+const PETS_BY_OWNER={};
+for(const _p of PETS){for(const _oid of (_p.ow||[])){(PETS_BY_OWNER[_oid]=PETS_BY_OWNER[_oid]||[]).push(_p)}}
+const PET_SP={
+  dog:['🐕','Dog','Perro','Dogs','Perros'],
+  cat:['🐈','Cat','Gato','Cats','Gatos'],
+  horse:['🐎','Horse','Caballo','Horses','Caballos'],
+  bird:['🐦','Bird','Ave','Birds','Aves'],
+  rabbit:['🐇','Rabbit','Conejo','Rabbits','Conejos'],
+  fish:['🐠','Fish','Pez','Fish','Peces'],
+  turtle:['🐢','Turtle','Tortuga','Turtles','Tortugas'],
+  other:['🐾','Pet','Mascota','Pets','Mascotas']
+};
+const petIco=sp=>(PET_SP[sp]||PET_SP.other)[0];
+const petSpLbl=(sp,plural=false)=>{const e=PET_SP[sp]||PET_SP.other;return tr(plural?e[3]:e[1],plural?e[4]:e[2])};
+const petLife=p=>{
+  const yr=s=>{const m=String(s||'').match(/\b(\d{4})\b/);return m?m[1]:''};
+  const b=yr(p.b)||yr(p.ad),d=yr(p.d);
+  if(b&&d)return `${b}–${d}`;
+  if(b)return `${b}–`;
+  if(d)return `–${d}`;
+  return '';
+};
 function initWipeSlider(frame,line,opts={}){
   if(!frame||!line||line._wipeBound)return;
   line._wipeBound=true;

@@ -2284,6 +2284,22 @@ function overview(){
   const resSection=(gaps.length&&rcuesPref==='unset')
     ?`<div class="optin-card" style="margin-top:34px"><h3>${tr('Want to see where research is still open?','¿Quieres ver dónde sigue abierta la investigación?')}</h3><p>${tr(`We’re still solving ${gaps.length} closest ancestor mysteries — and some online archives are already exhausted. Turn on research clues to see open leads and share photos or memories across the site.`,`Aún estamos resolviendo ${gaps.length} líneas cercanas, y algunos archivos en línea ya están agotados. Activa las pistas para ver qué falta y compartir fotos o recuerdos.`)}</p><div class="row" style="margin-top:2px"><button type="button" class="act on" data-rc="on">${tr('Show research clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep it clean','Mantener vista limpia')}</button></div><div class="hint">${tr('Change anytime in the top-left As: menu.','Cámbialo cuando quieras en el menú Como: arriba a la izquierda.')}</div></div>`
     :'';
+  let petSection='';
+  if(PETS.length){
+    const spSet=[...new Set(PETS.map(pt=>pt.sp||'other'))];
+    const spFilter=(spSet.length>1&&PETS.length>2)?`<div class="pill pet-f-pill" id="ov-pet-sp" data-pk="ov-pet-sp" role="tablist"><button type="button" role="tab" data-pet-sp="all" class="${ovPetSp==='all'?'on':''}">${tr('All','Todos')} <b>${PETS.length}</b></button>`+spSet.map(sp=>`<button type="button" role="tab" data-pet-sp="${esc(sp)}" class="${ovPetSp===sp?'on':''}">${petIco(sp)} ${esc(petSpLbl(sp,true))} <b>${PETS.filter(x=>(x.sp||'other')===sp).length}</b></button>`).join('')+'</div>':'';
+    const visPets=ovPetSp==='all'?PETS:PETS.filter(x=>(x.sp||'other')===ovPetSp);
+    const petCards=visPets.map((pt,ix)=>{
+      const br=lang==='es'?(pt.br_es||pt.br||petSpLbl(pt.sp)):(pt.br||petSpLbl(pt.sp));
+      const lf=petLife(pt);
+      const sum=lang==='es'?(pt.sum_es||pt.sum||''):(pt.sum||'');
+      const traits=(lang==='es'&&pt.tr_es&&pt.tr_es.length?pt.tr_es:(pt.tr||[])).slice(0,3);
+      const owners=(pt.ow||[]).filter(oid=>N[oid]&&!N[oid].u13);
+      const av=pt.img?`<img class="pet-card-ava" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" loading="lazy" decoding="async">`:`<span class="pet-card-ava pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+      return `<div class="rec pet-card stagger" style="--d:${60+ix*35}ms"><button type="button" class="pet-card-top" data-pet="${esc(pt.id)}">${av}<div class="pet-card-hd"><h4>${esc(pt.n)}</h4><div class="sm mut">${esc([br,lf].filter(Boolean).join(' · '))}</div></div><span class="pet-chev" aria-hidden="true">&#8250;</span></button>${sum?`<p class="pet-card-sum">${esc(sum)}</p>`:''}${traits.length?`<div class="pet-card-tr">${traits.map(t=>`<span class="ltag">${esc(t)}</span>`).join('')}</div>`:''}${owners.length?`<div class="pet-card-ow">${owners.map(oid=>ppChip(oid,{label:esc(shortName(oid))})).join('')}</div>`:''}</div>`;
+    }).join('');
+    petSection=`<div class="ov-sec-h ov-pet-h"><h3>${tr('Family pets','Mascotas de la familia')}</h3>${spFilter}</div><div class="pet-grid" id="ov-pet-grid">${petCards}</div>`;
+  }
   const ovBody=mountOvSeg('dash');
   ovBody.innerHTML=`<div class="ov-hero"><h2 style="font-size:34px">${tr('The family','La familia')}</h2><p class="mut">${tr(ovSubEn,ovSubEs)}</p></div>
   <div class="stats">
@@ -2294,10 +2310,12 @@ function overview(){
   ${stBanner}
   ${launchBanner}
   <div class="ov-sec-h"><h3>${tr('Explore by family branch','Explorar por rama familiar')}</h3></div><div class="grid">${sides.join('')}</div>
+  ${petSection}
   ${resSection}
   <p class="priv-ft"><button class="priv-link" data-privacy="1"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75L13 3.8v3.7c0 3.25-2.1 5.75-5 6.75-2.9-1-5-3.5-5-6.75V3.8L8 1.75z"/></svg><span>${tr('Data privacy','Privacidad de datos')}</span></button></p>`;
-  ovBody.querySelectorAll('[data-cnt]').forEach(el=>animCount(el,+el.dataset.cnt));}
+  ovBody.querySelectorAll('[data-cnt]').forEach(el=>animCount(el,+el.dataset.cnt));
+  requestAnimationFrame(()=>{const pp=$('ov-pet-sp');if(pp)syncSlider(pp,true)});}
 
 /* ---------- navigation ---------- */
 const TABS=[['overview','Overview','Resumen'],['tree','Tree','Árbol'],['story','Story','Historia'],['places','Map','Mapa'],['timeline','Timeline','Cronología']];
-let view='',depth=0,activePlace=null,activeFlist=null,activeGap=null,activePt=null,activePlf=null,activePmf=null,urlSyncTm=0,treeDirty=false;const built={};
+let view='',depth=0,activePlace=null,activeFlist=null,activeGap=null,activePet=null,ovPetSp='all',activePt=null,activePlf=null,activePmf=null,urlSyncTm=0,treeDirty=false;const built={};

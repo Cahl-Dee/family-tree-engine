@@ -1275,6 +1275,24 @@ for n in N.values(): n['s']=[k for k in n['s'] if S.get(k,{}).get('url') not in 
 # children show by name and family relationship only
 for i in _kid_ids:
     if i in N: N[i].update({'u13':1,'x':None,'no':[],'no_es':[],'on':[],'cr':[],'ed':[],'nw':[],'s':[],'ev':[],'med':[],'b':None,'bt':'','bp':'','dp':'','pl':None,'ll':None,'dll':None,'dpl':None,'bll':None,'bpl':None,'bur':''})
+# Optional pets.json (companion animals linked to owners; strictly separate from human genealogy)
+_pets_file = DATA / 'pets.json'
+PETS_RAW = []
+if _pets_file.exists():
+    try:
+        _pr = json.loads(_pets_file.read_text(encoding='utf-8'))
+        if isinstance(_pr, list):
+            PETS_RAW = _pr
+    except Exception as _e:
+        print(f'warning: skipping pets.json: {_e}', file=sys.stderr)
+for _pet in PETS_RAW:
+    if not isinstance(_pet, dict):
+        continue
+    for _ph in (_pet.get('photos') or []):
+        if isinstance(_ph, dict) and _ph.get('shows_child') and _ph.get('file'):
+            CHILD_PHOTOS.add(_ph['file'])
+    if _pet.get('shows_child') and _pet.get('photo'):
+        CHILD_PHOTOS.add(_pet['photo'])
 # the deploy step deletes these files so they are not reachable by address either
 (OUT / 'child_photos.txt').write_text(''.join(u + '\n' for u in sorted(u for u in CHILD_PHOTOS if _safe_local(u))), encoding='utf-8')
 used={k for n in N.values() for k in n['s']}|{c['source'] for n in N.values() for c in n.get('cr',[]) if c.get('source') in SRC}|{e['source'] for n in N.values() for e in n.get('ed',[]) if e.get('source') in SRC}|{w['source'] for n in N.values() for w in n.get('nw',[]) if w.get('source') in SRC}
@@ -2235,6 +2253,90 @@ for _ov in (RULES.get('map_overlays') or ()):
                 _ov_entry['source'] = str(_ov['source'])
             MAP_OVERLAYS.append(_ov_entry)
 
+PETS = []
+for _pet in PETS_RAW:
+    if not isinstance(_pet, dict):
+        continue
+    _pid = str(_pet.get('id') or '').strip()
+    _pname = str(_pet.get('name') or '').strip()
+    if not _pid or not _pname:
+        continue
+    _owners = [str(oid) for oid in (_pet.get('owners') or []) if oid in N and not N[oid].get('u13')]
+    _any_lv = any(N[oid].get('lv') for oid in _owners)
+    _pl = str(_pet.get('place') or '').strip()
+    if _pl and _any_lv:
+        _pl = state_only_place(_pl)
+    _sum = str(_pet.get('summary') or '').strip()
+    _sum_es = str(_pet.get('summary_es') or '').strip()
+    if _any_lv:
+        if _sum: _sum = state_only_text(_sum)
+        if _sum_es: _sum_es = state_only_text(_sum_es)
+    _pnotes = [str(x).strip() for x in (_pet.get('notes') or []) if str(x).strip()]
+    _pnotes_es = [str(x).strip() for x in (_pet.get('notes_es') or []) if str(x).strip()]
+    if _any_lv:
+        _pnotes = [state_only_text(x) for x in clean_site_notes(_pnotes)]
+        _pnotes_es = [state_only_text(x) for x in clean_site_notes(_pnotes_es)]
+    _img = str(_pet.get('photo') or '').strip()
+    if _pet.get('shows_child') or not _safe_local(_img) or _img in CHILD_PHOTOS or not (DATA / _img).exists():
+        _img = ''
+    _med = []
+    _seen_pm = set()
+    for _ph in (_pet.get('photos') or []):
+        if not isinstance(_ph, dict) or _ph.get('shows_child'):
+            continue
+        _fu = str(_ph.get('file') or '').strip()
+        if not _safe_local(_fu) or _fu in CHILD_PHOTOS or _fu in _seen_pm or not (DATA / _fu).exists():
+            continue
+        _seen_pm.add(_fu)
+        _item = {'u': _fu, 't': str(_ph.get('caption') or _pname).strip(), 'k': 'photo'}
+        if _ph.get('caption_es'):
+            _item['te'] = str(_ph['caption_es']).strip()
+        if _ph.get('date'):
+            _item['dt'] = str(_ph['date']).strip()
+        _med.append(_item)
+    if _img and _img not in _seen_pm:
+        _med.insert(0, {'u': _img, 't': _pname, 'k': 'photo'})
+    _psrcs = [str(sk) for sk in (_pet.get('sources') or []) if sk in SRC]
+    for _sk in _psrcs:
+        used.add(_sk)
+    _entry = {
+        'id': _pid,
+        'n': _pname,
+        'sp': str(_pet.get('species') or 'other').strip().lower(),
+        'ow': _owners,
+    }
+    if _pet.get('other_names'):
+        _on = [str(x).strip() for x in _pet['other_names'] if str(x).strip()]
+        if _on: _entry['on'] = _on
+    if _pet.get('breed'): _entry['br'] = str(_pet['breed']).strip()
+    if _pet.get('breed_es'): _entry['br_es'] = str(_pet['breed_es']).strip()
+    if _pet.get('sex') in ('m', 'f'): _entry['x'] = _pet['sex']
+    if _pet.get('color'): _entry['co'] = str(_pet['color']).strip()
+    if _pet.get('color_es'): _entry['co_es'] = str(_pet['color_es']).strip()
+    if _pet.get('born'): _entry['b'] = str(_pet['born']).strip()
+    if _pet.get('adopted'): _entry['ad'] = str(_pet['adopted']).strip()
+    if _pet.get('died'): _entry['d'] = str(_pet['died']).strip()
+    if _pl: _entry['pl'] = _pl
+    if isinstance(_pet.get('pedigree'), dict):
+        _ped = {k: str(v).strip() for k, v in _pet['pedigree'].items() if k in ('sire', 'dam', 'registry', 'kennel') and str(v or '').strip()}
+        if _ped: _entry['ped'] = _ped
+    if _sum: _entry['sum'] = _sum
+    if _sum_es: _entry['sum_es'] = _sum_es
+    if _pet.get('traits'):
+        _tr = [str(x).strip() for x in _pet['traits'] if str(x).strip()]
+        if _tr: _entry['tr'] = _tr
+    if _pet.get('traits_es'):
+        _tre = [str(x).strip() for x in _pet['traits_es'] if str(x).strip()]
+        if _tre: _entry['tr_es'] = _tre
+    if _pnotes: _entry['no'] = _pnotes
+    if _pnotes_es: _entry['no_es'] = _pnotes_es
+    if _img: _entry['img'] = _img
+    if _med: _entry['med'] = _med
+    if _psrcs: _entry['s'] = _psrcs
+    PETS.append(_entry)
+if PETS:
+    _compact_S = {k: _compact_src(v) for k, v in SRC.items() if k in used}
+
 _payload = {'C': SITE_JS, 'P': PRIV, 'W': WELCOME, 'N': _compact_N, 'S': _compact_S, 'R': rings, 'B': admin1, 'G': GALLERY, 'TH': TH}
 if LAUNCH: _payload['L'] = LAUNCH
 if ANNOTATIONS: _payload['A'] = ANNOTATIONS
@@ -2243,6 +2345,7 @@ if RESEARCH_STATUS: _payload['RQ'] = RESEARCH_STATUS
 if PLACE_MEDIA: _payload['PL'] = PLACE_MEDIA
 if PLACE_LL: _payload['place_ll'] = PLACE_LL
 if MAP_OVERLAYS: _payload['OV'] = MAP_OVERLAYS
+if PETS: _payload['PE'] = PETS
 data = _js_json(_payload)
 
 def _load_web_template():
@@ -2309,6 +2412,8 @@ if api_dir.exists():
         api_tree_payload['RQ'] = RESEARCH_STATUS
     if PLACE_LL:
         api_tree_payload['place_ll'] = PLACE_LL
+    if PETS:
+        api_tree_payload['PE'] = PETS
     (api_dir / '_tree_data.json').write_text(json.dumps(api_tree_payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
     # Emit 3 lean, privacy-scrubbed lazy corpora alongside _tree_data.json (gracefully {} if absent)

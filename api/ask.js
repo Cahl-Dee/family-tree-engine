@@ -71,7 +71,7 @@ const FOLLOWUP_INVITE_RE = /\b(?:share|send|contribute|upload|any\s+(?:family\s+
 
 const LEADING_PREAMBLE_RE = /^(?:(?:(?:i(?:'ll|'m\s+going\s+to|\s+will|\s+am\s+going\s+to)|let\s+me|allow\s+me\s+to|i(?:'ve|\s+have)?\s+(?:checked|looked|searched|pulled)|searching|checking|looking\s+(?:up|into|through)|voy\s+a|d[eé]jame|perm[ií]teme|buscando|revisando|consultando)\b(?:U\.S\.|U\.K\.|Mr\.|Mrs\.|Ms\.|Dr\.|Nr\.|St\.|(?<![A-Za-z])[A-Za-z]\.|[^.!?\n]){0,140}?(?:[.!?…]+|\n+)\s*)|(?:let\s+me\s+give\s+you\s+the\s+details\s+cleanly\s*[:—-]\s*))+/i;
 const STEP_PREAMBLE_RE = /^(?:i(?:'ll|'m\s+going\s+to| will| am going to)|let me|allow me to|i(?:'ve| have)?\s+(?:checked|looked|searched|pulled)|searching|checking|looking\s+(?:up|into|through)|voy a|d[eé]jame|perm[ií]teme|buscando|revisando|consultando)\b/i;
-const MONOLOGUE_LEAK_RE = /\b(?:let me re-?read|hmm,\s+the\s+id|the\s+returned\s+id\s+is|wait,?\s+correcting\s+the\s+chip|wait,?\s+let\s+me\s+(?:give|fix|correct|write)|let\s+me\s+(?:give|send|write|fix|correct)\s+(?:you\s+)?(?:the|a)\s+(?:correct|right|clean)\s+chips?|apologies\s*(?:[—–,-]|to\s+be\s+clear)\s*[:—–-]?\s*plainly|no,\s*correcting\b|sorry,\s*(?:the\s+correct|wrong\s+chip)|the\s+correct\s+chip\s+(?:is|are)|let\s+me\s+correct\s+(?:that|this)|let\s+me\s+(?:state|put|write|phrase|frame)\s+(?:it|this|that)\s+(?:properly|clearly|correctly|cleanly|plainly)|let\s+me\s+re-?write\s+cleanly|i['’]ll\s+just\s+state\s+(?:it|this)\s+plainly|let\s+me\s+name\s+them\s+properly|vamos\s+otra\s+vez|perd[oó]n,\s+de|actually\s+it'?s\s+"[a-z0-9_-]{3,}"|get_stats|get_person|search_people|search_documents|get_document|search_sources|search_stories|get_relationship|get_ancestors|get_descendants|get_research_ledger)\b|\bdisculpa[.,]|\s*[—–-]\s*correction:|##<##/i;
+const MONOLOGUE_LEAK_RE = /\b(?:let me re-?read|hmm,\s+the\s+id|the\s+returned\s+id\s+is|wait,?\s+correcting\s+the\s+chip|wait,?\s+let\s+me\s+(?:give|fix|correct|write)|let\s+me\s+(?:give|send|write|fix|correct)\s+(?:you\s+)?(?:the|a)\s+(?:correct|right|clean)\s+chips?|apologies\s*(?:[—–,-]|to\s+be\s+clear)\s*[:—–-]?\s*plainly|no,\s*correcting\b|sorry,\s*(?:the\s+correct|wrong\s+chip)|the\s+correct\s+chip\s+(?:is|are)|let\s+me\s+correct\s+(?:that|this)|let\s+me\s+(?:state|put|write|phrase|frame)\s+(?:it|this|that)\s+(?:properly|clearly|correctly|cleanly|plainly)|let\s+me\s+re-?write\s+cleanly|i['’]ll\s+just\s+state\s+(?:it|this)\s+plainly|let\s+me\s+name\s+them\s+properly|vamos\s+otra\s+vez|perd[oó]n,\s+de|actually\s+it'?s\s+"[a-z0-9_-]{3,}"|get_stats|get_person|search_people|search_documents|get_document|search_sources|search_stories|get_relationship|get_ancestors|get_descendants|get_research_ledger|get_pets)\b|\bdisculpa[.,]|\s*[—–-]\s*correction:|##<##/i;
 const SINGLE_SELF_CORRECTION_RE = /\b(?:let\s+me\s+(?:give|send|write|fix|correct)\s+(?:you\s+)?(?:the|a)\s+(?:correct|right|clean)\s+chips?|apologies\s*(?:[—–,-]|to\s+be\s+clear)\s*[:—–-]?\s*plainly|no,\s*correcting\b|sorry,\s*(?:the\s+correct|wrong\s+chip)|let\s+me\s+(?:state|put|write|phrase|frame)\s+(?:it|this|that)\s+(?:properly|clearly|correctly|cleanly|plainly)|let\s+me\s+re-?write\s+cleanly)\b/i;
 const SELF_CORRECTION_CUE_RE = /\b(?:wait,?\s+let\s+me|no,\s*correcting\b|correcting:|sorry,\s+the\s+correct|let\s+me\s+(?:write|state|phrase)\s+(?:this|that)\s+cleanly|i['’]ll\s+just\s+state\s+(?:it|this)\s+plainly|let\s+me\s+correct)\b/gi;
 const UNSOLICITED_EDIT_INVITE_RE = /(?:\bif\s+you(?:'d|\s+would)\s+like\s+anything\s+(?:about\s+(?:him|her|them)\s+)?(?:changed|updated|added|edited)\b[^.!?\n]*[.!?]?|\b(?:the\s+)?(?:site\s+)?(?:maintainer|admin|administrator)\s+can\s+help\s+with\s+that\b[^.!?\n]*[.!?]?|\b(?:contact|reach\s+out\s+to|message)\s+(?:the\s+)?(?:site\s+)?(?:maintainer|admin|administrator)\s+(?:to|if\s+you\s+want\s+to)\s+(?:add|update|edit|change)\b[^.!?\n]*[.!?]?)/i;
@@ -849,6 +849,21 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'get_pets',
+      description: 'Look up family pets (dogs, cats, horses, etc.) with their breeds, owners, stories, traits, and sources.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Optional pet name, breed, trait, or owner name.' },
+          species: { type: 'string', description: 'Optional species filter (e.g. dog, cat, horse).' },
+          owner_id: { type: 'string', description: 'Optional owner person ID or name.' },
+        },
+      },
+    },
+  },
 ];
 
 function runTool(name, args, viewer, lang = 'en') {
@@ -865,6 +880,7 @@ function runTool(name, args, viewer, lang = 'en') {
     case 'get_document': return tree.getDocument({ ...a, lang }, viewer);
     case 'search_stories': return tree.searchStories({ ...a, lang }, viewer);
     case 'get_research_ledger': return tree.getResearchLedger(a, viewer);
+    case 'get_pets': return tree.getPets(a, viewer, lang);
     default: return { error: `Unknown tool: ${name}` };
   }
 }

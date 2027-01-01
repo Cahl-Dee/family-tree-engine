@@ -91,6 +91,7 @@ function applyLang(){
   else if(view==='overview'){overview();built.o=1}
   if($('find').classList.contains('on'))hits();
   if(sel&&$('panel').classList.contains('on'))panel(sel,activePt,activePlf,activePmf);
+  else if(activePet&&$('panel').classList.contains('on'))petPanel(activePet);
   else if(activeFlist&&$('panel').classList.contains('on')){const [k,t]=activeFlist.split(':');if(k==='careers')renderCareersDrawer(t,false);else renderFactListPanel(k,t)}
   if($('lb').classList.contains('on'))showLb(0);
   syncUrl();
@@ -160,10 +161,11 @@ function buildHash(v,p,drawer){
     qs.set('doc',lbList[lbIdx].u);
     if(lbTab==='text')qs.set('dt','text');
   }
-  const dr=drawer||{place:activePlace,flist:activeFlist,gap:activeGap,pt:activePt,plf:activePlf,pmf:activePmf};
+  const dr=drawer||{place:activePlace,flist:activeFlist,gap:activeGap,pet:activePet,pt:activePt,plf:activePlf,pmf:activePmf};
   if(p){if(dr.pt)qs.set('pt',dr.pt);if(dr.plf&&dr.pt==='life')qs.set('plf',dr.plf);if(dr.pmf&&dr.pt==='media')qs.set('pmf',dr.pmf)}
   else{
     if(v==='places'&&dr.place)qs.set('place',dr.place);
+    else if(dr.pet)qs.set('pet',dr.pet);
     else if(dr.flist)qs.set('flist',dr.flist);
     else if(v==='tree'&&dr.gap)qs.set('gap',dr.gap);
   }
@@ -180,7 +182,7 @@ function schedUrlSync(){
   urlSyncTm=setTimeout(syncUrl,240);
 }
 function go(v,p=null,drawer=null){
-  const dr=p?{place:null,flist:null,gap:null,pt:null}:(drawer||{place:null,flist:null,gap:null,pt:null});
+  const dr=p?{place:null,flist:null,gap:null,pet:null,pt:null}:(drawer||{place:null,flist:null,gap:null,pet:null,pt:null});
   const h=buildHash(v,p,dr);
   if(location.hash!==h){depth++;location.hash=h}
   else render();
@@ -310,8 +312,12 @@ function render(){
 
   if(p){
     document.body.classList.toggle('place-open',v==='places');
-    activePlace=null;activeFlist=null;activeGap=null;activePt=qs.get('pt')||null;activePlf=qs.get('plf')||null;activePmf=qs.get('pmf')||null;
+    activePlace=null;activeFlist=null;activeGap=null;activePet=null;activePt=qs.get('pt')||null;activePlf=qs.get('plf')||null;activePmf=qs.get('pmf')||null;
     panel(p,activePt,activePlf,activePmf);
+  }else if(qs.get('pet')&&PET_BY_ID[qs.get('pet')]){
+    document.body.classList.remove('place-open');
+    activePet=qs.get('pet');activePlace=null;activeFlist=null;activeGap=null;activePt=null;
+    petPanel(activePet);
   }else if(v==='places'&&qs.get('place')){
     const pl=qs.get('place');
     activePlace=pl;activeFlist=null;activeGap=null;activePt=null;
@@ -338,7 +344,7 @@ function render(){
     activeGap=qs.get('gap');activePlace=null;activeFlist=null;activePt=null;
     renderGapPanel(activeGap);
   }else{
-    activePlace=null;activeFlist=null;activeGap=null;activePt=null;
+    activePlace=null;activeFlist=null;activeGap=null;activePet=null;activePt=null;
     $('panel').classList.remove('on');document.body.classList.remove('place-open');sel=null;mark();
   }
   if($('askpanel')&&$('askpanel').classList.contains('on'))renderSuggestBar();
@@ -454,6 +460,31 @@ document.addEventListener('click',e=>{
     return;
   }
   if(d.askp)return askAbout(d.askp);
+  if(d.pet){search(false);return go(view,null,{pet:d.pet})}
+  if(d.copyPet){const u=location.origin+location.pathname+buildHash(view,null,{pet:d.copyPet});navigator.clipboard?.writeText(u).then(()=>{t.classList.add('ok');setTimeout(()=>t.classList.remove('ok'),1200)}).catch(()=>{});return}
+  if(d.askPet){const pt=PET_BY_ID[d.askPet];if(pt&&askEnabled){askFocus=null;askAttach=null;askQuote=null;toggleAsk(true);sendAsk(tr(`Tell me about ${pt.n}, the family ${petSpLbl(pt.sp).toLowerCase()}.`,`Cuéntame sobre ${pt.n}, la mascota de la familia.`))}return}
+  if(d.petSp){
+    ovPetSp=d.petSp;
+    const pp=$('ov-pet-sp');
+    if(pp){
+      pp.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.petSp===ovPetSp));
+      syncSlider(pp);
+    }
+    const grid=$('ov-pet-grid');
+    if(grid){
+      const visPets=ovPetSp==='all'?PETS:PETS.filter(x=>(x.sp||'other')===ovPetSp);
+      grid.innerHTML=visPets.map((pt,ix)=>{
+        const br=lang==='es'?(pt.br_es||pt.br||petSpLbl(pt.sp)):(pt.br||petSpLbl(pt.sp));
+        const lf=petLife(pt);
+        const sum=lang==='es'?(pt.sum_es||pt.sum||''):(pt.sum||'');
+        const traits=(lang==='es'&&pt.tr_es&&pt.tr_es.length?pt.tr_es:(pt.tr||[])).slice(0,3);
+        const owners=(pt.ow||[]).filter(oid=>N[oid]&&!N[oid].u13);
+        const av=pt.img?`<img class="pet-card-ava" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" loading="lazy" decoding="async">`:`<span class="pet-card-ava pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+        return `<div class="rec pet-card stagger" style="--d:${ix*30}ms"><button type="button" class="pet-card-top" data-pet="${esc(pt.id)}">${av}<div class="pet-card-hd"><h4>${esc(pt.n)}</h4><div class="sm mut">${esc([br,lf].filter(Boolean).join(' · '))}</div></div><span class="pet-chev" aria-hidden="true">&#8250;</span></button>${sum?`<p class="pet-card-sum">${esc(sum)}</p>`:''}${traits.length?`<div class="pet-card-tr">${traits.map(x=>`<span class="ltag">${esc(x)}</span>`).join('')}</div>`:''}${owners.length?`<div class="pet-card-ow">${owners.map(oid=>ppChip(oid,{label:esc(shortName(oid))})).join('')}</div>`:''}</div>`;
+      }).join('');
+    }
+    return;
+  }
   if(d.askDoc)return askDocument(d.askDoc);
   if(d.askPlace)return askPlace(d.askPlace);
   if(d.askPub)return askWithPrompt(d.askPub,tr('What records would verify this?','¿Qué registros verificarían esto?'));
@@ -725,8 +756,22 @@ function hits(){const words=fold($('q').value.trim()).split(/\s+/).filter(Boolea
       if(ok)l.push(i);
     }
   }else l=quickJumps();
+  let petMatches=[];
+  if(words.length&&!lineSet&&PETS.length){
+    petMatches=PETS.filter(pt=>{
+      const owNames=(pt.ow||[]).map(oid=>N[oid]?N[oid].n:'').join(' ');
+      const hay=fold([pt.n,(pt.on||[]).join(' '),pt.sp,petSpLbl(pt.sp),pt.br||'',pt.br_es||'',pt.co||'',(pt.tr||[]).join(' '),pt.sum||'',owNames,'pet','pets','mascota','mascotas'].join(' '));
+      return words.every(w=>hay.includes(w));
+    });
+  }
+  const petHtml=petMatches.length?petMatches.map(pt=>{
+    const br=lang==='es'?(pt.br_es||pt.br||petSpLbl(pt.sp)):(pt.br||petSpLbl(pt.sp));
+    const lf=petLife(pt);
+    const av=pt.img?`<img class="ava-sm" src="${esc(th(pt.img))}" alt="" decoding="async">`:`<span class="ava-sm pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+    return `<button class="per" data-pet="${esc(pt.id)}"><span class="per-l">${av}<span>${esc(pt.n)}<small>${esc([br,lf].filter(Boolean).join(' · '))}</small></span></span><span class="tag">${petIco(pt.sp)} ${tr('Pet','Mascota')}</span></button>`;
+  }).join(''):'';
   const scopeChip=lineSet?`<div style="padding:6px 2px 2px"><button class="chip" id="s-clr" style="margin:0;border-color:var(--ac);color:var(--ac)">${tr(`In ${esc(first(searchLine))}'s ancestors (${l.length})`,`En antepasados de ${esc(first(searchLine))} (${l.length})`)} &times;</button></div>`:'';
-  $('hits').innerHTML=scopeChip+(!words.length?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Quick jumps','Accesos rápidos')}</div>`:'')+(l.length?l.slice(0,30).map((i,ix)=>per(i).replace('class="per"','class="per'+(ix===0?' hi':'')+'"')).join(''):`<p class="mut">${tr('No one by that name, town, or year.','Nadie coincide con ese nombre, lugar o año.')}</p>`)+(l.length>30?`<p class="mut">${tr(`${l.length-30} more. Keep typing.`,`${l.length-30} más. Sigue escribiendo.`)}</p>`:'')}
+  $('hits').innerHTML=scopeChip+(!words.length?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Quick jumps','Accesos rápidos')}</div>`:'')+petHtml+(l.length?l.slice(0,30).map((i,ix)=>per(i).replace('class="per"','class="per'+(ix===0&&!petMatches.length?' hi':'')+'"')).join(''):(!petMatches.length?`<p class="mut">${tr('No one by that name, town, or year.','Nadie coincide con ese nombre, lugar o año.')}</p>`:''))+(l.length>30?`<p class="mut">${tr(`${l.length-30} more. Keep typing.`,`${l.length-30} más. Sigue escribiendo.`)}</p>`:'')}
 function search(on,preset){
   const el=$('find'),btn=$('open');
   const next=on===undefined?!el.classList.contains('on'):!!on;
