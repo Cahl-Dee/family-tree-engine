@@ -74,6 +74,14 @@ Interactive document annotations (`documents/annotations.json` — callout boxes
 - **When `"annotate_documents": true` in `site.json`:** Whenever you capture or archive any new **deceased-only** primary document scan (`documents/` or `ancestry/media/`), send it through the annotation pipeline **in the same PR** (delegate high-resolution visual inspection to a short-lived vision subagent so main context stays lean): add its entry to `documents/annotations.json` with `title`, `date`, `archive`, `lang`, `summary`, verified deceased `people` IDs, 2–4 normalized `[x, y, w, h]` `callouts`, complete verbatim `transcription` (using inline uncertainty tags `[?word]`, `[a|b]`, and `[illegible]` for faint or ambiguous handwriting), full `translation`, and optional `notes`/`compare` links (include both `en` and `es` only when `"es"` is enabled in `site.json` `languages`; otherwise `en` only), then rebuild `explorer.py`.
 - **Privacy:** Never annotate scans involving living people or children under 13, pure portraits, blank covers, or viewer screenshots.
 
+### Illustrated Family Stories (`write_stories`)
+
+Hand-crafted chapters in `stories.json` default to `"write_stories": "sample"` in `site.json` so agents wow the user with **1** standout chapter without burning tokens writing every branch upfront.
+- Always run `python3 engine/story_check.py --data . --readiness` before writing `stories.json` to verify a branch has enough verified sources and narrative hooks (bio notes, migrations, careers/news, media, or multi-generation depth).
+- **`"sample"` (default):** If `stories.json` has 0 chapters and `action=write_sample`, write **1** illustrated chapter for `best_branch` following [docs/STORY_GUIDE.md](docs/STORY_GUIDE.md) (`tree: true` + unambiguous `tree_roles`, complete `map`, `timeline`, curiosity-driven `ask_prompt`, claim-level footnote date & record-type audit, fresh prose with zero invented details or closing-paragraph repetition) and resolve any `story tip:` from `story_check.py`. Stop after 1 chapter — other branches stay auto-generated until the user opts into `"full"`.
+- **`"full"` (`true`):** Write and maintain illustrated chapters for all `ready` branches.
+- **`"off"` (`false`):** Do not write `stories.json` chapters automatically (the UI still auto-generates chapters from `people.json`).
+
 ### Reporting Findings & Relationship Clarity (Mandatory)
 
 Whenever you report new people, upgraded records, or research updates to the user:

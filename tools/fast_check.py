@@ -67,6 +67,7 @@ def main() -> None:
         ("gedcom_test.py", [sys.executable, "tests/gedcom_test.py"]),
         ("global_ancestries_test.py", [sys.executable, "tests/global_ancestries_test.py"]),
         ("init_tree_test.py", [sys.executable, "tests/init_tree_test.py"]),
+        ("story_readiness_test.py", [sys.executable, "tests/story_readiness_test.py"]),
     ]
 
     results = []
