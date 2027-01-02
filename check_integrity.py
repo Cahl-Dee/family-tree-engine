@@ -29,7 +29,9 @@ from media_safety import check_magic_bytes, has_gps_metadata
 from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
+    MONTH_DAY_RE,
     MONTH_RE,
+    NUMERIC_DOB_RE,
     check_living_pii_text,
     extract_year,
     is_child_person,
@@ -430,15 +432,23 @@ def _check_media_and_annotations(
 
 
 _LEDGER_REFUSAL_RE = re.compile(
-    r"\b(?:403\s*forbidden|http\s*403|http\s*429|http\s*503|too many requests|"
-    r"cloudflare|turnstile|captcha|recaptcha|access denied|login wall|paywall|bot block|rate[- ]limit(?:ed)?)\b",
+    r"\b(?:403\s*forbidden|http\s*403|http\s*405|http\s*429|http\s*503|too many requests|"
+    r"cloudflare|turnstile|anubis|captcha|recaptcha|bot[- ]verif\w*|access denied|login wall|paywall|bot block|rate[- ]limit(?:ed)?)\b",
     re.I,
 )
 _LEDGER_REFUSAL_STATUS_RE = re.compile(r"(?:refus|block|timeout|offline|unfinish|partial|error|403|429)", re.I)
+_LEDGER_OVERBROAD_EXHAUSTION_RE = re.compile(
+    r"\b(?:all\s+(?:online\s+)?(?:options|sources|archives|records)\s+(?:are\s+)?exhausted|"
+    r"exhausted\s+all\s+(?:online\s+)?(?:options|sources|archives|records)|"
+    r"no\s+other\s+(?:online\s+)?(?:sources|archives|options)\s+exist|"
+    r"nothing\s+(?:else\s+)?exists\s+online)\b",
+    re.I,
+)
+_LEDGER_GENERIC_ARCHIVE_RE = re.compile(r"^(?:all|online|web|internet|all\s+online\s+(?:sources|archives)|general\s+web)$", re.I)
 
 
 def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: list[str]) -> None:
-    """Validate research_ledger.json: ensure WAF/CAPTCHA/403 refusals aren't logged as confirmed 'not_found'."""
+    """Validate research_ledger.json: ensure refusals aren't 'not_found' and exhaustion stays collection-scoped."""
     lp = data_dir / "research_ledger.json"
     if not lp.is_file():
         return
@@ -459,8 +469,9 @@ def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: 
             if not isinstance(item, dict):
                 continue
             st = str(item.get("status") or "").strip().lower()
+            arch = str(item.get("archive") or "").strip()
             blob = " ".join(
-                str(item.get(k) or "") for k in ("result", "reason", "notes", "summary", "error")
+                str(item.get(k) or "") for k in ("result", "reason", "notes", "summary", "error", "gap_or_next")
             )
             if _LEDGER_REFUSAL_RE.search(blob):
                 if st == "not_found":
@@ -471,6 +482,10 @@ def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: 
                     warnings.append(
                         f"research_ledger.json {section}[{idx}]: looks like an archive block/refusal; set status='refused' (refused != not found)"
                     )
+            if _LEDGER_OVERBROAD_EXHAUSTION_RE.search(blob) or (arch and _LEDGER_GENERIC_ARCHIVE_RE.match(arch)):
+                warnings.append(
+                    f"research_ledger.json {section}[{idx}]: overbroad exhaustion claim ({arch or 'generic'}); scope exhaustion to a specific collection/volume/year range and list unexplored_channels (run `research.py discover`)"
+                )
 
 
 def check_current_tree(
@@ -601,8 +616,12 @@ def check_current_tree(
                     if not other_sib or pid not in other_sib:
                         errors.append(f"Asymmetric sibling link: {pid} -> {sib} (run `python3 research.py fix-links`)")
         born = p.get("born", "")
-        if p.get("living") and born and (
-            MONTH_RE.search(born) or re.search(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", born)
+        lv = is_living_privacy(p, rules)
+        if lv and born and (
+            MONTH_DAY_RE.search(born)
+            or NUMERIC_DOB_RE.search(born)
+            or MONTH_RE.search(born)
+            or re.search(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日", born)
         ):
             errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({born!r})")
         # Anti-hallucination signal: warn when a deceased ancestor at gen >= 3 has confirmed parents

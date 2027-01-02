@@ -1936,10 +1936,10 @@ function renderStoryReader(scrollCh=null){
       for(const [aid,d] of bpAnc){if(d<=4&&!N[aid].pub&&!N[aid].lv&&!N[aid].u13&&(RQ[aid]||N[aid].pa.length<2)){leadId=aid;if(RQ[aid])break}}
       if(leadId){
         if(isResearchOn()){
-          const lrq=RQ[leadId],isExh=Boolean(lrq&&lrq.st==='exh'),isBlk=Boolean(isExh&&lrq&&lrq.blk);
-          const cTag=isBlk?tr('🔒 Blocked / offline','🔒 Bloqueado / fuera de línea'):(isExh?tr('⊘ Checked & not found','⊘ Revisado sin resultado'):tr('○ Open research lead','○ Línea aún sin investigar'));
+          const lrq=RQ[leadId],lgk=gapKindOf(leadId);
+          const cTag=gapBadge(lgk);
           const cLine=(lrq&&(lrq.next||lrq.sum))?fmtResearchTxt(lrq.next||lrq.sum,165):tr(`Still looking for ${dispName(leadId)}'s parents.`, `Aún buscamos a los padres de ${dispName(leadId)}.`);
-          chCue=`<div class="st-rcue ${isBlk?'blk':(isExh?'exh':'open')}"><div class="st-rcue-l"><span class="rbadge ${isBlk?'rb-blk':(isExh?'rb-exh':'rb-open')}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
+          chCue=`<div class="st-rcue ${lgk}"><div class="st-rcue-l"><span class="rbadge rb-${lgk}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
         }else if(rcuesPref==='unset'){
           chCue=`<div class="st-optin"><span>${tr('This branch has open research questions. Want to see research clues as you read?','Esta rama tiene preguntas de investigación abiertas. ¿Quieres ver pistas mientras lees?')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="act on" data-rc="on">${tr('Show clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep clean','Seguir limpio')}</button></div></div>`;
         }
@@ -1966,7 +1966,7 @@ function renderStoryReader(scrollCh=null){
     const isIntro=bookIx===0&&hasClose;
     const chNum=bookIx<0?0:chDispNum(bookIx);
     const pct=bookId==='end'?100:(bookIx<0||!ordered.length?0:Math.round(((bookIx+1)/ordered.length)*100));
-    const posLbl=bookId==='cover'?tr('Title Page','Portada'):(bookId==='end'?tr('To Be Continued','Continuará'):(isIntro?tr('Introduction','Introducción'):tr(`Chapter ${chNum} of ${numTotal}`,`Capítulo ${chNum} de ${numTotal}`)));
+    const posLbl=bookId==='cover'?tr('Title Page','Portada'):(bookId==='end'?tr('Epilogue','Epílogo'):(isIntro?tr('Introduction','Introducción'):tr(`Chapter ${chNum} of ${numTotal}`,`Capítulo ${chNum} de ${numTotal}`)));
     const curTitle=bookIx>=0?locTxt(ordered[bookIx].ch.title):'';
     const bookExpandBtn=canFilter?(storyFilter==='mine'
       ?`<button type="button" class="st-nav-more" data-stf="all"><span class="chev" aria-hidden="true">&#9656;</span><span>${tr(`${ext.length} more family branches`,`${ext.length} ramas más`)}</span></button>`
@@ -1993,12 +1993,16 @@ function renderStoryReader(scrollCh=null){
       fmtTocList(tocExt,mine.length)+
       (ordered.length?`<button type="button" class="st-nav${bookId==='end'?' on':''}" data-stjump="__END__"><span>${tr('To Be Continued','Continuará')}</span><small>${tr('End','Fin')}</small></button>`:'');
     let pageBody='';
+    const yrs=ordered.flatMap(({ch})=>(ch.years||'').match(/\d{4}/g)||[]).map(Number).filter(Boolean);
+    const spanTxt=yrs.length?`${Math.min(...yrs)} – ${Math.max(...yrs)} · `:'';
     if(bookId==='cover'){
-      const yrs=ordered.flatMap(({ch})=>(ch.years||'').match(/\d{4}/g)||[]).map(Number).filter(Boolean);
-      const spanTxt=yrs.length?`${Math.min(...yrs)} – ${Math.max(...yrs)} · `:'';
       const readChCount=ordered.filter(({ch,isClose})=>!isClose&&prog.read.has(ch.id)).length;
-      const resumeIx=prog.last?ordered.findIndex(({ch})=>ch.id===prog.last):-1;
-      const hasResume=resumeIx>=0&&(resumeIx>0||prog.read.size>0);
+      const allRead=numTotal>0&&readChCount>=numTotal;
+      const hasMoreExt=canFilter&&storyFilter==='mine'&&ext.length>0;
+      const rawResumeIx=prog.last?ordered.findIndex(({ch})=>ch.id===prog.last):-1;
+      const firstUnreadIx=ordered.findIndex(({ch,isClose})=>!isClose&&!prog.read.has(ch.id));
+      const resumeIx=(!allRead&&rawResumeIx===ordered.length-1&&firstUnreadIx>=0)?firstUnreadIx:rawResumeIx;
+      const hasResume=!allRead&&resumeIx>=0&&(resumeIx>0||prog.read.size>0);
       const startTarget=hasResume?ordered[resumeIx]:ordered[0];
       const fmtCoverList=(items,offset)=>{
         let lastPt='';
@@ -2020,17 +2024,36 @@ function renderStoryReader(scrollCh=null){
         :`<button type="button" class="st-nav-more" data-stf="mine"><span class="chev" aria-hidden="true">&#9662;</span><span>${tr(`Extended & in-law family branches (${ext.length})`,`Ramas políticas y extendidas (${ext.length})`)}</span></button>`):'';
       const coverToc=fmtCoverList(tocMine,0)+coverExpand+fmtCoverList(tocExt,mine.length);
       const fwTxt=STORY&&STORY.foreword?locTxt(STORY.foreword):'';
-      const coverCta=ordered.length?(hasResume
+      const coverCta=ordered.length?(allRead?(hasMoreExt
+        ?`<div class="st-cover-cta"><button type="button" class="st-start-cta is-resume st-bnext" data-stf="all" data-stf-go="1"><span class="st-start-txt"><strong>${tr(`Explore ${ext.length} More Branches`,`Explorar ${ext.length} ramas más`)}</strong><small>${tr(`All ${numTotal} direct chapters read`,`Los ${numTotal} capítulos directos leídos`)}</small></span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub"><button type="button" class="st-start-sec" data-stjump="${esc(ordered[0].ch.id)}">${tr('Read again from the beginning','Volver a leer desde el principio')}</button><span>${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</span></div></div>`
+        :`<div class="st-cover-cta"><button type="button" class="st-start-cta is-resume st-bnext" data-stjump="${esc(ordered[0].ch.id)}"><span class="st-start-txt"><strong>${tr('Read Again','Volver a leer')}</strong><small>${tr(`All ${numTotal} chapters read`,`Los ${numTotal} capítulos leídos`)}</small></span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</div></div>`)
+        :(hasResume
         ?`<div class="st-cover-cta"><button type="button" class="st-start-cta is-resume st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span class="st-start-txt"><strong>${tr('Continue Reading','Seguir leyendo')}</strong><small>${startTarget.isClose?tr('Introduction','Introducción'):`${tr('Ch.','Cap.')} ${chDispNum(resumeIx)}`} · ${esc(locTxt(startTarget.ch.title))}</small></span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${resumeIx>0?`<button type="button" class="st-start-sec" data-stjump="${esc(ordered[0].ch.id)}">${tr('Start from the beginning','Empezar desde el principio')}</button>`:''}<span>${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</span></div></div>`
-        :`<div class="st-cover-cta"><button type="button" class="st-start-cta st-bnext" data-stjump="${esc(ordered[0].ch.id)}"><span>${tr('Start Reading','Empezar a leer')}</span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</div></div>`):'';
-      const coverFootNav=ordered.length?`<nav class="st-bnav st-bnav-cover" aria-label="${tr('Start reading','Comenzar lectura')}"><span></span><span class="st-bnav-pg">${readChCount>0?tr(`${readChCount} of ${numTotal} read`,`${readChCount} de ${numTotal} leídos`):tr('Cover','Portada')}</span><button type="button" class="st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span>${hasResume?tr('Continue','Seguir'):tr('Start Reading','Empezar')}</span> &rarr;</button></nav>`:'';
+        :`<div class="st-cover-cta"><button type="button" class="st-start-cta st-bnext" data-stjump="${esc(ordered[0].ch.id)}"><span>${tr('Start Reading','Empezar a leer')}</span><i aria-hidden="true">&rarr;</i></button><div class="st-start-sub">${tr('or pick any chapter below','o elige cualquier capítulo abajo')}</div></div>`)):'' ;
+      const coverFootBtn=allRead&&hasMoreExt
+        ?`<button type="button" class="st-bnext" data-stf="all" data-stf-go="1"><span>${tr(`Explore ${ext.length} More`,`Explorar ${ext.length} más`)}</span> &rarr;</button>`
+        :`<button type="button" class="st-bnext" data-stjump="${esc(startTarget.ch.id)}"><span>${allRead?tr('Read Again','Volver a leer'):(hasResume?tr('Continue','Seguir'):tr('Start Reading','Empezar'))}</span> &rarr;</button>`;
+      const coverFootNav=ordered.length?`<nav class="st-bnav st-bnav-cover" aria-label="${tr('Start reading','Comenzar lectura')}"><span></span><span class="st-bnav-pg">${readChCount>0?tr(`${readChCount} of ${numTotal} read`,`${readChCount} de ${numTotal} leídos`):tr('Cover','Portada')}</span>${coverFootBtn}</nav>`:'';
       pageBody=`<div class="st-cover"><div class="st-cover-kicker">${tr('Family History','Historia familiar')}</div><h2>${esc(stTitle)}</h2><p class="st-cover-sub">${esc(authoredSub||stSub)}</p>${authoredSub?`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')} · ${esc(isPersonal?tr(`Direct lines of ${first(viewer)}`,`Líneas directas de ${first(viewer)}`):tr(`Includes ${ext.length} extended branches`,`Incluye ${ext.length} ramas extendidas`))}</div>`:`<div class="st-cover-meta">${spanTxt}${numTotal} ${tr('Chapters','Capítulos')}</div>`}<div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div>${fwTxt?`<p class="st-cover-fw">${_fmtInlineMd(esc(fwTxt))}</p>`:''}${coverCta}${sampleBanner}<div class="st-cover-toc"><h3>${tr('Table of Contents','Índice')}</h3><div class="st-cover-list">${coverToc}</div></div></div>${coverFootNav}`;
     }else if(bookId==='end'){
-      const lastCh=ordered[ordered.length-1].ch;
-      const admEn=esc(C.admin||'the site administrator');
-      const admEs=esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '));
-      const moreEndBtn=canFilter&&storyFilter==='mine'?`<button type="button" class="act on" data-stf="all">${tr(`Explore ${ext.length} more family branches`,`Explorar ${ext.length} ramas más`)} &rarr;</button>`:'';
-      pageBody=`<div class="st-end"><div class="st-cover-kicker">${tr('To Be Continued','Continuará')}</div><h2 style="font-family:'Iowan Old Style',Palatino,Georgia,serif;font-size:clamp(28px,4vw,36px);margin:0 0 12px">${tr('The Story So Far','La historia hasta ahora')}</h2><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><p>${tr('You’ve reached the end of the chapters we’ve written so far, and there are plenty more family stories still waiting to be told.','Has llegado al final de los capítulos escritos hasta ahora, y todavía quedan muchas más historias familiares por contar.')}</p><p class="mut">${tr('To protect everyone’s privacy, we’ve intentionally left out details about living relatives.','Para proteger la privacidad de todos, hemos dejado fuera intencionalmente los detalles sobre familiares vivos.')}</p><p>${lang==='es'?`¿Tienes historias, fotos antiguas, correcciones o comentarios para compartir? Te animamos a enviárselos ${admEs}.`:`If you have stories, old photos, information, or feedback to share, you’re warmly encouraged to send them to ${admEn}.`}</p><div class="st-acts">${moreEndBtn}<button type="button" class="act${moreEndBtn?'':' on'}" data-contrib="__STORY__">${tr('Share a story or photo','Compartir historia o foto')}</button><button type="button" class="act" data-tab="tree">${tr('Explore the Tree','Explorar el árbol')}</button><button type="button" class="act" data-tab="places">${tr('Explore Map','Explorar mapa')}</button></div></div><nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(lastCh.id)}">&larr; <span>${esc(locTxt(lastCh.title))}</span></button><span class="st-bnav-pg">${tr('End','Fin')}</span><button type="button" class="st-bnext" data-stjump="__COVER__"><span>${tr('Back to Contents','Volver al índice')}</span> &rarr;</button></nav>`;
+      const lastItem=ordered[ordered.length-1],lastCh=lastItem.ch;
+      const lastLbl=locTxt(lastCh.title);
+      const lastShort=lastItem.isClose?tr('Intro','Intro'):`${tr('Ch.','Cap.')} ${chDispNum(ordered.length-1)}`;
+      const hasMoreExt=canFilter&&storyFilter==='mine'&&ext.length>0;
+      const endRightPill=hasMoreExt
+        ?`<button type="button" class="st-bnext st-bnext-pill" data-stf="all" data-stf-go="1"><span class="st-bnext-in"><span class="st-bnext-k">${tr('Extended Family','Familia extendida')}</span><strong class="st-bnext-t">${tr(`Explore ${ext.length} more branches`,`Explorar ${ext.length} ramas más`)}</strong></span><span class="st-bnext-arr" aria-hidden="true">&rarr;</span></button>`
+        :`<button type="button" class="st-bnext st-bnext-pill" data-stjump="__COVER__"><span class="st-bnext-in"><strong class="st-bnext-t">${tr('Back to Contents','Volver al índice')}</strong></span><span class="st-bnext-arr" aria-hidden="true">&#8617;</span></button>`;
+      const endMeta=`${spanTxt}${numTotal} ${hasMoreExt?tr('Direct Chapters','Capítulos directos'):tr('Chapters','Capítulos')}`;
+      const endCopy=hasMoreExt
+        ?tr(
+          `You’ve reached the end of the chapters written so far along ${viewer===me?'your':`${esc(first(viewer))}’s`} direct lines. ${ext.length} more chapters are already waiting on extended and in-law branches. Have an old photo, a memory, or a detail to add?`,
+          `Has llegado al final de los capítulos escritos hasta ahora en ${viewer===me?'tus líneas directas':`las líneas directas de ${esc(first(viewer))}`}. Ya hay ${ext.length} capítulos más esperándote en las ramas extendidas y políticas. ¿Tienes una foto antigua, un recuerdo o algún detalle que añadir?`
+        )
+        :tr(
+          'You’ve reached the end of the chapters we’ve written so far, with plenty more family stories still waiting to be told. Have an old photo, a memory, or a detail to add?',
+          'Has llegado al final de los capítulos escritos hasta ahora, y todavía quedan muchas más historias familiares por contar. ¿Tienes una foto antigua, un recuerdo o algún detalle que añadir?'
+        );
+      pageBody=`<div class="st-end"><div class="st-cover-kicker">${tr('To Be Continued','Continuará')}</div><h2>${tr('The Story So Far','La historia hasta ahora')}</h2><div class="st-cover-meta">${endMeta}</div><div class="st-cover-orn" aria-hidden="true">&#10022; &#10022; &#10022;</div><p>${endCopy}</p><div class="st-end-act"><button type="button" class="st-end-contrib" data-contrib="__STORY__">${tr('Share a story or photo','Compartir historia o foto')}</button></div><p class="st-end-note">${tr('Details about living relatives are intentionally left out for privacy.','Los detalles sobre familiares vivos se han omitido intencionalmente por privacidad.')}</p></div><nav class="st-bnav st-bnav-pills" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev st-bprev-pill" data-stjump="${esc(lastCh.id)}" title="${esc(lastLbl)}" aria-label="${esc(tr('Previous: ','Anterior: ')+lastLbl)}">&larr; <span>${esc(lastShort)}</span></button>${endRightPill}</nav>`;
     }else{
       const prevId=bookIx>0?ordered[bookIx-1].ch.id:'__COVER__';
       const prevLbl=bookIx>0?locTxt(ordered[bookIx-1].ch.title):tr('Contents','Índice');
@@ -2228,19 +2251,20 @@ function overview(){
       for(const aid of aSet)if(!wo.has(aid))excl++;
       return {...e,excl,tot:aSet.size};
     }).sort((a,b)=>(b.excl-a.excl)||(b.tot-a.tot)||(a.d-b.d)||a.i.localeCompare(b.i)||a.p.localeCompare(b.p));
-    const resBucket=i=>{if(gapKindOf(i)!=='exh')return 'open';return (RQ[i]&&RQ[i].blk)?'blk':'chk'};
+    const resBucket=i=>gapKindOf(i);
+    const progGaps=gaps.filter(([,i])=>resBucket(i)==='prog');
     const blkGaps=gaps.filter(([,i])=>resBucket(i)==='blk');
-    const chkGaps=gaps.filter(([,i])=>resBucket(i)==='chk');
+    const exhGaps=gaps.filter(([,i])=>resBucket(i)==='exh');
     const openGaps=gaps.filter(([,i])=>resBucket(i)==='open');
     const ovBody=mountOvSeg('research');
-    ovBody.innerHTML=`<div class="ov-hero"><h2 style="font-size:30px">${tr('Open Research &amp; Family Help','Investigación abierta y ayuda familiar')}</h2><p class="mut">${tr('Ancestors with missing parents — separating blocked/offline archives, checked online searches, and lines not yet researched.','Antepasados con padres faltantes: distingue archivos bloqueados o fuera de línea, búsquedas en línea sin resultado y líneas aún sin investigar.')}</p></div>
-    ${gaps.length?`<div class="ov-fbar"><div class="fwrap"><input id="resq" placeholder="${tr('Filter by name, relation, or note…','Filtrar por nombre, parentesco o nota…')}"><button class="fclr" id="resqx" hidden aria-label="${tr('Clear filter','Limpiar filtro')}">&times;</button></div><select id="res-sel" class="ov-sel" aria-label="${tr('Filter research leads','Filtrar investigación')}"><option value="all"${ovResFilter==='all'?' selected':''}>${tr('All leads','Todas las líneas')} (${gaps.length})</option><option value="blk"${ovResFilter==='blk'?' selected':''}>${tr('Blocked / offline archive','Bloqueado / fuera de línea')} (${blkGaps.length})</option><option value="chk"${ovResFilter==='chk'?' selected':''}>${tr('Checked & not found online','Revisado sin resultado en línea')} (${chkGaps.length})</option><option value="open"${ovResFilter==='open'?' selected':''}>${tr('Not yet researched','Aún sin investigar')} (${openGaps.length})</option></select></div><div class="sm mut" id="rescnt" style="margin:6px 0 4px"></div><div id="reslist"></div>`:`<p class="mut">${tr('No open research gaps found in the closest generations.','No se encontraron líneas abiertas en las generaciones más cercanas.')}</p>`}
+    ovBody.innerHTML=`<div class="ov-hero"><h2 style="font-size:30px">${tr('Open Research &amp; Family Help','Investigación abierta y ayuda familiar')}</h2><p class="mut">${tr('Ancestors with missing parents — tracked across Not researched, In progress, Blocked, and Exhausted.','Antepasados con padres faltantes — organizados en Sin investigar, En curso, Bloqueado y Agotado.')}</p></div>
+    ${gaps.length?`<div class="ov-fbar"><div class="fwrap"><input id="resq" placeholder="${tr('Filter by name, relation, or note…','Filtrar por nombre, parentesco o nota…')}"><button class="fclr" id="resqx" hidden aria-label="${tr('Clear filter','Limpiar filtro')}">&times;</button></div><select id="res-sel" class="ov-sel" aria-label="${tr('Filter research leads','Filtrar investigación')}"><option value="all"${ovResFilter==='all'?' selected':''}>${tr('All leads','Todas las líneas')} (${gaps.length})</option><option value="prog"${ovResFilter==='prog'?' selected':''}>${tr('In progress','En curso')} (${progGaps.length})</option><option value="blk"${ovResFilter==='blk'?' selected':''}>${tr('Blocked','Bloqueado')} (${blkGaps.length})</option><option value="exh"${ovResFilter==='exh'||ovResFilter==='chk'?' selected':''}>${tr('Exhausted','Agotado')} (${exhGaps.length})</option><option value="open"${ovResFilter==='open'?' selected':''}>${tr('Not researched','Sin investigar')} (${openGaps.length})</option></select></div><div class="sm mut" id="rescnt" style="margin:6px 0 4px"></div><div id="reslist"></div>`:`<p class="mut">${tr('No open research gaps found in the closest generations.','No se encontraron líneas abiertas en las generaciones más cercanas.')}</p>`}
     ${weakRanked.length?`<details style="margin-top:28px"><summary>${tr('Links still to prove','Vínculos por confirmar')} <span class="mut sm">(${weakRanked.length})</span></summary><div class="grid" style="margin-top:12px">${weakRanked.map(e=>{const supLbl=e.excl===1?tr('Supports 1 ancestor','Apoya a 1 antepasado'):tr(`Supports ${e.excl} ancestors`,`Apoya a ${e.excl} antepasados`);const tip=e.tot>e.excl?tr(`${e.excl} exclusive / ${e.tot} total upstream ancestors`,`${e.excl} exclusivos / ${e.tot} antepasados totales`):'';return `<button class="per" data-go="${esc(e.p)}"><span class="per-l">${avaHtml(N[e.p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(e.p))}<small>${[`${tr('parent of','padre/madre de')} ${esc(dispName(e.i))}`,lifeFlagHtml(N[e.p])].filter(Boolean).join(' · ')}</small></span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><span class="rbadge rb-open"${tip?` title="${esc(tip)}"`:''}>${esc(supLbl)}</span>${tag(e.s)}</span></button>`}).join('')}</div></details>`:''}`;
     if(gaps.length){
       const drawRes=()=>{
         const raw=$('resq').value,q=fold(raw.trim());
         $('resqx').hidden=!raw;
-        const pool=ovResFilter==='blk'?blkGaps:ovResFilter==='chk'?chkGaps:ovResFilter==='exh'?gaps.filter(([,i])=>gapKindOf(i)==='exh'):ovResFilter==='open'?openGaps:gaps;
+        const pool=ovResFilter==='prog'?progGaps:ovResFilter==='blk'?blkGaps:(ovResFilter==='exh'||ovResFilter==='chk')?exhGaps:ovResFilter==='open'?openGaps:gaps;
         const rows=pool.filter(([,i])=>{
           if(!q)return true;
           const rq=RQ[i],hay=fold(dispName(i)+' '+(rel(i)||'')+' '+(rq?(rq.next||'')+' '+(rq.sum||''):''));
@@ -2249,12 +2273,10 @@ function overview(){
         $('rescnt').textContent=tr(`Showing ${rows.length} of ${pool.length} leads`,`Mostrando ${rows.length} de ${pool.length} líneas`);
         $('reslist').innerHTML=rows.length?`<div class="res-list">${rows.map(([,i])=>{
           const bkt=resBucket(i),rq=RQ[i];
-          const cls=bkt==='blk'?'blk':(bkt==='chk'?'exh':'open');
-          const bCls=bkt==='blk'?'rb-blk':(bkt==='chk'?'rb-exh':'rb-open');
-          const bLbl=bkt==='blk'?tr('🔒 Blocked / offline','🔒 Bloqueado / fuera de línea'):(bkt==='chk'?tr('⊘ Checked & not found','⊘ Revisado sin resultado'):tr('○ Not yet researched','○ Sin investigar'));
+          const bLbl=gapBadge(bkt);
           const desc=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,180):(N[i].pa.length?tr('1 parent still missing in records.','Aún falta 1 padre/madre en los registros.'):tr('Neither parent searched in records yet.','Padres aún sin investigar en registros.'));
           const rLbl=rel(i)||life(N[i])||'';
-          return `<div class="res-row ${cls}"><div class="res-row-main"><div class="res-row-hd"><button type="button" class="res-row-name" data-go="${esc(i)}">${esc(dispName(i))}</button>${rLbl?`<span class="res-row-rel">&middot; ${esc(rLbl)}</span>`:''}<span class="rbadge ${bCls}">${bLbl}</span></div><p class="res-row-desc">${desc}</p></div><button type="button" class="res-row-act" data-contrib="${esc(i)}">${tr('Share clue','Compartir pista')} &rarr;</button></div>`;
+          return `<div class="res-row ${bkt}"><div class="res-row-main"><div class="res-row-hd"><button type="button" class="res-row-name" data-go="${esc(i)}">${esc(dispName(i))}</button>${rLbl?`<span class="res-row-rel">&middot; ${esc(rLbl)}</span>`:''}<span class="rbadge rb-${bkt}">${bLbl}</span></div><p class="res-row-desc">${desc}</p></div><button type="button" class="res-row-act" data-contrib="${esc(i)}">${tr('Share clue','Compartir pista')} &rarr;</button></div>`;
         }).join('')}</div>`:`<p class="mut" style="margin-top:10px">${tr('No leads match that filter.','Ninguna línea coincide con ese filtro.')}</p>`;
       };
       let resTm;

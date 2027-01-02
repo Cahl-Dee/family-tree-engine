@@ -598,15 +598,19 @@ function fmtResearchTxt(raw,lim=220){
 }
 function renderGapPanel(id){
   const n=N[id],el=$('panel');if(!n)return;sel=null;
-  const miss=2-n.pa.length,rq=RQ[id]||null,isExh=Boolean(rq&&rq.st==='exh');
-  const title=isExh?tr('Online archives exhausted','Archivos en línea agotados'):tr('Not yet researched','Aún sin investigar');
-  const pill=isExh?`<span class="rc-pill exh">⊘ ${tr('Exhausted online','Agotado en línea')}</span>`:`<span class="rc-pill open">○ ${tr('Not yet researched','Aún sin investigar')}</span>`;
+  const miss=2-n.pa.length,rq=RQ[id]||null,gk=gapKindOf(id);
+  const title=gapLabel(gk);
+  const pill=`<span class="rc-pill ${gk}">${gapBadge(gk)}</span>`;
   const admEn=esc(C.admin||'the site administrator');
   const admEs=esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '));
-  const checkedHtml=rq&&rq.sum?`<div class="rcue-card ${isExh?'exh':'open'}" style="margin-top:14px"><div class="rcue-badge">${tr('What we already checked','Qué ya revisamos')}</div><div class="rcue-body">${fmtResearchTxt(rq.sum,260)}</div></div>`:'';
-  const helpText=rq&&rq.next?fmtResearchTxt(rq.next,260):(isExh
-    ?(lang==='es'?`Los registros en línea disponibles ya fueron revisados sin hallar ${miss===2?'a sus padres':'al otro padre/madre'}. Papeles familiares, fotos antiguas o libros parroquiales locales ayudarían más.`:`Available online archives have already been searched without finding ${miss===2?'either parent':'the other parent'}. Family papers, old photos, or local parish records would help most.`)
-    :(lang==='es'?`Todavía no hemos investigado a fondo ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong>. Si tienes historias familiares, fotos antiguas, partidas o nombres, compártelos con ${admEs}.`:`We haven't searched ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> yet. If you have family stories, old photos, certificates, or names, share a note with ${admEn}.`));
+  const checkedHtml=rq&&rq.sum?`<div class="rcue-card ${gk}" style="margin-top:14px"><div class="rcue-badge">${tr('What we already checked','Qué ya revisamos')}</div><div class="rcue-body">${fmtResearchTxt(rq.sum,260)}</div></div>`:'';
+  const helpText=rq&&rq.next?fmtResearchTxt(rq.next,260):(gk==='exh'
+    ?(lang==='es'?`Los registros sobrevivientes conocidos ya fueron revisados sin hallar ${miss===2?'a sus padres':'al otro padre/madre'}. Papeles familiares o fotos antiguas ayudarían más.`:`Known surviving records have already been searched without finding ${miss===2?'either parent':'the other parent'}. Family papers or old photos would help most.`)
+    :gk==='blk'
+      ?(lang==='es'?`El registro probable está en un archivo fuera de línea, parroquial o de pago, o requiere una pista familiar.`:`The likely record sits in an offline, parish, or paywalled archive, or needs a family clue to unlock.`)
+      :gk==='prog'
+        ?(lang==='es'?`Hay pistas activas o archivos en línea aún por revisar para ${miss===2?'sus padres':'el otro padre/madre'}.`:`Active leads or online archives remain to be checked for ${miss===2?'either parent':'the other parent'}.`)
+        :(lang==='es'?`Todavía no hemos investigado a fondo ${miss===2?'a los padres':'al otro padre/madre'} de <strong>${esc(dispName(id))}</strong>. Si tienes historias familiares, fotos antiguas, partidas o nombres, compártelos con ${admEs}.`:`We haven't searched ${miss===2?'either parent':'the other parent'} of <strong>${esc(dispName(id))}</strong> yet. If you have family stories, old photos, certificates, or names, share a note with ${admEn}.`));
   el.innerHTML=`<div class="bar"><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${title}</span></button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
   <h2>${title}</h2>
   <div class="mut">${miss===2?tr(`Parents of ${esc(dispName(id))} not yet found`,`Padres de ${esc(dispName(id))} aún sin encontrar`):tr(`1 parent of ${esc(dispName(id))} not yet found`,`1 padre/madre de ${esc(dispName(id))} aún sin encontrar`)}</div>
@@ -930,10 +934,10 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   }
   const rq=RQ[i]||null,hasOpenResearch=!n.u13&&!n.lv&&!n.pub&&(Boolean(rq)||n.pa.length<2);
   if(hasOpenResearch&&isResearchOn()){
-    const isExh=Boolean(rq&&rq.st==='exh');
+    const gk=gapKindOf(i);
     const isAxisB=Boolean(rq&&rq.ax==='b');
-    const clsR=isAxisB?'axisb':(isExh?'exh':'open');
-    const bdg=isAxisB?tr('💬 Research note','💬 Nota de investigación'):(isExh?tr('⊘ Online archives exhausted (parents)','⊘ Archivos en línea agotados (padres)'):(n.pa.length===1?tr('○ 1 parent not yet researched','○ Falta investigar 1 padre/madre'):tr('○ Parents not yet researched','○ Padres aún sin investigar')));
+    const clsR=isAxisB?'axisb':gk;
+    const bdg=isAxisB?tr('💬 Research note','💬 Nota de investigación'):gapBadge(gk)+(n.pa.length===1?tr(' (1 parent)',' (1 padre/madre)'):tr(' (parents)',' (padres)'));
     const txt=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,220):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
     oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}</div></div>`;
   }

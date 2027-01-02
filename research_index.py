@@ -58,12 +58,12 @@ COUNTRY_HINTS = [
     ("Canada", ("canada", "ontario", "quebec", "british columbia", "alberta", "nova scotia", "manitoba", "toronto", "montreal", "vancouver", "halifax", "ottawa", "trois-rivieres", "nouveau-brunswick", "nouvelle-france", "new france", "acadie", "acadia", "bas-canada", "lower canada")),
     ("USA", ("new york", "brooklyn", "queens", "manhattan", "long island", "illinois", "new jersey", "florida", "california", "ohio", "connecticut", "massachusetts", "pennsylvania", "texas", "virginia", "michigan", "georgia", "alabama", "mississippi", "south carolina", "north carolina", "louisiana", "tennessee", "maryland", "arkansas", "kentucky", "usa", "united states", ", ny", ", il", ", nj", ", fl", ", ca", ", oh", ", ct", ", tx")),
     ("Austria", ("austria", "osterreich", "wien", "vienna", "graz", "salzburg", "linz", "innsbruck", "steiermark", "styria", "tirol", "tyrol", "karnten", "carinthia", "burgenland", "vorarlberg", "niederosterreich", "oberosterreich", "austria-hungary", "austro-hungarian", "bohemia", "moravia")),
-    ("Germany", ("germany", "deutschland", "prussia", "preussen", "ostpreussen", "westpreussen", "schlesien", "pommern", "sachsen", "saxony", "bavaria", "bayern", "hesse", "brandenburg", "hannover", "berlin", "munich", "munchen", "hamburg", "cologne", "koln")),
+    ("Germany", ("germany", "deutschland", "prussia", "preussen", "ostpreussen", "westpreussen", "schlesien", "pommern", "sachsen", "saxony", "bavaria", "bayern", "hesse", "brandenburg", "hannover", "braunschweig", "brunswick", "wolfenbuttel", "calvorde", "zobbenitz", "berlin", "munich", "munchen", "hamburg", "cologne", "koln")),
     ("Switzerland", ("switzerland", "schweiz", "suisse", "bern", "zurich", "basel", "geneva", "lucerne")),
     ("France", ("france", "paris", "lyon", "marseille", "bordeaux", "normandy", "brittany", "alsace", "lorraine")),
     ("Netherlands", ("netherlands", "holland", "amsterdam", "rotterdam", "utrecht", "friesland", "zeeland")),
     ("Poland", ("poland", "polska", "warsaw", "warszawa", "krakow", "gdansk", "galicia", "poznan", "posen", "silesia", "lodz", "wroclaw", "bialystok", "congress poland")),
-    ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv", "czernowitz", "bukovina", "украина", "украіна", "урср", "киів", "киев", "львів", "харків", "одеса", "одесса")),
+    ("Ukraine", ("ukraine", "lviv", "lwow", "kyiv", "kiev", "odessa", "kharkiv", "czernowitz", "bukovina", "украина", "україна", "украіна", "урср", "київ", "киів", "киев", "львів", "харків", "одеса", "одесса")),
     ("Belarus", ("belarus", "minsk", "grodno", "brest", "беларусь", "білорусь", "мінськ", "минск")),
     ("Lithuania", ("lithuania", "vilnius", "vilna", "kaunas", "kovno")),
     ("Moldova", ("moldova", "kishinev", "chisinau", "bessarabia")),
@@ -166,9 +166,14 @@ def fold(text: str | None) -> str:
     if s.isascii():
         return s.lower()
     s = s.casefold().translate(_FOLD_EXTRA)
+    # Preserve Ukrainian 'ї' (U+0457) across NFKD so folded queries match SQLite unicode61 tokens
+    has_yi = "\u0457" in s
+    if has_yi:
+        s = s.replace("\u0457", "\ue000")
     nfkd = unicodedata.normalize("NFKD", s)
     stripped = "".join(c for c in nfkd if not _is_strip_mark(c))
-    return unicodedata.normalize("NFC", stripped)
+    out = unicodedata.normalize("NFC", stripped)
+    return out.replace("\ue000", "\u0457") if has_yi else out
 
 
 _WAREKI_BASE = {"明治": 1867, "大正": 1911, "昭和": 1925, "平成": 1988, "令和": 2018}
@@ -272,6 +277,9 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "germany": "Germany",
     "deutschland": "Germany",
     "prussia": "Germany",
+    "duchy of braunschweig": "Germany",
+    "braunschweig": "Germany",
+    "brunswick": "Germany",
     "switzerland": "Switzerland",
     "schweiz": "Switzerland",
     "suisse": "Switzerland",
@@ -478,7 +486,7 @@ _COUNTRY_HINT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
-_AMBIGUOUS_HISTORICAL_TAILS = frozenset({"ottoman empire", "russian empire", "korea", "joseon", "british india"})
+_AMBIGUOUS_HISTORICAL_TAILS = frozenset({"ottoman empire", "ottoman syria", "russian empire", "korea", "joseon", "british india"})
 _CAUCASUS_GE_HINTS = frozenset({
     "tbilisi", "batumi", "kutaisi", "rustavi", "gori", "sukhumi", "zugdidi", "telavi", "poti",
     "adjara", "imereti", "kakheti", "abkhazia", "samegrelo", "guria", "kartli", "caucasus", "tiflis",

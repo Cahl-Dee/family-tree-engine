@@ -1055,9 +1055,13 @@ body:has(#v-story.on):not(.story-fs) main::before{height:calc(max(12px,env(safe-
 .st-toolbar .pill{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 4px #0000000a}
 .st-toolbar .pill button{padding:5px 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--mut);min-height:32px}
 .st-toolbar .pill button.on{color:var(--aci)}
-.st-end{text-align:center;padding:18px 0 8px}
-.st-end p{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:17px;line-height:1.78;color:var(--ink);max-width:52ch;margin:0 auto 14px}
-.st-end p.mut{color:var(--mut);font-size:15.5px}
+.st-end{text-align:center;padding:24px 0 8px}
+.st-end h2{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:clamp(28px,4vw,36px);line-height:1.18;margin:0 0 10px}
+.st-end p{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:17px;line-height:1.78;color:var(--ink);max-width:48ch;margin:0 auto 20px}
+.st-end-act{display:flex;justify-content:center;margin:0 0 28px}
+.st-end-contrib{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 20px;min-height:44px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ac) 42%,var(--line));background:color-mix(in srgb,var(--ac) 7%,var(--card));color:var(--ink);font-size:14px;font-weight:500;cursor:pointer;transition:border-color var(--dur-fast) ease,background-color var(--dur-fast) ease,color var(--dur-fast) ease}
+.st-end-contrib:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--card));color:var(--ac)}
+.st-end p.st-end-note{font-family:system-ui,-apple-system,sans-serif;font-size:12.5px;line-height:1.5;color:var(--mut);opacity:.82;max-width:46ch;margin:0 auto 4px}
 .st-bnav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 .st-bnav.st-bnav-pills{display:flex;align-items:center;gap:10px;max-width:600px;margin:18px auto 0;padding-top:16px;border-top:1px solid var(--line)}
 .st-bnav button.st-bprev-pill{flex:0 0 auto;justify-self:auto;margin:0;padding:11px 16px;min-height:44px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:13.5px;font-weight:500;white-space:nowrap}
@@ -1490,7 +1494,12 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
 .rbadge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
 .rb-exh{background:var(--res-exh);color:var(--res-exh-ink)}
 .rb-blk{background:color-mix(in srgb,#6a7896 15%,var(--card));color:color-mix(in srgb,#4a5a7a 88%,var(--ink));border:1px solid color-mix(in srgb,#6a7896 35%,transparent)}
+.rb-prog{background:color-mix(in srgb,#c58a2b 16%,var(--card));color:color-mix(in srgb,#8f5c10 88%,var(--ink));border:1px solid color-mix(in srgb,#c58a2b 40%,transparent)}
 .rb-open{background:var(--res-open-bg);color:var(--res-open-ink);border:1px dashed var(--res-open-bd)}
+.rc-pill.prog,.rcue-card.prog,.st-rcue.prog{border-color:color-mix(in srgb,#c58a2b 45%,transparent)}
+.rc-pill.blk,.rcue-card.blk,.st-rcue.blk{border-color:color-mix(in srgb,#6a7896 40%,transparent)}
+.leg-sw.prog{background:color-mix(in srgb,#c58a2b 16%,var(--card));color:color-mix(in srgb,#8f5c10 88%,var(--ink));border:1px solid color-mix(in srgb,#c58a2b 40%,transparent)}
+.leg-sw.blk{background:color-mix(in srgb,#6a7896 15%,var(--card));color:color-mix(in srgb,#4a5a7a 88%,var(--ink));border:1px solid color-mix(in srgb,#6a7896 35%,transparent)}
 .res-card h4{margin:0;font:600 14.5px "Iowan Old Style",Palatino,Georgia,serif}
 .res-card p{margin:0;font-size:12.5px;line-height:1.42;color:var(--mut)}
 .res-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;font-size:12px}

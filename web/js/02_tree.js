@@ -8,22 +8,24 @@ function renderLegend(animate){
     return `<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-lf="${esc(k)}" aria-pressed="${on}"><i class="leg-sw" style="background:${swCol}"></i><span>${label}</span>${cnt!==undefined?`<span class="leg-cnt">${cnt}</span>`:''}</button>`;
   };
   const gapCounts=()=>{
-    let open=0,exh=0;
+    const c={open:0,prog:0,blk:0,exh:0};
     const list=layout==='tree'?pedCards:fanCells;
-    for(let i=0;i<list.length;i++){const c=list[i];if(!c.gap)continue;if(c.gapKind==='exh')exh++;else open++}
-    return {open,exh};
+    for(let i=0;i<list.length;i++){const x=list[i];if(!x.gap)continue;const k=x.gapKind in c?x.gapKind:'open';c[k]++}
+    return c;
   };
   const resLayerHtml=()=>{
     if(!isResearchOn())return '';
-    const {open,exh}=gapCounts();
-    if(!open&&!exh)return '';
+    const {open,prog,blk,exh}=gapCounts();
+    if(!open&&!prog&&!blk&&!exh)return '';
     const rbtn=(k,cls,sym,lbl,cnt)=>{
       const on=legFilter===k,dim=Boolean(legFilter&&!on);
       return `<button type="button" class="leg-f${on?' on':''}${dim?' dim':''}" data-lf="${k}" aria-pressed="${on}"><i class="leg-sw ${cls}">${sym}</i><span>${esc(lbl)}</span><span class="leg-cnt">${cnt}</span></button>`;
     };
     let rows='';
-    if(open)rows+=rbtn('__gap_open','open','?',tr('Not yet researched','Aún sin investigar'),open);
-    if(exh)rows+=rbtn('__gap_exh','exh','⊘',tr('Exhausted online','Agotado en línea'),exh);
+    if(open)rows+=rbtn('__gap_open','open','○',tr('Not researched','Sin investigar'),open);
+    if(prog)rows+=rbtn('__gap_prog','prog','◐',tr('In progress','En curso'),prog);
+    if(blk)rows+=rbtn('__gap_blk','blk','🔒',tr('Blocked','Bloqueado'),blk);
+    if(exh)rows+=rbtn('__gap_exh','exh','⊘',tr('Exhausted','Agotado'),exh);
     return `<div class="leg-sep"><div class="leg-sep-hd">${esc(tr('Missing parents','Padres faltantes'))}</div><div class="leg-items">${rows}</div></div>`;
   };
   const setLeg=(body,rightAct='')=>{
@@ -396,7 +398,7 @@ function fan(anim=true){
         const gk=gapKindOf(c.of);
         const capR1=r0+Math.max(20,Math.round((r1-r0)*0.36));
         const [gbx0,gby0,gbx1,gby1]=wedgeBBox(r0,capR1,b0,b1);
-        const gTxt=gk==='exh'?'⊘':'?';
+        const gTxt=(GAP_META[gk]||GAP_META.open).sym;
         const lbl=fanLabelLayout(gTxt,'',r0,capR1,b0,b1);
         const item={p:null,of:c.of,gap:true,gapKind:gk,miss:c.miss||1,st:null,g,col:0,np:false,r0,r1:capR1,a0:b0,a1:b1,a0r:b0*D2R,a1r:b1*D2R,r:(r0+capR1)/2,fill:'var(--bg)',lbl,bx0:gbx0,by0:gby0,bx1:gbx1,by1:gby1};
         fanRings[g].push(item);fanCells.push(item);grow(capR1,b0,b1);continue;
@@ -971,10 +973,8 @@ function pedigree(anim=true,prevKeys=null){
     }
     if(!node.id){
       const gk=gapKindOf(node.of);
-      const title=gk==='exh'
-        ?tr(`Online archives exhausted for ${dispName(node.of)}'s parents — tap for details`,`Archivos en línea agotados para padres de ${dispName(node.of)} — toca para ver detalles`)
-        :tr(`Parents of ${dispName(node.of)} not yet researched — tap for details`,`Padres de ${dispName(node.of)} aún sin investigar — toca para ver detalles`);
-      const lineTxt=gk==='exh'?tr('⊘ Exhausted online','⊘ Agotado en línea'):tr('? Not yet researched','? Sin investigar');
+      const title=`${gapBadge(gk)} — ${tr(`Parents of ${dispName(node.of)} (tap for details)`,`Padres de ${dispName(node.of)} (toca para ver detalles)`)}`;
+      const lineTxt=gapBadge(gk);
       const metaTxt=(node.miss===2?tr('Parents of ','Padres de '):tr('Parent of ','Padre/madre de '))+first(node.of);
       const card={id:null,of:node.of,gap:true,gapKind:gk,x:node.x,y:node.y,w:CW,h:CH,col:0,st:'',np:false,isRoot:false,fill:'var(--bg)',lines:[lineTxt],meta:metaTxt,imgUrl:'',title};
       pedCards.push(card);gridInsert(pedCardGrid,card,node.x,node.y,node.x+CW,node.y+CH);
@@ -1165,7 +1165,7 @@ function renderFanCanvas(activeGesture=false){
       for(let i=0;i<list.length;i++){
         const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
         let al=Math.min(alphaFs,(pxH-8.5)/3.5);
-        const gapDim=c.gap&&legFilter&&(legFilter==='__gap_open'?c.gapKind!=='open':legFilter==='__gap_exh'?c.gapKind!=='exh':true);
+        const gapDim=c.gap&&legFilter&&(legFilter.startsWith('__gap_')?c.gapKind!==legFilter.slice(6):true);
         if((!c.gap&&legFilter&&!matchesLegFilter(c.p,c.st,c.col,c.np))||gapDim)al*=0.3;
         if(al<=0.02)continue;
         ctx.globalAlpha=al;
@@ -1182,7 +1182,7 @@ function renderFanCanvas(activeGesture=false){
         for(let i=0;i<list.length;i++){
           const c=list[i],lb=c.lbl,pxH=c.r*(c.a1r-c.a0r)*k;
           let al=Math.min(1,(lb.fs*k-6.2)/2.8,(pxH-8.5)/3.5);
-          const gapDim=c.gap&&legFilter&&(legFilter==='__gap_open'?c.gapKind!=='open':legFilter==='__gap_exh'?c.gapKind!=='exh':true);
+          const gapDim=c.gap&&legFilter&&(legFilter.startsWith('__gap_')?c.gapKind!==legFilter.slice(6):true);
         if((!c.gap&&legFilter&&!matchesLegFilter(c.p,c.st,c.col,c.np))||gapDim)al*=0.3;
           if(al<=0.02)continue;
           ctx.globalAlpha=al;
@@ -1319,7 +1319,7 @@ function renderPedCanvas(){
       drawn.add(c);
       if(c.x+c.w<vx0||c.x>vx1||c.y+c.h<vy0||c.y>vy1)continue;
       const isSel=!c.gap&&c.id===sel,isHov=hoverTree&&hoverTree.card===c;
-      const isDim=legFilter&&(legFilter==='__gap_open'?(c.gapKind!=='open'):legFilter==='__gap_exh'?(c.gapKind!=='exh'):(!c.gap&&!matchesLegFilter(c.id,c.st,c.col,c.np)));
+      const isDim=legFilter&&(legFilter.startsWith('__gap_')?(c.gapKind!==legFilter.slice(6)):(!c.gap&&!matchesLegFilter(c.id,c.st,c.col,c.np)));
       if(isDim)ctx.globalAlpha=0.3;
       if(k<0.18){
         ctx.fillStyle=c.gap?(thm.dark?'rgba(236,235,228,0.06)':'rgba(31,33,29,0.06)'):colOf(c.fill);
@@ -1380,9 +1380,7 @@ function hitFan(wx,wy){
       if(d>c.r1)return null;
       const extraTip=c.gap?'':(colorBy==='career'?careerProfile(N[c.p]).roles.slice(0,2).map(r=>r.role).join(' · '):colorBy==='media'?mediaTip(N[c.p]):'');
       const title=c.gap
-        ?(c.gapKind==='exh'
-          ?tr(`⊘ Online archives exhausted for ${dispName(c.of)}'s parents`,`⊘ Archivos en línea agotados para padres de ${dispName(c.of)}`)
-          :tr(`? Parents of ${dispName(c.of)} not yet researched`,`? Padres de ${dispName(c.of)} aún sin investigar`))
+        ?`${gapBadge(c.gapKind)} — ${tr(`Parents of ${dispName(c.of)}`,`Padres de ${dispName(c.of)}`)}`
         :`${dispName(c.p)}${rel(c.p)?' ('+rel(c.p)+')':''}${extraTip?' · '+extraTip:''}`;
       return {kind:c.gap?'gap':'cell',id:c.p,of:c.of,cell:c,title};
     }

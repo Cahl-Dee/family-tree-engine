@@ -1,0 +1,2892 @@
+{
+  "_notice": "Minimum baseline floor only — NEVER treat this catalog as exhaustive. Always run locality/denomination/language archive discovery before marking any branch exhausted.",
+  "attribution": {
+    "source_directory": "Dan Munz, genealogy-sources-by-country.json (https://gist.github.com/danmunz/85b7725536aed8730d5b7f25018d78c2)",
+    "request": "If you use this directory to conduct genealogical research, please credit the original repositories and contributors that identified the resources you used.",
+    "repositories": [
+      {
+        "url": "https://github.com/Tracery-Genealogy/genealogy-toolkit",
+        "commit": "2bbf5be88181cdd7612b69c797059e662f0bed36",
+        "credit": "Maintainers and contributors of Tracery-Genealogy/genealogy-toolkit (https://github.com/Tracery-Genealogy/genealogy-toolkit)"
+      },
+      {
+        "url": "https://github.com/mattprusak/autoresearch-genealogy",
+        "commit": "7c061e9653ec85a68ac71b0d918e90ccfafd393c",
+        "credit": "Maintainers and contributors of mattprusak/autoresearch-genealogy (https://github.com/mattprusak/autoresearch-genealogy)"
+      },
+      {
+        "url": "https://github.com/sliday/genealogy-research",
+        "commit": "d5069dc70021f0468c5f6db81f4984147a77f825",
+        "credit": "Maintainers and contributors of sliday/genealogy-research (https://github.com/sliday/genealogy-research)"
+      },
+      {
+        "url": "https://github.com/anihakutin/genealogy-research-skill",
+        "commit": "23a41a056b471e20d63b28696db27cbfb3061896",
+        "credit": "Maintainers and contributors of anihakutin/genealogy-research-skill (https://github.com/anihakutin/genealogy-research-skill)"
+      },
+      {
+        "url": "https://github.com/ItIsCuthNotCup/genealogy-agent-skills",
+        "commit": "6f82faed3a8ec7f943d31afb57d4fc01ab83a5c1",
+        "credit": "Maintainers and contributors of ItIsCuthNotCup/genealogy-agent-skills (https://github.com/ItIsCuthNotCup/genealogy-agent-skills)"
+      },
+      {
+        "name": "Master Genealogist",
+        "url": "https://mastergenealogist.org/",
+        "download": "https://mastergenealogist.org/master-genealogist.zip",
+        "credit": "Master Genealogist — creator and contributors (https://mastergenealogist.org/)."
+      },
+      {
+        "url": "https://github.com/CydeWeys/mcilwain-fishman-ledger",
+        "commit": "8099e7a5dae72956fdfe64ff44071123841d3a3c",
+        "credit": "Maintainers and contributors of CydeWeys/mcilwain-fishman-ledger (https://github.com/CydeWeys/mcilwain-fishman-ledger)."
+      },
+      {
+        "url": "https://github.com/ParaProServices/open-genealogy-kit",
+        "commit": "261627ed7d12e507c0fa710c0bba231869538ac4",
+        "credit": "Maintainers and contributors of ParaProServices/open-genealogy-kit (https://github.com/ParaProServices/open-genealogy-kit)."
+      },
+      {
+        "url": "https://github.com/jotage0410/genealogia-brasil",
+        "commit": "57ea4517bac7f72537746b3bf04b5679bb43ef34",
+        "credit": "Maintainers and contributors of jotage0410/genealogia-brasil (https://github.com/jotage0410/genealogia-brasil)."
+      },
+      {
+        "name": "1918 census explorer, Albania",
+        "url": "https://albanianstats.com/1918/",
+        "credit": "@albanianstats — 1918 census explorer, Albania (https://albanianstats.com/1918/)."
+      },
+      {
+        "name": "University of Graz — Albanian census project",
+        "url": "https://albanischevolkszaehlung.uni-graz.at/de/",
+        "credit": "University of Graz, Albanian census project; Siegfried Gruber, Karl Kaser, Gentiana Kera, Enriketa Pandelejmoni, 1918 Census of Albania (Mosaic, 2019). https://albanischevolkszaehlung.uni-graz.at/de/"
+      },
+      {
+        "name": "Atto — Italian genealogy finding aids",
+        "url": "https://youratto.com/",
+        "credit": "Claudio Barone and Atto (https://youratto.com/). Tools identified by @Cemini23 in “Why AI family trees break on Italian records (and the verification skill we use instead)” (https://x.com/Cemini23/status/2137257294656426151)."
+      },
+      {
+        "url": "https://github.com/DenisSergeevitch/ex-ussr-kinship-research",
+        "commit": "8138e80ae53f7ea5ac9427cae0b698ff4632e393",
+        "credit": "Maintainers and contributors of DenisSergeevitch/ex-ussr-kinship-research (https://github.com/DenisSergeevitch/ex-ussr-kinship-research)."
+      },
+      {
+        "url": "https://github.com/dogbowl2/Genealogy",
+        "commit": "413695bb7400ce3ede9b9a791b8d0aabafad1724",
+        "credit": "Maintainers and contributors of dogbowl2/Genealogy (https://github.com/dogbowl2/Genealogy)."
+      },
+      {
+        "url": "https://github.com/sethladd/genealogy-workforce-antigravity-plugin",
+        "commit": "9451ffcc1490548bec6f3b185a34c6882a4972e4",
+        "credit": "Maintainers and contributors of sethladd/genealogy-workforce-antigravity-plugin (https://github.com/sethladd/genealogy-workforce-antigravity-plugin)."
+      },
+      {
+        "name": "Russian archival file-title search",
+        "url": "https://x.com/Uuuutya/status/2137940068425982159",
+        "credit": "@Uuuutya — tip on finding undigitized records through file titles (https://x.com/Uuuutya/status/2137940068425982159)."
+      },
+      {
+        "name": "Ukraine — ArcHive",
+        "url": "https://x.com/EmiramVerdi/status/2138009079427592672",
+        "credit": "@EmiramVerdi drew attention to ArcHive (https://x.com/EmiramVerdi/status/2138009079427592672). Project: Ministry of Digital Transformation of Ukraine, TsDAVO and the State Archival Service of Ukraine (https://thedigital.gov.ua/news/technologies/otsyfrovuyemo-istoriiu-nashoyi-krayiny-doluchaytesia-do-archive)."
+      },
+      {
+        "url": "https://github.com/lavallee/flip-genealogy",
+        "credit": "Marc Lavallée and the lavallee/flip-genealogy contributors, via dogbowl2/Genealogy (https://github.com/lavallee/flip-genealogy).",
+        "commit": "140fde139c7e2de7c70f1468a430cf06dd0e7f45"
+      }
+    ]
+  },
+  "channels": [
+    {
+      "id": "civil_vital",
+      "label": "Civil & vital registration (national, state/provincial, municipal, FOIA/Reclaim indexes)"
+    },
+    {
+      "id": "religious_parish",
+      "label": "Religious & parish archives (Catholic diocesan, Protestant/Reformed, Moravian, Jewish, Orthodox/Eastern)"
+    },
+    {
+      "id": "property_probate_court",
+      "label": "Property, probate & court records (deeds, ACRIS/open-data, wills, land patents, dockets)"
+    },
+    {
+      "id": "newspapers_directories",
+      "label": "Historic newspapers & directories (state/local press, non-English immigrant press, city/phone books)"
+    },
+    {
+      "id": "military_immigration",
+      "label": "Military, migration & consular (draft/conscription, departure/arrival manifests, naturalizations, passports)"
+    },
+    {
+      "id": "cemetery_memorial",
+      "label": "Cemetery & memorial archives (plot registers, burial societies, portrait/memorial cards)"
+    },
+    {
+      "id": "local_volunteer_academic",
+      "label": "Local finding aids & volunteer indexes (FamilySearch Wiki, GenWeb, Linkpendium, regional societies, university collections)"
+    },
+    {
+      "id": "diaspora_community",
+      "label": "Diaspora & community archives (migration-corridor indexes, hometown associations, ethnic societies)"
+    }
+  ],
+  "general_finding_aids": [
+    {
+      "source": "ArchiveGrid",
+      "url": "https://researchworks.oclc.org/archivegrid/",
+      "notes": "Search collection descriptions for family papers, letters, diaries and unpublished local records. Contact the holding institution using the collection identifier."
+    },
+    {
+      "source": "BillionGraves",
+      "url": "https://billiongraves.com/",
+      "notes": "GPS-tagged cemetery images/transcriptions. Confirm coverage in the map and inspect the stone photo; an unloaded results page is not a negative."
+    },
+    {
+      "source": "British Library — Endangered Archives Programme",
+      "url": "https://eap.bl.uk",
+      "notes": "Search projects by town and community. Open the collection hierarchy to browse manuscript images that lack a name index."
+    },
+    {
+      "source": "Cyndi’s List",
+      "url": "https://www.cyndislist.com/categories/",
+      "notes": "Directory of research websites organized by topic, locality and population."
+    },
+    {
+      "source": "FamilySearch",
+      "url": "https://www.familysearch.org/",
+      "notes": "International historical records, collection images, catalog and family tree. Access varies. Read the image before relying on a transcription. Record the film, year, entry range..."
+    },
+    {
+      "source": "FamilySearch Catalog",
+      "url": "https://www.familysearch.org/search/catalog",
+      "notes": "Identify microfilms, books and digital collections by place, creator or title, including unindexed items. Compare several dated images before estimating an entry’s position. Num..."
+    },
+    {
+      "source": "FamilySearch Historical Records",
+      "url": "https://www.familysearch.org/search/",
+      "notes": "International indexes and record images. Some images require an account or a visit to a FamilySearch center. To find siblings, search both parents together, then try the mother’..."
+    },
+    {
+      "source": "FamilySearch Places",
+      "url": "https://www.familysearch.org/research/places/",
+      "notes": "Historical names and changing jurisdictions. Identify the correct place before searching its registers."
+    },
+    {
+      "source": "FamilySearch — Center Locator",
+      "url": "https://locations.familysearch.org/",
+      "notes": "Locate a center or affiliate library to view restricted record images. Confirm that the location has access to the particular film before traveling."
+    },
+    {
+      "source": "FamilySearch — Explore Historical Images",
+      "url": "https://www.familysearch.org/en/records/images/",
+      "notes": "Browse unindexed images by place, date and document type. Save the image group number, item, page and frame. Access can vary by location. If a village is missing, browse its his..."
+    },
+    {
+      "source": "FamilySearch — Family Tree",
+      "url": "https://www.familysearch.org/tree/overview",
+      "notes": "Search contributed profiles, variant names and sources. Check the cited record before adopting a relationship from a shared tree."
+    },
+    {
+      "source": "FamilySearch — Full-Text Search",
+      "url": "https://www.familysearch.org/en/search/full-text/",
+      "notes": "Search words inside digitized documents, including deeds, court papers and probate files. Try a surname with a creek, neighbor or executor. Check the image for transcription err..."
+    },
+    {
+      "source": "Find a Grave",
+      "url": "https://www.findagrave.com/",
+      "notes": "Cemetery memorials and photographs. Compare contributor claims with the marker. Note society, section, row and adjoining burials. Ask the cemetery to confirm the plot register b..."
+    },
+    {
+      "source": "GeoNames",
+      "url": "https://www.geonames.org/",
+      "notes": "Compare alternate place names, administrative areas and coordinates before choosing an archive. Check boundaries against a period map."
+    },
+    {
+      "source": "Google Books",
+      "url": "https://books.google.com/",
+      "notes": "Search digitized county and family histories, directories and local publications."
+    },
+    {
+      "source": "HathiTrust Digital Library",
+      "url": "https://www.hathitrust.org/",
+      "notes": "Books, reports, gazetteers and directories. Full text depends on rights. Search-only phrase counts can help locate a lead, but cannot establish what the unseen page says."
+    }
+  ],
+  "regional_and_community": {
+    "Africa": [
+      {
+        "source": "Europeans in East Africa",
+        "url": "https://www.europeansineastafrica.co.uk/",
+        "notes": "Settlers and officials in Kenya, Uganda and Tanzania. Coverage excludes most residents."
+      },
+      {
+        "source": "FamilySearch — Africa",
+        "url": "https://www.familysearch.org/africa",
+        "notes": "Regional entry point for African collections and locality guides."
+      }
+    ],
+    "British Empire and Commonwealth": [
+      {
+        "source": "British Library — Archives and Manuscripts",
+        "url": "https://searcharchives.bl.uk/",
+        "notes": "Search India Office ecclesiastical returns under IOR/N. Use Presidency, regiment and station to locate a chaplain’s returns."
+      },
+      {
+        "source": "Commonwealth War Graves Commission",
+        "url": "https://www.cwgc.org/find-records/find-war-dead/",
+        "notes": "Commonwealth war dead and cemeteries."
+      },
+      {
+        "source": "Findmypast",
+        "url": "https://www.findmypast.com/",
+        "notes": "British, Irish and overseas records, parish registers, censuses and newspapers. Some searches require a subscription."
+      }
+    ],
+    "Europe and European parish registers": [
+      {
+        "source": "Archives Portal Europe",
+        "url": "https://www.archivesportaleurope.net/",
+        "notes": "European archival descriptions and finding aids across repositories."
+      },
+      {
+        "source": "Europeana",
+        "url": "https://www.europeana.eu/",
+        "notes": "European heritage collections. Check the contributing institution for the original."
+      },
+      {
+        "source": "Matricula Online",
+        "url": "https://data.matricula-online.eu/",
+        "notes": "Digitized European parish registers, organized by archive and parish. Check the volume dates and denomination."
+      },
+      {
+        "source": "Open Archives",
+        "url": "https://www.openarchieven.nl/",
+        "notes": "Search indexed records from participating Dutch and Belgian archives. Search both parents together. Check the act number, place and year so duplicate transcriptions count only o..."
+      }
+    ],
+    "Central and Eastern Europe, including the former Habsburg lands": [
+      {
+        "source": "Arcanum",
+        "url": "https://www.arcanum.com/",
+        "notes": "Historic newspapers and reference works for Hungary and neighboring regions. A hit count in Hungaricana is not the full article. Check access and inspect the whole page, not the..."
+      },
+      {
+        "source": "archival.name — Central and Eastern European records",
+        "url": "https://archival.name/",
+        "notes": "Explore historical household, civil and address records for Central and Eastern Europe. Follow each transcript to its archive, image or register reference."
+      },
+      {
+        "source": "archival.name — name and archive inventory indexes",
+        "url": "https://archival.name/about/",
+        "notes": "Search people and places across selected Central and Eastern European finding aids. Confirm every match against the cited inventory."
+      },
+      {
+        "source": "Baltic Biographical Dictionary (BBLd)",
+        "url": "https://bbld.de/",
+        "notes": "Search the Baltic German biographical index by surname, occupation and place. Follow its printed references."
+      },
+      {
+        "source": "Genealogy Indexer",
+        "url": "https://genealogyindexer.org/",
+        "notes": "Search Central and Eastern European address and trade directories, military lists and Jewish memorial books. Combine surname variants with a town or trade, then check the scanne..."
+      },
+      {
+        "source": "GenTeam",
+        "url": "https://www.genteam.at/",
+        "notes": "Indexes for Austria and neighboring areas, including Vienna and former Habsburg territories."
+      },
+      {
+        "source": "Mapire — Arcanum Maps",
+        "url": "https://maps.arcanum.com/en/",
+        "notes": "Habsburg military and cadastral surveys for resolving historic locality names."
+      }
+    ],
+    "Galicia and Bukovina (Poland, Ukraine and Romania)": [
+      {
+        "source": "archival.name — Galicia address and trade directories",
+        "url": "https://archival.name/galicia/directories/",
+        "notes": "Search historical Galicia by town, trade or address, including places now in Poland and Ukraine. Verify the edition year and printed entry."
+      },
+      {
+        "source": "archival.name — Galicia collection guide",
+        "url": "https://archival.name/galicia/",
+        "notes": "Compare census, directory and house-list coverage by district across historical Galicia. Match each town to its present-day archive."
+      },
+      {
+        "source": "Czernowitz — Bukovina community archive",
+        "url": "https://czernowitz.ehpes.com/",
+        "notes": "Search Czernowitz family histories, photographs and address lists using German, Romanian and Ukrainian place names."
+      },
+      {
+        "source": "Gesher Galicia",
+        "url": "https://www.geshergalicia.org/",
+        "notes": "Jewish records for historic Galicia in present-day Poland and Ukraine. Includes vital, land and tax indexes."
+      },
+      {
+        "source": "Gesher Galicia — All Galicia Database",
+        "url": "https://www.geshergalicia.org/all-galicia-database/",
+        "notes": "Jewish records for historic Galicia in present-day Poland and Ukraine. Includes vital, land and tax indexes. Start with town coverage and historical registration jurisdiction. V..."
+      },
+      {
+        "source": "Gesher Galicia — Map Room",
+        "url": "https://maps.geshergalicia.org/",
+        "notes": "Compare cadastral plans, house numbers and historical district boundaries with register entries and land records."
+      },
+      {
+        "source": "Gesher Galicia — Vital records inventory",
+        "url": "https://www.geshergalicia.org/vital-records/",
+        "notes": "Check whether births, marriages and deaths survive for the town and year. Use the archive references to look for the original register on either side of the current Polish–Ukrai..."
+      },
+      {
+        "source": "Meorei Galicia",
+        "url": "https://meoreigalicia.com/",
+        "notes": "Find biographical accounts of rabbis and Hasidic families in historical Galicia. Check claimed parentage against dated, independent records."
+      }
+    ],
+    "Nordic migration": [
+      {
+        "source": "EmiWeb — Scandinavian migration records",
+        "url": "https://www.emiweb.eu/",
+        "notes": "Search Nordic emigrant and immigrant records, then compare the departure parish with the arrival record. Some access requires payment."
+      }
+    ],
+    "Caucasus, Russian Empire and Soviet repression": [
+      {
+        "source": "Caucasian Calendar — Tiflis provincial directories",
+        "url": "https://www.prlib.ru/item/417311",
+        "notes": "This Tiflis annual covers the imperial Caucasus. Use its lists of officials, professions and institutions to trace careers. Follow the catalog to the relevant year."
+      },
+      {
+        "source": "Erik Amburger Database — foreigners in imperial Russia",
+        "url": "https://amburger.ios-regensburg.de/",
+        "notes": "Look for foreign residents before 1917 by occupation, name and town. Try German and Russian forms, then consult the cited source."
+      },
+      {
+        "source": "Immortal Barrack (Бессмертный барак)",
+        "url": "https://bessmertnybarak.com/",
+        "notes": "Victims of Soviet repression. Corroborate with case files or memorial books."
+      },
+      {
+        "source": "Kavkazskiy Kalendar — National Library of Georgia",
+        "url": "https://dspace.nplg.gov.ge/handle/1234/603664",
+        "notes": "Caucasus annual directory. Check edition and actual reference year."
+      },
+      {
+        "source": "Memorial",
+        "url": "https://memo.ru/",
+        "notes": "Historical collections and indexes on Soviet repression."
+      },
+      {
+        "source": "Memsearch (GULAG.cz / Memorial)",
+        "url": "https://www.memsearch.org/ru",
+        "notes": "Federated search across databases of victims of political repression."
+      },
+      {
+        "source": "Open List — victims of Soviet repression",
+        "url": "https://ru.openlist.wiki/",
+        "notes": "Index to political repression across the former USSR. Confirm with the underlying case."
+      }
+    ],
+    "Middle East, North Africa and Persian Gulf": [
+      {
+        "source": "Open Jerusalem — Archival Catalogue",
+        "url": "https://archives.openjerusalem.org/",
+        "notes": "Search Jerusalem’s local and international archives for community, consular and municipal files. Follow references to the holding institution."
+      },
+      {
+        "source": "Qatar Digital Library",
+        "url": "https://www.qdl.qa/en",
+        "notes": "British archival documents for Gulf communities, including Kuwait, Bahrain, Qatar, the UAE and Oman."
+      }
+    ],
+    "Jewish communities and diaspora": [
+      {
+        "source": "AGAD — Galician Jewish register scans, fond 300",
+        "url": "https://agad.gov.pl/inwentarze/Mojz300.xml",
+        "notes": "Identify the historical registration district and year. Use the inventory signature to open the scans, then check which villages the register covered."
+      },
+      {
+        "source": "Alei Zikaron — Jewish Genealogy Society of Brooklyn",
+        "url": "https://jgsob.org/aleizikoroin.html",
+        "notes": "Search the issues for Hungarian Hasidic lineages and gravestone photographs. Check cited sources and distinguish editorial reconstruction from transcription."
+      },
+      {
+        "source": "Alliance Israélite Universelle — Digital library",
+        "url": "https://www.bibliotheque-numerique-aiu.org/records",
+        "notes": "Search by school and city for pupil lists, staff correspondence and reports across the Mediterranean and Middle East."
+      },
+      {
+        "source": "Avotaynu / Consolidated Jewish Surname Index (CJSI)",
+        "url": "https://www.avotaynu.com/",
+        "notes": "Consolidated Jewish Surname Index: check spelling variants and the underlying databases."
+      },
+      {
+        "source": "Avotaynu Online",
+        "url": "https://avotaynuonline.com/",
+        "notes": "Search articles about Jewish genealogical collections and research methods. Use cited archive and collection names to trace the evidence."
+      },
+      {
+        "source": "Bezalel Narkiss Index — Jewish cemetery documentation",
+        "url": "https://cja.huji.ac.il/browser.php",
+        "notes": "Browse the cemetery as a set and compare inscription photos. A site survey may not document every burial."
+      },
+      {
+        "source": "Bidspirit — Historical auction catalogues",
+        "url": "https://il.bidspirit.com/",
+        "notes": "Look for letters, signed books and manuscripts under a person’s name or town. Read photographed inscriptions and record the auction, date and lot number."
+      },
+      {
+        "source": "Center for Jewish Art — Bezalel Narkiss Index",
+        "url": "https://cja.huji.ac.il/",
+        "notes": "Search the Hebrew University’s catalog by locality for synagogue objects, commemorative inscriptions and manuscripts. Check the description against the image. Browse the cemeter..."
+      }
+    ],
+    "Holocaust, Nazi persecution and displaced persons": [
+      {
+        "source": "Arolsen Archives — Death register e-Guide",
+        "url": "https://eguide.arolsen-archives.org/en/archive/details/death-register-entry-for-deceased-concentration-camp-prisoners/",
+        "notes": "Interpret prisoner details, administrative columns and abbreviations on death-register entries. Consider who supplied the information."
+      },
+      {
+        "source": "Arolsen Archives — inquiry service",
+        "url": "https://arolsen-archives.org/en/archive/inquiry/",
+        "notes": "Submit a tracing request for victims of Nazi persecution and displaced persons. Quote T/D and document numbers and request the full tracing correspondence or CM/1 file. List eac..."
+      },
+      {
+        "source": "Arolsen Archives — online collections",
+        "url": "https://collections.arolsen-archives.org/",
+        "notes": "Search for victims of Nazi persecution, forced laborers and displaced people. Search again without a birth date. Read every side of displaced-person cards, distinguish registrat..."
+      },
+      {
+        "source": "Auschwitz-Birkenau Memorial — Prisoner and Victim Search",
+        "url": "https://victims.auschwitz.org/en/victims",
+        "notes": "Search surviving Auschwitz records by surname and other personal details, then check prisoner or transport identifiers. Many deportees never appear in the surviving prisoner reg..."
+      },
+      {
+        "source": "Danuta Czech — Kalendarium der Ereignisse im KL Auschwitz-Birkenau",
+        "url": "https://archive.org/details/auschwitz-kalendarium",
+        "notes": "Compare registration series with dated transports to test timelines. The chronology is secondary context, not proof that a specific individual arrived on that train."
+      },
+      {
+        "source": "European Holocaust Research Infrastructure — EHRI Portal",
+        "url": "https://portal.ehri-project.eu/",
+        "notes": "Search by town, wartime agency or community for related collections held in different archives. Descriptions can identify the custodian even without digitized records."
+      },
+      {
+        "source": "Fortunoff Video Archive for Holocaust Testimonies — Yale",
+        "url": "https://fortunoff.library.yale.edu/research/search-the-archive/",
+        "notes": "Use the interview code in the Yale catalog, then request access through Aviary. A catalog description is not a transcript."
+      },
+      {
+        "source": "ITS / Arolsen Archives",
+        "url": "https://arolsen-archives.org/",
+        "notes": "International Tracing Service archives containing 30 million documents: concentration camp records."
+      }
+    ],
+    "Slavery, slave trade and emancipation": [
+      {
+        "source": "African Origins",
+        "url": "https://african-origins.org/",
+        "notes": "Compare the names of liberated Africans to vessel, port and language evidence and then consult the original register."
+      },
+      {
+        "source": "Enslaved.org",
+        "url": "https://enslaved.org/",
+        "notes": "Aggregated database of records of enslaved people drawn from multiple institutions and research projects."
+      },
+      {
+        "source": "Liberated Africans",
+        "url": "https://liberatedafricans.org/",
+        "notes": "Registers and court cases, including Sierra Leone."
+      },
+      {
+        "source": "SlaveVoyages",
+        "url": "https://www.slavevoyages.org/",
+        "notes": "Voyages, and African names recorded after the capture of slave ships."
+      },
+      {
+        "source": "UCL — Legacies of British Slavery",
+        "url": "https://www.ucl.ac.uk/lbs/",
+        "notes": "Search compensation claims by person, estate and beneficiary. Match the place and owner with the corresponding colonial slave register."
+      }
+    ],
+    "Christian missions and church manuscripts": [
+      {
+        "source": "Basel Mission Archives",
+        "url": "https://www.bmarchives.org/",
+        "notes": "Search mission station photographs, correspondence and reports for community and school connections."
+      },
+      {
+        "source": "Hill Museum & Manuscript Library — Reading Room",
+        "url": "https://vhmml.org/",
+        "notes": "Search the library’s digitized church manuscripts by repository and locality. Some images require registration."
+      }
+    ],
+    "North American Quakers": [
+      {
+        "source": "Quaker Meetings — North American monthly meetings",
+        "url": "https://quakermeetings.com/search",
+        "notes": "Identify the monthly meeting responsible for an area, its parent and successor meetings, and the location of surviving minutes. Use the meeting name to find marriage certificate..."
+      }
+    ],
+    "Passenger lists, military records and US census searches": [
+      {
+        "source": "Fold3",
+        "url": "https://www.fold3.com/",
+        "notes": "Military service, pension and related records. Many images require a subscription. Use naturalization index cards to identify the court, petition number and filing date; look fo..."
+      },
+      {
+        "source": "Immigrant Ships Transcribers Guild",
+        "url": "https://www.immigrantships.net/",
+        "notes": "Volunteer passenger-list transcriptions."
+      },
+      {
+        "source": "Steve Morse One-Step",
+        "url": "https://stevemorse.org/",
+        "notes": "Alternative search forms for passenger lists, census districts and other indexes."
+      }
+    ],
+    "War, refugees, tracing and international adoption": [
+      {
+        "source": "ICRC — First World War prisoners of war",
+        "url": "https://grandeguerre.icrc.org/",
+        "notes": "Match the index card to its numbered capture, transfer or repatriation list."
+      },
+      {
+        "source": "ICRC — Restoring Family Links",
+        "url": "https://familylinks.icrc.org/",
+        "notes": "Request mediated tracing for families separated by conflict or migration. This is not a public index of living people."
+      },
+      {
+        "source": "International Committee of the Red Cross — Archives",
+        "url": "https://www.icrc.org/en/archives",
+        "notes": "Locate wartime prisoner and family-tracing records. Some inquiries require evidence of relationship or are accepted only during particular periods."
+      },
+      {
+        "source": "International Social Service",
+        "url": "https://iss-ssi.org/",
+        "notes": "Identify the appropriate branch for an intercountry adoption file or mediated family-history request. Case records are not public."
+      },
+      {
+        "source": "UNHCR archives",
+        "url": "https://unhcr.org/archives-and-records",
+        "notes": "Identify the camp, country and dates before requesting records. Access to individual refugee files may be restricted."
+      }
+    ]
+  },
+  "countries": {
+    "United States": [
+      {
+        "source": "1950 Census (National Archives)",
+        "url": "https://1950census.archives.gov/",
+        "notes": "Every page of the 1950 census, with a name index made by handwriting recognition. If the name index fails, find the enumeration district by address, then browse every sheet and..."
+      },
+      {
+        "source": "Brooklyn Public Library — Family history and genealogy",
+        "url": "https://www.bklynlibrary.org/cbh/collections/research-guides/family-history-genealogy",
+        "notes": "Locate Brooklyn research collections, newspapers, maps and local indexes. Check library access for items that are not digitized."
+      },
+      {
+        "source": "Castle Garden",
+        "url": "https://castlegarden.org/search",
+        "notes": "Index of New York passenger arrivals before Ellis Island. Confirm against a manifest. For a federal finding aid, see the Castle Garden series on the National Archives electronic..."
+      },
+      {
+        "source": "Chronicling America",
+        "url": "https://www.loc.gov/collections/chronicling-america/",
+        "notes": "U.S. historic newspapers. Verify OCR hits against page images."
+      },
+      {
+        "source": "Community History Archives — directory",
+        "url": "https://www.directory.historyarchives.online/",
+        "notes": "Find newspaper portals hosted for local libraries, then search the specific community site. Check the titles and years it actually holds."
+      },
+      {
+        "source": "Connecticut State Library — Connecticut Archives, 1629–1820",
+        "url": "https://libguides.ctstatelibrary.org/hg/ctarchives/new",
+        "notes": "Use the subject indexes to locate petitions and correspondence with the colonial and state authorities. Check variant spellings and identify the series and volume before orderin..."
+      },
+      {
+        "source": "Department of Veterans Affairs — Nationwide Gravesite Locator",
+        "url": "https://www.cem.va.gov/nationwide-gravesite-locator/",
+        "notes": "Search veterans and eligible relatives by name and date. Check service branch, cemetery and plot. Some private burials are not covered."
+      },
+      {
+        "source": "Ellis Island — passenger records",
+        "url": "https://heritage.statueofliberty.org/",
+        "notes": "Search New York arrivals by passenger and ship. Try variants of the vessel name and a date window, then note the original manifest reference."
+      },
+      {
+        "source": "FamilySearch overview — Freedmen's Bureau, 1865–1872 (NARA RG 105)",
+        "url": "https://www.familysearch.org/en/wiki/African_American_Freedmen's_Bureau_Records",
+        "notes": "Contracts, rations, schools, complaints."
+      },
+      {
+        "source": "FamilySearch — New York City, World War II Draft Registration Cards, 1940–1947",
+        "url": "https://www.familysearch.org/en/search/collection/3288447",
+        "notes": "Check the address and employer on the New York City card. The fourth registration is excluded. Registration does not prove military service. Sign-in may be required."
+      },
+      {
+        "source": "FamilySearch — New York passenger and crew lists, 1909, 1925–1957",
+        "url": "https://www.familysearch.org/en/search/collection/1923888",
+        "notes": "Search the voyage by ship and date, then examine the entire manifest for the contact and destination. Check the series description for coverage in 1958."
+      },
+      {
+        "source": "FamilySearch — New York passenger lists, 1820–1891",
+        "url": "https://www.familysearch.org/search/collection/1849782",
+        "notes": "Search the index and inspect the ship manifest for the full family group."
+      },
+      {
+        "source": "FamilySearch — New York, Eastern District Naturalization Petitions, Index, 1865–1957",
+        "url": "https://www.familysearch.org/en/search/collection/1840491",
+        "notes": "Note the petition number, not just the declaration number. Use it to find the petition in the correct federal court."
+      },
+      {
+        "source": "FamilySearch — New York, Passenger Arrival Lists (Ellis Island), 1892–1925",
+        "url": "https://www.familysearch.org/en/search/collection/1368704",
+        "notes": "Search New York arrivals and inspect the whole manifest, including the adjacent image. Compare the nearest relative and destination. The catalogue title ends in 1925, but the de..."
+      },
+      {
+        "source": "FamilySearch — New York, U.S. District and Circuit Court Naturalization Records, 1824–1991",
+        "url": "https://www.familysearch.org/en/search/collection/2060123",
+        "notes": "Use the court, date and petition number from an index to locate the file. Compare spouses, children, ship and arrival date on the petition."
+      },
+      {
+        "source": "FamilySearch — United States, Social Security Death Index, 1935–2014",
+        "url": "https://www.familysearch.org/en/search/collection/1202535",
+        "notes": "Most coverage starts in 1962. Last residence is not necessarily the place of death. The death index and the Social Security application files can reflect the same report. Sign-i..."
+      },
+      {
+        "source": "FamilySearch — United States, Social Security NUMIDENT Index, 1936–2007",
+        "url": "https://www.familysearch.org/en/search/collection/5000016",
+        "notes": "Compare application and claim entries for parents, birthplace and changes of name. Distinguish them from the death index."
+      },
+      {
+        "source": "FamilySearch — World War II Army enlistment records",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Another index to the NARA Army enlistment data, not independent evidence."
+      },
+      {
+        "source": "GenealogyBank",
+        "url": "https://genealogybank.com/",
+        "notes": "Search historical papers, obituaries and death notices. Use city and date filters. Subscription may be required."
+      },
+      {
+        "source": "German Genealogy Group — Naturalizations",
+        "url": "https://www.germangenealogygroup.com/records-search/naturalizations.php",
+        "notes": "Search naturalization indexes for participating courts in New York and New Jersey, regardless of nationality. Use the court, date and petition number to retrieve the file. Note..."
+      },
+      {
+        "source": "Illinois Digital Newspaper Collections",
+        "url": "https://idnc.library.illinois.edu/",
+        "notes": "Check local and university titles for marriage notices, alumni news and obituaries. Search by title if the statewide OCR misses a name."
+      },
+      {
+        "source": "Illinois State Archives databases",
+        "url": "https://www.ilsos.gov/departments/archives/databases.html",
+        "notes": "State/county marriage, death, military, land, probate and local-government indexes."
+      },
+      {
+        "source": "Illinois State Archives — Statewide Death Index, Pre-1916",
+        "url": "https://www.ilsos.gov/departments/archives/databases/death.html",
+        "notes": "Search early county death reports. Check county coverage before drawing conclusions from a missing entry; use the file reference to locate the certificate or register."
+      },
+      {
+        "source": "Illinois State Archives — Statewide Marriage Index, 1763–1900",
+        "url": "https://www.ilsos.gov/departments/archives/databases/marriage.html",
+        "notes": "Search either spouse and county. Use the date and license details to seek the original marriage record. Coverage varies by county."
+      }
+    ],
+    "Italy": [
+      {
+        "source": "Archivio di Stato directory",
+        "url": "https://archivi.cultura.gov.it/archivi-di-stato",
+        "notes": "Routes to provincial State Archives."
+      },
+      {
+        "source": "Atto — Historical atlas of Italian municipalities",
+        "url": "https://youratto.com/atlas/",
+        "notes": "Search the town and event year. Check earlier names, province and state archive before browsing registers. Confirm the jurisdiction and civil registration dates with the archive."
+      },
+      {
+        "source": "Atto — Military districts and conscription lists",
+        "url": "https://youratto.com/caduti/",
+        "notes": "Try a birthplace and birth year to identify likely military districts and state archives for draft lists. Follow links to the official First World War casualty roll. A surname a..."
+      },
+      {
+        "source": "Atto — municipal civil registration offices and PEC contacts",
+        "url": "https://youratto.com/ansc/",
+        "notes": "Search by modern place name or historical alias for a municipal civil registration office and its certified email (PEC). Check the municipality’s official site before sending a..."
+      },
+      {
+        "source": "Atto — Parishes and diocesan archives",
+        "url": "https://youratto.com/parrocchie/",
+        "notes": "Look up the town and year to identify likely church authorities for baptisms, marriages, burials or parish household lists. Confirm the parish and surviving years with the diocese."
+      },
+      {
+        "source": "BeWeb — Beni archivistici ecclesiastici",
+        "url": "https://beweb.chiesacattolica.it/beniarchivistici/",
+        "notes": "Italian Catholic diocesan and ecclesiastical archive descriptions."
+      },
+      {
+        "source": "Cognomix",
+        "url": "https://cognomix.it/",
+        "notes": "Italian surname distribution. Use it to identify possible localities, not to establish kinship."
+      },
+      {
+        "source": "Fondazione CDEC — Digital library",
+        "url": "https://digital-library.cdec.it/",
+        "notes": "Search Italian Jewish biographies, wartime photographs and deportation files. Compare a person’s address with family members in the same file."
+      },
+      {
+        "source": "Gens Italia — surnames",
+        "url": "http://www.gens.info/italia/",
+        "notes": "Italian distribution maps. Use as a lead for possible places of origin."
+      },
+      {
+        "source": "Nati in Trentino",
+        "url": "https://www.natitrentino.mondotrentino.net/",
+        "notes": "Births and baptisms in Trentino, 1815–1923."
+      },
+      {
+        "source": "Portale Antenati",
+        "url": "https://antenati.cultura.gov.it/",
+        "notes": "Italian civil registration images. Browse by state archive, locality, record type and year when a name search fails. Inspect the full birth act, including marginal annotations,..."
+      },
+      {
+        "source": "Portale Antenati",
+        "url": "https://antenati.cultura.gov.it/?lang=en",
+        "notes": "Italian civil registration images. Browse by state archive, locality, record type and year when a name search fails."
+      },
+      {
+        "source": "Portale Antenati",
+        "url": "https://antenati.cultura.gov.it/the-site/instructions?lang=en",
+        "notes": "Italian state-archive civil registration: Napoleonic, Restoration and unified Italy periods."
+      },
+      {
+        "source": "Sistema Archivistico Nazionale",
+        "url": "https://san.beniculturali.it/",
+        "notes": "Italian archive descriptions and institution routing."
+      }
+    ],
+    "Germany": [
+      {
+        "source": "Alemannia Judaica",
+        "url": "https://www.alemannia-judaica.de/",
+        "notes": "Community histories, rabbis and cemetery inventories. Follow citations to registers or inscriptions."
+      },
+      {
+        "source": "Ancestry Germany",
+        "url": "https://ancestry.de/",
+        "notes": "German records, emigration lists."
+      },
+      {
+        "source": "Ancestry — Mainz, births, marriages and deaths, 1798–1875",
+        "url": "https://www.ancestry.com/search/collections/7467/",
+        "notes": "Check for a home-town transcription of a marriage celebrated elsewhere. In French acts, feu before a name indicates a deceased person. Subscription may be required."
+      },
+      {
+        "source": "Ancestry — Mainz, family registers, 1760–1900",
+        "url": "https://www.ancestry.com/search/collections/8958/",
+        "notes": "Use the couple’s family sheet to identify children and then locate each underlying act. Subscription may be required."
+      },
+      {
+        "source": "Archion",
+        "url": "https://www.archion.de/",
+        "notes": "Scans of Protestant parish books. Image access generally requires a subscription."
+      },
+      {
+        "source": "Archive in Nordrhein-Westfalen",
+        "url": "https://archive.nrw.de/",
+        "notes": "Search regional archive holdings and digitized civil registers by town and registry office."
+      },
+      {
+        "source": "Archivportal-D — Wiedergutmachung",
+        "url": "https://cms.archivportal-d.de/de/aktuelles/wiedergutmachung/suche-nach-personen-im-themenportal-wiedergutmachung",
+        "notes": "Use the guide to search German restitution files by person and archive. Note the case identifier and check whether supporting evidence can be ordered."
+      },
+      {
+        "source": "Arcinsys Hessen — civil register scans",
+        "url": "https://arcinsys.hessen.de/",
+        "notes": "Use the LAGIS reference to find the volume. Entry numbers and scan numbers differ, especially for two-page marriages."
+      },
+      {
+        "source": "Baden registers",
+        "url": "https://www.landesarchiv-bw.de/plink/?f=5-480892",
+        "notes": "Church and civil duplicate books of Baden before 1870. Look for Jewish and other duplicate registers by locality and archival signature. In Baden check the transition from relig..."
+      },
+      {
+        "source": "Baden-Baden — digital city archive",
+        "url": "https://www.baden-baden.de/stadtportrait/kultur/stadtarchiv/digitales-stadtarchiv/",
+        "notes": "Check directories and visitor lists for residents, occupations, temporary stays and previous places of residence."
+      },
+      {
+        "source": "Baden-Württemberg — regional archives",
+        "url": "https://www.landesarchiv-bw.de/",
+        "notes": "Landesarchiv. Look for the Karlsruhe signature 390 for Baden Standesbücher. If an individual link fails, search the catalog by repository and signature."
+      },
+      {
+        "source": "Bavaria — regional archives",
+        "url": "https://www.gda.bayern.de/",
+        "notes": "Bayerisches Hauptstaatsarchiv."
+      },
+      {
+        "source": "Bergen-Belsen Memorial — archive inquiries",
+        "url": "https://bergen-belsen.stiftung-ng.de/en/",
+        "notes": "For prisoner or displaced-person records, supply alternate dates of birth and sources already checked. Distinguish the camp and postwar DP period."
+      },
+      {
+        "source": "Bergen-Belsen — book of the dead",
+        "url": "https://kz.bergen-belsen-totenbuch.de/",
+        "notes": "Death register, not a list of everyone detained or displaced. Search names and variants; contact the memorial for other records."
+      }
+    ],
+    "Switzerland": [
+      {
+        "source": "Aargau — cantonal registers",
+        "url": "https://www.ag.ch/staatsarchiv/suche/detail.aspx?ID=2403",
+        "notes": "Selected parishes only, among them Erlinsbach and Kirchberg, as PDF files in the archive catalog."
+      },
+      {
+        "source": "Appenzell Ausserrhoden — cantonal registers",
+        "url": "https://www.kirchenbuecher-ar.ch/",
+        "notes": "163 books, about 50,000 pages."
+      },
+      {
+        "source": "Basel-Stadt — cantonal registers",
+        "url": "https://dls.staatsarchiv.bs.ch/",
+        "notes": "Church records as images on FamilySearch, open to all users."
+      },
+      {
+        "source": "Bern — cantonal registers",
+        "url": "https://dls.sta.be.ch/records/hierarchy/37",
+        "notes": "Most parishes from the Reformation to 1875."
+      },
+      {
+        "source": "Church Books of the City of Zurich (Pfarrbücher)",
+        "url": "https://www.stadt-zuerich.ch/pfarrbuecher",
+        "notes": "Scans published by the City Archives: church books of the city parishes."
+      },
+      {
+        "source": "e-codices",
+        "url": "https://www.e-codices.unifr.ch/",
+        "notes": "Digitized Swiss manuscripts."
+      },
+      {
+        "source": "e-newspaperarchives.ch",
+        "url": "https://www.e-newspaperarchives.ch/?l=en",
+        "notes": "About 15 million pages from more than 200 Swiss newspapers, the oldest from 1692 (as of February 2026)."
+      },
+      {
+        "source": "ETH Zurich — Archives of Contemporary History, VSJF refugee files",
+        "url": "https://onlinearchives.ethz.ch/",
+        "notes": "Search birth date and surname in the refugee case series. Save dossier signatures for the access request. Compare the USHMM finding aid, not just the catalog title."
+      },
+      {
+        "source": "FamilySearch Catalog — Ticino parish registers",
+        "url": "https://www.familysearch.org/en/search/catalog",
+        "notes": "Search the catalog by parish or municipality. This is a catalog link, not a single collection."
+      },
+      {
+        "source": "FamilySearch Wiki — Switzerland civil registration",
+        "url": "https://www.familysearch.org/en/wiki/Switzerland_Civil_Registration",
+        "notes": "Find civil registers by canton, municipality and local registry office."
+      },
+      {
+        "source": "FamilySearch Wiki — Switzerland genealogy",
+        "url": "https://www.familysearch.org/en/wiki/Switzerland_Genealogy",
+        "notes": "Guide to cantonal registers and FamilySearch collections."
+      },
+      {
+        "source": "FamilySearch — Switzerland, Catholic and Reformed Church Records, 1418 to 1996",
+        "url": "https://www.familysearch.org/en/search/collection/4138674",
+        "notes": "Indexed entries and images of Catholic and Reformed church registers."
+      },
+      {
+        "source": "FamilySearch — Switzerland, Church Records, 1277 to 1992",
+        "url": "https://www.familysearch.org/en/search/collection/1640373",
+        "notes": "Browse church books by place and volume; images are not indexed by name."
+      },
+      {
+        "source": "Faust — Lists of Swiss Emigrants, vol. 1",
+        "url": "https://archive.org/details/listswissemigrant01fausrich",
+        "notes": "Digitized emigrant lists linking Swiss parishes with settlers in the American colonies. Check names against the printed page."
+      }
+    ],
+    "Venezuela": [
+      {
+        "source": "FamilySearch — Venezuela: Parish registers 1577–1995 and civil registers 1873–2003",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Both FamilySearch sets are incomplete."
+      },
+      {
+        "source": "Índice Genealógico",
+        "url": "https://www.indicegenealogico.net/",
+        "notes": "About 86,600 name rows from parish and civil registers in Sucre, Monagas, Delta Amacuro and Nueva Esparta."
+      }
+    ],
+    "United Kingdom": [
+      {
+        "source": "Ancestry.co.uk",
+        "url": "https://www.ancestry.co.uk/",
+        "notes": "Census records (1841 to 1921), 1939 Register, BMD indexes, military records, immigration, passenger lists, parish records."
+      },
+      {
+        "source": "Archives Wales — repository directory",
+        "url": "https://archives.wales/welsh-archive-repositories/",
+        "notes": "Directory/map for Welsh local archive services, with collection summaries, contacts and opening times."
+      },
+      {
+        "source": "Archives Wales — repository directory (Welsh)",
+        "url": "https://archifau.cymru/",
+        "notes": "Directory/map for Welsh local archive services, with collection summaries, contacts and opening times."
+      },
+      {
+        "source": "Barnardos — Care history",
+        "url": "https://www.barnardos.org.uk/",
+        "notes": "Request institutional admissions and migration records by year, home and birth name. Individual case papers may be restricted."
+      },
+      {
+        "source": "Bill Macafee — Ulster census substitutes",
+        "url": "https://www.billmacafee.com/18centurydatabases.htm",
+        "notes": "For Ulster try the 1740 Protestant Householders’ Returns and surviving 1766 religious census lists. Coverage varies by parish; some returns have only totals. Check the townland..."
+      },
+      {
+        "source": "British History Online — local and county histories",
+        "url": "https://www.british-history.ac.uk/",
+        "notes": "Start with Victoria County History. Search a parish or manor for tenants, land transfers, church patronage and boundary changes. Follow footnotes to deeds or court records. Acce..."
+      },
+      {
+        "source": "British Newspaper Archive",
+        "url": "https://www.britishnewspaperarchive.co.uk/",
+        "notes": "British and Irish newspapers."
+      },
+      {
+        "source": "Coram — Foundling Hospital history",
+        "url": "https://www.coram.org.uk/",
+        "notes": "Identify the London institution and admission year before checking the surviving entry books and petitions at London Metropolitan Archives."
+      },
+      {
+        "source": "Cornwall Online Parish Clerks",
+        "url": "https://cornwall-opc-database.org/",
+        "notes": "Search baptisms, marriages, burials, poor-law and nonconformist material by parish. Review the coverage and verify the original register."
+      },
+      {
+        "source": "Court of the Lord Lyon",
+        "url": "https://www.courtofthelordlyon.scot/",
+        "notes": "Use recorded pedigrees and grants of arms to identify documented lineages. A shared surname alone does not establish descent."
+      },
+      {
+        "source": "Duchy of Cornwall",
+        "url": "https://www.duchyofcornwall.org/",
+        "notes": "Identify estate tenancies and historical manorial holdings. Request the relevant archive and manor reference rather than relying on a county alone."
+      },
+      {
+        "source": "Family History Federation – Find a society",
+        "url": "https://www.familyhistoryfederation.com/find-a-society",
+        "notes": "Directory of 160+ county/local/specialist societies."
+      },
+      {
+        "source": "FamilySearch Wiki — England Church Records",
+        "url": "https://www.familysearch.org/en/wiki/England_Church_Records",
+        "notes": "Finding aid: coverage, repositories and search guidance for England Church Records."
+      },
+      {
+        "source": "FamilySearch Wiki — England Civil Registration",
+        "url": "https://www.familysearch.org/en/wiki/England_Civil_Registration",
+        "notes": "Finding aid: coverage, repositories and search guidance for England Civil Registration."
+      }
+    ],
+    "Ireland": [
+      {
+        "source": "Adoption Authority of Ireland",
+        "url": "https://aai.gov.ie/",
+        "notes": "Locate the responsible adoption agency and application process for archived files and tracing."
+      },
+      {
+        "source": "AskAboutIreland – Griffith’s Valuation",
+        "url": "https://griffiths.librariesireland.ie/",
+        "notes": "Searchable printed Primary Valuation (county publications c.1847–1864/68), occupier/lessor entries, valuation details and linked historical…"
+      },
+      {
+        "source": "Birth Information and Tracing",
+        "url": "https://www.birthinfo.ie/",
+        "notes": "Use the official routes for historical birth, early life and care information. File access is mediated."
+      },
+      {
+        "source": "Church of Ireland — List of Parish Registers",
+        "url": "https://www.churchofireland.org/about/rcb-library/list-of-parish-registers",
+        "notes": "Check surviving Anglican baptisms, marriages and burials by parish across Ireland, including Northern Ireland. The list identifies lost registers, known copies, transcripts and..."
+      },
+      {
+        "source": "Clare Libraries — Genealogy and Family History",
+        "url": "https://clarelibraries.ie/localstudies/genealogy-and-family-history/",
+        "notes": "Explore County Clare parish records, census material, family collections and emigration sources. Use the townland list to distinguish places with similar names and identify the..."
+      },
+      {
+        "source": "Cork City and County Archives — Family History and Genealogy",
+        "url": "https://www.corkarchives.ie/explore_collections/family_history_and_genealogy/",
+        "notes": "Use the catalogue and Poor Law Union lists to identify surviving workhouse admission and discharge registers. Look for age, occupation, address and relatives. Many records requi..."
+      },
+      {
+        "source": "CorkGen — Bandon district",
+        "url": "https://www.corkgen.org/pludistricts/bandon/",
+        "notes": "Identify civil and church parishes in the Bandon area. Check the register dates and locations for each denomination before searching a surname."
+      },
+      {
+        "source": "CorkGen — County Cork Tithe Applotments",
+        "url": "https://www.corkgen.org/titheapplot/",
+        "notes": "Use parish transcriptions, surname references and maps to identify agricultural occupiers before the Great Famine. Check the original page and remember that these were not compl..."
+      },
+      {
+        "source": "CoTyroneIreland — Ulster genealogy transcriptions",
+        "url": "https://www.cotyroneireland.com/",
+        "notes": "Search Ulster by parish and townland. For Artrea try the flax premium list of 1796. Check other counties separately, then compare the transcription with the original."
+      },
+      {
+        "source": "FamilySearch Wiki — Ireland Civil Registration",
+        "url": "https://www.familysearch.org/en/wiki/Ireland_Civil_Registration",
+        "notes": "Finding aid: coverage, repositories and search guidance for Ireland Civil Registration."
+      },
+      {
+        "source": "Findmypast Ireland",
+        "url": "https://www.findmypast.ie/",
+        "notes": "Irish records and newspapers, including valuation and parish indexes."
+      },
+      {
+        "source": "Findmypast — Irish Petty Sessions",
+        "url": "https://www.findmypast.ie/discover/institutions-and-organisations/courts-and-legal/ireland-petty-sessions-court-registers",
+        "notes": "Search complainants and witnesses alongside defendants. Verify the address from the register. Subscription access."
+      },
+      {
+        "source": "Fáilte Romhat",
+        "url": "https://failteromhat.com/",
+        "notes": "Search landowners, directories and local extracts. Check the cited publication or record for the full entry."
+      },
+      {
+        "source": "Griffith's Valuation",
+        "url": "https://www.askaboutireland.ie/griffith-valuation/",
+        "notes": "1847 to 1864 property valuation covering all of Ireland."
+      }
+    ],
+    "Canada": [
+      {
+        "source": "Alex Dworkin Canadian Jewish Archives",
+        "url": "https://www.cjarchives.ca/",
+        "notes": "Request JIAS immigration aid, UJRA war-orphan or URO files using the CJHN reference. Ask about proof of relationship, consent, copying restrictions and fees."
+      },
+      {
+        "source": "Ancestry.ca",
+        "url": "https://www.ancestry.ca/",
+        "notes": "Canadian census records, vital records, immigration and passenger lists, military records, and newspapers."
+      },
+      {
+        "source": "Archives of Ontario — Vital records",
+        "url": "https://archives.gov.on.ca/",
+        "notes": "Identify transfer years and district coverage for births, marriages and deaths before ordering an image."
+      },
+      {
+        "source": "AutomatedGenealogy.com",
+        "url": "https://automatedgenealogy.com/",
+        "notes": "Indexed 1901, 1906, and 1911 Canadian federal censuses."
+      },
+      {
+        "source": "BAnQ Advitam / collections (Québec)",
+        "url": "https://advitam.banq.qc.ca/",
+        "notes": "Québec civil/notarial, census, land, judicial and archival descriptions. Search the fonds and series as well as the person. For Montréal partnership declarations note the call n..."
+      },
+      {
+        "source": "BAnQ numérique",
+        "url": "https://numerique.banq.qc.ca/",
+        "notes": "Search Québec newspapers, directories and digitized publications across years, then inspect the scanned page. Cross-check the address section of Lovell’s with the surname listin..."
+      },
+      {
+        "source": "BAnQ — Québec civil status registers",
+        "url": "https://www.banq.qc.ca/plateformes-numeriques/registres-de-letat-civil-du-quebec/",
+        "notes": "Browse the parish or congregation and year for baptisms, marriages and burials. Check handwritten marginal notes and witnesses."
+      },
+      {
+        "source": "Baron de Hirsch Cemetery, Montréal",
+        "url": "https://barondehirsch.com/",
+        "notes": "Ask the office about the original plot book and burial society using the burial date, section and name variants."
+      },
+      {
+        "source": "BMS2000",
+        "url": "https://www.bms2000.org/en",
+        "notes": "Québec parish indexes for Catholic baptisms, marriages and burials. Search by name or parish. Subscription access."
+      },
+      {
+        "source": "Canadian Jewish Heritage Network — archival search",
+        "url": "https://www.cjhn.ca/",
+        "notes": "Search surname variants and browse adjacent JIAS client cards. An index number can point to a sponsor’s folder rather than the immigrant’s own surname."
+      },
+      {
+        "source": "Canadian Jewish News — Internet Archive",
+        "url": "https://archive.org/details/pub_canadian-jewish-news",
+        "notes": "Search family notices, community pages and related surnames in OCR. Check names and publication dates on the image."
+      },
+      {
+        "source": "Canadian Museum of Immigration at Pier 21 — Ship Arrival Database",
+        "url": "https://pier21.ca/immigration-records/ship-arrival-database",
+        "notes": "Search by port, ship and date rather than passenger name. A charter may be absent; compare with the passenger database."
+      },
+      {
+        "source": "Canadiana",
+        "url": "https://www.canadiana.ca/",
+        "notes": "Canadian newspapers, books, periodicals and government publications."
+      },
+      {
+        "source": "Centre d’études acadiennes Anselme-Chiasson",
+        "url": "https://umoncton.ca/umcm-ceaac/",
+        "notes": "Search Acadian family files and archival inventories by village and surname. Trace compiled reconstructions to the cited documents."
+      }
+    ],
+    "France": [
+      {
+        "source": "Archives de Paris — civil registration",
+        "url": "https://archives.paris.fr/",
+        "notes": "Look up the arrondissement and ten-year table first. For records destroyed in 1871, check the reconstituted civil registers separately."
+      },
+      {
+        "source": "Archives diplomatiques — état civil consulaire",
+        "url": "https://www.diplomatie.gouv.fr/fr/archives-bibliotheque/effectuer-des-recherches-genealogiques-ou-familiales/actes-d-etat-civil-et-autres-archives-diplomatiques-et-consulaires",
+        "notes": "French citizens abroad, consular/diplomatic civil records and requests."
+      },
+      {
+        "source": "Archives départementales du Finistère",
+        "url": "https://archives.finistere.fr/",
+        "notes": "Browse Breton parish and civil registers by commune, then check the ten-year indexes for nearby events."
+      },
+      {
+        "source": "Archives d’Alsace — Bas-Rhin",
+        "url": "https://archives.bas-rhin.fr/",
+        "notes": "Search parish books and civil registers by commune, then compare the spelling across German and French periods. Check arrondissement, town and year and read the annual tables. U..."
+      },
+      {
+        "source": "Archives d’Alsace — Bas-Rhin parish and civil registers",
+        "url": "https://archives.alsace.eu/kiosque/votre-recherche-en-salle-de-lecture-a-strasbourg/registres-paroissiaux-et-detat-civil/",
+        "notes": "Select the commune and denomination. Check the ten-year table for an act number and use that number to locate the register page."
+      },
+      {
+        "source": "Archives d’Alsace — Haut-Rhin",
+        "url": "https://archives.haut-rhin.fr/",
+        "notes": "Browse parish records and ten-year tables by commune in Haut-Rhin. Try both French and German place names."
+      },
+      {
+        "source": "Archives nationales d'outre-mer (ANOM)",
+        "url": "https://recherche-anom.culture.gouv.fr/",
+        "notes": "Colonial and overseas civil registration, administration, military and migration records."
+      },
+      {
+        "source": "Archives nationales — naturalisation dossiers, BB/11",
+        "url": "https://www.siv.archives-nationales.culture.gouv.fr/",
+        "notes": "Use the Journal officiel decree and file number, not just the publication date. Check the dossier for family sheets, siblings and prior addresses."
+      },
+      {
+        "source": "Base Leonore",
+        "url": "https://www.leonore.archives-nationales.culture.gouv.fr/",
+        "notes": "Database of Legion of Honor recipients."
+      },
+      {
+        "source": "Cassini vanished communes",
+        "url": "http://cassini.ehess.fr/fr/html/6d_index.html",
+        "notes": "Communes that merged or changed name."
+      },
+      {
+        "source": "Civil registers — Lyon",
+        "url": "https://fondsenligne.archives-lyon.fr/",
+        "notes": "Select the arrondissement and year; search the annual table for both spouses."
+      },
+      {
+        "source": "Civil registers — Metz",
+        "url": "https://archives.metz.fr/",
+        "notes": "Check the 1E/f annual marriage tables before the chronological acts."
+      },
+      {
+        "source": "Civil registers — Rhône",
+        "url": "https://archives.rhone.fr/",
+        "notes": "Check the commune list first. Lyon has a separate municipal archive."
+      },
+      {
+        "source": "Civil registers — Savoie",
+        "url": "https://recherche-archives.savoie.fr/",
+        "notes": "Search annual tables and verify which registers require a reading-room visit."
+      }
+    ],
+    "Spain": [
+      {
+        "source": "Arxius en Línia — Catalonia",
+        "url": "https://arxiusenlinia.cultura.gencat.cat/",
+        "notes": "Regional civil, notarial, judicial, institutional and historical archive catalogs/images."
+      },
+      {
+        "source": "Basque Country — archival search",
+        "url": "https://www.artxibo.euskadi.eus/",
+        "notes": "Regional civil, notarial, judicial, institutional and historical archive catalogs/images."
+      },
+      {
+        "source": "Dokuklik: Registros Sacramentales (Basque Country)",
+        "url": "https://www.artxibo.euskadi.eus/webartxi00-container/es/ad53aArchivoHistoricoWar/sacramentales/maintSimple?locale=es",
+        "notes": "Name index of Catholic baptisms, marriages and burials through 1900 from the Bilbao, San Sebastián and Vitoria diocesan archives."
+      },
+      {
+        "source": "Hemeroteca Digital BNE",
+        "url": "https://hemerotecadigital.bne.es/",
+        "notes": "Spanish historical newspapers and periodicals."
+      },
+      {
+        "source": "PARES (Portal de Archivos Españoles)",
+        "url": "https://pares.cultura.gob.es/",
+        "notes": "Spanish national archives portal."
+      },
+      {
+        "source": "PARES — Catastro de Ensenada",
+        "url": "https://pares.mcu.es/Catastro/",
+        "notes": "Consult the mid-18th-century general responses for a Crown of Castile locality. For named households, locate the supporting individual returns separately."
+      },
+      {
+        "source": "Portal de Archivos de Andalucía",
+        "url": "https://www.juntadeandalucia.es/cultura/archivos/",
+        "notes": "Andalusian regional archive network and digitized collections."
+      },
+      {
+        "source": "Registro Civil (Spain)",
+        "url": "https://www.mjusticia.gob.es/es/ciudadania/estado-civil/registro-civil",
+        "notes": "Civil registration and certificate requests."
+      }
+    ],
+    "Portugal": [
+      {
+        "source": "Arquivo da Universidade de Coimbra",
+        "url": "https://pesquisa.auc.uc.pt",
+        "notes": "Use the university or district catalogue for Coimbra. Browse parish books by freguesia, event and year; check the inventory for gaps."
+      },
+      {
+        "source": "Arquivo Distrital da Guarda",
+        "url": "https://digitarq.adgrd.arquivos.pt",
+        "notes": "Find the freguesia within Guarda and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Aveiro",
+        "url": "https://digitarq.adavr.arquivos.pt",
+        "notes": "Find the freguesia within Aveiro and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq. Also check pas..."
+      },
+      {
+        "source": "Arquivo Distrital de Beja",
+        "url": "https://digitarq.adbja.arquivos.pt",
+        "notes": "Find the freguesia within Beja and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Braga",
+        "url": "https://pesquisa.adb.uminho.pt",
+        "notes": "Use the university or district catalogue for Braga. Browse parish books by freguesia, event and year; check the inventory for gaps."
+      },
+      {
+        "source": "Arquivo Distrital de Bragança",
+        "url": "https://digitarq.adbgc.arquivos.pt",
+        "notes": "Find the freguesia within Bragança and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Castelo Branco",
+        "url": "https://digitarq.adctb.arquivos.pt",
+        "notes": "Find the freguesia within Castelo Branco and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Faro",
+        "url": "https://digitarq.adfar.arquivos.pt",
+        "notes": "Find the freguesia within Faro and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq. Also check passp..."
+      },
+      {
+        "source": "Arquivo Distrital de Leiria",
+        "url": "https://digitarq.adlra.arquivos.pt",
+        "notes": "Find the freguesia within Leiria and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Portalegre",
+        "url": "https://digitarq.adptg.arquivos.pt",
+        "notes": "Find the freguesia within Portalegre and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Santarém",
+        "url": "https://digitarq.adstr.arquivos.pt",
+        "notes": "Find the freguesia within Santarém and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Setúbal",
+        "url": "https://digitarq.adstb.arquivos.pt",
+        "notes": "Find the freguesia within Setúbal and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq."
+      },
+      {
+        "source": "Arquivo Distrital de Viana do Castelo",
+        "url": "https://digitarq.advct.arquivos.pt",
+        "notes": "Find the freguesia within Viana do Castelo and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq. Also..."
+      },
+      {
+        "source": "Arquivo Distrital de Vila Real",
+        "url": "https://digitarq.advrl.arquivos.pt",
+        "notes": "Find the freguesia within Vila Real and browse baptisms, marriages or burials by year. If this older district address redirects, select the same archive in Digitarq. Also check..."
+      }
+    ],
+    "Poland": [
+      {
+        "source": "AGAD (Warsaw)",
+        "url": "https://agad.gov.pl/",
+        "notes": "Pre-1795 & former eastern-borderland (Galicia/Right-Bank) records. For former eastern Galicia, check the town inventories of Jewish register fonds 300 and note the unit number."
+      },
+      {
+        "source": "archival.name — Kraków and Podgórze censuses",
+        "url": "https://archival.name/krakow/censuses/",
+        "notes": "Search households by surname and address. Compare everyone listed at the same house and consult the underlying census page for relationships."
+      },
+      {
+        "source": "BaSIA — Baza Systemu Indeksacji Archiwalnej",
+        "url": "https://www.basia.famula.pl/",
+        "notes": "Greater Poland and adjoining areas."
+      },
+      {
+        "source": "Białystok Archdiocesan Archive — holdings",
+        "url": "https://arch.apogelion.pl/archiwum/zbiory-archiwum/",
+        "notes": "Identify which Catholic parish books survive for the former Vilnius archdiocese. Check the parish and year before contacting the archive."
+      },
+      {
+        "source": "Biblioteka Kresowa PTG",
+        "url": "https://kresy.genealodzy.pl/",
+        "notes": "Gazetteers, maps, heraldry, indexes, scans and reference works for former eastern territories."
+      },
+      {
+        "source": "Brama Grodzka – Teatr NN — Digital Library and Oral Histories",
+        "url": "https://biblioteka.teatrnn.pl/",
+        "notes": "Search interviews, photographs and documents from the Lublin region by town or street. The linked Polish transcript describes Jewish residents of Kurowska Street in Końskowola...."
+      },
+      {
+        "source": "Chronicles of Terror — witness statements",
+        "url": "https://www.chroniclesofterror.pl/",
+        "notes": "Search testimony by person or settlement. Distinguish the witness from relatives and other people named in the account."
+      },
+      {
+        "source": "Dan Hirschberg — Jewish families of Kraków",
+        "url": "https://www.ics.uci.edu/~dhirschb/genealogy/Krakow/",
+        "notes": "Search reconstructed Jewish families by surname for Kraków civil act references. Check each relationship against the register. The linked images are a separate catalog entry. Ch..."
+      },
+      {
+        "source": "Dan Hirschberg — Kraków register scans",
+        "url": "https://www.ics.uci.edu/~dhirschb/extra_html/",
+        "notes": "Browse original record images using the year and act number. Read the full entry and marginal amendments before relying on a compiled family group."
+      },
+      {
+        "source": "Dziennik Ustaw — Polish legal gazette",
+        "url": "https://dziennikustaw.gov.pl/",
+        "notes": "Search dated laws and official notices for the authority and jurisdiction governing an event. For company notices, check the specific gazette cited in the file."
+      },
+      {
+        "source": "Federation of Digital Libraries (FBC)",
+        "url": "https://fbc.pionier.net.pl/",
+        "notes": "Search across Polish libraries for directories, local newspapers and parish histories. Follow the holding library’s copy."
+      },
+      {
+        "source": "Foundation for Documentation of Jewish Cemeteries — Poland",
+        "url": "https://cemetery.jewish.org.pl/lang_en/",
+        "notes": "Search inscriptions by name and cemetery. Check the original stone for Hebrew names and dates. Only documented sites and surviving inscriptions are represented."
+      },
+      {
+        "source": "Genealogia w Archiwach",
+        "url": "https://www.genealogiawarchiwach.pl/archiwum-front?locale=pl",
+        "notes": "Civil and church registers from participating Kuyavian-Pomeranian and Greater Poland archives."
+      },
+      {
+        "source": "GENEO — Jamiński Zespół Indeksacyjny",
+        "url": "https://jzi.org.pl/",
+        "notes": "Augustów, Suwałki and northeastern Poland."
+      }
+    ],
+    "Ukraine": [
+      {
+        "source": "Archium Inter-Archive Portal",
+        "url": "https://searcharchives.net.ua/archives/",
+        "notes": "Search inventories and digital files across participating Ukrainian repositories. Coverage varies by repository. Search the archive’s own portal as well; in particular, try TsDA..."
+      },
+      {
+        "source": "AVR Liberation Movement Archive",
+        "url": "https://avr.org.ua/",
+        "notes": "Digitized material on the Ukrainian liberation movement and repression."
+      },
+      {
+        "source": "Black Sea German Research",
+        "url": "https://www.blackseagr.org/",
+        "notes": "Search settlement histories and surname indexes for ethnic German families around the Black Sea. Check the original parish or census entry."
+      },
+      {
+        "source": "Central State Historical Archives in Lviv — Digital reading room",
+        "url": "https://archium.tsdial.archives.gov.ua/",
+        "notes": "Look for the historical district or parish in Galicia. Record the fond, inventory, file and image numbers for each match."
+      },
+      {
+        "source": "Central State Historical Archives of Ukraine, Lviv",
+        "url": "https://tsdial.archives.gov.ua/",
+        "notes": "Galician parish duplicates, cadastral surveys, land books and military collections. Use historic parish and district names."
+      },
+      {
+        "source": "Central State Historical Archives, Kyiv",
+        "url": "https://cdiak.archives.gov.ua/",
+        "notes": "Parish, nobility and revision records, especially for Right-Bank Ukraine."
+      },
+      {
+        "source": "Cherkasy State Archive — digital inventories",
+        "url": "https://ck.archives.gov.ua/?type=static&p=ocyfrovani_opysy_fondiv",
+        "notes": "Identify the record creator and browse the published inventories by place and year."
+      },
+      {
+        "source": "Chernihiv Oblast State Archive",
+        "url": "https://y2lmcmetyxjjaa.cg.gov.ua/",
+        "notes": "Check the inventories and copies for the locality. For parishes in former northern districts also check Bryansk."
+      },
+      {
+        "source": "Chernihiv parish registers — consolidated catalog, vol. 10",
+        "url": "https://undiasd.archives.gov.ua/doc/metric-books/mbv10-b1.pdf",
+        "notes": "Identify a parish, denomination and surviving register years in the regional archive before ordering."
+      },
+      {
+        "source": "DAZO — State Archives of Zakarpattia Oblast",
+        "url": "https://dazo.gov.ua/",
+        "notes": "Search by historical Hungarian county and locality for Transcarpathian church books, civil registers and inventories. Check the current request form. For civil registers cite th..."
+      },
+      {
+        "source": "Dnipropetrovsk State Archive",
+        "url": "https://dp.archives.gov.ua/",
+        "notes": "Find the appropriate inventory under the historical locality, including former Katerynoslav Governorate."
+      },
+      {
+        "source": "Duck Inspector",
+        "url": "https://inspector.duckarchive.com/",
+        "notes": "Locate digitized archival inventories and scans."
+      },
+      {
+        "source": "HDA UINP",
+        "url": "https://hdauinp.org.ua/en/",
+        "notes": "Access routes for Soviet security-service files."
+      },
+      {
+        "source": "Hetmanate revision lists — General Military Chancellery",
+        "url": "https://uk.wikisource.org/wiki/Архів:ЦДІАК/51/3-t12",
+        "notes": "TsDIAK fond 51, inventory 3, volume 12. Check the place index before looking for a household in the returns."
+      }
+    ],
+    "Belarus": [
+      {
+        "source": "AIS Skarb — Belarus archive indexes",
+        "url": "https://archiveskarb.by/db/",
+        "notes": "Search selected files and inventories by surname and place. Follow links to the actual archive before citing a result."
+      },
+      {
+        "source": "Belarus — Book of Memory",
+        "url": "https://memory.mil.by/",
+        "notes": "Search wartime dead and missing persons separately from registered burial locations. Match place and year of birth against the source documents."
+      },
+      {
+        "source": "Belarus — state archive holdings catalog",
+        "url": "https://fk.archives.gov.by/catalogue/",
+        "notes": "Find which archive holds an institution’s records and which dates survive. Then consult its detailed inventory."
+      },
+      {
+        "source": "Belarusian historical OCR search",
+        "url": "https://hryc.by/",
+        "notes": "Search historic periodicals and archival text. Verify OCR against the image."
+      },
+      {
+        "source": "Brest Fortress — Book of Memory",
+        "url": "https://www.brest-fortress.by/kniga-pamyat",
+        "notes": "Check the defenders’ index for biographical references and confirm the person against service records."
+      },
+      {
+        "source": "Dapamozhnik — district memory books",
+        "url": "https://helper.archonline.by/",
+        "notes": "Search surnames in local Памяць books. Verify the page and district in the original volume."
+      },
+      {
+        "source": "Fond–Vopis–Sprava",
+        "url": "https://fond-vopis-sprava.com/",
+        "notes": "Search Belarusian archive file descriptions and save the source inventory. Check transcriptions with the repository."
+      },
+      {
+        "source": "Janka — archive indexes",
+        "url": "https://jankaby.com/",
+        "notes": "Search parish, revision and estate inventory indexes by place. Verify the fond and file number with the archive."
+      },
+      {
+        "source": "Janka — Belarus household lists and 1926 census",
+        "url": "https://jankaby.com/opis.html?o=narb-30-2",
+        "notes": "NARB fond 30, inventory 2. Find 1925 household lists and surviving census material by settlement; coverage is incomplete."
+      },
+      {
+        "source": "Minsk city — Book of Memory",
+        "url": "https://xn--80aahtdhsdv6a6k.xn--90ais/",
+        "notes": "Search the city memorial database and compare names, dates and addresses with the referenced cards."
+      },
+      {
+        "source": "National Historical Archives of Belarus in Hrodna",
+        "url": "https://niab-grodno.by/",
+        "notes": "Check western Belarus holdings by former district and denomination. The Minsk archive has a separate catalog."
+      },
+      {
+        "source": "NIAB (Belarus)",
+        "url": "https://niab.by/",
+        "notes": "National Historical Archive of Belarus (Minsk & Grodno)."
+      },
+      {
+        "source": "NIAB — Minsk Lutheran registers, fond 1952",
+        "url": "https://niab.by/newsite/by/fondi1901-2000",
+        "notes": "Find inventory 8 and check register dates and parish. Births, marriages and deaths may be in one file."
+      },
+      {
+        "source": "NIAB — Minsk Orthodox Consistory, fond 136",
+        "url": "https://niab.by/newsite/ru/fondi101-200",
+        "notes": "Locate the register inventory for the parish and year. Some volumes combine several parishes within one district."
+      }
+    ],
+    "Russia": [
+      {
+        "source": "All Russia Family Tree (VGD)",
+        "url": "https://www.vgd.ru/",
+        "notes": "Forum-based research community for Russian Empire records, including Jewish metric books and community records."
+      },
+      {
+        "source": "Altai Genealogy — settler index, 1883–1908",
+        "url": "https://altaigen.ru/asp",
+        "notes": "Compare the household’s previous residence with the destination and the referenced migration file."
+      },
+      {
+        "source": "Altai State Archive — 1917 agricultural census",
+        "url": "https://altarchives.ru/census1917",
+        "notes": "Look for household questionnaires by settlement and head of household. Confirm the household from the original form."
+      },
+      {
+        "source": "Altai State Archive — file-title search",
+        "url": "https://www.archiv.ab.ru/fond_info/catalog/search_org/",
+        "notes": "Try the surname or full Cyrillic name in Заголовок дела (file title). Also try a village or school. Save the repository and fond, inventory and file numbers even where the file..."
+      },
+      {
+        "source": "Altai State University — 1897 census survival guide",
+        "url": "https://arch1897.histcensus.asu.ru/archives/",
+        "notes": "Locate surviving returns from the Russian Empire census by repository. Distinguish household schedules from statistical summaries."
+      },
+      {
+        "source": "ArcheoBiblioBase — Russian archive directory",
+        "url": "https://abb.eastview.com/",
+        "notes": "Identify which repository holds Russian imperial or Soviet files. Confirm the archive’s current address and inventory before requesting copies."
+      },
+      {
+        "source": "Archives & AIS Directory (D. Kudinov)",
+        "url": "https://metrics.tilda.ws/archives-russia",
+        "notes": "Independent cross-index comparing regional archive portals."
+      },
+      {
+        "source": "Arkhangelsk — regional archives",
+        "url": "https://gaao29.ru/",
+        "notes": "Identify the holding archive for a northern settlement and browse the relevant inventories."
+      },
+      {
+        "source": "Basharchive — Bashkortostan household records",
+        "url": "https://basharchive.ru/",
+        "notes": "Find revision returns and 1917 census materials by village. Check which years survive before comparing household members."
+      },
+      {
+        "source": "Belgorod — regional archives",
+        "url": "https://belarchive.ru/",
+        "notes": "Identify the holding archive by historical district. Earlier records may be catalogued under Kursk or Voronezh."
+      },
+      {
+        "source": "Big Russian Album",
+        "url": "http://www.rusalbom.ru/proekt.html",
+        "notes": "Historical family photographs and captions. Verify identity, dates and relationships in contributor descriptions before relying on them."
+      },
+      {
+        "source": "Book of Memory of Besieged Leningrad",
+        "url": "https://blockade.spb.ru/",
+        "notes": "Search residents by surname and address. Verify casualty or survival information with the source identified on the entry."
+      },
+      {
+        "source": "Borodino Museum — participants in the 1812 battle",
+        "url": "https://www.borodino.ru/spetsialistam/uchastniki-srazheniya/",
+        "notes": "Check a participant’s name and unit against the cited service records. Coverage is selective."
+      },
+      {
+        "source": "Bryansk State Archive — genealogy guide",
+        "url": "https://archive-bryansk.ru/wp-content/uploads/2022/04/mr_genealogy.pdf",
+        "notes": "Find the church and treasury holdings for northern districts formerly in Chernihiv Governorate. Check both parish records and revision lists."
+      }
+    ],
+    "Austria": [
+      {
+        "source": "ANNO (Austrian Newspapers Online)",
+        "url": "https://anno.onb.ac.at/",
+        "notes": "Historical Austrian newspapers, fully digitized and OCR-searchable."
+      },
+      {
+        "source": "Austrian State Archives",
+        "url": "https://www.archivinformationssystem.at/",
+        "notes": "Central Austrian archive catalog, military and imperial records."
+      },
+      {
+        "source": "Austrian State Archives (Österreichisches Staatsarchiv)",
+        "url": "https://www.oesta.gv.at/",
+        "notes": "Military records (Kriegsarchiv), civil records, nobility records."
+      },
+      {
+        "source": "Austrian State Archives — Kriegsarchiv",
+        "url": "https://www.oesta.gv.at/benutzung/Recherche-zu-Hause/forschungshinweise/kriegsarchiv/Grundsaetzliches-Was-Ihnen-das-Kriegsarchiv-bieten-kann-und-was-nicht.html",
+        "notes": "Austro-Hungarian casualty lists and personnel sheets. Look for home municipality and unit."
+      },
+      {
+        "source": "CompGen — Austria-Hungary casualty lists, 1914–1919",
+        "url": "https://des.genealogy.net/ou1wk/search",
+        "notes": "Search soldiers throughout the former monarchy. Use historical district, regiment and birthplace to verify the page in the published list."
+      },
+      {
+        "source": "Der Transkribierer — older Jewish cemetery of Eisenstadt",
+        "url": "https://der-transkribierer.at/burgenland/aelterer-juedischer-friedhof-eisenstadt/",
+        "notes": "Look up an epitaph, compare the Hebrew with the translation and record the Wachstein number. Treat commentary separately from the epitaph."
+      },
+      {
+        "source": "DÖW — Personensuche",
+        "url": "https://www.doew.at/personensuche",
+        "notes": "Look for Austrian victims of Nazi persecution by surname and birth date. Compare the last address with municipal registration files."
+      },
+      {
+        "source": "Emigration from the Walgau",
+        "url": "https://wiki.imwalgau.at/Auswanderung_aus_dem_Walgau",
+        "notes": "Emigrants from this part of Vorarlberg, 1700–1914."
+      },
+      {
+        "source": "Findbuch — National Fund of Austria",
+        "url": "https://www.findbuch.at/genealogy",
+        "notes": "Search seized assets and restitution finding aids by surname and location. Preserve the case file number."
+      },
+      {
+        "source": "Friedhöfe Wien (Vienna Cemeteries)",
+        "url": "https://www.friedhoefewien.at/",
+        "notes": "Vienna municipal cemetery burial database."
+      },
+      {
+        "source": "GenTeam (Austria)",
+        "url": "https://www.genteam.eu/",
+        "notes": "Collaborative name indexes, especially for Vienna (selected Catholic, Protestant, Jewish and civil records)."
+      },
+      {
+        "source": "IKG Vienna — Cemetery records",
+        "url": "https://www.ikg-wien.at/en/rabbinate/cemeteries",
+        "notes": "Locate the burial ground and grave number and ask about a cemetery register entry. Use the plot number to locate other entries for the same grave. Search spelling variants and r..."
+      },
+      {
+        "source": "IKG Wien (Jewish Community Vienna)",
+        "url": "https://www.ikg-wien.at/service-archiv",
+        "notes": "Vienna Jewish vital records (births, marriages, deaths) 1784 to 1938. Look for digitized marriage and death registers in the FamilySearch Catalog under Vienna and the congregation."
+      },
+      {
+        "source": "Lehmann Vienna Directories",
+        "url": "https://www.digital.wienbibliothek.at/",
+        "notes": "Vienna address directories, 1859 to 1942."
+      }
+    ],
+    "Netherlands": [
+      {
+        "source": "Alle Groningers",
+        "url": "https://www.allegroningers.nl/",
+        "notes": "Complete genealogical database for the province of Groningen."
+      },
+      {
+        "source": "AlleFriezen",
+        "url": "https://allefriezen.nl/",
+        "notes": "Friesland civil, church, population and notarial records."
+      },
+      {
+        "source": "Amsterdam City Archives",
+        "url": "https://www.amsterdam.nl/stadsarchief/",
+        "notes": "Local population registers, civil records, police cards, notarial records and migration."
+      },
+      {
+        "source": "Archieven.nl — Personen",
+        "url": "https://archieven.nl/",
+        "notes": "Federated person search across many Dutch local and regional archives."
+      },
+      {
+        "source": "Archieven.nl — Personen",
+        "url": "https://www.archieven.nl/nl/personen",
+        "notes": "Federated person search across many Dutch local and regional archives."
+      },
+      {
+        "source": "CBG — Centrum voor familiegeschiedenis",
+        "url": "https://cbg.nl/",
+        "notes": "Look up family dossiers and the route for requesting a persoonskaart for a deceased person."
+      },
+      {
+        "source": "Delpher",
+        "url": "https://www.delpher.nl/",
+        "notes": "Royal Library's digitized newspapers, books, and periodicals."
+      },
+      {
+        "source": "FamilySearch Wiki — Netherlands Civil Registration",
+        "url": "https://www.familysearch.org/en/wiki/Netherlands_Civil_Registration",
+        "notes": "Finding aid: coverage, repositories and search guidance for Netherlands Civil Registration."
+      },
+      {
+        "source": "Joods Monument",
+        "url": "https://www.joodsmonument.nl/en/",
+        "notes": "Search Dutch Jewish victims by street or name and inspect household links, photographs and biographical sources."
+      },
+      {
+        "source": "Nationaal Archief",
+        "url": "https://www.nationaalarchief.nl/onderzoeken",
+        "notes": "Dutch national catalog, colonial, migration, military and government records."
+      },
+      {
+        "source": "Noord-Hollands Archief",
+        "url": "https://noord-hollandsarchief.nl/english/family-history",
+        "notes": "Local population registers, civil records, police cards, notarial records and migration."
+      },
+      {
+        "source": "Online Begraafplaatsen",
+        "url": "https://www.online-begraafplaatsen.nl/",
+        "notes": "Search cemetery indexes and photos by town and surname. Confirm the inscription rather than relying solely on its transcription."
+      },
+      {
+        "source": "Rotterdam City Archives",
+        "url": "https://stadsarchief.rotterdam.nl/en/genealogy",
+        "notes": "Local population registers, civil records, police cards, notarial records and migration. Save the persistent scan handle as well as the act number."
+      },
+      {
+        "source": "Rotterdam City Archives — Holland America Line",
+        "url": "https://stadsarchief.rotterdam.nl/passagierslijsten",
+        "notes": "Rotterdam departures, 1900–1969. The index may name the person booking the ticket rather than all passengers."
+      }
+    ],
+    "Belgium": [
+      {
+        "source": "AGATHA — Belgian parish and civil registers",
+        "url": "https://agatha.arch.be/en/search/genealogie/",
+        "notes": "Analyses of records searches indexed persons across selected collections."
+      },
+      {
+        "source": "AGATHA — Belgian State Archives",
+        "url": "https://agatha.arch.be/en/search/analyses/",
+        "notes": "Analyses of records searches indexed persons across selected collections. For Foreigners’ Police dossiers, try IMMIBEL and the on-site F 1647 card index. Series F 1651 is indexe..."
+      },
+      {
+        "source": "Bibliothèque royale de Belgique / KBR BelgicaPress",
+        "url": "https://www.belgicapress.be/",
+        "notes": "Digitized Belgian newspapers and periodicals."
+      },
+      {
+        "source": "City of Brussels Archives",
+        "url": "https://archives.brussels.be/",
+        "notes": "Municipal population, civil, police, migration, building, cemetery and city records."
+      },
+      {
+        "source": "FelixArchief — Antwerp",
+        "url": "https://felixarchief.antwerpen.be/",
+        "notes": "Municipal population, civil, police, migration, building, cemetery and city records."
+      },
+      {
+        "source": "Kazerne Dossin",
+        "url": "https://kazernedossin.eu/",
+        "notes": "Compare deportation lists from Mechelen with wartime registration material and surviving portraits. Look for the transport and list position, then compare date of birth and last..."
+      },
+      {
+        "source": "Kazerne Dossin — image bank",
+        "url": "https://beeldbank.kazernedossin.eu/portal/",
+        "notes": "Search names in photographs and deportation documentation; compare transport numbers and addresses to separate namesakes."
+      },
+      {
+        "source": "State Archives — War Victims Archives",
+        "url": "https://www.arch.be/",
+        "notes": "Ask the war victims service about a specific file using wartime addresses, aliases and family members. No online result is not conclusive."
+      }
+    ],
+    "Norway": [
+      {
+        "source": "Digitalarkivet — advanced person search",
+        "url": "https://www.digitalarkivet.no/en/search/persons/advanced",
+        "notes": "Person search across transcribed records, including selected church books, censuses and emigration records."
+      },
+      {
+        "source": "Digitalarkivet — National Archives of Norway",
+        "url": "https://www.digitalarkivet.no/",
+        "notes": "Person search across transcribed records, including selected church books, censuses and emigration records."
+      },
+      {
+        "source": "Digitalarkivet — person search",
+        "url": "https://www.digitalarkivet.no/en/search/persons",
+        "notes": "Census records (1801, 1865, 1875, 1891, 1900, 1910), church records, emigration protocols, military rolls."
+      },
+      {
+        "source": "Digitalarkivet — scanned records",
+        "url": "https://media.digitalarkivet.no/en/kb/browse",
+        "notes": "Person search across transcribed records, including selected church books, censuses and emigration records."
+      },
+      {
+        "source": "Gravminner i Norge",
+        "url": "https://www.slektogdata.no/gravminner",
+        "notes": "Norwegian cemetery/gravestone database."
+      },
+      {
+        "source": "Historisk befolkningsregister",
+        "url": "https://histreg.no/",
+        "notes": "Link people across Norwegian census and vital records. Confirm suggested matches with images."
+      },
+      {
+        "source": "Kven Institute",
+        "url": "https://www.kvenskinstitutt.no/",
+        "notes": "Compare Kven and Norwegian settlement names to identify the right parish and district."
+      },
+      {
+        "source": "Kvien database",
+        "url": "https://kvien.net/",
+        "notes": "Farm and family lineages in western Norway."
+      },
+      {
+        "source": "National Archives of Norway — Sámi Archives",
+        "url": "https://www.arkivverket.no/en/sami-archives",
+        "notes": "Locate regional school, association and community material by historical and Sámi place names. Check archival access conditions."
+      },
+      {
+        "source": "National Library of Norway",
+        "url": "https://www.nb.no/",
+        "notes": "Search newspapers, published farm histories and bygdebøker by parish, farm and surname."
+      },
+      {
+        "source": "National Library of Norway — newspaper search",
+        "url": "https://www.nb.no/search?mediatype=aviser",
+        "notes": "Historical newspaper announcements, obituaries and family notices."
+      },
+      {
+        "source": "Norwegian Center for Holocaust and Minority Studies",
+        "url": "https://www.hlsenteret.no/",
+        "notes": "Look for family testimony and named victims of deportation from Norway. Request references to the underlying police or transport lists."
+      },
+      {
+        "source": "Oluf Rygh — Norske Gaardnavne",
+        "url": "https://www.dokpro.uio.no/rygh_ng/rygh_form.html",
+        "notes": "Historical Norwegian farm names and spelling variants by county."
+      }
+    ],
+    "Sweden": [
+      {
+        "source": "Adelsvapen — noble family genealogies",
+        "url": "https://www.adelsvapen.com/genealogi/",
+        "notes": "Check pedigrees by family and numbered branch. Verify relationship claims against the original published tables and church books."
+      },
+      {
+        "source": "Arkiv Digital",
+        "url": "https://www.arkivdigital.se/",
+        "notes": "110M+ images of Swedish church records, estate inventories, court records."
+      },
+      {
+        "source": "Centrala Soldatregistret — Swedish soldier register",
+        "url": "https://www.soldatreg.se/sok-soldat/",
+        "notes": "Search for Swedish allotment soldiers by name or unit. A soldier’s surname could change with his posting. Compare the soldier’s croft, parish and service dates with household re..."
+      },
+      {
+        "source": "Emihamn (Swedish Emigration Database)",
+        "url": "https://emiweb.se/",
+        "notes": "Port emigration records from 6 Swedish ports, 1869 to 1950 (1.4M names)."
+      },
+      {
+        "source": "FamilySearch Wiki — Sweden Church Records",
+        "url": "https://www.familysearch.org/en/wiki/Sweden_Church_Records",
+        "notes": "Finding aid: coverage, repositories and search guidance for Sweden Church Records."
+      },
+      {
+        "source": "Institutet för språk och folkminnen — Ortnamnsregistret",
+        "url": "https://www.isof.se/namn/ortnamn/vara-ortnamnssamlingar/ortnamnsregistret",
+        "notes": "Use the digital place-name register to identify historical spellings of farms, villages and other localities in church books. A place-name finding aid, not a person index."
+      },
+      {
+        "source": "Kungliga biblioteket — Svenska tidningar",
+        "url": "https://tidningar.kb.se/",
+        "notes": "Search Swedish newspapers for family announcements, deaths and departures. Try the home parish and alternative spellings. Copyright restrictions limit remote viewing of some iss..."
+      },
+      {
+        "source": "LIBRIS — Swedish union catalogue",
+        "url": "https://libris.kb.se/",
+        "notes": "Identify editions of local histories, biographical works and family books by title and locality. Check the holding library."
+      },
+      {
+        "source": "Riksarkivet (National Archives of Sweden)",
+        "url": "https://sok.riksarkivet.se/",
+        "notes": "Indexed birth, marriage, death records."
+      },
+      {
+        "source": "Riksarkivet Digitala forskarsalen (Sweden)",
+        "url": "https://riksarkivet.se/genealogy",
+        "notes": "Church books, household examinations, censuses, estate, military and archive catalog."
+      },
+      {
+        "source": "Släktdata",
+        "url": "https://www.slaktdata.org/",
+        "notes": "Volunteer indexes of Swedish parish records. Check entries against the church book."
+      },
+      {
+        "source": "Swedish Emigrant Institute (Emigrantinstitutet)",
+        "url": "https://www.kulturparkensmaland.se/svenska-emigrantinstitutet/",
+        "notes": "Emigrant letters, diaries, photographs, research library."
+      },
+      {
+        "source": "Swedish grave search",
+        "url": "https://gravar.se/",
+        "notes": "Participating Swedish cemetery and burial databases."
+      },
+      {
+        "source": "Swedish grave search",
+        "url": "https://www.svenskagravar.se/",
+        "notes": "Participating Swedish cemetery and burial databases."
+      }
+    ],
+    "Denmark": [
+      {
+        "source": "Arkivalieronline / Rigsarkivet (Denmark)",
+        "url": "https://www.rigsarkivet.dk/",
+        "notes": "Church books, censuses, probate, military and archival scans."
+      },
+      {
+        "source": "Copenhagen Police Register Sheets",
+        "url": "https://kbharkiv.dk/brug-samlingerne/kilder-paa-nettet/politiets-registerblade/",
+        "notes": "Copenhagen residence, movement, occupation and household registration."
+      },
+      {
+        "source": "Danish Emigration Archive protocols",
+        "url": "https://www.aalborgstadsarkiv.dk/UA.asp?UA=UAProtokol",
+        "notes": "Emigrants recorded by Copenhagen police from 1868, with last residence and destination."
+      },
+      {
+        "source": "Danish Family Search",
+        "url": "https://www.danishfamilysearch.dk/",
+        "notes": "Volunteer name indexes and transcriptions for church books, censuses and selected other records."
+      },
+      {
+        "source": "Danish Family Search — church books",
+        "url": "https://www.danishfamilysearch.dk/projects/kb/",
+        "notes": "Volunteer name indexes and transcriptions for church books, censuses and selected other records."
+      },
+      {
+        "source": "Dansk Demografisk Database",
+        "url": "https://www.ddd.dda.dk/",
+        "notes": "Danish census, emigration and selected transcriptions."
+      },
+      {
+        "source": "FamilySearch Wiki — Denmark Church Records",
+        "url": "https://www.familysearch.org/en/wiki/Denmark_Church_Records",
+        "notes": "Finding aid: coverage, repositories and search guidance for Denmark Church Records."
+      },
+      {
+        "source": "Link-Lives",
+        "url": "https://link-lives.dk/en/",
+        "notes": "Search people by birth year, name and birthplace across Danish historical records. Treat proposed links between census and other entries as hypotheses; compare each original sou..."
+      },
+      {
+        "source": "Rigsarkivet — Arkivalieronline census images",
+        "url": "https://arkivalieronline.rigsarkivet.dk/en/collection/theme/2",
+        "notes": "Select the census year and locality. Inspect the household in the original schedule and compare address, occupation and birthplace with church registers."
+      },
+      {
+        "source": "Rigsarkivet — Arkivalieronline church registers",
+        "url": "https://arkivalieronline.rigsarkivet.dk/en/collection/theme/1",
+        "notes": "Browse by parish and year for baptisms, confirmations, marriages and burials. Compare the family with the census for the same locality."
+      },
+      {
+        "source": "Royal Danish Library — Mediestream",
+        "url": "https://www2.statsbiblioteket.dk/mediestream/",
+        "notes": "Search historic Danish newspapers by town, name and year. Some issues can be consulted only at participating libraries."
+      }
+    ],
+    "Finland": [
+      {
+        "source": "Finland's Family History Association",
+        "url": "https://www.sukuhistoria.fi/",
+        "notes": "Church-book and other scans."
+      },
+      {
+        "source": "Finna",
+        "url": "https://www.finna.fi/",
+        "notes": "Search across museums, libraries and archives for photographs, addresses and local histories. Filter by contributing institution."
+      },
+      {
+        "source": "Finnish war deaths, 1914–1922 (Sotasurmat)",
+        "url": "https://sotasurmat.narc.fi/fi/",
+        "notes": "Search names and municipalities for deaths linked to the period’s wars. Follow each database citation to its source."
+      },
+      {
+        "source": "Genealogical Society of Finland — Surname changes",
+        "url": "https://nimenmuutokset.genealogia.fi/",
+        "notes": "Trace a former surname to a new spelling and locate the original announcement. Compare place and date before joining records."
+      },
+      {
+        "source": "Hautahaku — cemetery search",
+        "url": "https://hautahaku.fi",
+        "notes": "Find burial dates and grave locations in participating parishes. Check coverage before interpreting a failed search."
+      },
+      {
+        "source": "HisKi (Genealogical Society of Finland)",
+        "url": "https://hiski.genealogia.fi/hiski?en",
+        "notes": "Name index of parish baptisms, marriages and burials."
+      },
+      {
+        "source": "Kansallisarkisto Astia (Finland)",
+        "url": "https://astia.narc.fi/uusiastia/",
+        "notes": "Finnish national archive catalog and digital records."
+      },
+      {
+        "source": "Karjalan Liitto — Displaced Karelian families",
+        "url": "https://www.karjalanliitto.fi/",
+        "notes": "Use the association to locate the published Siirtokarjalaisten tie volumes and local Karelian societies. Check reported origins in parish registers."
+      },
+      {
+        "source": "Katiha (Finnish National Archives)",
+        "url": "https://katiha.kansallisarkisto.fi/",
+        "notes": "Karelia parish-register transcriptions and searches."
+      },
+      {
+        "source": "National Library of Finland digital collections",
+        "url": "https://digi.kansalliskirjasto.fi/",
+        "notes": "Newspapers, journals, ephemera and digitized publications."
+      }
+    ],
+    "Argentina": [
+      {
+        "source": "Abuelas de Plaza de Mayo — Historical cases",
+        "url": "https://www.abuelas.org.ar/",
+        "notes": "Consult documented restitution histories and the official inquiry service for families affected by forced disappearance."
+      },
+      {
+        "source": "AGN Argentina — antecedentes migratorios",
+        "url": "https://www.argentina.gob.ar/interior/archivo-general-de-la-nacion/consulta-de-antecedentes-migratorios",
+        "notes": "Official request/search workflow for historical migration-arrival information."
+      },
+      {
+        "source": "Archivo General de la Nación Argentina",
+        "url": "https://www.argentina.gob.ar/interior/archivo-general",
+        "notes": "National immigration, census, government and photographic collections."
+      },
+      {
+        "source": "CEMLA — Buenos Aires passenger arrivals",
+        "url": "https://cemla.com/buscador/",
+        "notes": "Search by surname. Check the original list for birthplace and accompanying relatives."
+      },
+      {
+        "source": "CONADI — Identity inquiries",
+        "url": "https://www.argentina.gob.ar/derechoshumanos/conadi",
+        "notes": "Use the repository’s historical reference to identify the office handling identity requests connected to forced disappearance. Access to personal records is mediated."
+      },
+      {
+        "source": "FamilySearch — Argentina: Baptisms 1645–1930 and marriages 1722–1911",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Name indexes are incomplete. Browse the relevant parish and year for the original entry."
+      },
+      {
+        "source": "Genealogía Familiar",
+        "url": "https://www.genealogiafamiliar.net/",
+        "notes": "FamilySearch baptisms 1645–1930 and marriages 1722–1911."
+      }
+    ],
+    "Brazil": [
+      {
+        "source": "Arquivo Nacional do Brasil",
+        "url": "https://www.gov.br/arquivonacional/",
+        "notes": "Immigration registers, lists of foreign arrivals and public archival collections."
+      },
+      {
+        "source": "Arquivo Nacional do Brasil — SIAN",
+        "url": "https://sian.an.gov.br/",
+        "notes": "Brazilian national archival catalog, immigration, government and audiovisual records. Search for the relevant port and archival series. For migration, browse the date and vessel..."
+      },
+      {
+        "source": "Arquivo Nacional — Entrada de Estrangeiros / registro civil do Rio",
+        "url": "https://www.gov.br/arquivonacional/pt-br/servicos/acervos",
+        "notes": "Official guides and digitized/indexed immigration and Rio de Janeiro civil-registration holdings."
+      },
+      {
+        "source": "Arquivo Público de Santa Catarina",
+        "url": "https://acervo.arquivopublico.sc.gov.br/",
+        "notes": "Check colonization, land and provincial holdings by municipality and settlement. Look for naturalization, land and petition indexes. Use a repertory number to request records th..."
+      },
+      {
+        "source": "Arquivo Público do Estado de São Paulo",
+        "url": "https://web.arquivoestado.sp.gov.br/",
+        "notes": "Look for historical immigration collections and provincial registers by port, person and year. Check whether a scan or only a catalogue reference is available. Open the digitize..."
+      },
+      {
+        "source": "Bahia — notarial books, British Library EAP703",
+        "url": "https://eap.bl.uk/project/EAP703",
+        "notes": "Browse 1,329 volumes from the Bahia state archive by notary and year, including records after 1889. Look for deeds, marriage agreements, manumissions and powers of attorney. Som..."
+      },
+      {
+        "source": "Bahia — Tribunal de Justiça, Acervo Digital",
+        "url": "https://acervo.tjba.jus.br/ConsultaWeb",
+        "notes": "Look for names in the state gazette, court notices and electoral bulletins. Search a phrase or surname with the municipality and confirm the edition and page."
+      },
+      {
+        "source": "Biblioteca Brasiliana Guita e José Mindlin",
+        "url": "https://digital.bbm.usp.br/",
+        "notes": "Search local histories and publications for migrants, estates and official appointments. Check the title page for edition details."
+      },
+      {
+        "source": "Brazil — Naturalization certificate requests",
+        "url": "https://www.gov.br/pt-br/servicos/obter-certidao-positiva-de-naturalizacao",
+        "notes": "Use the federal request service to confirm naturalization. Supply alternate names and available identity details."
+      },
+      {
+        "source": "CNF Brasil — Cadastro Nacional de Falecidos",
+        "url": "https://www.falecidosnobrasil.org.br/",
+        "notes": "Use the public index to identify a possible death date and municipality, then request the original act from the local cartório. Coverage and free search fields vary. Treat memor..."
+      },
+      {
+        "source": "CNJ — Justiça Aberta",
+        "url": "https://www.cnj.jus.br/corregedoriacnj/justica-aberta/",
+        "notes": "Look up registry offices and their identifiers to trace responsibility for civil registers."
+      },
+      {
+        "source": "Colégio Brasileiro de Genealogia — Resource directory",
+        "url": "https://cbg.org.br/links-uteis",
+        "notes": "Use the directory to locate regional societies and indexes for the family’s municipality."
+      },
+      {
+        "source": "Diretório Brasil de Arquivos (DIBRARQ)",
+        "url": "https://dibrarq.arquivonacional.gov.br/",
+        "notes": "Find the archive that holds a collection by municipality, institution or subject. Follow its catalogue or contact the custodian for the registers. This is a national directory o..."
+      },
+      {
+        "source": "Diário Oficial da União — federal gazette",
+        "url": "https://www.in.gov.br/consulta/-/buscar/dou",
+        "notes": "Try the full name with naturalização, nomeação or aposentadoria. Search spelling variants and check the date, section and page. If a year is missing from full-text search, brows..."
+      }
+    ],
+    "Mexico": [
+      {
+        "source": "Archivo General de Indias (Spain)",
+        "url": "https://pares.cultura.gob.es/",
+        "notes": "Colonial-era records for all of Spanish America."
+      },
+      {
+        "source": "Archivo General de la Nacion (Mexico)",
+        "url": "https://www.gob.mx/agn",
+        "notes": "Mexico's national archives. Use the Repositorio Documental Digital for digitized material. Browse by archival collection and place if a personal name is not indexed."
+      },
+      {
+        "source": "Archivo General de la Nación — Repositorio Documental Digital",
+        "url": "https://repositorio.agn.gob.mx/",
+        "notes": "Search digitized collections by place, family name and institution. Keep the archival reference and compare the description with the image."
+      },
+      {
+        "source": "FamilySearch — Mexico record collections",
+        "url": "https://www.familysearch.org/en/search/collection/list?cqs=M%C3%A9xico",
+        "notes": "Find a state or parish collection and check the municipality and years covered. Browse civil and church books independently. Images may require an account or a center visit."
+      }
+    ],
+    "Colombia": [
+      {
+        "source": "FamilySearch — Colombia: Baptisms 1630–1950 and marriages 1750–1960",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Before June 1938 the parish entry was the main proof of birth."
+      }
+    ],
+    "Australia": [
+      {
+        "source": "AIATSIS — Family history",
+        "url": "https://aiatsis.gov.au/family-history",
+        "notes": "Identify family, community and mission records held by the institute. Check cultural and access restrictions with the reading room."
+      },
+      {
+        "source": "Ancestry.com.au",
+        "url": "https://www.ancestry.com.au/",
+        "notes": "Australian collections including convict records."
+      },
+      {
+        "source": "AustLII — judgments",
+        "url": "https://www.austlii.edu.au/",
+        "notes": "Search estate and probate judgments by surname and locality. Distinguish a party’s claim from the court’s finding."
+      },
+      {
+        "source": "Australian Dictionary of Biography",
+        "url": "https://adb.anu.edu.au/",
+        "notes": "Search by surname and profession. Follow the bibliography to letters, registers or personal papers."
+      },
+      {
+        "source": "Australian War Memorial",
+        "url": "https://awm.gov.au/",
+        "notes": "Compare the nominal roll, roll of honour and unit diaries to identify service, next of kin and death circumstances."
+      },
+      {
+        "source": "Australian War Memorial — unit and commanders’ war diaries",
+        "url": "https://www.awm.gov.au/learn/understanding-military-history/unit-diaries",
+        "notes": "Selected digitized Australian unit diaries for the First and Second World Wars, Korea and later conflicts. Browse by unit and dates; appendices may include casualty returns and..."
+      },
+      {
+        "source": "Convict Records",
+        "url": "https://convictrecords.com.au/",
+        "notes": "Database of over 160,000 convicts transported to Australia from 1788 to 1868."
+      },
+      {
+        "source": "Find & Connect",
+        "url": "https://findandconnect.gov.au/",
+        "notes": "Search a former children’s home by locality and former name. Follow the record holder and access information to locate admission or care files."
+      },
+      {
+        "source": "Genealogy SA — Online databases",
+        "url": "https://www.genealogysa.org.au/resources/online-database-search",
+        "notes": "Check South Australian newspaper notices, cemetery transcriptions and birth, marriage and death indexes. Some details require membership."
+      },
+      {
+        "source": "Healing Foundation — Stolen Generations resources",
+        "url": "https://www.healingfoundation.org.au/",
+        "notes": "Use the family and support resources to locate a regional service that can help recover separation records."
+      },
+      {
+        "source": "Jade — Australian judgments",
+        "url": "https://jade.io/",
+        "notes": "Use estate names and neutral citations to find judgments. Several legal sites may publish the same decision."
+      },
+      {
+        "source": "Libraries Tasmania Names Index",
+        "url": "https://libraries.tas.gov.au/slat/records-included-in-the-names-index",
+        "notes": "Tasmanian births, census, convicts, immigration, wills and other named records."
+      },
+      {
+        "source": "LINC Tasmania",
+        "url": "https://libraries.tas.gov.au/family-history/",
+        "notes": "Tasmania's archives including convict records, pioneer records, names indexes, and historical photographs."
+      },
+      {
+        "source": "Link-Up NSW",
+        "url": "https://www.linkupnsw.org.au/",
+        "notes": "Family tracing and reunion assistance for Aboriginal families separated by removal."
+      }
+    ],
+    "New Zealand": [
+      {
+        "source": "Archives New Zealand",
+        "url": "https://www.archives.govt.nz/",
+        "notes": "Locate public archives and guides for immigration, military, probate and court records."
+      },
+      {
+        "source": "Archives New Zealand Collections Search",
+        "url": "https://collections.archives.govt.nz/",
+        "notes": "Government, immigration, military, court, probate, land and education records."
+      },
+      {
+        "source": "Archives New Zealand — Life events",
+        "url": "https://www.archives.govt.nz/research-guidance/research-guides/identity/life-events",
+        "notes": "Identify the custodian of birth, death and marriage records and locate related files. Check the register office’s historical access rules before requesting a certificate."
+      },
+      {
+        "source": "Archives New Zealand — research guides",
+        "url": "https://www.archives.govt.nz/research-guidance/copying-and-citing-archives",
+        "notes": "Government archives including immigration, military, court, probate, land, education and employment records."
+      },
+      {
+        "source": "Auckland Council burial and cremation search",
+        "url": "https://www.aucklandcouncil.govt.nz/en/cemeteries/find-burial-cremation.html",
+        "notes": "Participating Auckland cemeteries."
+      },
+      {
+        "source": "Auckland War Memorial Museum — Online Cenotaph",
+        "url": "https://aucklandmuseum.com/war-memorial/online-cenotaph",
+        "notes": "Compare service number, embarkation and relatives with the service file. Treat contributed biographies as leads."
+      },
+      {
+        "source": "BDM Online",
+        "url": "https://www.bdmonline.dia.govt.nz/",
+        "notes": "Births (1848 onward), marriages (1854 onward), deaths (1848 onward)."
+      },
+      {
+        "source": "Christchurch City Council cemetery records",
+        "url": "https://ccc.govt.nz/services/cemeteries/cemetery-records",
+        "notes": "Christchurch and Banks Peninsula interments."
+      },
+      {
+        "source": "Dictionary of New Zealand Biography",
+        "url": "https://teara.govt.nz/en/biographies",
+        "notes": "Follow documented names, affiliations and kinship statements to original registers and oral histories."
+      },
+      {
+        "source": "DigitalNZ",
+        "url": "https://digitalnz.org/",
+        "notes": "Search New Zealand libraries, newspapers and archival collections across institutions."
+      },
+      {
+        "source": "Māori Land Court",
+        "url": "https://www.maorilandcourt.govt.nz/",
+        "notes": "Use the land block and court district to locate minute books, ownership orders and succession proceedings. Record the volume and page."
+      },
+      {
+        "source": "New Zealand BDM Historical Records",
+        "url": "https://www.bdmhistoricalrecords.dia.govt.nz/",
+        "notes": "Historical birth, death and marriage indexes within statutory cutoffs."
+      },
+      {
+        "source": "Papers Past",
+        "url": "https://paperspast.natlib.govt.nz/",
+        "notes": "Digitized New Zealand newspapers (1839 onward), periodicals, letters, diaries, parliamentary papers, and gazettes."
+      },
+      {
+        "source": "Te Kāhui Māngai",
+        "url": "https://tkm.govt.nz/",
+        "notes": "Identify the iwi, hapū and marae associated with a locality before consulting community-held records."
+      }
+    ],
+    "Greece": [
+      {
+        "source": "Greek Ancestry",
+        "url": "https://greekancestry.net/",
+        "notes": "Check electoral and municipal rolls by place. Compare patronymics and age with the parish entry."
+      },
+      {
+        "source": "Greek digital archive portal",
+        "url": "https://arxeiomnimon.gak.gr/",
+        "notes": "Archival descriptions and selected digitized records."
+      },
+      {
+        "source": "Greek General State Archives (GAK)",
+        "url": "https://www.gak.gr/",
+        "notes": "Greek national/regional archives, municipal, electoral, school, refugee and notarial holdings."
+      },
+      {
+        "source": "Jewish Museum of Greece",
+        "url": "https://www.jewishmuseum.gr/",
+        "notes": "Use the collections and testimony archive to search prewar communities, wartime displacement and postwar family histories."
+      }
+    ],
+    "Romania": [
+      {
+        "source": "Ancestry — Romania, Vital Records from Selected Regions, 1607–1914",
+        "url": "https://www.ancestry.com/search/collections/5412/",
+        "notes": "Use a JewishGen town and register reference to choose the image group. Try a surname and town without a given name. Subscription may be required."
+      },
+      {
+        "source": "Arhivele Naționale portal",
+        "url": "https://descopera.arhivelenationale.ro/",
+        "notes": "Romanian archival descriptions and digitized material where available. Try the historical and present place names. Inspect annual indexes and check the film itself for year gaps."
+      },
+      {
+        "source": "Genealogica (Romania)",
+        "url": "https://genealogica.ro/en/search",
+        "notes": "Collaborative name index of parish and civil records."
+      },
+      {
+        "source": "Genealogica (Romania)",
+        "url": "https://genealogica.ro/recente",
+        "notes": "Collaborative name index of parish and civil records."
+      },
+      {
+        "source": "Maramureș County Archives — Baia Mare",
+        "url": "https://arhivelenationale.ro/site/directii-judetene/maramures/",
+        "notes": "Supply the inventory, volume, page and row. Include alternate spellings and specify which event to copy. Confirm the archive’s current procedure before sending."
+      },
+      {
+        "source": "Oradea — civil registration office",
+        "url": "https://evp-oradea.ro/",
+        "notes": "Ask the civil registry which years it still holds before applying to the county archive."
+      },
+      {
+        "source": "Romanian Institute for Research on National Minorities (ISPMN)",
+        "url": "https://www.ispmn.gov.ro/",
+        "notes": "Search publications and lists relating to northern Transylvania, including wartime deportations and survivors. Distinguish published studies from the original questionnaires."
+      },
+      {
+        "source": "Romanian National Archives",
+        "url": "https://arhivelenationale.ro/",
+        "notes": "National/county archive guidance, civil/church, census, military and property holdings. For Maramureș in Baia Mare, give the inventory, book, page and row. Ask for the specific..."
+      },
+      {
+        "source": "Romanian National Archives — Portal",
+        "url": "https://portal.arhivelenationale.ro/",
+        "notes": "Search fonds by county and creator, including municipalities and religious communities. Follow inventory references to the holding branch."
+      }
+    ],
+    "Hungary": [
+      {
+        "source": "DEGOB — Hungarian survivor testimony",
+        "url": "https://degob.org/",
+        "notes": "Search postwar accounts by town, camp and surname. Check relatives mentioned in the testimony against the transport lists. Search by home town or route as well as name. An anony..."
+      },
+      {
+        "source": "Documenta Pannonica — 1828 tax census",
+        "url": "https://documenta-pannonica.hu/",
+        "notes": "Search 1828 and the village in Vas or Prekmurje. These tax lists do not enumerate every resident."
+      },
+      {
+        "source": "ELTE — Hungarian Jewish cemetery list",
+        "url": "https://hebraisztika.hu/site/temetolist.htm",
+        "notes": "Look up the locality and whether the cemetery was documented. Follow the survey reference before making a burial claim."
+      },
+      {
+        "source": "FamilySearch — Hungary, Jewish Vital Records Index, 1800–1945",
+        "url": "https://www.familysearch.org/en/search/collection/1787825",
+        "notes": "Check the registering congregation and neighboring districts. A missing village or surname in this index does not rule out a surviving register."
+      },
+      {
+        "source": "Hadisír — Hungarian military graves",
+        "url": "https://hadisir.militaria.hu/",
+        "notes": "Try Hungarian name forms and initials. Compare unit and date with casualty records before identifying a namesake."
+      },
+      {
+        "source": "Holocaust Memorial Center — Wall of Victims name search",
+        "url": "https://nevek.hdke.hu/",
+        "notes": "Try Hungarian given names, maiden names and married forms ending in -né. Test the town by itself before concluding a family is absent."
+      },
+      {
+        "source": "Hungarian Jewish Museum and Archives (MILEV)",
+        "url": "https://www.milev.hu/kutatas.html",
+        "notes": "Ask about community records and wartime labor service by name, unit and locality. Confirm whether a visit or written request is needed."
+      },
+      {
+        "source": "Hungarian National Archives",
+        "url": "https://mnl.gov.hu/angol",
+        "notes": "Civil, church, census, nobility, military and administrative records."
+      },
+      {
+        "source": "Hungarian National Archives — Civil registers",
+        "url": "https://adatbazisokonline.mnl.gov.hu/adatbazis/allami-anyakonyvek/kereses",
+        "notes": "Choose the registration district and event type. Check years of coverage and image availability before searching for the family."
+      },
+      {
+        "source": "HungarianRecords",
+        "url": "https://hungarianrecords.com/",
+        "notes": "Look for historical Hungarian records by locality. Search former Hungarian place names as well as the modern names of towns now in neighboring states."
+      },
+      {
+        "source": "Hungaricana",
+        "url": "https://hungaricana.hu/",
+        "notes": "Hungarian maps, censuses, urbarium, archival documents, newspapers and local histories."
+      },
+      {
+        "source": "Hungaricana — 1924 commercial, industrial and agricultural directory",
+        "url": "https://library.hungaricana.hu/hu/view/FszekCimNevTarak_27_024/",
+        "notes": "Search for the town with a trade word such as vegyeskereskedő. Inspect the printed locality heading. Not every occupation had its own listing."
+      },
+      {
+        "source": "Hungaricana — Archival databases",
+        "url": "https://archives.hungaricana.hu/",
+        "notes": "Look up charters, cadastral material, estate papers and inventories by historical county or village."
+      },
+      {
+        "source": "Hungaricana — Digital library",
+        "url": "https://library.hungaricana.hu/",
+        "notes": "Search historical local publications and archival series by place and surname. Try historical spellings and check each match against the scanned page. Try a town plus an occupat..."
+      }
+    ],
+    "Czechia": [
+      {
+        "source": "Acta Publica (Moravian Provincial Archive)",
+        "url": "https://mza.cz/actapublica/matrika/hledani?lang=en",
+        "notes": "Moravian parish-register images searchable by municipality, record creator or book number."
+      },
+      {
+        "source": "Czech Jewish registers",
+        "url": "https://na.gov.cz/verejnost/studium-v-narodnim-archivu/archivni-soubory-on-line/zidovske-matriky",
+        "notes": "Jewish registers 1784–1949 at the National Archives in Prague."
+      },
+      {
+        "source": "Czech military registers",
+        "url": "https://www.vuapraha.cz/vojensky-historicky-archiv/vojenske-matriky/",
+        "notes": "Army church registers and guidance."
+      },
+      {
+        "source": "Czech regional archives",
+        "url": "https://www.mv.gov.cz/archivy-3",
+        "notes": "Directory/routing for state regional archives."
+      },
+      {
+        "source": "Holocaust.cz — Digitised Documents",
+        "url": "https://www.holocaust.cz/en/database-of-digitised-documents/",
+        "notes": "Search for registration papers, transport lists and other surviving files. Note document identifiers and compare all linked pages."
+      },
+      {
+        "source": "Holocaust.cz — Victims Database",
+        "url": "https://www.holocaust.cz/en/database-of-victims/",
+        "notes": "Look for Terezín and other deportation records by name, residence, date and transport number. Compare the listed details with scans. Follow the transport code and the person’s p..."
+      },
+      {
+        "source": "Moravian census sheets",
+        "url": "https://www.mza.cz/scitacioperaty/digisada/search",
+        "notes": "Digitized census sheets by place and house."
+      },
+      {
+        "source": "National Archives of the Czech Republic",
+        "url": "https://www.nacr.cz/en/",
+        "notes": "Search central government holdings and archival inventories. For parish records identify the appropriate regional archive rather than assuming they are held in Prague. For Pragu..."
+      },
+      {
+        "source": "National Digital Library — NDK",
+        "url": "https://ndk.cz/",
+        "notes": "Browse Czech newspapers and monographs by period and locality. Access to some titles is limited to library terminals."
+      },
+      {
+        "source": "Porta fontium",
+        "url": "https://www.portafontium.eu/",
+        "notes": "Czech–Bavarian borderland records, including parish books and census materials."
+      },
+      {
+        "source": "Prague police registration",
+        "url": "http://digi.nacr.cz/prihlasky2/",
+        "notes": "Residents of Prague, 1850–1914, with birthplace and family."
+      },
+      {
+        "source": "Regional archives — Badatelna",
+        "url": "https://badatelna.eu/",
+        "notes": "Identify the Czech parish and browse regional register scans and inventories."
+      },
+      {
+        "source": "Regional archives — Central Bohemia",
+        "url": "https://ebadatelna.soapraha.cz/",
+        "notes": "Identify the Czech parish and browse regional register scans and inventories."
+      },
+      {
+        "source": "Regional archives — East Bohemia",
+        "url": "https://aron.vychodoceskearchivy.cz/",
+        "notes": "Identify the Czech parish and browse regional register scans and inventories."
+      }
+    ],
+    "Slovakia": [
+      {
+        "source": "FamilySearch — Slovakia, Census, 1869",
+        "url": "https://www.familysearch.org/en/search/collection/1986782",
+        "notes": "Browse by historical county and village, then household. Read both sides of the spread for occupation and birthplace. Surviving coverage is partial."
+      },
+      {
+        "source": "FamilySearch — Slovakia, Church and Synagogue Books, 1592–1935",
+        "url": "https://www.familysearch.org/en/search/collection/1554443",
+        "notes": "Search the congregation’s registration district as well as the village. Check both parents on marriage images and look for late registrations."
+      },
+      {
+        "source": "Nation’s Memory Institute (ÚPN)",
+        "url": "https://www.upn.gov.sk/",
+        "notes": "Look for twentieth-century persecution registers and historical lists. Follow the reference to the source file rather than relying on a bare name."
+      },
+      {
+        "source": "Slovak genealogy census guide (IABSI)",
+        "url": "https://iabsi.com/gen/public/",
+        "notes": "Identify a village’s historical names, census years and surviving church books. Check local coverage before searching household by household."
+      },
+      {
+        "source": "Slovak State Archives",
+        "url": "https://www.minv.sk/?statne-archivy-na-slovensku",
+        "notes": "Archive directory, church/civil, census, notarial and local records. Check the district branch for domicile and postwar residence files. Give the former county and present villa..."
+      },
+      {
+        "source": "Slovakiana — 1930 census sheets",
+        "url": "https://slovakiana.sk/scitacie-harky",
+        "notes": "Digitized 1930 Slovak census sheets where released."
+      }
+    ],
+    "Croatia": [
+      {
+        "source": "Croatian register search",
+        "url": "https://www.arhiv.hr/hr-hr/Pretraga-mati%C4%8Dnih-knjiga",
+        "notes": "State Archives routing/search for surviving digitized or described parish/civil registers."
+      },
+      {
+        "source": "Croatian State Archives",
+        "url": "https://www.arhiv.hr/",
+        "notes": "National and regional archive network, registers and archival catalogs."
+      },
+      {
+        "source": "Croatian State Archives — ARHiNET",
+        "url": "https://arhinet.arhiv.hr/",
+        "notes": "Locate parish, civil and municipal inventories by repository and historical place. Note the series code before asking for a copy."
+      }
+    ],
+    "Slovenia": [
+      {
+        "source": "Slovenian archival portal SIRAnet",
+        "url": "https://vac.sjas.gov.si/",
+        "notes": "Slovenian public archive descriptions and selected digital material."
+      }
+    ],
+    "Turkey": [
+      {
+        "source": "Houshamadyan",
+        "url": "https://www.houshamadyan.org/",
+        "notes": "Armenian community, place, school, family, testimony, photograph and memory collections from former Ottoman localities."
+      },
+      {
+        "source": "Houshamadyan — Istanbul Armenian lists",
+        "url": "https://www.houshamadyan.org/mapottomanempire/vilayet-of-istanbul/istanbul/locale/demography.html",
+        "notes": "Houshamadyan lists of Istanbul Armenians, 1830s to 1907."
+      },
+      {
+        "source": "Hrant Dink Foundation — archive",
+        "url": "https://archive.hrantdink.org/?l=en",
+        "notes": "Armenian community, place, school, family, testimony, photograph and memory collections from former Ottoman localities."
+      },
+      {
+        "source": "İzmir burials",
+        "url": "https://cbs.izmir.bel.tr/CbsUygulamalar/MezarlikBilgiSistemi/",
+        "notes": "Houshamadyan lists of Istanbul Armenians, 1830s to 1907."
+      },
+      {
+        "source": "Ottoman Archives / Turkish State Archives",
+        "url": "https://www.devletarsivleri.gov.tr/",
+        "notes": "Ottoman and Republican government records, population and administrative collections."
+      },
+      {
+        "source": "Turkish State Archives catalog",
+        "url": "https://katalog.devletarsivleri.gov.tr/",
+        "notes": "Searchable Ottoman and Republican catalog."
+      }
+    ],
+    "Israel": [
+      {
+        "source": "Atlit Detention Camp — Heritage site and archives",
+        "url": "https://www.shimur.org/sites/atlit-detention-camp/?lang=en",
+        "notes": "Locate historical material about clandestine immigration and the detention camp. Ask the center about records of a particular vessel or group."
+      },
+      {
+        "source": "Bezikaron — burial search",
+        "url": "https://search.bezikaron.co.il/",
+        "notes": "Search in Hebrew. Compare the inscription and grave photograph. This database covers selected cemeteries, not every burial in Israel."
+      },
+      {
+        "source": "Central Zionist Archives",
+        "url": "https://www.zionistarchives.org.il/en/",
+        "notes": "Search immigration correspondence, Zionist organization papers and settlement collections using place and surname variants."
+      },
+      {
+        "source": "Gravez",
+        "url": "https://gravez.me/",
+        "notes": "Israeli cemetery burial and grave search. Verify the Hebrew spelling, cemetery and burial society. A date of burial is not necessarily a date of death. Check the Hebrew name and..."
+      },
+      {
+        "source": "Haifa Chevra Kadisha — Burial records",
+        "url": "https://kdh.org.il/",
+        "notes": "Search burial details and compare Hebrew names, parent names, death dates and plot information with civil records. Ask the society for the plot book if the public search does no..."
+      },
+      {
+        "source": "Israel Genealogy Research Association (IGRA)",
+        "url": "https://genealogy.org.il/AID/",
+        "notes": "Jewish indexes, Ottoman population lists, Mandate-era vital records and immigration."
+      },
+      {
+        "source": "Israel State Archives",
+        "url": "https://www.archives.gov.il/",
+        "notes": "Search government files by ministry, period, locality and historical place spelling. Some files require review or an access request."
+      },
+      {
+        "source": "Jerusalem — Cemetery search",
+        "url": "https://kadishaj.com/search",
+        "notes": "Try the Hebrew name, patronymic and death date. Confirm the cemetery and plot before matching a burial to a household. Check Har HaMenuchot by burial society. One Jerusalem inde..."
+      },
+      {
+        "source": "JewishGen Israel",
+        "url": "https://www.jewishgen.org/databases/israel/",
+        "notes": "Mostly Jewish records."
+      },
+      {
+        "source": "Kehilat Yerushalayim — Har HaMenuchot",
+        "url": "https://hkj.org.il/",
+        "notes": "Check the responsible burial society and ask for the cemetery, section and grave rather than relying on a single citywide index."
+      },
+      {
+        "source": "Maapilim — Clandestine immigration database",
+        "url": "https://www.maapilim.org.il/",
+        "notes": "Search immigrant and ship names, including former surnames. Compare voyage and detention details with later residence records."
+      },
+      {
+        "source": "Magen David Adom — tracing inquiries",
+        "url": "https://www.mdais.org/en",
+        "notes": "A possible contact for historical tracing inquiries, not a public name index. Confirm current services and referral procedures before sending personal details."
+      },
+      {
+        "source": "Mount of Olives — City of David grave locator",
+        "url": "https://cityofdavid.org.il/en/locating-graves/",
+        "notes": "Try a patronymic or a fragment of the inscription in Hebrew when the indexed name fails. Compare the photo and the burial plot."
+      },
+      {
+        "source": "National Library of Israel — Main catalog",
+        "url": "https://www.nli.org.il/en",
+        "notes": "Look for family papers, manuscript collections, community books, photographs and ephemera by town and corporate creator."
+      }
+    ],
+    "Palestine": [
+      {
+        "source": "FamilySearch — Ottoman population registers, Palestine",
+        "url": "https://www.familysearch.org/search/collection/4496121",
+        "notes": "Population lists and censuses, 1876–1917. Try Arabic name variants; some images have access restrictions."
+      },
+      {
+        "source": "IGRA register list by place",
+        "url": "https://genealogy.org.il/resources/ottoman-nufus-registers-1879-1917/",
+        "notes": "FamilySearch 4496121."
+      }
+    ],
+    "India": [
+      {
+        "source": "British Library — India Office Family History",
+        "url": "https://indiafamily.bl.uk/ui/",
+        "notes": "Use the legacy index to identify chaplain returns and employees by station. If unavailable, consult the British Library catalogue and the FIBIS transcription."
+      },
+      {
+        "source": "FamilySearch — India, Births and Baptisms, 1786–1947",
+        "url": "https://www.familysearch.org/en/search/collection/1584960",
+        "notes": "Search anglicized and local name variants. Verify parents, church and residence on the underlying image."
+      },
+      {
+        "source": "FamilySearch — India: Catholic records, 1751–2014",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Includes some registers from Goa. For other communities, search by religious affiliation and locality."
+      },
+      {
+        "source": "FIBIS",
+        "url": "https://search.fibis.org/bin/index.php",
+        "notes": "Baptisms, marriages, burials, wills and military lists."
+      },
+      {
+        "source": "National Archives of India — Abhilekh Patal",
+        "url": "https://www.abhilekh-patal.in/",
+        "notes": "Look for colonial and post-independence files by department, place and year. A catalog listing is not necessarily a digitized or open document."
+      },
+      {
+        "source": "Partition Museum — Oral histories",
+        "url": "https://www.partitionmuseum.org/",
+        "notes": "Use interviews and family objects to identify earlier villages, migration routes and resettlement sites."
+      }
+    ],
+    "China": [
+      {
+        "source": "FamilySearch — Chinese genealogy books (jiapu)",
+        "url": "https://www.familysearch.org/en/help/helpcenter/chinese-genealogy-books-frequently-asked-questions",
+        "notes": "Use the collection guide to find lineage books by surname and ancestral village. Compare the branch, generation characters and edition before using a pedigree."
+      },
+      {
+        "source": "Harvard-Yenching Library",
+        "url": "https://library.harvard.edu/libraries/yenching",
+        "notes": "Search for clan genealogies and gazetteers by surname and county in Chinese characters."
+      },
+      {
+        "source": "Shanghai Library genealogies",
+        "url": "https://jiapu.library.sh.cn/",
+        "notes": "A catalog of lineage books."
+      }
+    ],
+    "Japan": [
+      {
+        "source": "National Archives of Japan — Digital Archive",
+        "url": "https://www.digital.archives.go.jp/?lang=en",
+        "notes": "Search government records by institution, historical place and period. The digital archive is not an unrestricted family register (koseki) search."
+      },
+      {
+        "source": "Who's Who database",
+        "url": "https://jahis.law.nagoya-u.ac.jp/who/",
+        "notes": "Ask the municipality for koseki."
+      }
+    ],
+    "South Africa": [
+      {
+        "source": "eGGSA — baptisms",
+        "url": "https://www.eggsa.org/bdms/Baptisms.html",
+        "notes": "Selected Dutch Reformed and Anglican registers, plus some cemeteries."
+      },
+      {
+        "source": "eGGSA — burials",
+        "url": "https://www.eggsa.org/bdms/Burials.html",
+        "notes": "Selected Dutch Reformed and Anglican registers, plus some cemeteries."
+      },
+      {
+        "source": "eGGSA — gravestone photos and other lists",
+        "url": "https://eggsa.org/en/",
+        "notes": "Selected Dutch Reformed and Anglican registers, plus some cemeteries."
+      },
+      {
+        "source": "eGGSA — marriages",
+        "url": "https://www.eggsa.org/bdms/Marriages.html",
+        "notes": "Selected Dutch Reformed and Anglican registers, plus some cemeteries."
+      },
+      {
+        "source": "FamilySearch probate guide",
+        "url": "https://www.familysearch.org/en/wiki/South_Africa_Probate_Records",
+        "notes": "NAAIRS, the state archives index of estates and other files."
+      },
+      {
+        "source": "NAAIRS",
+        "url": "http://www.national.archives.gov.za/naairs.htm",
+        "notes": "NAAIRS, the state archives index of estates and other files."
+      },
+      {
+        "source": "NAAIRS — South African archives catalogue",
+        "url": "https://naairs.archives.gov.za/",
+        "notes": "Search surname and estate number with the provincial code. Note the repository and file reference for the death notice."
+      },
+      {
+        "source": "SA Indian Routes",
+        "url": "https://saindianroutes.co.za/search",
+        "notes": "Search migration indexes for people leaving India."
+      }
+    ],
+    "Pakistan": [
+      {
+        "source": "Families in British India Society — Pakistan",
+        "url": "https://search.fibis.org/bin/index.php",
+        "notes": "Search pre-partition cemetery lists under India."
+      }
+    ],
+    "Sri Lanka": [
+      {
+        "source": "Dutch Burgher Union genealogies",
+        "url": "https://www.thedutchburgherunion.org/journals-genealogies/",
+        "notes": "Dutch thombo index."
+      },
+      {
+        "source": "Dutch thombo index",
+        "url": "https://archives.gov.lk/search-the-index-of-dutch-thombo",
+        "notes": "Families and land in Colombo and Galle districts, 18th century."
+      },
+      {
+        "source": "Kabristan name lists",
+        "url": "https://www.kabristan.org.uk/kabristan-indexes",
+        "notes": "Search cemetery and memorial transcriptions by name. Full entries may require payment."
+      }
+    ],
+    "Taiwan": [
+      {
+        "source": "colonial staff lists",
+        "url": "https://who.ith.sinica.edu.tw/",
+        "notes": "National library genealogy catalog, colonial staff lists."
+      },
+      {
+        "source": "National library genealogy catalog",
+        "url": "https://rbook.ncl.edu.tw/NCLSearch/Search/Index/3",
+        "notes": "National library genealogy catalog, colonial staff lists."
+      },
+      {
+        "source": "Taiwan Memory — National Central Library",
+        "url": "https://taiwanmemory.ncl.edu.tw/",
+        "notes": "Search gazetteers and local histories by county and surname. Compare ancestral villages with earlier jurisdictions."
+      }
+    ],
+    "Moldova": [
+      {
+        "source": "Arcanum Newspapers",
+        "url": "https://adt.arcanum.com/ro/discover/",
+        "notes": "Historic Bessarabian and Moldovan newspapers."
+      },
+      {
+        "source": "Deportari.org",
+        "url": "https://deportari.org/",
+        "notes": "Deportation lists for 1949. Check the original archival file."
+      },
+      {
+        "source": "FamilySearch — Moldova, Church Books, 1811–1936",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Search under the historical Bessarabian district as well as the modern town."
+      },
+      {
+        "source": "Moldova Public Services Agency",
+        "url": "https://www.asp.gov.md/",
+        "notes": "Civil registration and certificate requests."
+      },
+      {
+        "source": "National Agency of Archives of Moldova",
+        "url": "https://arhiva.gov.md",
+        "notes": "Parish registers, revision lists and notarial records from historical Bessarabia. Check the fond and district in the guide."
+      }
+    ]
+  }
+}
