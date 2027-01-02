@@ -2303,8 +2303,8 @@ for _pet in PETS_RAW:
         if _ph.get('date'):
             _item['dt'] = str(_ph['date']).strip()
         _med.append(_item)
-    if _img and _img not in _seen_pm:
-        _med.insert(0, {'u': _img, 't': _pname, 'k': 'photo'})
+    if _img and not _med:
+        _med.append({'u': _img, 't': _pname, 'k': 'photo'})
     _psrcs = [str(sk) for sk in (_pet.get('sources') or []) if sk in SRC]
     for _sk in _psrcs:
         used.add(_sk)
