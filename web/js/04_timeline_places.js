@@ -1623,7 +1623,7 @@ function _clusterOverlap(groups,effK,mob,cx0,H){
   // O(G) spatial-grid greedy clustering (replaces O(G^3) all-pairs merge loop)
   const pad=mob?8:10;
   const kSafe=Math.max(effK,0.5);
-  const cell=(mob?50:54)/kSafe; // >= max possible (r1 + r2 + pad) in degrees
+  const cell=(mob?54:64)/kSafe; // >= max possible (r1 + r2 + pad): 26+26+10 = 62px
   const invCell=1/cell;
   const grid=new Map();
   const cellKey=(gx,gy)=>gx+','+gy;
@@ -1647,7 +1647,7 @@ function _clusterOverlap(groups,effK,mob,cx0,H){
   for(let i=0;i<sorted.length;i++){
     const g=sorted[i];
     const lat=g.ll[0],lon=g.ll[1],w=g.people.size;
-    const gr=Math.round((mob?12.5:13.5)+Math.min(mob?7.5:8.5,Math.log2(w+1)*(mob?1.45:1.65)));
+    const gr=Math.min(mob?22:26,(w===1&&g.photos.length===1&&showPhotoPins?15:12)+Math.sqrt(w)*1.35);
     const gx=Math.floor(lon*KX*invCell),gy=Math.floor(lat*invCell);
     let best=null,bestD2=Infinity;
     for(let dx=-1;dx<=1;dx++){
@@ -1728,15 +1728,26 @@ function _getTlPartition(effK,mob,cx0,H){
   _tlPartKey=pk;_tlPartMap=mp;
   return mp;
 }
+function _quantClusterK(k){
+  // Quantize clustering zoom to 2.5 steps/octave (~32% per step) with hysteresis dead-band
+  // Prevents per-scroll-tick ping-ponging & lets split/merge glides finish smoothly
+  const logK=Math.log2(Math.max(0.5,k))*2.5;
+  const prev=drawMap._qStep;
+  if(prev!==undefined&&Math.abs(logK-prev)<0.68)return Math.pow(2,prev/2.5);
+  const next=Math.round(logK);
+  drawMap._qStep=next;
+  return Math.pow(2,next/2.5);
+}
 function drawMap(moving=false,animPins=false){
   if(!mapReady){buildMapPaths();mapReady=true}
   if(moving)hideMapHover();
   const {rawGroups,rawEdges,mapped,placeCount}=getMapGroups();
   const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
   const cx0=mapCenterX(),mob=innerWidth<=860;
-  const effK=animTargetK!==null?animTargetK:M.k;
+  const rawEffK=animTargetK!==null?animTargetK:M.k;
+  const effK=tlActive?rawEffK:_quantClusterK(rawEffK);
 
-  // Fast path for pure pan / redraw when zoom, filters, and data are unchanged!
+  // Fast path for pure pan / intra-step zoom / redraw when clusters are unchanged!
   const clKey=`${_mapCacheKey}|${tlActive?1:0}|${Math.round(effK*100)}|${mob?1:0}|${showArcs?1:0}|${lang}|${showHeat?1:0}|${isResearchOn()?1:0}`;
   const clustersUnchanged=clKey===drawMap._clKey&&pins.length>0&&!tlActive&&!animPins;
   if(clustersUnchanged){
@@ -1847,18 +1858,22 @@ function drawMap(moving=false,animPins=false){
   }else if(prevClusterSig&&sig!==prevClusterSig&&!REDUCED()&&zoomChanged){
     for(let i=0;i<pins.length;i++){
       const p=pins[i],prev=prevPlaceGeo.get(p.places[0].key);
-      if(prev&&Math.hypot(prev.lat-p.lat,prev.lon-p.lon)>0.15){
-        const wasBigger=prev.size>p.places.length;
-        glideMap.set(p.key,{fromLat:prev.lat,fromLon:prev.lon,t0:nowMs,dur:wasBigger?380:300,pulse:!wasBigger});
+      if(prev){
+        const dPx=Math.hypot((prev.lon-p.lon)*KX*M.k,(prev.lat-p.lat)*M.k);
+        if(dPx>4){
+          const wasBigger=prev.size>p.places.length;
+          glideMap.set(p.key,{fromLat:prev.lat,fromLon:prev.lon,t0:nowMs,dur:wasBigger?320:260,pulse:!wasBigger&&dPx>12});
+        }
       }
     }
     for(let i=0;i<prevPinsSnap.length;i++){
       const op=prevPinsSnap[i],tIdx=keyToPin.get(op.firstPlaceKey);
       if(tIdx===undefined)continue;
       const np=pins[tIdx];
-      if(np.places.length>op.size&&Math.hypot(op.lat-np.lat,op.lon-np.lon)>0.15){
-        mergeGhosts.push({fromLat:op.lat,fromLon:op.lon,toLat:np.lat,toLon:np.lon,r:op.r,t0:nowMs,dur:320});
-        if(!glideMap.has(np.key))glideMap.set(np.key,{fromLat:np.lat,fromLon:np.lon,t0:nowMs,dur:280,pulse:true});
+      const dPx=Math.hypot((op.lon-np.lon)*KX*M.k,(op.lat-np.lat)*M.k);
+      if(np.places.length>op.size&&dPx>4){
+        mergeGhosts.push({fromLat:op.lat,fromLon:op.lon,toLat:np.lat,toLon:np.lon,r:op.r,t0:nowMs,dur:280});
+        if(!glideMap.has(np.key))glideMap.set(np.key,{fromLat:np.lat,fromLon:np.lon,t0:nowMs,dur:240,pulse:true});
       }
     }
   }
