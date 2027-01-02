@@ -43,6 +43,14 @@ Starting points to give an agent, or to search yourself:
 - **[FIBIS](https://www.fibis.org)** (Families in British India Society): records of people who lived in British India.
 - **Family testimony:** often the only source for a village or a Partition journey. Record it early, with `"type": "oral_testimony"`, `informant` and `recorded`.
 
+## Archive Discovery & Scoped Exhaustion
+
+Never assume the big global portals (FamilySearch, Ancestry, Find a Grave, Newspapers.com) are the whole universe of records. Before declaring any ancestor a brick wall:
+
+1. **Use the baseline floor as a starting point, never a ceiling:** Run `python3 engine/research.py discover <person-id-or-place>` to see matching baseline portals from `archive_catalog.json` alongside any regional archives previously saved in `research_ledger.json["discovered_archives"]`.
+2. **Run archive-discovery meta-searches (not just person-name searches):** Search for regional, denominational, municipal, open-data, and volunteer indexes in the locality's language across all 8 archive channels (`civil_vital`, `religious_parish`, `property_probate_court`, `newspapers_directories`, `military_immigration`, `cemetery_memorial`, `local_volunteer_academic`, `diaspora_community`). Save newly found portals via `add_ledger.discovered_archives` so future passes reuse them automatically.
+3. **Scope every negative result to a specific collection:** Log the exact collection, volume, and year range checked (plus `unexplored_channels`) in `research_ledger.json`. `check_integrity.py` flags blanket claims like `"all online options exhausted"`.
+
 ## Country & Regional Research Guides (Optional)
 
 We intentionally keep `family-tree-engine`'s built-in research guidance lean — frontier models already know how to search most public archives, and heavy per-country playbooks can bloat context or go stale.
