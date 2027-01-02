@@ -647,7 +647,7 @@ function _schedTileRedraw(){
   if(_tileRedrawRaf)return;
   _tileRedrawRaf=requestAnimationFrame(()=>{_tileRedrawRaf=0;renderMapCanvas()});
 }
-function _drawStreetTiles(ctx,W,H,thm){
+function _drawStreetTiles(ctx,W,H,thm,w2s){
   // Load crisp CartoDB street/water tiles when zoomed into city/neighborhood scale or viewing a historical map overlay
   const pxPerDeg=M.k*KX;
   const z=Math.max(10,Math.min(17,Math.round(Math.log2((pxPerDeg*360)/256))));
@@ -1214,7 +1214,7 @@ function renderMapCanvas(){
   const useStreetTiles=(M.k>=55)||(Boolean(activeOv)&&M.k>=25);
   let drewStreetTiles=false;
   if(useStreetTiles){
-    drewStreetTiles=_drawStreetTiles(ctx,W,H,thm);
+    drewStreetTiles=_drawStreetTiles(ctx,W,H,thm,w2s);
   }
 
   // 1b. Georeferenced historical map overlay (beneath arcs & pins; supports Blend opacity or Wipe split)
