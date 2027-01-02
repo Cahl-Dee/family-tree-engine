@@ -1777,7 +1777,10 @@ if _st_file.exists():
                     elif _bt == 'scene':
                         _su = _safe_local_asset(_b.get('url', ''))
                         if _su:
-                            _blks.append({'type': 'scene', 'url': _su, 'caption': _b.get('caption') or {}, 'credit': _b.get('credit', ''), 'source': _b.get('source', '')})
+                            _sb = {'type': 'scene', 'url': _su, 'caption': _b.get('caption') or {}, 'credit': _b.get('credit', ''), 'source': _b.get('source', '')}
+                            if _b.get('date'): _sb['date'] = str(_b['date']).strip()
+                            if _b.get('medium'): _sb['medium'] = str(_b['medium']).strip()
+                            _blks.append(_sb)
                     elif _bt == 'wipe':
                         _bu = _safe_local_asset(_b.get('before', ''))
                         _au = _safe_local_asset(_b.get('after', ''))
@@ -2105,11 +2108,12 @@ def _compile_place_media():
                 if ll: return ll, _ensure_country(full_c if ',' in full_c else (pl or cand))
         return None, ''
 
-    def _reg(url, text, place_hint='', explicit_med='', place_es=''):
+    def _reg(url, text, place_hint='', explicit_med='', place_es='', date_lbl=''):
         if not url or not _safe_local(url): return
         md = _detect_media_kind(text, explicit_med)
         ll, pl = _infer_place(text, place_hint)
-        if not ll and not explicit_med and md == 'photo':
+        date_s = str(date_lbl or '').strip()
+        if not ll and not explicit_med and not date_s and md == 'photo':
             return
         cur = pm.get(url, {})
         if ll and not cur.get('ll'):
@@ -2118,6 +2122,8 @@ def _compile_place_media():
             cur['pe'] = place_es or _loc_place_es(cur['p'])
         if md and (not cur.get('md') or explicit_med):
             cur['md'] = md
+        if date_s and not cur.get('yr'):
+            cur['yr'] = date_s
         if cur:
             pm[url] = cur
 
@@ -2126,7 +2132,7 @@ def _compile_place_media():
         ph = cfg.get('photo') if isinstance(cfg, dict) else None
         if isinstance(ph, dict) and ph.get('url'):
             cap_en = ph.get('caption', {}).get('en', '') if isinstance(ph.get('caption'), dict) else str(ph.get('caption') or '')
-            _reg(ph['url'], cap_en, ph.get('place') or town, ph.get('medium', ''), ph.get('place_es', ''))
+            _reg(ph['url'], cap_en, ph.get('place') or town, ph.get('medium', ''), ph.get('place_es', ''), ph.get('date', ''))
 
     # 2. stories.json scene blocks
     if STORIES and isinstance(STORIES, dict):
@@ -2134,7 +2140,7 @@ def _compile_place_media():
             for blk in ch.get('blocks') or []:
                 if isinstance(blk, dict) and blk.get('type') == 'scene' and blk.get('url'):
                     cap_en = blk.get('caption', {}).get('en', '') if isinstance(blk.get('caption'), dict) else str(blk.get('caption') or '')
-                    _reg(blk['url'], cap_en, blk.get('place', ''), blk.get('medium', ''), blk.get('place_es', ''))
+                    _reg(blk['url'], cap_en, blk.get('place', ''), blk.get('medium', ''), blk.get('place_es', ''), blk.get('date', ''))
 
     # 3. documents/external_manifest.json place photos / illustrations
     em_p = DATA / 'documents' / 'external_manifest.json'
@@ -2143,7 +2149,7 @@ def _compile_place_media():
             u = it.get('local_path', '')
             if not u: continue
             if u.startswith('documents/places/') or it.get('place') or it.get('medium'):
-                _reg(u, it.get('title', ''), it.get('place', ''), it.get('medium', ''), it.get('place_es', ''))
+                _reg(u, it.get('title', ''), it.get('place', ''), it.get('medium', ''), it.get('place_es', ''), it.get('date') or it.get('year') or '')
 
     # 4. Headstone photos: automatically tag burial location from person's buried/deathplace
     _hs_re = re.compile(r'\b(headstone|gravestone)\b', re.I)

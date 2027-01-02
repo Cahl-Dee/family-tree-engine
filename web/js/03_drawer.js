@@ -193,7 +193,8 @@ function resolveSourceInfo(it,ann){
 function fmtPhotoDateLabel(it,ann,py){
   if(ann&&ann.date)return fmtLocDate(ann.date);
   const g=it&&GAL.find(x=>x.u===it.u);
-  const rawYr=(it&&it.yr)||(g&&g.yr)||'';
+  const pm=it&&PL[it.u];
+  const rawYr=(it&&it.yr)||(g&&g.yr)||(pm&&pm.yr)||'';
   if(rawYr)return fmtLocDate(rawYr);
   if(py){
     if(py.min===py.max)return (py.approx?tr('c. ','hacia '):'')+py.min;
