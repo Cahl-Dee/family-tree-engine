@@ -1504,6 +1504,7 @@ SITE_JS = {
     'admin': _admin_name,
     'adminEs': _admin_name_es,
     'adminEmail': SITE.get('admin_email') or '',
+    'streetViewApiKey': str(SITE.get('street_view_api_key') or RULES.get('street_view_api_key') or '').strip(),
     'rootIds': SITE.get('root_ids') or [],
     'overviewSubEn': SITE.get('overview_subtitle_en') or "Explore {first}'s family history and records.",
     'overviewSubEs': SITE.get('overview_subtitle_es') or "Explora la historia familiar y los registros de {first}.",
@@ -1729,6 +1730,23 @@ if _ann_file.exists():
                             'before_label': _w.get('before_label') or {},
                             'after_label': _w.get('after_label') or {},
                         }
+                _sv = _a.get('street_view')
+                if _sv is False:
+                    _clean['street_view'] = False
+                elif isinstance(_sv, dict):
+                    _sv_lat = _sv.get('lat')
+                    _sv_lon = _sv.get('lon')
+                    if (
+                        isinstance(_sv_lat, (int, float)) and not isinstance(_sv_lat, bool)
+                        and isinstance(_sv_lon, (int, float)) and not isinstance(_sv_lon, bool)
+                        and -90 <= _sv_lat <= 90 and -180 <= _sv_lon <= 180
+                    ):
+                        _sv_clean = {'lat': round(float(_sv_lat), 6), 'lon': round(float(_sv_lon), 6)}
+                        for _k in ('heading', 'pitch', 'fov'):
+                            _val = _sv.get(_k)
+                            if isinstance(_val, (int, float)) and not isinstance(_val, bool):
+                                _sv_clean[_k] = round(float(_val), 1)
+                        _clean['street_view'] = _sv_clean
                 if _clean:
                     ANNOTATIONS[_su] = _clean
     except Exception as _e:
