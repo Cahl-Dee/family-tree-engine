@@ -294,7 +294,7 @@ FAMILY_TREE_DATA=demo python3 research.py migrations --gaps
   - `category` on a migration or `ev`: `migration` | `partition_displacement` | `refuge` | `indenture` | `sovereignty_shift`.
   - `born_orig_date` / `died_orig_date`, and `orig_date` on a migration, `ev` or source: the date as written in another calendar. `born` / `date` stay Gregorian and drive sorting.
   - Historical South Asian city names ("Bombay", "Lyallpur") get a "(now …)" note for deceased people. Add your own with `site_rules.json` `historical_places`: `[["old", "new", year, lat, lon]]`.
-- **Kinship words:** viewers can pick Hindi, Punjabi, Tamil, Kannada, Malayalam or Telugu family words in the `As:` menu. Limit the list with `site.json` `kinship_packs` (`[]` hides it).
+- **Kinship words:** shown automatically in the `As:` menu (Hindi, Punjabi, Tamil, Kannada, Malayalam, Telugu) when the tree has South Asian languages, scripts, places, or heritage fields. Override with `site.json` `kinship_packs` (e.g. `["hi", "pa"]` to force-show/limit, or `[]` to hide).
 
 </details>
 

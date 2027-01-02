@@ -51,6 +51,17 @@ _SOUTH_ASIA_CONTEXT = frozenset(
 # Names that are unambiguous even with no country after them
 _BARE_OK = frozenset(("bombay", "madras", "calcutta", "lyallpur", "cawnpore", "trichinopoly", "tanjore", "dacca"))
 
+KINSHIP_PACK_LANGS = frozenset(("hi", "pa", "ta", "kn", "ml", "te"))
+_SOUTH_ASIA_HOUSE_TYPES = frozenset(("inti_peru", "tharavad", "illom"))
+# Devanagari, Gurmukhi, Tamil, Telugu, Kannada, Malayalam Unicode blocks
+_SOUTH_ASIA_SCRIPT_RE = re.compile(r"[\u0900-\u097F\u0A00-\u0A7F\u0B80-\u0D7F]")
+_SOUTH_ASIA_PLACES = (_SOUTH_ASIA_CONTEXT - {"delhi"}) | frozenset(
+    "nepal|bhutan|andhra pradesh|telangana|madhya pradesh|himachal pradesh|rajasthan|haryana|"
+    "bihar|odisha|orissa|assam|goa|kashmir|jammu and kashmir|new delhi|mumbai|chennai|kolkata|"
+    "bengaluru|bangalore|lahore|karachi|amritsar|jalandhar|ludhiana|chandigarh|kochi|thiruvananthapuram"
+    .split("|")
+)
+
 
 def _text(value: object) -> str:
     return unicodedata.normalize("NFC", value).strip() if isinstance(value, str) else ""
@@ -242,6 +253,63 @@ def validate_source(sid: str, source: dict) -> list[str]:
     if not _year(source.get("recorded")):
         errs.append(f"source {sid}: oral_testimony needs a recorded date with a year")
     return errs
+
+
+def _is_south_asia_place(place: object) -> bool:
+    if not isinstance(place, str) or not place.strip():
+        return False
+    if match_historical(place):
+        return True
+    parts = [p.strip().lower() for p in place.split(",") if p.strip()]
+    if any(p in _SOUTH_ASIA_PLACES for p in parts):
+        return True
+    return bool(parts) and parts[-1] == "delhi"
+
+
+def has_south_asia_kinship_signal(site: dict, people: list[dict], langs: list[str] | None = None) -> bool:
+    """True when site config or tree data contains South Asian heritage signals."""
+    lang_list = langs if langs is not None else (site.get("languages") or [])
+    for code in lang_list:
+        if isinstance(code, str) and code.split("-", 1)[0].strip().lower() in KINSHIP_PACK_LANGS:
+            return True
+    for person in people or ():
+        if not isinstance(person, dict):
+            continue
+        nn = native_name(person)
+        if nn:
+            lang = nn.get("l", "").split("-", 1)[0].lower()
+            if lang in KINSHIP_PACK_LANGS or _SOUTH_ASIA_SCRIPT_RE.search(nn["t"]):
+                return True
+        if any(kind in _SOUTH_ASIA_HOUSE_TYPES for kind, _ in house_names(person)):
+            return True
+        for k, v in person.items():
+            if v and isinstance(k, str) and LOCALIZED_KEY_RE.match(k):
+                if k.rsplit("_", 1)[-1] in KINSHIP_PACK_LANGS:
+                    return True
+        for field in ("birthplace", "deathplace", "burial_place", "residence"):
+            if _is_south_asia_place(person.get(field)):
+                return True
+        for kind in ("migrations", "ev"):
+            for ev in person.get(kind) or ():
+                if isinstance(ev, dict) and any(_is_south_asia_place(ev.get(f)) for f in ("from", "to", "place")):
+                    return True
+    return False
+
+
+def resolve_kinship_packs(site: dict, people: list[dict], langs: list[str] | None = None) -> list[str] | None:
+    """Resolve `C.kinPacks` for the explorer UI.
+
+    An explicit `kinship_packs` value in site.json always wins (`[]` or `false` hides,
+    a list restricts/force-enables). When omitted, enable all packs (`None`) only if
+    South Asian heritage signals are detected in the site or people data; otherwise `[]`.
+    """
+    if isinstance(site, dict) and "kinship_packs" in site and site["kinship_packs"] is not None:
+        raw = site["kinship_packs"]
+        if raw is False:
+            return []
+        if isinstance(raw, list):
+            return raw
+    return None if has_south_asia_kinship_signal(site or {}, people, langs) else []
 
 
 def parent_cycles(people: list[dict]) -> list[str]:
