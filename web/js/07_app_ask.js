@@ -596,7 +596,7 @@ document.addEventListener('click',e=>{
   if(d.lbtxt){lbTxtMode=d.lbtxt;renderLbSide(lbList[lbIdx]);return}
   if(d.co!==undefined){const bx=d.cobox?d.cobox.split(',').map(Number):null;if(bx&&bx.length===4)focusLbBox(bx,d.co);return}
   if(d.lbcmp){openLbUrl(d.lbcmp,null,true);return}
-  if(d.lbwipe){enterLbWipe(d.lbwipe,d.lbwlbl||'');return}
+  if(t.id==='lb-wipe-toggle'||d.lbwipetog){toggleLbWipe();return}
   if(t.id==='lb-wipe-x'){exitLbWipe();return}
   if(d.mov){setMapOverlay(d.mov,true);toggleMapOpts(false);return}
   if(d.movmode){mapOvMode=d.movmode;syncMapOvBar();renderMapCanvas();return}
