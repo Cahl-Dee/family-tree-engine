@@ -488,11 +488,10 @@ function clampMap(t){
   const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
   const k=Math.max(mapMinK(),Math.min(120000,t.k));
   const halfLon=(W/2)/(KX*k),halfLat=(H/2)/k;
-  let lon=t.lon,lat=t.lat;
-  if(halfLon>=175)lon=Math.max(-18,Math.min(18,lon));
-  else{const lim=180-halfLon*0.62;lon=Math.max(-lim,Math.min(lim,lon))}
-  if(halfLat>=70)lat=Math.max(-5,Math.min(28,lat));
-  else{const maxLat=85-halfLat*0.5,minLat=-62+halfLat*0.5;lat=Math.max(Math.min(minLat,maxLat),Math.min(Math.max(minLat,maxLat),lat))}
+  const limLon=Math.max(0,180-halfLon*0.92);
+  const lon=Math.max(-limLon,Math.min(limLon,t.lon));
+  const maxLat=Math.max(11.5,85-halfLat*0.92),minLat=Math.min(11.5,-62+halfLat*0.92);
+  const lat=Math.max(minLat,Math.min(maxLat,t.lat));
   return {lon,lat,k};
 }
 function renderRegions(){
@@ -1281,7 +1280,7 @@ function renderMapCanvas(){
   const ctx=cv.getContext('2d');
   const thm=getTheme();
   const nowMs=performance.now();
-  const sx0=mapCenterX()-M.lon*KX*M.k,sy0=H/2+M.lat*M.k;
+  const sx0=W/2-M.lon*KX*M.k,sy0=H/2+M.lat*M.k;
   const w2s=(lat,lon)=>[sx0+lon*KX*M.k,sy0-lat*M.k];
   for(let i=0;i<pins.length;i++){
     const p=pins[i];
@@ -1389,9 +1388,9 @@ function renderMapCanvas(){
     ctx.restore();
   }
 
-  const {rawGroups}=getMapGroups();
   // 2. Opt-in heatmap glow layer (OFF by default)
   if(showHeat){
+    const {rawGroups}=getMapGroups();
     for(let i=0;i<rawGroups.length;i++){
       const g=rawGroups[i];
       const x=sx0+g.ll[1]*KX*M.k,y=sy0-g.ll[0]*M.k;
@@ -1527,21 +1526,24 @@ function renderMapCanvas(){
 
   // 5. Priority-ordered labels (busiest hubs first; skip hovered pin label so #maphover never clips it!)
   const mob=innerWidth<=860,visW=mapVisibleW();
+  const visPins=[];
+  for(let k=0;k<pins.length;k++){
+    const p=pins[k];
+    if(p.x>=-45&&p.y>=-45&&p.x<=W+45&&p.y<=H+45&&(p.alpha===undefined||p.alpha>0.01))visPins.push({k,p});
+  }
   const placed=[];
   const labelFree=(lx,ly,w,h,selfIdx)=>{
     if(lx-w/2<10||lx+w/2>visW-10||ly-h/2<92||ly+h/2>H-(mob?124:74))return false;
     for(let i=0;i<placed.length;i++){const [x,y,pw,ph]=placed[i];if(Math.abs(x-lx)<(pw+w)/2+6&&Math.abs(y-ly)<(ph+h)/2+4)return false}
-    for(let j=0;j<pins.length;j++){if(j===selfIdx)continue;const q=pins[j];if(Math.abs(q.x-lx)<w/2+q.r+4&&Math.abs(q.y-ly)<h/2+q.r+3)return false}
+    for(let j=0;j<visPins.length;j++){const vp=visPins[j];if(vp.k===selfIdx)continue;const q=vp.p;if(Math.abs(q.x-lx)<w/2+q.r+4&&Math.abs(q.y-ly)<h/2+q.r+3)return false}
     placed.push([lx,ly,w,h]);
     return true;
   };
   const lblFont=`600 ${mob?10.5:11.5}px ${thm.sans}`;
   ctx.font=lblFont;
-  for(let k=0;k<pins.length;k++){
+  for(let vi=0;vi<visPins.length;vi++){
+    const {k,p}=visPins[vi];
     if(k===hoverPin)continue;
-    const p=pins[k];
-    if(p.alpha!==undefined&&p.alpha<=0.01)continue;
-    if(p.x<-45||p.y<-45||p.x>W+45||p.y>H+45)continue;
     if(p._titleLang!==lang){p._title=clusterTitle(p);p._titleLang=lang;p._twFont=''}
     const text=p._title;
     if(!text)continue;
@@ -1823,6 +1825,38 @@ function drawMap(moving=false,animPins=false){
     clusters=_clusterOverlap(rawGroups,effK,mob,cx0,H,treeKey);
   }
 
+  // Ultra-fast O(P) node-ID signature (replaces sorting 297 place strings on every zoom tick)
+  let sig='';
+  for(let i=0;i<clusters.length;i++)sig+=(clusters[i].id||clusters[i].key)+',';
+  const uiKey=`${_mapCacheKey}|${lang}|${showHeat?1:0}${showArcs?1:0}${tlActive?1:0}|${isResearchOn()?1:0}`;
+  if(sig===prevClusterSig&&pins.length&&!tlActive&&!animPins&&drawMap._uiKey===uiKey){
+    // Exact same active clusters as previous zoom tick -> skip sort, keyToPin, pinArcs, and snapshot rebuilds!
+    const nowMs=performance.now();
+    let needClusterFrame=false;
+    if(glideMap.size){
+      for(let i=0;i<pins.length;i++){
+        const p=pins[i],g=glideMap.get(p.key);
+        if(!g)continue;
+        if(nowMs<g.t0){needClusterFrame=true;continue}
+        const t=Math.min(1,(nowMs-g.t0)/g.dur);
+        if(t>=1){glideMap.delete(p.key);p.scale=1;p.alpha=1;p.lblAlpha=1;p.visLat=p.lat;p.visLon=p.lon;continue}
+        needClusterFrame=true;
+        const e=1-Math.pow(1-t,3);
+        p.visLat=g.fromLat+(p.lat-g.fromLat)*e;
+        p.visLon=g.fromLon+(p.lon-g.fromLon)*e;
+        if(g.pulse)p.scale=1+Math.sin(t*Math.PI)*0.09;
+        else{p.scale=0.85+0.15*e;p.lblAlpha=Math.max(0,(t-0.3)/0.7)}
+      }
+    }
+    drawMap._lastK=effK;
+    renderMapCanvas();
+    if(showArcs)renderArcFlows(moving);
+    if(needClusterFrame&&!mapAnimRaf&&!clusterAnimRaf){
+      clusterAnimRaf=requestAnimationFrame(()=>{clusterAnimRaf=0;drawMap(false,false)});
+    }
+    return;
+  }
+
   clusters.sort((a,b)=>b.people.size-a.people.size);
   pins=clusters;
   const keyToPin=new Map();
@@ -1850,7 +1884,6 @@ function drawMap(moving=false,animPins=false){
 
   // Smooth split/merge & Play touchdown animations
   const nowMs=performance.now();
-  const sig=pins.map(p=>p.places.map(g=>g.key).sort().join('|')).sort().join(';');
   if(sig!==prevClusterSig)for(let i=0;i<pins.length;i++)pins[i]._titleLang='';
   const zoomChanged=Math.abs((drawMap._lastK??effK)-effK)>0.05;
   drawMap._lastK=effK;
@@ -1937,7 +1970,6 @@ function drawMap(moving=false,animPins=false){
     clusterAnimRaf=requestAnimationFrame(()=>{clusterAnimRaf=0;drawMap(false,false)});
   }
 
-  const uiKey=`${_mapCacheKey}|${lang}|${showHeat?1:0}${showArcs?1:0}${tlActive?1:0}|${isResearchOn()?1:0}`;
   if(!moving||drawMap._uiKey!==uiKey){
     drawMap._uiKey=uiKey;
     renderMapOpts(mapped);
