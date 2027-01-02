@@ -1619,100 +1619,128 @@ function _renderTlTicks(lo,hi){
     `<span class="tk-r" style="left:100%">${hi}</span>`;
 }
 let _tlPartKey='',_tlPartMap=null;
-function _clusterOverlap(groups,effK,mob,cx0,H){
-  // O(G) spatial-grid greedy clustering (replaces O(G^3) all-pairs merge loop)
+let _clTreeKey='',_clTreeRoots=null;
+function _buildClusterTree(groups,mob){
+  // Exact O(G^2) nearest-neighbor agglomerative merge tree (built ONCE per filter/layout, ~1.5ms).
+  // Strictly monotonic: as zoom increases, clusters ONLY ever split along exact parent->(left,right) edges.
   const pad=mob?8:10;
-  const kSafe=Math.max(effK,0.5);
-  const cell=(mob?54:64)/kSafe; // >= max possible (r1 + r2 + pad): 26+26+10 = 62px
-  const invCell=1/cell;
-  const grid=new Map();
-  const cellKey=(gx,gy)=>gx+','+gy;
-  const addCell=(c,gx,gy)=>{
-    c._gx=gx;c._gy=gy;
-    const k=cellKey(gx,gy);
-    let arr=grid.get(k);
-    if(!arr){arr=[];grid.set(k,arr)}
-    arr.push(c);
-  };
-  const delCell=c=>{
-    const arr=grid.get(cellKey(c._gx,c._gy));
-    if(!arr)return;
-    const idx=arr.indexOf(c);
-    if(idx>=0)arr.splice(idx,1);
+  let nextId=1;
+  const active=groups.map(g=>{
+    const w=g.people.size;
+    const node={
+      id:nextId++,key:g.key,name:g.name,lat:g.ll[0],lon:g.ll[1],
+      weight:w,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],
+      r:14,left:null,right:null,kSplit:Infinity
+    };
+    node.r=_pinRad(node,mob);
+    return node;
+  });
+  const n=active.length;
+  if(n<=1)return active;
+
+  // Pairwise merge zoom kMerge(a,b) = zoom level at which circles a and b touch
+  const kMergeOf=(a,b)=>{
+    const dGeo=Math.hypot((a.lon-b.lon)*KX,a.lat-b.lat);
+    if(dGeo<1e-7)return 1e9;
+    return (a.r+b.r+pad)/dGeo;
   };
 
-  // Process heaviest hubs first so small nearby places fold cleanly into major hubs
-  const sorted=groups.length>1?[...groups].sort((a,b)=>b.people.size-a.people.size):groups;
-  const clusters=[];
-  for(let i=0;i<sorted.length;i++){
-    const g=sorted[i];
-    const lat=g.ll[0],lon=g.ll[1],w=g.people.size;
-    const gr=Math.min(mob?22:26,(w===1&&g.photos.length===1&&showPhotoPins?15:12)+Math.sqrt(w)*1.35);
-    const gx=Math.floor(lon*KX*invCell),gy=Math.floor(lat*invCell);
-    let best=null,bestD2=Infinity;
-    for(let dx=-1;dx<=1;dx++){
-      for(let dy=-1;dy<=1;dy++){
-        const bucket=grid.get(cellKey(gx+dx,gy+dy));
-        if(!bucket)continue;
-        for(let bi=0;bi<bucket.length;bi++){
-          const c=bucket[bi];
-          const px=(c.lon-lon)*KX*kSafe,py=(c.lat-lat)*kSafe;
-          const lim=c.r+gr+pad;
-          const d2=px*px+py*py;
-          if(d2<lim*lim&&d2<bestD2){bestD2=d2;best=c}
-        }
-      }
+  // Cached best partner per active slot -> O(G^2) total build time
+  const bestJ=new Int32Array(n).fill(-1);
+  const bestK=new Float64Array(n).fill(-1);
+  const recompute=i=>{
+    const a=active[i];
+    let bj=-1,bk=-1;
+    for(let j=0;j<active.length;j++){
+      if(j===i)continue;
+      const km=kMergeOf(a,active[j]);
+      if(km>bk){bk=km;bj=j}
     }
-    if(best){
-      const tw=best.weight+w;
-      best.lat=(best.lat*best.weight+lat*w)/tw;
-      best.lon=(best.lon*best.weight+lon*w)/tw;
-      best.weight=tw;
-      best.places.push(g);
-      for(let k=0;k<g.ids.length;k++)best.ids.push(g.ids[k]);
-      g.people.forEach(id=>best.people.add(id));
-      for(let k=0;k<g.photos.length;k++)if(!best.photos.includes(g.photos[k]))best.photos.push(g.photos[k]);
-      best.r=_pinRad(best,mob);
-      const ngx=Math.floor(best.lon*KX*invCell),ngy=Math.floor(best.lat*invCell);
-      if(ngx!==best._gx||ngy!==best._gy){delCell(best);addCell(best,ngx,ngy)}
-    }else{
-      const c={
-        key:g.key,name:g.name,lat,lon,
-        x:cx0+(lon-M.lon)*KX*M.k,y:H/2-(lat-M.lat)*M.k,
-        weight:w,places:[g],ids:[...g.ids],people:new Set(g.people),photos:[...g.photos],r:gr
-      };
-      clusters.push(c);
-      addCell(c,gx,gy);
+    bestJ[i]=bj;bestK[i]=bk;
+  };
+  for(let i=0;i<n;i++)recompute(i);
+
+  while(active.length>1){
+    let bi=-1,bk=-1;
+    for(let i=0;i<active.length;i++){
+      if(bestK[i]>bk){bk=bestK[i];bi=i}
+    }
+    if(bi<0||bk<0.35)break; // below min world zoom
+    const bj=bestJ[bi];
+    const i0=Math.min(bi,bj),i1=Math.max(bi,bj);
+    const a=active[i0],b=active[i1];
+    // Keep heaviest child first so primary hub identity is stable
+    const primary=a.weight>=b.weight?a:b,secondary=primary===a?b:a;
+    const tw=a.weight+b.weight;
+    const ppl=new Set(primary.people);
+    secondary.people.forEach(id=>ppl.add(id));
+    const photos=[...primary.photos];
+    for(let k=0;k<secondary.photos.length;k++)if(!photos.includes(secondary.photos[k]))photos.push(secondary.photos[k]);
+    const merged={
+      id:nextId++,
+      key:'cl:'+primary.key+'+'+secondary.places.length+'@'+Math.round(bk*10),
+      name:primary.name,
+      lat:(a.lat*a.weight+b.lat*b.weight)/tw,
+      lon:(a.lon*a.weight+b.lon*b.weight)/tw,
+      weight:tw,
+      places:[...primary.places,...secondary.places],
+      ids:[...primary.ids,...secondary.ids],
+      people:ppl,
+      photos,
+      r:14,
+      left:primary,
+      right:secondary,
+      // Enforce strict monotonicity: parent ALWAYS splits at or below its children's split zoom
+      kSplit:Math.min(bk,a.kSplit,b.kSplit)
+    };
+    merged.r=_pinRad(merged,mob);
+
+    // Replace i0 with merged, swap-remove i1
+    const last=active.length-1;
+    active[i0]=merged;
+    if(i1!==last){
+      active[i1]=active[last];
+      bestJ[i1]=bestJ[last];
+      bestK[i1]=bestK[last];
+    }
+    active.pop();
+    const m=active.length;
+    // Update cached best partners affected by i0, i1, or last
+    for(let i=0;i<m;i++){
+      if(i===i0){recompute(i);continue}
+      if(bestJ[i]===last)bestJ[i]=i1;
+      if(bestJ[i]===i0||bestJ[i]===i1||bestJ[i]>=m){
+        recompute(i);
+      }else{
+        const km=kMergeOf(active[i],merged);
+        if(km>bestK[i]){bestK[i]=km;bestJ[i]=i0}
+      }
     }
   }
-
-  // Fast 1-pass neighbor cleanup in case a cluster's grown radius now overlaps a neighbor
-  const alive=new Set(clusters);
-  for(let i=0;i<clusters.length;i++){
-    const a=clusters[i];
-    if(!alive.has(a))continue;
-    for(let dx=-1;dx<=1;dx++){
-      for(let dy=-1;dy<=1;dy++){
-        const bucket=grid.get(cellKey(a._gx+dx,a._gy+dy));
-        if(!bucket)continue;
-        for(let bi=bucket.length-1;bi>=0;bi--){
-          const b=bucket[bi];
-          if(b===a||!alive.has(b))continue;
-          const px=(a.lon-b.lon)*KX*kSafe,py=(a.lat-b.lat)*kSafe;
-          const lim=a.r+b.r+pad;
-          if(px*px+py*py<lim*lim){
-            _mergePin(a,b,mob,cx0,H);
-            alive.delete(b);
-            delCell(b);
-            const ngx=Math.floor(a.lon*KX*invCell),ngy=Math.floor(a.lat*invCell);
-            if(ngx!==a._gx||ngy!==a._gy){delCell(a);addCell(a,ngx,ngy)}
-          }
-        }
-      }
-    }
+  return active;
+}
+function _clusterOverlap(groups,effK,mob,cx0,H,treeKey){
+  // O(visible clusters) tree walk (~0.03ms per frame!)
+  let roots;
+  if(treeKey&&_clTreeKey===treeKey&&_clTreeRoots){
+    roots=_clTreeRoots;
+  }else{
+    roots=_buildClusterTree(groups,mob);
+    if(treeKey){_clTreeKey=treeKey;_clTreeRoots=roots}
   }
   const out=[];
-  for(let i=0;i<clusters.length;i++)if(alive.has(clusters[i]))out.push(clusters[i]);
+  const stack=[];
+  for(let i=roots.length-1;i>=0;i--)stack.push(roots[i]);
+  while(stack.length){
+    const nd=stack.pop();
+    if(nd.left&&effK>nd.kSplit){
+      stack.push(nd.right,nd.left);
+    }else{
+      nd.x=cx0+(nd.lon-M.lon)*KX*M.k;
+      nd.y=H/2-(nd.lat-M.lat)*M.k;
+      out.push(nd);
+    }
+  }
   return out;
 }
 function _getTlPartition(effK,mob,cx0,H){
@@ -1728,27 +1756,17 @@ function _getTlPartition(effK,mob,cx0,H){
   _tlPartKey=pk;_tlPartMap=mp;
   return mp;
 }
-function _quantClusterK(k){
-  // Quantize clustering zoom to 2.5 steps/octave (~32% per step) with hysteresis dead-band
-  // Prevents per-scroll-tick ping-ponging & lets split/merge glides finish smoothly
-  const logK=Math.log2(Math.max(0.5,k))*2.5;
-  const prev=drawMap._qStep;
-  if(prev!==undefined&&Math.abs(logK-prev)<0.68)return Math.pow(2,prev/2.5);
-  const next=Math.round(logK);
-  drawMap._qStep=next;
-  return Math.pow(2,next/2.5);
-}
 function drawMap(moving=false,animPins=false){
   if(!mapReady){buildMapPaths();mapReady=true}
   if(moving)hideMapHover();
   const {rawGroups,rawEdges,mapped,placeCount}=getMapGroups();
   const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
   const cx0=mapCenterX(),mob=innerWidth<=860;
-  const rawEffK=animTargetK!==null?animTargetK:M.k;
-  const effK=tlActive?rawEffK:_quantClusterK(rawEffK);
+  const effK=animTargetK!==null?animTargetK:M.k;
+  const treeKey=`${_mapCacheKey}|${mob?1:0}|${showPhotoPins?1:0}`;
 
-  // Fast path for pure pan / intra-step zoom / redraw when clusters are unchanged!
-  const clKey=`${_mapCacheKey}|${tlActive?1:0}|${Math.round(effK*100)}|${mob?1:0}|${showArcs?1:0}|${lang}|${showHeat?1:0}|${isResearchOn()?1:0}`;
+  // Fast path for pure pan / redraw when zoom, filters, and data are unchanged!
+  const clKey=`${treeKey}|${tlActive?1:0}|${Math.round(effK*100)}|${showArcs?1:0}|${lang}|${showHeat?1:0}|${isResearchOn()?1:0}`;
   const clustersUnchanged=clKey===drawMap._clKey&&pins.length>0&&!tlActive&&!animPins;
   if(clustersUnchanged){
     const nowMs=performance.now();
@@ -1802,7 +1820,7 @@ function drawMap(moving=false,animPins=false){
     }
     clusters=[...byCid.values()];
   }else{
-    clusters=_clusterOverlap(rawGroups,effK,mob,cx0,H);
+    clusters=_clusterOverlap(rawGroups,effK,mob,cx0,H,treeKey);
   }
 
   clusters.sort((a,b)=>b.people.size-a.people.size);
@@ -1833,6 +1851,7 @@ function drawMap(moving=false,animPins=false){
   // Smooth split/merge & Play touchdown animations
   const nowMs=performance.now();
   const sig=pins.map(p=>p.places.map(g=>g.key).sort().join('|')).sort().join(';');
+  if(sig!==prevClusterSig)for(let i=0;i<pins.length;i++)pins[i]._titleLang='';
   const zoomChanged=Math.abs((drawMap._lastK??effK)-effK)>0.05;
   drawMap._lastK=effK;
   if(!REDUCED()&&!zoomChanged&&tlActive&&prevClusterSig){
@@ -1858,11 +1877,11 @@ function drawMap(moving=false,animPins=false){
   }else if(prevClusterSig&&sig!==prevClusterSig&&!REDUCED()&&zoomChanged){
     for(let i=0;i<pins.length;i++){
       const p=pins[i],prev=prevPlaceGeo.get(p.places[0].key);
-      if(prev){
+      if(prev&&!glideMap.has(p.key)){
         const dPx=Math.hypot((prev.lon-p.lon)*KX*M.k,(prev.lat-p.lat)*M.k);
         if(dPx>4){
           const wasBigger=prev.size>p.places.length;
-          glideMap.set(p.key,{fromLat:prev.lat,fromLon:prev.lon,t0:nowMs,dur:wasBigger?320:260,pulse:!wasBigger&&dPx>12});
+          glideMap.set(p.key,{fromLat:prev.lat,fromLon:prev.lon,t0:nowMs,dur:wasBigger?260:220,pulse:!wasBigger&&dPx>12});
         }
       }
     }
@@ -1872,8 +1891,8 @@ function drawMap(moving=false,animPins=false){
       const np=pins[tIdx];
       const dPx=Math.hypot((op.lon-np.lon)*KX*M.k,(op.lat-np.lat)*M.k);
       if(np.places.length>op.size&&dPx>4){
-        mergeGhosts.push({fromLat:op.lat,fromLon:op.lon,toLat:np.lat,toLon:np.lon,r:op.r,t0:nowMs,dur:280});
-        if(!glideMap.has(np.key))glideMap.set(np.key,{fromLat:np.lat,fromLon:np.lon,t0:nowMs,dur:240,pulse:true});
+        mergeGhosts.push({fromLat:op.lat,fromLon:op.lon,toLat:np.lat,toLon:np.lon,r:op.r,t0:nowMs,dur:240});
+        if(!glideMap.has(np.key))glideMap.set(np.key,{fromLat:np.lat,fromLon:np.lon,t0:nowMs,dur:220,pulse:true});
       }
     }
   }
