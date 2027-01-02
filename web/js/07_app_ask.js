@@ -29,7 +29,7 @@ function applyLang(){
   $('srchlbl').textContent=tr('Search','Buscar');
   $('open').setAttribute('aria-label',tr('Search','Buscar'));
   if($('find-t'))$('find-t').textContent=tr('Search','Buscar');
-  if($('find-sub'))$('find-sub').textContent=tr('Names, towns, years, or jobs','Nombres, lugares, años u oficios');
+  if($('find-sub'))$('find-sub').textContent=PETS.length?tr('Names, towns, years, jobs, or pets','Nombres, lugares, años, oficios o mascotas'):tr('Names, towns, years, or jobs','Nombres, lugares, años u oficios');
   $('me-t').textContent=tr('View relationships as','Ver parentescos como');
   $('me-sub').textContent=tr('Pick yourself or any relative to see how everyone connects to you.','Elígete a ti o a cualquier familiar para ver cómo se conectan contigo.');
   $('meq').placeholder=tr('Search any name…','Buscar cualquier nombre…');
@@ -61,7 +61,7 @@ function applyLang(){
   if($('reg-pop'))$('reg-pop').setAttribute('aria-label',tr('Select region','Seleccionar región'));
   $('m-rst').textContent=tr('Reset filters','Restablecer filtros');
   $('mfit').textContent=tr('Fit','Ajustar');
-  $('q').placeholder=tr('Search a name, town, or year','Buscar un nombre, lugar o año');
+  $('q').placeholder=PETS.length?tr('Search a name, town, year, or pet','Buscar un nombre, lugar, año o mascota'):tr('Search a name, town, or year','Buscar un nombre, lugar o año');
   $('lb-x').innerHTML='&times; '+tr('Close','Cerrar');
   $('lb-open').innerHTML=tr('Open original','Abrir original')+' &#8599;';
   $('lb-ext').innerHTML=tr('Original archive','Archivo original')+' &#8599;';
@@ -756,22 +756,29 @@ function hits(){const words=fold($('q').value.trim()).split(/\s+/).filter(Boolea
       if(ok)l.push(i);
     }
   }else l=quickJumps();
-  let petMatches=[];
+  let directPets=[],ownerPets=[];
   if(words.length&&!lineSet&&PETS.length){
-    petMatches=PETS.filter(pt=>{
+    for(const pt of PETS){
+      const directHay=fold([pt.n,(pt.on||[]).join(' '),pt.sp,petSpLbl(pt.sp),petSpLbl(pt.sp,true),pt.br||'',pt.br_es||'',pt.co||'',pt.co_es||'',(pt.tr||[]).join(' '),(pt.tr_es||[]).join(' '),pt.sum||'',pt.sum_es||'',(pt.no||[]).join(' '),'pet','pets','mascota','mascotas'].join(' '));
+      if(words.every(w=>directHay.includes(w))){directPets.push(pt);continue}
       const owNames=(pt.ow||[]).map(oid=>N[oid]?N[oid].n:'').join(' ');
-      const hay=fold([pt.n,(pt.on||[]).join(' '),pt.sp,petSpLbl(pt.sp),pt.br||'',pt.br_es||'',pt.co||'',(pt.tr||[]).join(' '),pt.sum||'',owNames,'pet','pets','mascota','mascotas'].join(' '));
-      return words.every(w=>hay.includes(w));
-    });
+      if(owNames&&words.every(w=>(directHay+' '+fold(owNames)).includes(w)))ownerPets.push(pt);
+    }
   }
-  const petHtml=petMatches.length?petMatches.map(pt=>{
+  const petMatches=[...directPets,...ownerPets];
+  const petsFirst=directPets.length>0||!l.length;
+  const renderPetRow=(pt,isFirst)=>{
     const br=lang==='es'?(pt.br_es||pt.br||petSpLbl(pt.sp)):(pt.br||petSpLbl(pt.sp));
     const lf=petLife(pt);
     const av=pt.img?`<img class="ava-sm" src="${esc(th(pt.img))}" alt="" decoding="async">`:`<span class="ava-sm pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
-    return `<button class="per" data-pet="${esc(pt.id)}"><span class="per-l">${av}<span>${esc(pt.n)}<small>${esc([br,lf].filter(Boolean).join(' · '))}</small></span></span><span class="tag">${petIco(pt.sp)} ${tr('Pet','Mascota')}</span></button>`;
-  }).join(''):'';
+    return `<button class="per${isFirst?' hi':''}" data-pet="${esc(pt.id)}"><span class="per-l">${av}<span>${esc(pt.n)}<small>${esc([br,lf].filter(Boolean).join(' · '))}</small></span></span><span class="tag">${petIco(pt.sp)} ${tr('Pet','Mascota')}</span></button>`;
+  };
+  const showSecHd=words.length&&petMatches.length>0&&l.length>0;
+  const petBlock=petMatches.length?(showSecHd?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Pets','Mascotas')} (${petMatches.length})</div>`:'')+petMatches.map((pt,ix)=>renderPetRow(pt,petsFirst&&ix===0)).join(''):'';
+  const pplBlock=l.length?(showSecHd?`<div class="sm mut" style="padding:8px 4px 2px">${tr('People','Personas')} (${l.length})</div>`:'')+l.slice(0,30).map((i,ix)=>per(i).replace('class="per"','class="per'+((!petsFirst||!petMatches.length)&&ix===0?' hi':'')+'"')).join(''):'';
   const scopeChip=lineSet?`<div style="padding:6px 2px 2px"><button class="chip" id="s-clr" style="margin:0;border-color:var(--ac);color:var(--ac)">${tr(`In ${esc(first(searchLine))}'s ancestors (${l.length})`,`En antepasados de ${esc(first(searchLine))} (${l.length})`)} &times;</button></div>`:'';
-  $('hits').innerHTML=scopeChip+(!words.length?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Quick jumps','Accesos rápidos')}</div>`:'')+petHtml+(l.length?l.slice(0,30).map((i,ix)=>per(i).replace('class="per"','class="per'+(ix===0&&!petMatches.length?' hi':'')+'"')).join(''):(!petMatches.length?`<p class="mut">${tr('No one by that name, town, or year.','Nadie coincide con ese nombre, lugar o año.')}</p>`:''))+(l.length>30?`<p class="mut">${tr(`${l.length-30} more. Keep typing.`,`${l.length-30} más. Sigue escribiendo.`)}</p>`:'')}
+  const bodyHtml=petsFirst?(petBlock+pplBlock):(pplBlock+petBlock);
+  $('hits').innerHTML=scopeChip+(!words.length?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Quick jumps','Accesos rápidos')}</div>`:'')+(bodyHtml||`<p class="mut">${PETS.length?tr('No people or pets match that search.','Ninguna persona ni mascota coincide con esa búsqueda.'):tr('No one by that name, town, or year.','Nadie coincide con ese nombre, lugar o año.')}</p>`)+(l.length>30?`<p class="mut">${tr(`${l.length-30} more. Keep typing.`,`${l.length-30} más. Sigue escribiendo.`)}</p>`:'')}
 function search(on,preset){
   const el=$('find'),btn=$('open');
   const next=on===undefined?!el.classList.contains('on'):!!on;
@@ -782,7 +789,7 @@ function search(on,preset){
   syncDrawer();
 }
 let qt;
-$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(hits,40)};$('q').onkeydown=e=>{const bs=[...$('hits').querySelectorAll('[data-go]')];if(!bs.length)return;
+$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(hits,40)};$('q').onkeydown=e=>{const bs=[...$('hits').querySelectorAll('[data-go],[data-pet]')];if(!bs.length)return;
   if(e.key==='ArrowDown'){e.preventDefault();hitIdx=(hitIdx+1)%bs.length;bs.forEach((b,k)=>b.classList.toggle('hi',k===hitIdx));bs[hitIdx].scrollIntoView({block:'nearest'})}
   else if(e.key==='ArrowUp'){e.preventDefault();hitIdx=(hitIdx-1+bs.length)%bs.length;bs.forEach((b,k)=>b.classList.toggle('hi',k===hitIdx));bs[hitIdx].scrollIntoView({block:'nearest'})}
   else if(e.key==='Enter'){e.preventDefault();(bs[hitIdx]||bs[0]).click()}};
