@@ -1936,10 +1936,10 @@ function renderStoryReader(scrollCh=null){
       for(const [aid,d] of bpAnc){if(d<=4&&!N[aid].pub&&!N[aid].lv&&!N[aid].u13&&(RQ[aid]||N[aid].pa.length<2)){leadId=aid;if(RQ[aid])break}}
       if(leadId){
         if(isResearchOn()){
-          const lrq=RQ[leadId],isExh=Boolean(lrq&&lrq.st==='exh'),isBlk=Boolean(isExh&&lrq&&lrq.blk);
-          const cTag=isBlk?tr('🔒 Blocked / offline','🔒 Bloqueado / fuera de línea'):(isExh?tr('⊘ Checked & not found','⊘ Revisado sin resultado'):tr('○ Open research lead','○ Línea aún sin investigar'));
+          const lrq=RQ[leadId],lgk=gapKindOf(leadId);
+          const cTag=gapBadge(lgk);
           const cLine=(lrq&&(lrq.next||lrq.sum))?fmtResearchTxt(lrq.next||lrq.sum,165):tr(`Still looking for ${dispName(leadId)}'s parents.`, `Aún buscamos a los padres de ${dispName(leadId)}.`);
-          chCue=`<div class="st-rcue ${isBlk?'blk':(isExh?'exh':'open')}"><div class="st-rcue-l"><span class="rbadge ${isBlk?'rb-blk':(isExh?'rb-exh':'rb-open')}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
+          chCue=`<div class="st-rcue ${lgk}"><div class="st-rcue-l"><span class="rbadge rb-${lgk}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
         }else if(rcuesPref==='unset'){
           chCue=`<div class="st-optin"><span>${tr('This branch has open research questions. Want to see research clues as you read?','Esta rama tiene preguntas de investigación abiertas. ¿Quieres ver pistas mientras lees?')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="act on" data-rc="on">${tr('Show clues','Mostrar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep clean','Seguir limpio')}</button></div></div>`;
         }
@@ -2251,19 +2251,20 @@ function overview(){
       for(const aid of aSet)if(!wo.has(aid))excl++;
       return {...e,excl,tot:aSet.size};
     }).sort((a,b)=>(b.excl-a.excl)||(b.tot-a.tot)||(a.d-b.d)||a.i.localeCompare(b.i)||a.p.localeCompare(b.p));
-    const resBucket=i=>{if(gapKindOf(i)!=='exh')return 'open';return (RQ[i]&&RQ[i].blk)?'blk':'chk'};
+    const resBucket=i=>gapKindOf(i);
+    const progGaps=gaps.filter(([,i])=>resBucket(i)==='prog');
     const blkGaps=gaps.filter(([,i])=>resBucket(i)==='blk');
-    const chkGaps=gaps.filter(([,i])=>resBucket(i)==='chk');
+    const exhGaps=gaps.filter(([,i])=>resBucket(i)==='exh');
     const openGaps=gaps.filter(([,i])=>resBucket(i)==='open');
     const ovBody=mountOvSeg('research');
-    ovBody.innerHTML=`<div class="ov-hero"><h2 style="font-size:30px">${tr('Open Research &amp; Family Help','Investigación abierta y ayuda familiar')}</h2><p class="mut">${tr('Ancestors with missing parents — separating blocked/offline archives, checked online searches, and lines not yet researched.','Antepasados con padres faltantes: distingue archivos bloqueados o fuera de línea, búsquedas en línea sin resultado y líneas aún sin investigar.')}</p></div>
-    ${gaps.length?`<div class="ov-fbar"><div class="fwrap"><input id="resq" placeholder="${tr('Filter by name, relation, or note…','Filtrar por nombre, parentesco o nota…')}"><button class="fclr" id="resqx" hidden aria-label="${tr('Clear filter','Limpiar filtro')}">&times;</button></div><select id="res-sel" class="ov-sel" aria-label="${tr('Filter research leads','Filtrar investigación')}"><option value="all"${ovResFilter==='all'?' selected':''}>${tr('All leads','Todas las líneas')} (${gaps.length})</option><option value="blk"${ovResFilter==='blk'?' selected':''}>${tr('Blocked / offline archive','Bloqueado / fuera de línea')} (${blkGaps.length})</option><option value="chk"${ovResFilter==='chk'?' selected':''}>${tr('Checked & not found online','Revisado sin resultado en línea')} (${chkGaps.length})</option><option value="open"${ovResFilter==='open'?' selected':''}>${tr('Not yet researched','Aún sin investigar')} (${openGaps.length})</option></select></div><div class="sm mut" id="rescnt" style="margin:6px 0 4px"></div><div id="reslist"></div>`:`<p class="mut">${tr('No open research gaps found in the closest generations.','No se encontraron líneas abiertas en las generaciones más cercanas.')}</p>`}
+    ovBody.innerHTML=`<div class="ov-hero"><h2 style="font-size:30px">${tr('Open Research &amp; Family Help','Investigación abierta y ayuda familiar')}</h2><p class="mut">${tr('Ancestors with missing parents — tracked across Not researched, In progress, Blocked, and Exhausted.','Antepasados con padres faltantes — organizados en Sin investigar, En curso, Bloqueado y Agotado.')}</p></div>
+    ${gaps.length?`<div class="ov-fbar"><div class="fwrap"><input id="resq" placeholder="${tr('Filter by name, relation, or note…','Filtrar por nombre, parentesco o nota…')}"><button class="fclr" id="resqx" hidden aria-label="${tr('Clear filter','Limpiar filtro')}">&times;</button></div><select id="res-sel" class="ov-sel" aria-label="${tr('Filter research leads','Filtrar investigación')}"><option value="all"${ovResFilter==='all'?' selected':''}>${tr('All leads','Todas las líneas')} (${gaps.length})</option><option value="prog"${ovResFilter==='prog'?' selected':''}>${tr('In progress','En curso')} (${progGaps.length})</option><option value="blk"${ovResFilter==='blk'?' selected':''}>${tr('Blocked','Bloqueado')} (${blkGaps.length})</option><option value="exh"${ovResFilter==='exh'||ovResFilter==='chk'?' selected':''}>${tr('Exhausted','Agotado')} (${exhGaps.length})</option><option value="open"${ovResFilter==='open'?' selected':''}>${tr('Not researched','Sin investigar')} (${openGaps.length})</option></select></div><div class="sm mut" id="rescnt" style="margin:6px 0 4px"></div><div id="reslist"></div>`:`<p class="mut">${tr('No open research gaps found in the closest generations.','No se encontraron líneas abiertas en las generaciones más cercanas.')}</p>`}
     ${weakRanked.length?`<details style="margin-top:28px"><summary>${tr('Links still to prove','Vínculos por confirmar')} <span class="mut sm">(${weakRanked.length})</span></summary><div class="grid" style="margin-top:12px">${weakRanked.map(e=>{const supLbl=e.excl===1?tr('Supports 1 ancestor','Apoya a 1 antepasado'):tr(`Supports ${e.excl} ancestors`,`Apoya a ${e.excl} antepasados`);const tip=e.tot>e.excl?tr(`${e.excl} exclusive / ${e.tot} total upstream ancestors`,`${e.excl} exclusivos / ${e.tot} antepasados totales`):'';return `<button class="per" data-go="${esc(e.p)}"><span class="per-l">${avaHtml(N[e.p],'ava-sm','',' loading="lazy" decoding="async"')}<span>${esc(dispName(e.p))}<small>${[`${tr('parent of','padre/madre de')} ${esc(dispName(e.i))}`,lifeFlagHtml(N[e.p])].filter(Boolean).join(' · ')}</small></span></span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><span class="rbadge rb-open"${tip?` title="${esc(tip)}"`:''}>${esc(supLbl)}</span>${tag(e.s)}</span></button>`}).join('')}</div></details>`:''}`;
     if(gaps.length){
       const drawRes=()=>{
         const raw=$('resq').value,q=fold(raw.trim());
         $('resqx').hidden=!raw;
-        const pool=ovResFilter==='blk'?blkGaps:ovResFilter==='chk'?chkGaps:ovResFilter==='exh'?gaps.filter(([,i])=>gapKindOf(i)==='exh'):ovResFilter==='open'?openGaps:gaps;
+        const pool=ovResFilter==='prog'?progGaps:ovResFilter==='blk'?blkGaps:(ovResFilter==='exh'||ovResFilter==='chk')?exhGaps:ovResFilter==='open'?openGaps:gaps;
         const rows=pool.filter(([,i])=>{
           if(!q)return true;
           const rq=RQ[i],hay=fold(dispName(i)+' '+(rel(i)||'')+' '+(rq?(rq.next||'')+' '+(rq.sum||''):''));
@@ -2272,12 +2273,10 @@ function overview(){
         $('rescnt').textContent=tr(`Showing ${rows.length} of ${pool.length} leads`,`Mostrando ${rows.length} de ${pool.length} líneas`);
         $('reslist').innerHTML=rows.length?`<div class="res-list">${rows.map(([,i])=>{
           const bkt=resBucket(i),rq=RQ[i];
-          const cls=bkt==='blk'?'blk':(bkt==='chk'?'exh':'open');
-          const bCls=bkt==='blk'?'rb-blk':(bkt==='chk'?'rb-exh':'rb-open');
-          const bLbl=bkt==='blk'?tr('🔒 Blocked / offline','🔒 Bloqueado / fuera de línea'):(bkt==='chk'?tr('⊘ Checked & not found','⊘ Revisado sin resultado'):tr('○ Not yet researched','○ Sin investigar'));
+          const bLbl=gapBadge(bkt);
           const desc=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,180):(N[i].pa.length?tr('1 parent still missing in records.','Aún falta 1 padre/madre en los registros.'):tr('Neither parent searched in records yet.','Padres aún sin investigar en registros.'));
           const rLbl=rel(i)||life(N[i])||'';
-          return `<div class="res-row ${cls}"><div class="res-row-main"><div class="res-row-hd"><button type="button" class="res-row-name" data-go="${esc(i)}">${esc(dispName(i))}</button>${rLbl?`<span class="res-row-rel">&middot; ${esc(rLbl)}</span>`:''}<span class="rbadge ${bCls}">${bLbl}</span></div><p class="res-row-desc">${desc}</p></div><button type="button" class="res-row-act" data-contrib="${esc(i)}">${tr('Share clue','Compartir pista')} &rarr;</button></div>`;
+          return `<div class="res-row ${bkt}"><div class="res-row-main"><div class="res-row-hd"><button type="button" class="res-row-name" data-go="${esc(i)}">${esc(dispName(i))}</button>${rLbl?`<span class="res-row-rel">&middot; ${esc(rLbl)}</span>`:''}<span class="rbadge rb-${bkt}">${bLbl}</span></div><p class="res-row-desc">${desc}</p></div><button type="button" class="res-row-act" data-contrib="${esc(i)}">${tr('Share clue','Compartir pista')} &rarr;</button></div>`;
         }).join('')}</div>`:`<p class="mut" style="margin-top:10px">${tr('No leads match that filter.','Ninguna línea coincide con ese filtro.')}</p>`;
       };
       let resTm;

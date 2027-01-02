@@ -1939,9 +1939,14 @@ def _compile_research_status():
     unique_shorts.sort(key=lambda x: -len(x[0]))
     match_patterns = [(nm, pid, re.compile(r'(?<![a-z0-9])' + re.escape(nm) + r'(?![a-z0-9])')) for nm, pid in full_names + unique_shorts]
 
-    _BLOCKED_STATUS_RE = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed)\b', re.I)
+    _BLOCKED_STATUS_RE = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed|refused)\b', re.I)
+    _PROG_STATUS_RE = re.compile(r'^(?:in_progress|partial|open|candidate|lead|unfinished)\b', re.I)
     _BLOCKED_TEXT_RE = re.compile(
-        r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b|registro civil[^.;]{0,40}offline)\b',
+        r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b|archion\.de|turnstile|anubis|captcha|registro civil[^.;]{0,40}offline)\b',
+        re.I,
+    )
+    _PROG_TEXT_RE = re.compile(
+        r'\b(?:candidate|open window|follow[- ]up|remaining open|next lever|next step|unproven lead|queued|still open)\b',
         re.I,
     )
 
@@ -1949,29 +1954,37 @@ def _compile_research_status():
     for e in (rl.get('exhausted_searches') or []):
         if isinstance(e, dict):
             st_low = str(e.get('status') or '').lower()
-            is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(f"{e.get('archive') or ''} {e.get('result') or ''} {e.get('gap_or_next') or ''}"))
+            blob = f"{e.get('archive') or ''} {e.get('result') or ''} {e.get('gap_or_next') or ''}"
+            is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(blob))
+            has_unexp = bool(e.get('unexplored_channels'))
+            is_prog = bool(_PROG_STATUS_RE.search(st_low) or has_unexp or (not is_blk and _PROG_TEXT_RE.search(blob)))
             entries.append((
                 str(e.get('target') or ''),
                 str(e.get('archive') or ''),
                 str(e.get('result') or ''),
                 str(e.get('gap_or_next') or ''),
                 is_blk,
+                is_prog,
             ))
     for e in (rl.get('negative_archives') or []):
         if isinstance(e, dict):
             st_low = str(e.get('status') or '').lower()
-            if st_low.startswith('exhausted') or _BLOCKED_STATUS_RE.search(st_low):
-                is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(f"{e.get('archive') or ''} {e.get('gap_or_next') or ''}"))
+            if st_low.startswith('exhausted') or _BLOCKED_STATUS_RE.search(st_low) or _PROG_STATUS_RE.search(st_low):
+                blob = f"{e.get('archive') or ''} {e.get('gap_or_next') or ''}"
+                is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(blob))
+                has_unexp = bool(e.get('unexplored_channels'))
+                is_prog = bool(_PROG_STATUS_RE.search(st_low) or has_unexp or (not is_blk and _PROG_TEXT_RE.search(blob)))
                 entries.append((
                     str(e.get('target') or ''),
                     str(e.get('archive') or ''),
                     '',
                     str(e.get('gap_or_next') or ''),
                     is_blk,
+                    is_prog,
                 ))
 
     per_pid = {}
-    for target, archive, result, gap_next, is_blk in entries:
+    for target, archive, result, gap_next, is_blk, is_prog in entries:
         ft = _fold(target)
         if not ft:
             continue
@@ -2001,6 +2014,7 @@ def _compile_research_status():
                 'next': nxt_txt,
                 'burial_only': is_burial_only,
                 'blocked': is_blk,
+                'prog': is_prog,
             })
 
     rq = {}
@@ -2009,16 +2023,18 @@ def _compile_research_status():
         lineage_items = [x for x in items if not x['burial_only']]
         use = lineage_items if lineage_items else items
         has_missing_pa = len(N[pid].get('pa') or []) < 2
-        # Only mark Axis A (missing-parent frontier exhausted) if there's an actual lineage/parent sweep
+        # Only mark Axis A (missing-parent frontier) if there's an actual lineage/parent sweep
         ax = 'a' if (has_missing_pa and bool(lineage_items)) else 'b'
         latest = use[-1]
         cnt = len(use)
         best_sum = latest['sum'] or next((x['sum'] for x in reversed(use) if x['sum']), '')
         best_next = latest['next'] or next((x['next'] for x in reversed(use) if x['next']), '')
         if cnt > 1 and best_sum:
-            best_sum = _clean_prose(f'{cnt} archive sweeps exhausted — latest: {best_sum}', pid, 1200)
+            best_sum = _clean_prose(f'{cnt} archive sweeps logged — latest: {best_sum}', pid, 1200)
         is_blocked = bool(latest.get('blocked'))
-        rq_entry = {'st': 'exh', 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
+        is_prog = bool(latest.get('prog'))
+        st_code = 'blk' if is_blocked else ('prog' if is_prog else 'exh')
+        rq_entry = {'st': st_code, 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
         if is_blocked:
             rq_entry['blk'] = 1
         rq[pid] = rq_entry

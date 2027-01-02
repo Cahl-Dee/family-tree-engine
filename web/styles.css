@@ -1491,7 +1491,12 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
 .rbadge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
 .rb-exh{background:var(--res-exh);color:var(--res-exh-ink)}
 .rb-blk{background:color-mix(in srgb,#6a7896 15%,var(--card));color:color-mix(in srgb,#4a5a7a 88%,var(--ink));border:1px solid color-mix(in srgb,#6a7896 35%,transparent)}
+.rb-prog{background:color-mix(in srgb,#c58a2b 16%,var(--card));color:color-mix(in srgb,#8f5c10 88%,var(--ink));border:1px solid color-mix(in srgb,#c58a2b 40%,transparent)}
 .rb-open{background:var(--res-open-bg);color:var(--res-open-ink);border:1px dashed var(--res-open-bd)}
+.rc-pill.prog,.rcue-card.prog,.st-rcue.prog{border-color:color-mix(in srgb,#c58a2b 45%,transparent)}
+.rc-pill.blk,.rcue-card.blk,.st-rcue.blk{border-color:color-mix(in srgb,#6a7896 40%,transparent)}
+.leg-sw.prog{background:color-mix(in srgb,#c58a2b 16%,var(--card));color:color-mix(in srgb,#8f5c10 88%,var(--ink));border:1px solid color-mix(in srgb,#c58a2b 40%,transparent)}
+.leg-sw.blk{background:color-mix(in srgb,#6a7896 15%,var(--card));color:color-mix(in srgb,#4a5a7a 88%,var(--ink));border:1px solid color-mix(in srgb,#6a7896 35%,transparent)}
 .res-card h4{margin:0;font:600 14.5px "Iowan Old Style",Palatino,Georgia,serif}
 .res-card p{margin:0;font-size:12.5px;line-height:1.42;color:var(--mut)}
 .res-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;font-size:12px}
