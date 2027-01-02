@@ -410,10 +410,15 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 .pconn{margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line)}.pconn-h{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:5px}
 #mplaybtn.on,#mjourbtn.on,#moptbtn.on{background:var(--ac);color:var(--aci)}
 #moptbtn.active.on .dot{background:var(--aci)}
-#v-places .dock,#v-places .zoombar{transition:left 260ms var(--ease-out),right 260ms var(--ease-out)}
-#map-chips .fchip{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-places .dock,#v-places .zoombar,#mapov-bar{transition:left 260ms var(--ease-out),right 260ms var(--ease-out)}
+#map-chips .fchip{max-width:165px}
+#map-chips .fchip .fchip-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 @media(min-width:861px){
+ body.place-open #v-places .dock{left:calc((100vw - min(500px,calc(100vw - 20px)) - 22px) / 2)}
  body.place-open #v-places .zoombar{right:calc(min(500px,calc(100vw - 20px)) + 22px)}
+ body.place-open #maptime{left:calc((100vw - min(500px,calc(100vw - 20px)) - 22px) / 2)}
+ body.place-open #mapopts{left:calc((100vw - min(500px,calc(100vw - 20px)) - 22px) / 2)}
+ body.place-open #mapov-bar{left:calc((100vw - min(500px,calc(100vw - 20px)) - 22px) / 2)}
 }
 @media(min-width:861px) and (max-width:1280px){
  body.place-open .dock-chips{display:none}
