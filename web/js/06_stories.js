@@ -1927,7 +1927,7 @@ function renderStoryReader(scrollCh=null){
     const hasSrc=fnOrder.length>0,hasAsk=!isClose&&askEnabled;
     const srcBtn=hasSrc?`<button type="button" class="st-meta-src" data-stsrc="fn-box-${esc(ch.id)}" aria-expanded="false"><span class="chev" aria-hidden="true">&#9656;</span><span>${fnOrder.length} ${tr(fnOrder.length===1?'Source':'Sources',fnOrder.length===1?'fuente':'fuentes')}</span></button>`:'';
     const askBtn=hasAsk?`<button type="button" class="st-meta-ask" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}"><span class="st-ask-full">${tr(`Ask ${esc(askName())} about this chapter`,`Preguntar a ${esc(askName())} sobre este capítulo`)}</span><span class="st-ask-short">${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</span></button>`:'';
-    const endMatter=(hasSrc||hasAsk)?`<div class="st-meta-foot"><div class="st-meta-row">${srcBtn}${(hasSrc&&hasAsk)?'<span class="st-meta-sep" aria-hidden="true">&middot;</span>':''}${askBtn}</div>${fnList}</div>`:'';
+    const endMatter=(hasSrc||hasAsk)?`<div class="st-meta-foot"><div class="st-meta-row">${srcBtn}${askBtn}</div>${fnList}</div>`:'';
     let chCue='';
     if(!isClose&&ch.branch_person&&N[ch.branch_person]&&!N[ch.branch_person].u13){
       const bpId=ch.branch_person;
