@@ -105,5 +105,45 @@ class Locales(unittest.TestCase):
             self.assertTrue(all(isinstance(v, str) and v for v in data["ui"].values()), path.name)
 
 
+class KinshipPackDetection(unittest.TestCase):
+    def test_hidden_by_default_when_no_south_asia_signals(self):
+        people = [
+            {"id": "a", "birthplace": "Padula, Salerno, Italy", "deathplace": "Chicago, Illinois, United States"},
+            {"id": "b", "birthplace": "Caracas, Venezuela", "native_name": {"text": "Κατερίνα", "lang": "el"}},
+        ]
+        self.assertEqual(H.resolve_kinship_packs({"languages": ["en", "es"]}, people, ["en", "es"]), [])
+
+    def test_false_positive_places_stay_hidden(self):
+        people = [
+            {"id": "a", "birthplace": "Bombay, New York, United States"},
+            {"id": "b", "birthplace": "Delhi, New York, United States"},
+            {"id": "c", "birthplace": "Montgomery, Alabama, United States"},
+            {"id": "d", "birthplace": "Indianapolis, Indiana, United States"},
+        ]
+        self.assertEqual(H.resolve_kinship_packs({}, people, ["en"]), [])
+
+    def test_detected_from_site_languages(self):
+        self.assertIsNone(H.resolve_kinship_packs({"languages": ["en", "ta"]}, [], ["en", "ta"]))
+
+    def test_detected_from_native_name_lang_or_script(self):
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "native_name": {"text": "Kiran", "lang": "pa"}}], ["en"]))
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "native_name": "கிரண்"}], ["en"]))
+
+    def test_detected_from_house_type_or_localized_notes(self):
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "house_or_patronymic": {"type": "tharavad", "value": "X"}}], ["en"]))
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "notes_hi": ["नमस्ते"]}], ["en"]))
+
+    def test_detected_from_south_asia_places(self):
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "birthplace": "Amritsar, Punjab, India"}], ["en"]))
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "migrations": [{"from": "Lyallpur, British India", "to": "London, UK"}]}], ["en"]))
+        self.assertIsNone(H.resolve_kinship_packs({}, [{"id": "a", "birthplace": "New Delhi"}], ["en"]))
+
+    def test_explicit_site_config_always_overrides(self):
+        sa_person = [{"id": "a", "birthplace": "Chennai, Tamil Nadu, India"}]
+        self.assertEqual(H.resolve_kinship_packs({"kinship_packs": []}, sa_person, ["en", "ta"]), [])
+        self.assertEqual(H.resolve_kinship_packs({"kinship_packs": False}, sa_person, ["en", "ta"]), [])
+        self.assertEqual(H.resolve_kinship_packs({"kinship_packs": ["hi", "pa"]}, [], ["en"]), ["hi", "pa"])
+
+
 if __name__ == "__main__":
     unittest.main()

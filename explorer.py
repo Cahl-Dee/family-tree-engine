@@ -1538,7 +1538,7 @@ SITE_JS = {
     'medTransEs': RULES.get('media_title_translations_es') or [],
     'langs': _langs,
     'locales': {c: json.loads((ENGINE_ROOT / 'locales' / f'{c}.json').read_text(encoding='utf-8')) for c in _langs if c not in ('en', 'es')},
-    'kinPacks': SITE.get('kinship_packs'),
+    'kinPacks': heritage.resolve_kinship_packs(SITE, P, _langs),
 }
 _img_ext_re = re.compile(r'\.(?:jpe?g|png|webp)$', re.I)
 def _thumb_rel(u):
