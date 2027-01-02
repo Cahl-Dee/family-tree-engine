@@ -647,10 +647,10 @@ function _schedTileRedraw(){
   if(_tileRedrawRaf)return;
   _tileRedrawRaf=requestAnimationFrame(()=>{_tileRedrawRaf=0;renderMapCanvas()});
 }
-function _drawStreetTiles(ctx,W,H,thm,w2s){
-  // Load crisp Esri World Gray Canvas street/water tiles (no API key, CORS *) at city/neighborhood zoom or when viewing an overlay
+function _drawStreetTiles(ctx,W,H,thm,w2s,layerAlpha,nowMs){
+  // Load crisp Esri World Gray Canvas street/water tiles (no API key, CORS *) with parent/child fallback and smooth fade-in
   const pxPerDeg=M.k*KX;
-  const z=Math.max(10,Math.min(16,Math.round(Math.log2((pxPerDeg*360)/256))));
+  const z=Math.max(6,Math.min(16,Math.round(Math.log2((pxPerDeg*360)/256))));
   const n=Math.pow(2,z);
   const lonL=Math.max(-180,M.lon-(mapCenterX())/(KX*M.k));
   const lonR=Math.min(180,M.lon+(W-mapCenterX())/(KX*M.k));
@@ -662,50 +662,119 @@ function _drawStreetTiles(ctx,W,H,thm,w2s){
   const y2lat=ty=>Math.atan(Math.sinh(Math.PI*(1-2*ty/n)))*180/Math.PI;
   const x0=Math.max(0,lon2x(lonL)),x1=Math.min(n-1,lon2x(lonR));
   const y0=Math.max(0,lat2y(latT)),y1=Math.min(n-1,lat2y(latB));
-  if((x1-x0+1)*(y1-y0+1)>64)return false;
+  if((x1-x0+1)*(y1-y0+1)>64)return {drewAny:false,allReady:false,fading:false};
   const baseSvc=thm.dark?'World_Dark_Gray_Base':'World_Light_Gray_Base';
   const refSvc=thm.dark?'World_Dark_Gray_Reference':'World_Light_Gray_Reference';
-  const getTile=(svc,tx,ty)=>{
-    const key=`${svc}/${z}/${ty}/${tx}`;
+  const maxCache=innerWidth<=860?160:300;
+  const isReady=im=>Boolean(im&&im.complete&&im.naturalWidth>0&&!im._err);
+  const touch=(key,im)=>{_tileCache.delete(key);_tileCache.set(key,im)};
+  const getTile=(svc,tz,tx,ty)=>{
+    const key=`${svc}/${tz}/${ty}/${tx}`;
     let im=_tileCache.get(key);
-    if(!im){
-      im=new Image();
-      im.crossOrigin='anonymous';
-      im.decoding='async';
-      im.onload=_schedTileRedraw;
-      im.onerror=()=>{im._err=true};
-      im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${svc}/MapServer/tile/${z}/${ty}/${tx}`;
-      _tileCache.set(key,im);
-      if(_tileCache.size>260)_tileCache.delete(_tileCache.keys().next().value);
-    }
+    if(im){touch(key,im);return im}
+    im=new Image();
+    im.crossOrigin='anonymous';
+    im.decoding='async';
+    im.onload=()=>{im._loadedAt=performance.now();_schedTileRedraw()};
+    im.onerror=()=>{im._err=true};
+    im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${svc}/MapServer/tile/${tz}/${ty}/${tx}`;
+    _tileCache.set(key,im);
+    while(_tileCache.size>maxCache)_tileCache.delete(_tileCache.keys().next().value);
     return im;
   };
-  let drewAny=false,allReady=true;
+  const drawFallback=(tx,ty,px0,py0,pw,ph)=>{
+    // 1. Walk up cached parent zoom levels (eliminates flash when zooming IN)
+    for(let dz=1;dz<=4&&z-dz>=6;dz++){
+      const pz=z-dz,ptx=tx>>dz,pty=ty>>dz;
+      const pKey=`${baseSvc}/${pz}/${pty}/${ptx}`;
+      const pim=_tileCache.get(pKey);
+      if(isReady(pim)){
+        touch(pKey,pim);
+        const span=1<<dz;
+        const sw=pim.naturalWidth/span,sh=pim.naturalHeight/span;
+        const sx=(tx&(span-1))*sw,sy=(ty&(span-1))*sh;
+        ctx.drawImage(pim,sx,sy,sw,sh,px0,py0,pw,ph);
+        const prKey=`${refSvc}/${pz}/${pty}/${ptx}`;
+        const pref=_tileCache.get(prKey);
+        if(isReady(pref)){
+          touch(prKey,pref);
+          ctx.drawImage(pref,sx,sy,sw,sh,px0,py0,pw,ph);
+        }
+        return true;
+      }
+    }
+    // 2. Check cached child zoom level (eliminates flash when zooming OUT)
+    if(z<16){
+      const cz=z+1,hw=pw/2,hh=ph/2;
+      let drewChild=false;
+      for(let dx=0;dx<2;dx++){
+        for(let dy=0;dy<2;dy++){
+          const cx=tx*2+dx,cy=ty*2+dy;
+          const cKey=`${baseSvc}/${cz}/${cy}/${cx}`;
+          const cim=_tileCache.get(cKey);
+          if(isReady(cim)){
+            touch(cKey,cim);
+            ctx.drawImage(cim,px0+dx*hw,py0+dy*hh,hw+0.5,hh+0.5);
+            const crKey=`${refSvc}/${cz}/${cy}/${cx}`;
+            const cref=_tileCache.get(crKey);
+            if(isReady(cref)){
+              touch(crKey,cref);
+              ctx.drawImage(cref,px0+dx*hw,py0+dy*hh,hw+0.5,hh+0.5);
+            }
+            drewChild=true;
+          }
+        }
+      }
+      if(drewChild)return true;
+    }
+    return false;
+  };
+  const fadeDur=REDUCED()?0:180;
+  let drewAny=false,allReady=true,fading=false;
   ctx.save();
   for(let tx=x0;tx<=x1;tx++){
     const loW=x2lon(tx),loE=x2lon(tx+1);
     for(let ty=y0;ty<=y1;ty++){
       const laN=y2lat(ty),laS=y2lat(ty+1);
-      const im=getTile(baseSvc,tx,ty);
-      if(im.complete&&im.naturalWidth>0&&!im._err){
-        const [px0,py0]=w2s(laN,loW),[px1,py1]=w2s(laS,loE);
-        ctx.drawImage(im,px0,py0,px1-px0+0.6,py1-py0+0.6);
-        const ref=getTile(refSvc,tx,ty);
-        if(ref.complete&&ref.naturalWidth>0&&!ref._err){
-          ctx.drawImage(ref,px0,py0,px1-px0+0.6,py1-py0+0.6);
+      const [px0,py0]=w2s(laN,loW),[px1,py1]=w2s(laS,loE);
+      const pw=px1-px0+0.6,ph=py1-py0+0.6;
+      const im=getTile(baseSvc,z,tx,ty);
+      const ready=isReady(im);
+      let fade=1;
+      if(ready&&fadeDur>0&&im._loadedAt){
+        fade=Math.min(1,(nowMs-im._loadedAt)/fadeDur);
+        if(fade<1)fading=true;
+      }
+      if(!ready||fade<1){
+        ctx.globalAlpha=layerAlpha;
+        if(drawFallback(tx,ty,px0,py0,pw,ph))drewAny=true;
+      }
+      if(ready){
+        ctx.globalAlpha=layerAlpha*fade;
+        ctx.drawImage(im,px0,py0,pw,ph);
+        const ref=getTile(refSvc,z,tx,ty);
+        if(isReady(ref)){
+          let rFade=1;
+          if(fadeDur>0&&ref._loadedAt){
+            rFade=Math.min(1,(nowMs-ref._loadedAt)/fadeDur);
+            if(rFade<1)fading=true;
+          }
+          ctx.globalAlpha=layerAlpha*Math.min(fade,rFade);
+          ctx.drawImage(ref,px0,py0,pw,ph);
         }
         drewAny=true;
+        if(fade<1)allReady=false;
       }else{
         allReady=false;
       }
     }
   }
   ctx.restore();
-  return {drewAny,allReady};
+  return {drewAny,allReady,fading};
 }
-function _tilesReadyForView(W,H,thm){
+function _tilesReadyForView(W,H,thm,nowMs){
   const pxPerDeg=M.k*KX;
-  const z=Math.max(10,Math.min(16,Math.round(Math.log2((pxPerDeg*360)/256))));
+  const z=Math.max(6,Math.min(16,Math.round(Math.log2((pxPerDeg*360)/256))));
   const n=Math.pow(2,z);
   const lonL=Math.max(-180,M.lon-(mapCenterX())/(KX*M.k));
   const lonR=Math.min(180,M.lon+(W-mapCenterX())/(KX*M.k));
@@ -717,10 +786,12 @@ function _tilesReadyForView(W,H,thm){
   const y0=Math.max(0,lat2y(latT)),y1=Math.min(n-1,lat2y(latB));
   if((x1-x0+1)*(y1-y0+1)>64)return false;
   const baseSvc=thm.dark?'World_Dark_Gray_Base':'World_Light_Gray_Base';
+  const fadeDur=REDUCED()?0:180;
   for(let tx=x0;tx<=x1;tx++){
     for(let ty=y0;ty<=y1;ty++){
       const im=_tileCache.get(`${baseSvc}/${z}/${ty}/${tx}`);
       if(!im||!im.complete||im.naturalWidth<=0||im._err)return false;
+      if(fadeDur>0&&im._loadedAt&&(nowMs-im._loadedAt)<fadeDur)return false;
     }
   }
   return true;
@@ -1221,10 +1292,12 @@ function renderMapCanvas(){
   ctx.fillStyle=thm.sea;
   ctx.fillRect(0,0,W,H);
 
-  // 1. World graticule & landmass (skip when opaque Esri street tiles already cover 100% of viewport)
+  // 1. World graticule & landmass (smoothly crossfades into Esri tiles from k=80..200; skipped once tiles are 100% opaque & loaded)
   const activeOv=getActiveMapOv();
-  const useStreetTiles=(M.k>=55)||(Boolean(activeOv)&&M.k>=25);
-  const skipVectorBase=useStreetTiles&&_tilesReadyForView(W,H,thm);
+  let tileAlpha=Math.max(0,Math.min(1,(M.k-80)/120));
+  if(activeOv)tileAlpha=Math.max(tileAlpha,Math.max(0,Math.min(1,(M.k-25)/40)));
+  const useStreetTiles=tileAlpha>0.01;
+  const skipVectorBase=tileAlpha>=0.99&&_tilesReadyForView(W,H,thm,nowMs);
   if(!skipVectorBase){
     ctx.save();
     ctx.translate(sx0,sy0);
@@ -1277,11 +1350,12 @@ function renderMapCanvas(){
     ctx.restore();
   }
 
-  // 1a. High-zoom Esri World Gray Canvas street/water basemap tiles
-  let drewStreetTiles=false;
+  // 1a. High-zoom Esri World Gray Canvas street/water basemap tiles (smooth crossfade + parent/child fallback)
+  let drewStreetTiles=false,tilesFading=false;
   if(useStreetTiles){
-    const trRes=_drawStreetTiles(ctx,W,H,thm,w2s);
+    const trRes=_drawStreetTiles(ctx,W,H,thm,w2s,tileAlpha,nowMs);
     drewStreetTiles=Boolean(trRes&&trRes.drewAny);
+    tilesFading=Boolean(trRes&&trRes.fading);
   }
 
   // 1b. Georeferenced historical map overlay (beneath arcs & pins; supports Blend opacity or Wipe split)
@@ -1307,6 +1381,7 @@ function renderMapCanvas(){
   }
   if(drewStreetTiles){
     ctx.save();
+    ctx.globalAlpha=tileAlpha;
     ctx.font='10px system-ui,-apple-system,sans-serif';
     ctx.fillStyle=thm.dark?'rgba(236,235,228,0.45)':'rgba(31,33,29,0.45)';
     ctx.textAlign='left';ctx.textBaseline='bottom';
@@ -1331,7 +1406,7 @@ function renderMapCanvas(){
     }
   }
 
-  let needFrame=false;
+  let needFrame=tilesFading;
   const activeIdx=hoverPin>=0?hoverPin:(placePin&&$('panel').classList.contains('on')?pins.findIndex(p=>p.places.some(g=>g.name===placePin.name)):-1);
 
   // 3. Opt-in migration arcs (single clean curve style + smooth draw-in during Play!)
