@@ -2819,6 +2819,74 @@
         "url": "https://saindianroutes.co.za/search",
         "notes": "Search migration indexes for people leaving India."
       }
+    ],
+    "Pakistan": [
+      {
+        "source": "Families in British India Society — Pakistan",
+        "url": "https://search.fibis.org/bin/index.php",
+        "notes": "Search pre-partition cemetery lists under India."
+      }
+    ],
+    "Sri Lanka": [
+      {
+        "source": "Dutch Burgher Union genealogies",
+        "url": "https://www.thedutchburgherunion.org/journals-genealogies/",
+        "notes": "Dutch thombo index."
+      },
+      {
+        "source": "Dutch thombo index",
+        "url": "https://archives.gov.lk/search-the-index-of-dutch-thombo",
+        "notes": "Families and land in Colombo and Galle districts, 18th century."
+      },
+      {
+        "source": "Kabristan name lists",
+        "url": "https://www.kabristan.org.uk/kabristan-indexes",
+        "notes": "Search cemetery and memorial transcriptions by name. Full entries may require payment."
+      }
+    ],
+    "Taiwan": [
+      {
+        "source": "colonial staff lists",
+        "url": "https://who.ith.sinica.edu.tw/",
+        "notes": "National library genealogy catalog, colonial staff lists."
+      },
+      {
+        "source": "National library genealogy catalog",
+        "url": "https://rbook.ncl.edu.tw/NCLSearch/Search/Index/3",
+        "notes": "National library genealogy catalog, colonial staff lists."
+      },
+      {
+        "source": "Taiwan Memory — National Central Library",
+        "url": "https://taiwanmemory.ncl.edu.tw/",
+        "notes": "Search gazetteers and local histories by county and surname. Compare ancestral villages with earlier jurisdictions."
+      }
+    ],
+    "Moldova": [
+      {
+        "source": "Arcanum Newspapers",
+        "url": "https://adt.arcanum.com/ro/discover/",
+        "notes": "Historic Bessarabian and Moldovan newspapers."
+      },
+      {
+        "source": "Deportari.org",
+        "url": "https://deportari.org/",
+        "notes": "Deportation lists for 1949. Check the original archival file."
+      },
+      {
+        "source": "FamilySearch — Moldova, Church Books, 1811–1936",
+        "url": "https://www.familysearch.org/search/",
+        "notes": "Search under the historical Bessarabian district as well as the modern town."
+      },
+      {
+        "source": "Moldova Public Services Agency",
+        "url": "https://www.asp.gov.md/",
+        "notes": "Civil registration and certificate requests."
+      },
+      {
+        "source": "National Agency of Archives of Moldova",
+        "url": "https://arhiva.gov.md",
+        "notes": "Parish registers, revision lists and notarial records from historical Bessarabia. Check the fond and district in the guide."
+      }
     ]
   }
 }

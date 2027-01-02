@@ -277,6 +277,9 @@ def _clean_name_for_match(name: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_CJK_NAME_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+
+
 def _name_match_candidates(living_names, own_name: str = "") -> list[str]:
     own_f = fold(_clean_name_for_match(own_name))
     out: list[str] = []
@@ -287,8 +290,16 @@ def _name_match_candidates(living_names, own_name: str = "") -> list[str]:
         if not fc or fc == own_f or fc in seen:
             continue
         words = [w for w in re.split(r"[\s,;/()\[\]-]+", fc) if w]
-        # Require at least 2 tokens and >=5 folded chars to avoid false positives on short single words
-        if len(words) < 2 or len(fc) < 5:
+        is_cjk = bool(_CJK_NAME_RE.search(cleaned))
+        # Allow spaceless CJK names (>=2 chars), multi-word names (>=5 folded chars),
+        # or distinctive single-word names (>=6 folded chars, e.g. South Asian mononyms).
+        if is_cjk:
+            if len(cleaned) < 2:
+                continue
+        elif len(words) < 2:
+            if len(fc) < 6:
+                continue
+        elif len(fc) < 5:
             continue
         seen.add(fc)
         out.append(cleaned)
@@ -297,6 +308,9 @@ def _name_match_candidates(living_names, own_name: str = "") -> list[str]:
 
 
 def _living_name_pattern(name: str) -> re.Pattern[str]:
+    if _CJK_NAME_RE.search(name):
+        # CJK text has no spaces between names and particles (e.g. '佐藤健一の母')
+        return re.compile(re.escape(name.strip()), re.I | re.U)
     tokens = [t for t in re.split(r"[\s/]+", name.strip()) if t]
     # Allow optional GEDCOM slashes or whitespace/punctuation between tokens
     body = r"[\s/]+".join(re.escape(t) for t in tokens)

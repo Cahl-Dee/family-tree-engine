@@ -293,6 +293,18 @@ def expand_terms(
                 if g not in seen:
                     terms.append(g)
                     seen.add(g)
+    # Built-in orthography expansions: German ASCII umlauts (ae/oe/ue -> a/o/u) & common Arabic transliterations
+    for cand in list(terms):
+        if any(dg in cand for dg in ("ae", "oe", "ue")):
+            alt = cand.replace("ae", "a").replace("oe", "o").replace("ue", "u")
+            if alt != cand and alt not in seen:
+                terms.append(alt)
+                seen.add(alt)
+    if any(tok in q_toks or tok == q for tok in ("mohamed", "mohammed", "muhammad", "mohamad", "mahomed")):
+        for mv in ("mohamed", "mohammed", "muhammad", "mohamad", "mahomed"):
+            if mv not in seen:
+                terms.append(mv)
+                seen.add(mv)
     return terms
 
 
@@ -746,11 +758,50 @@ def _load_ledger_dict() -> dict[str, Any]:
     return {}
 
 
+_COUNTRY_TO_REGIONAL_GROUPS: dict[str, tuple[str, ...]] = {
+    "Lebanon": ("Middle East, North Africa and Persian Gulf", "Christian missions and church manuscripts"),
+    "Syria": ("Middle East, North Africa and Persian Gulf", "Christian missions and church manuscripts"),
+    "Palestine": ("Middle East, North Africa and Persian Gulf", "Jewish communities and diaspora"),
+    "Israel": ("Jewish communities and diaspora", "Middle East, North Africa and Persian Gulf"),
+    "Egypt": ("Middle East, North Africa and Persian Gulf",),
+    "Iraq": ("Middle East, North Africa and Persian Gulf",),
+    "Turkey": ("Middle East, North Africa and Persian Gulf", "Christian missions and church manuscripts"),
+    "Poland": ("Galicia and Bukovina (Poland, Ukraine and Romania)", "Central and Eastern Europe, including the former Habsburg lands", "Jewish communities and diaspora"),
+    "Ukraine": ("Galicia and Bukovina (Poland, Ukraine and Romania)", "Caucasus, Russian Empire and Soviet repression", "Jewish communities and diaspora"),
+    "Romania": ("Galicia and Bukovina (Poland, Ukraine and Romania)", "Central and Eastern Europe, including the former Habsburg lands"),
+    "Austria": ("Central and Eastern Europe, including the former Habsburg lands", "Europe and European parish registers"),
+    "Hungary": ("Central and Eastern Europe, including the former Habsburg lands",),
+    "Czechia": ("Central and Eastern Europe, including the former Habsburg lands",),
+    "Slovakia": ("Central and Eastern Europe, including the former Habsburg lands",),
+    "Belarus": ("Caucasus, Russian Empire and Soviet repression", "Jewish communities and diaspora"),
+    "Russia": ("Caucasus, Russian Empire and Soviet repression",),
+    "Moldova": ("Caucasus, Russian Empire and Soviet repression", "Jewish communities and diaspora"),
+    "Georgia": ("Caucasus, Russian Empire and Soviet repression",),
+    "Armenia": ("Caucasus, Russian Empire and Soviet repression",),
+    "Azerbaijan": ("Caucasus, Russian Empire and Soviet repression",),
+    "India": ("British Empire and Commonwealth",),
+    "Pakistan": ("British Empire and Commonwealth",),
+    "Bangladesh": ("British Empire and Commonwealth",),
+    "Sri Lanka": ("British Empire and Commonwealth",),
+    "Jamaica": ("British Empire and Commonwealth", "Slavery, slave trade and emancipation"),
+    "Barbados": ("British Empire and Commonwealth", "Slavery, slave trade and emancipation"),
+    "Trinidad and Tobago": ("British Empire and Commonwealth", "Slavery, slave trade and emancipation"),
+    "United Kingdom": ("British Empire and Commonwealth", "Europe and European parish registers"),
+    "Canada": ("British Empire and Commonwealth",),
+    "Australia": ("British Empire and Commonwealth",),
+    "New Zealand": ("British Empire and Commonwealth",),
+    "Norway": ("Nordic migration",),
+    "Sweden": ("Nordic migration",),
+    "Denmark": ("Nordic migration",),
+    "Finland": ("Nordic migration",),
+}
+
+
 def _match_baseline_archives(country: str, place: str = "", ledger: dict[str, Any] | None = None, limit: int = 10) -> list[dict[str, str]]:
     cat = _load_archive_catalog()
     ck = _COUNTRY_TO_CATALOG.get(country, country)
     place_f = ri.fold(place)
-    tokens = [t for t in re.split(r"[,;/()]+", place_f) if len(t.strip()) >= 3]
+    tokens = [t.strip() for t in re.split(r"[,;/()]+", place_f) if len(t.strip()) >= 2]
     out: list[dict[str, str]] = []
     seen_urls: set[str] = set()
 
@@ -760,7 +811,7 @@ def _match_baseline_archives(country: str, place: str = "", ledger: dict[str, An
             if not isinstance(da, dict):
                 continue
             reg_f = ri.fold(f"{da.get('region', '')} {da.get('archive', '')} {da.get('notes', '')}")
-            if (ck and ri.fold(ck) in reg_f) or (country and ri.fold(country) in reg_f) or any(t.strip() in reg_f for t in tokens):
+            if (ck and ri.fold(ck) in reg_f) or (country and ri.fold(country) in reg_f) or any(t in reg_f for t in tokens if len(t) >= 3):
                 u = (da.get("url") or "").strip()
                 if u and u in seen_urls:
                     continue
@@ -773,12 +824,12 @@ def _match_baseline_archives(country: str, place: str = "", ledger: dict[str, An
                     "origin": "discovered_archives",
                 })
 
-    # 2. Curated baseline floor entries for country (prioritizing entries mentioning local tokens)
+    # 2. Curated baseline floor entries for country (prioritizing entries matching local tokens)
     c_items = list((cat.get("countries") or {}).get(ck, ()))
     if tokens:
         c_items.sort(
             key=lambda e: (
-                0 if any(t.strip() in ri.fold(f"{e.get('source', '')} {e.get('notes', '')}") for t in tokens) else 1,
+                0 if any(t in ri.fold(f"{e.get('source', '')} {e.get('notes', '')}") for t in tokens if len(t) >= 3) else 1,
                 e.get("source", ""),
             )
         )
@@ -791,6 +842,32 @@ def _match_baseline_archives(country: str, place: str = "", ledger: dict[str, An
         out.append({"source": e.get("source", ""), "url": u, "notes": e.get("notes", ""), "origin": "baseline_catalog"})
         if len(out) >= limit:
             break
+
+    # 3. Matching regional_and_community groups (covers historical empires, diaspora, and territories without standalone country keys)
+    if len(out) < limit:
+        reg_groups = list(_COUNTRY_TO_REGIONAL_GROUPS.get(ck, ()))
+        if any(k in place_f for k in ("galicia", "bukovina", "habsburg", "bohemia", "moravia")):
+            reg_groups.append("Galicia and Bukovina (Poland, Ukraine and Romania)")
+        if any(k in place_f for k in ("jewish", "yiddish", "shtetl", "pale of settlement")):
+            reg_groups.append("Jewish communities and diaspora")
+        reg_map = cat.get("regional_and_community") or {}
+        for gname in dict.fromkeys(reg_groups):
+            for e in reg_map.get(gname, ()):
+                u = (e.get("url") or "").strip()
+                if u and u in seen_urls:
+                    continue
+                if u:
+                    seen_urls.add(u)
+                out.append({
+                    "source": e.get("source", ""),
+                    "url": u,
+                    "notes": e.get("notes", ""),
+                    "origin": f"regional:{gname}",
+                })
+                if len(out) >= limit:
+                    break
+            if len(out) >= limit:
+                break
     return out
 
 
@@ -862,6 +939,36 @@ def _build_discovery_queries(place: str, country: str, era: str = "", religion: 
             "purpose": "German-language parish, Ortsfamilienbuch & cantonal/state archive discovery",
             "query": f'"{locality}" Kirchenbuch OR Ortsfamilienbuch OR Staatsarchiv OR Adressbuch'.strip(),
         })
+    elif cf in ("china", "taiwan", "japan", "south korea", "north korea"):
+        queries.append({
+            "channel": "local_volunteer_academic",
+            "purpose": "CJK genealogy, clan zupu/jokbo/koseki & local gazetteer archive discovery",
+            "query": f'"{locality}" 族譜 OR 家譜 OR 戸籍 OR 地方志 OR 檔案館'.strip(),
+        })
+    elif cf in ("lebanon", "syria", "palestine", "egypt", "iraq", "jordan", "morocco"):
+        queries.append({
+            "channel": "religious_parish",
+            "purpose": "Arabic/Levantine church, consular & Ottoman population register discovery",
+            "query": f'"{locality}" سجل نفوس OR أرشيف كنيسة OR الهجرة المهجر OR Ottoman Nufus'.strip(),
+        })
+    elif cf in ("poland", "ukraine", "belarus", "russia", "moldova"):
+        queries.append({
+            "channel": "religious_parish",
+            "purpose": "Slavic/Eastern European metrical book & state archive discovery",
+            "query": f'"{locality}" метрическая книга OR метричні книги OR księgi metrykalne OR архив'.strip(),
+        })
+    elif cf == "france":
+        queries.append({
+            "channel": "civil_vital",
+            "purpose": "French departmental archives (état civil & registres paroissiaux)",
+            "query": f'"{locality}" "archives départementales" "état civil" OR "registres paroissiaux"'.strip(),
+        })
+    elif cf in ("brazil", "portugal"):
+        queries.append({
+            "channel": "religious_parish",
+            "purpose": "Portuguese-language parish, cartório & immigration archive discovery",
+            "query": f'"{locality}" "arquivo distrital" OR "registro civil" OR paroquiais OR "cartório"'.strip(),
+        })
     return queries
 
 
@@ -890,8 +997,8 @@ def cmd_discover(args: argparse.Namespace) -> None:
         place = row["birthplace"] or row["buried"] or args.target
         if not country:
             country = row["birth_country"] or ri.infer_country(place) or ""
-        byr = year_of(row["born"])
-        dyr = year_of(row["died"])
+        byr = row["born_year"] or ri.extract_year(row["born"])
+        dyr = row["died_year"] or ri.extract_year(row["died"])
         if byr and dyr:
             era = f"{byr}-{dyr}"
         elif byr:
@@ -907,7 +1014,7 @@ def cmd_discover(args: argparse.Namespace) -> None:
     # Check which channels already appear in ledger negatives for this locality/person
     checked_channels: set[str] = set()
     kw_blob = ri.fold(f"{target_label} {place}").split()
-    key_tokens = [t for t in kw_blob if len(t) >= 4][:6]
+    key_tokens = [t for t in kw_blob if len(t) >= 2][:8]
     for sec in ("negative_archives", "exhausted_searches"):
         for item in ledger.get(sec) or ():
             if not isinstance(item, dict):

@@ -120,6 +120,64 @@ class TestArchiveDiscoveryWorkflow(unittest.TestCase):
             check_integrity._check_research_ledger(tree, errs2, warns2)
             self.assertTrue(any("overbroad exhaustion" in w for w in warns2))
 
+            # 5. P0-1 regression: discover by person ID (not just place string) must not crash
+            people = json.loads((tree / "people.json").read_text(encoding="utf-8"))
+            first_pid = people[0]["id"]
+            res_pid = subprocess.run(
+                [sys.executable, str(ENGINE_DIR / "research.py"), "--data", str(tree), "discover", first_pid, "--json"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(res_pid.stdout)["person_id"], first_pid)
+
+            # 6. P1-1 regression: gap_or_next refusal & overbroad exhaustion checks
+            ledger["negative_archives"] = [{
+                "archive": "Example Portal",
+                "branch": "testbranch",
+                "target": "Jane Doe",
+                "status": "not_found",
+                "gap_or_next": "Blocked by Cloudflare Turnstile 403",
+            }]
+            (tree / "research_ledger.json").write_text(json.dumps(ledger), encoding="utf-8")
+            errs3, warns3 = [], []
+            check_integrity._check_research_ledger(tree, errs3, warns3)
+            self.assertTrue(any("refusal/block" in e for e in errs3))
+
+            # 7. P1-2 regression: regional_and_community matching for Lebanon & Jamaica
+            for place_q in ("Bsharri, Mount Lebanon, Ottoman Syria", "Kingston, Jamaica"):
+                res_r = subprocess.run(
+                    [sys.executable, str(ENGINE_DIR / "research.py"), "--data", str(tree), "discover", place_q, "--json"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                pr = json.loads(res_r.stdout)
+                self.assertGreater(len(pr["baseline_archives"]), 0, f"Expected regional archives for {place_q}")
+
+    def test_multi_ancestry_privacy_and_orthography_regressions(self):
+        import privacy_rules
+        import research_index as ri
+        import research
+
+        # P0-3: spaceless CJK & single-word South Asian living names must be detected & scrubbed
+        self.assertTrue(privacy_rules.find_living_name_mentions("Mother of 陳美玲", ["陳美玲"]))
+        self.assertTrue(privacy_rules.find_living_name_mentions("佐藤健一の母", ["佐藤健一"]))
+        self.assertTrue(privacy_rules.find_living_name_mentions("Daughter of Ramasamy", ["Ramasamy"]))
+        self.assertNotIn("陳美玲", privacy_rules.scrub_living_names_from_text("Mother of 陳美玲", ["陳美玲"]))
+
+        # P1-3: Ukrainian 'ї' preserved across fold() for SQLite unicode61 FTS5 compatibility
+        self.assertEqual(ri.fold("Київ"), "київ")
+
+        # P1-4: German ASCII umlauts & Mohamed transliteration expansion
+        self.assertIn("forster", research.expand_terms("Foerster", folded_groups=[]))
+        self.assertIn("buschlen", research.expand_terms("Bueschlen", folded_groups=[]))
+        self.assertIn("mohammed", research.expand_terms("Mohamed", folded_groups=[]))
+
+        # P1-5: Historical polities infer_country
+        self.assertEqual(ri.infer_country("Braunschweig, Duchy of Braunschweig"), "Germany")
+        self.assertEqual(ri.infer_country("Bsharri, Mount Lebanon, Ottoman Syria"), "Lebanon")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -29,7 +29,9 @@ from media_safety import check_magic_bytes, has_gps_metadata
 from migrations import validate_person_migrations
 from privacy_rules import (
     CONFIDENCE_VALUES,
+    MONTH_DAY_RE,
     MONTH_RE,
+    NUMERIC_DOB_RE,
     check_living_pii_text,
     extract_year,
     is_child_person,
@@ -469,7 +471,7 @@ def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: 
             st = str(item.get("status") or "").strip().lower()
             arch = str(item.get("archive") or "").strip()
             blob = " ".join(
-                str(item.get(k) or "") for k in ("result", "reason", "notes", "summary", "error")
+                str(item.get(k) or "") for k in ("result", "reason", "notes", "summary", "error", "gap_or_next")
             )
             if _LEDGER_REFUSAL_RE.search(blob):
                 if st == "not_found":
@@ -614,8 +616,12 @@ def check_current_tree(
                     if not other_sib or pid not in other_sib:
                         errors.append(f"Asymmetric sibling link: {pid} -> {sib} (run `python3 research.py fix-links`)")
         born = p.get("born", "")
-        if p.get("living") and born and (
-            MONTH_RE.search(born) or re.search(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", born)
+        lv = is_living_privacy(p, rules)
+        if lv and born and (
+            MONTH_DAY_RE.search(born)
+            or NUMERIC_DOB_RE.search(born)
+            or MONTH_RE.search(born)
+            or re.search(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日", born)
         ):
             errors.append(f"Privacy violation: living person {pid} has exact month/day DOB ({born!r})")
         # Anti-hallucination signal: warn when a deceased ancestor at gen >= 3 has confirmed parents
