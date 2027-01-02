@@ -412,7 +412,8 @@ details[open]>:not(summary){animation:fadeUp 220ms var(--ease-out) both}
 #moptbtn.active.on .dot{background:var(--aci)}
 #v-places .dock,#v-places .zoombar,#mapov-bar{transition:left 260ms var(--ease-out),right 260ms var(--ease-out)}
 #map-chips .fchip{max-width:165px}
-#map-chips .fchip .fchip-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#tree-chips .fchip-focus{max-width:185px}
+.fchip .fchip-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 @media(min-width:861px){
  body.place-open #v-places .dock{left:calc((100vw - min(500px,calc(100vw - 20px)) - 22px) / 2)}
  body.place-open #v-places .zoombar{right:calc(min(500px,calc(100vw - 20px)) + 22px)}
@@ -1410,6 +1411,8 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
  #v-places .dock{flex-wrap:nowrap;justify-content:center;gap:6px}
  #v-places .dock .pill button{padding:6px 10px;font-size:13px}
  .dock-chips{display:none}
+ #tree-chips:has(.fchip-focus){display:flex}
+ #tree-chips .fchip:not(.fchip-focus){display:none}
  .sub-nav{top:calc(max(10px,env(safe-area-inset-top)) + 50px)}
  #maptime{top:calc(max(10px,env(safe-area-inset-top)) + 50px);bottom:auto;padding:5px 8px;gap:7px;border-radius:999px;width:calc(100vw - 20px)}
  #maptime .mt-lbl,#maptime .tk-mid{display:none}

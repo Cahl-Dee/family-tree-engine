@@ -897,7 +897,10 @@ def main():
                     page.wait_for_function("!document.getElementById('mepop').classList.contains('on')")
 
             # 4. Ancestor tree button from drawer must redraw chart immediately (without refresh)
+            #    and show a dismissible focus chip instead of the removed legacy #whodock pill
             page.goto(f'{url}#tree')
+            if page.locator('#whodock').count():
+                problems.append(f'Legacy #whodock element still present at width {width}')
             center_id = page.evaluate(
                 "() => Object.keys(N).find(k => k !== focus && N[k].pa && N[k].pa.length)"
             )
@@ -911,11 +914,16 @@ def main():
                     problems.append(
                         f'Ancestor tree button did not redraw chart to {center_id!r} (hub={hub_id!r}) at width {width}'
                     )
-                page.click('#home')
-                page.wait_for_function(
-                    "expected => document.querySelector('#fang .hub')?.dataset.i === expected",
-                    arg=orig_focus,
-                )
+                if not _visible(page, '#tree-chips [data-tclr="focus"]', timeout=2000):
+                    problems.append(f'Dismissible focus chip not visible when focused on {center_id!r} at width {width}')
+                else:
+                    page.click('#tree-chips [data-tclr="focus"]')
+                    page.wait_for_function(
+                        "expected => document.querySelector('#fang .hub')?.dataset.i === expected",
+                        arg=orig_focus,
+                    )
+                    if page.locator('#tree-chips [data-tclr="focus"]').count():
+                        problems.append(f'Focus chip remained after dismissing back to {orig_focus!r} at width {width}')
 
             page.goto(f'{url}#tree/{ask_profile_id}')
             page.reload()
