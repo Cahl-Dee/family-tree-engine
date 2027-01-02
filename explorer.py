@@ -1720,6 +1720,15 @@ if _ann_file.exists():
                         if _cu and _cm.get('label'):
                             _cmps.append({'url': _cu, 'label': _cm['label']})
                     if _cmps: _clean['compare'] = _cmps
+                _w = _a.get('wipe')
+                if isinstance(_w, dict):
+                    _wu = _safe_local_asset(_w.get('url', ''))
+                    if _wu:
+                        _clean['wipe'] = {
+                            'url': _wu,
+                            'before_label': _w.get('before_label') or {},
+                            'after_label': _w.get('after_label') or {},
+                        }
                 if _clean:
                     ANNOTATIONS[_su] = _clean
     except Exception as _e:

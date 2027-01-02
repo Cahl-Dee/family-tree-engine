@@ -1070,9 +1070,10 @@ def main():
                     const chs = (typeof STORY !== 'undefined' && STORY && STORY.chapters) ? STORY.chapters : [];
                     const wipeCh = chs.find(c => (c.blocks || []).some(b => b && b.type === 'wipe'));
                     const ann = (typeof ANNOT !== 'undefined' && ANNOT) ? ANNOT : {};
-                    const cmpDoc = Object.keys(ann).find(u => ann[u] && Array.isArray(ann[u].compare) && ann[u].compare.length > 0) || null;
+                    const wipeDoc = Object.keys(ann).find(u => ann[u] && ann[u].wipe && ann[u].wipe.url) || null;
+                    const cmpOnlyDoc = Object.keys(ann).find(u => ann[u] && Array.isArray(ann[u].compare) && ann[u].compare.length > 0 && !(ann[u].wipe && ann[u].wipe.url)) || null;
                     const ovs = (typeof OVS !== 'undefined' && Array.isArray(OVS)) ? OVS : [];
-                    return { wipeChId: wipeCh ? wipeCh.id : null, cmpDoc, hasOvs: ovs.length > 0, firstOvErr: ovs[0] && ovs[0].error_m ? ovs[0].error_m : null };
+                    return { wipeChId: wipeCh ? wipeCh.id : null, wipeDoc, cmpOnlyDoc, hasOvs: ovs.length > 0, firstOvErr: ovs[0] && ovs[0].error_m ? ovs[0].error_m : null };
                 }""")
 
                 # 6a. Story Then/Now Split-Wipe (when repo has a wipe block)
@@ -1108,11 +1109,19 @@ def main():
                         if ovf > 2:
                             problems.append(f'wipe mobile: horizontal overflow {ovf}px in Stories')
 
-                # 6b. Document Reader Split-Wipe (when repo has an annotated doc with compare[])
-                if caps.get('cmpDoc'):
-                    wpage.evaluate("u => openLbUrl(u)", caps['cmpDoc'])
-                    wpage.wait_for_selector('#lb.on .lb-cmp-wipe', timeout=6000)
-                    wpage.locator('#lb .lb-cmp-wipe').first.click()
+                # 6b. Document Reader Then & Now: verify compare-only docs do NOT get wipe, while explicit ann.wipe docs DO
+                if caps.get('cmpOnlyDoc'):
+                    wpage.evaluate("u => openLbUrl(u)", caps['cmpOnlyDoc'])
+                    wpage.wait_for_selector('#lb.on', timeout=6000)
+                    if wpage.locator('#lb .lb-wipe-cta').count() > 0 or not wpage.locator('#lb-wipe-toggle').is_hidden():
+                        problems.append(f'lb-wipe {vp_name}: compare-only doc {caps["cmpOnlyDoc"]} should not show wipe button')
+                    wpage.keyboard.press('Escape')
+                    wpage.wait_for_function("() => !document.getElementById('lb').classList.contains('on')")
+
+                if caps.get('wipeDoc'):
+                    wpage.evaluate("u => openLbUrl(u)", caps['wipeDoc'])
+                    wpage.wait_for_selector('#lb.on .lb-wipe-cta', timeout=6000)
+                    wpage.locator('#lb .lb-wipe-cta').first.click()
                     wpage.wait_for_selector('#lb.wiping #lb-wipe-line:not([hidden])', timeout=4000)
                     lb_line = wpage.locator('#lb-wipe-line')
                     lb_line.focus()

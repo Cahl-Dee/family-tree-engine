@@ -276,11 +276,17 @@ function renderLbSide(it){
     }
     if(loc&&loc.ll)body+=renderLbMiniMap(loc);
     if(ann&&ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
+    if(ann&&ann.wipe&&ann.wipe.url){
+      const bLbl=locTxt(ann.wipe.before_label)||tr('Then','Antes');
+      const aLbl=locTxt(ann.wipe.after_label)||tr('Now','Ahora');
+      const on=$('lb')&&$('lb').classList.contains('wiping');
+      body=`<button type="button" class="lb-wipe-cta${on?' on':''}" data-lbwipetog="1"><span>&#8596; ${on?tr('Exit Then & Now','Salir de Antes y Ahora'):tr('Compare Then & Now','Comparar Antes y Ahora')}</span><small>${esc(bLbl)} &rarr; ${esc(aLbl)}</small></button>`+body;
+    }
     if(ann&&ann.compare&&ann.compare.length){
       body+=`<div class="lb-sh">${tr('Related records','Registros relacionados')}</div><div class="lb-cmp">`+
         ann.compare.map(cm=>{
           const lbl=locTxt(cm.label).replace(/^(?:Compare|Comparar):\s*/i,'');
-          return `<div class="lb-cmp-row"><button type="button" class="lb-cmp-go" data-lbcmp="${esc(cm.url)}"><span>${esc(lbl)}</span><span>&rarr;</span></button><button type="button" class="lb-cmp-wipe" data-lbwipe="${esc(cm.url)}" data-lbwlbl="${esc(lbl)}" title="${esc(tr('Split-wipe compare','Comparar con deslizador'))}">&#8596; ${tr('Wipe','Dividir')}</button></div>`;
+          return `<button type="button" data-lbcmp="${esc(cm.url)}"><span>${esc(lbl)}</span><span>&rarr;</span></button>`;
         }).join('')+'</div>';
     }
     if(!ann&&!srcInfo){
@@ -364,32 +370,59 @@ function preloadLbAround(){
   }
 }
 function exitLbWipe(){
-  const lb=$('lb'),cmp=$('lb-img-cmp'),line=$('lb-wipe-line'),bar=$('lb-wipe-bar'),wrap=$('lb-wrap');
+  const lb=$('lb'),cmp=$('lb-img-cmp'),line=$('lb-wipe-line'),bar=$('lb-wipe-bar'),wrap=$('lb-wrap'),tog=$('lb-wipe-toggle'),tl=$('lb-wipe-tl'),trEl=$('lb-wipe-tr');
   if(!lb)return;
   lb.classList.remove('wiping');
   if(cmp){cmp.hidden=true;cmp.removeAttribute('src')}
   if(line)line.hidden=true;
   if(bar)bar.hidden=true;
+  if(tl)tl.hidden=true;
+  if(trEl)trEl.hidden=true;
   if(wrap)wrap.style.removeProperty('--wipe');
+  if(tog){tog.classList.remove('on');tog.setAttribute('aria-pressed','false')}
+  const cur=lbList&&lbList[lbIdx];
+  if(cur&&$('lb-side')&&!$('lb-side').hidden)renderLbSide(cur);
 }
-function enterLbWipe(url,label){
-  const su=safeHref(url);if(!su)return;
+function enterLbWipe(wipeObj){
+  if(!wipeObj||!wipeObj.url)return;
+  const su=safeHref(wipeObj.url);if(!su)return;
   resetLb();
-  const lb=$('lb'),cmp=$('lb-img-cmp'),line=$('lb-wipe-line'),bar=$('lb-wipe-bar'),wrap=$('lb-wrap'),lblEl=$('lb-wipe-lbl');
+  const lb=$('lb'),cmp=$('lb-img-cmp'),line=$('lb-wipe-line'),bar=$('lb-wipe-bar'),wrap=$('lb-wrap'),lblEl=$('lb-wipe-lbl'),tog=$('lb-wipe-toggle'),tl=$('lb-wipe-tl'),trEl=$('lb-wipe-tr');
   if(!lb||!cmp||!line||!wrap)return;
+  const bLbl=locTxt(wipeObj.before_label)||tr('Then','Antes');
+  const aLbl=locTxt(wipeObj.after_label)||tr('Now','Ahora');
   cmp.src=su;
-  cmp.alt=label||tr('Comparison record','Registro comparado');
+  cmp.alt=aLbl;
   cmp.hidden=false;
   line.hidden=false;
   lb.classList.add('wiping');
+  if(tl){tl.textContent=bLbl;tl.hidden=false}
+  if(trEl){trEl.textContent=aLbl;trEl.hidden=false}
   if(bar){
     bar.hidden=false;
-    if(lblEl)lblEl.textContent=`${tr('Original','Original')}  ⟷  ${label||tr('Compare','Comparar')}`;
+    if(lblEl)lblEl.textContent=`${bLbl}  ⟷  ${aLbl}`;
   }
+  if(tog){tog.classList.add('on');tog.setAttribute('aria-pressed','true')}
   initWipeSlider(wrap,line,{start:50,label:true});
   if(line._setWipe)line._setWipe(50);
+  const cur=lbList&&lbList[lbIdx];
+  if(cur&&$('lb-side')&&!$('lb-side').hidden)renderLbSide(cur);
+}
+function toggleLbWipe(){
+  const lb=$('lb'),it=lbList&&lbList[lbIdx],ann=it&&ANNOT[it.u];
+  if(!lb||!ann||!ann.wipe||!ann.wipe.url)return;
+  if(lb.classList.contains('wiping'))exitLbWipe();
+  else enterLbWipe(ann.wipe);
 }
 function showLb(dir=0){exitLbWipe();resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('lb'),it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
+  const wTog=$('lb-wipe-toggle');
+  if(wTog){
+    const hasWipe=Boolean(ann&&ann.wipe&&ann.wipe.url);
+    wTog.hidden=!hasWipe;
+    wTog.textContent=`↔ ${tr('Then & Now','Antes y Ahora')}`;
+    wTog.classList.remove('on');
+    wTog.setAttribute('aria-pressed','false');
+  }
   img.classList.remove('lb-pop','lb-next','lb-prev');
   img.alt=ttl;
   const cached=_lbPreload.get(it.u);

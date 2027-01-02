@@ -1519,22 +1519,26 @@ body.ask-wide #askpanel{width:min(620px,calc(100vw - 24px))}
 
 /* ===== Then/Now Split-Wipe (Stories + Document Reader) & Historical Map Overlays ===== */
 .st-wipe{margin:24px 0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.st-wipe-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.st-wipe-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ac)}
+.st-wipe-hint{font-size:11.5px;color:var(--mut)}
 .st-wipe figcaption{padding:10px 14px;font-size:13px;line-height:1.45;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .st-wipe figcaption a{color:var(--ac);text-decoration:underline;text-underline-offset:2px}
 .wipe-frame{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;background:var(--bg);cursor:ew-resize}
 .wipe-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
 .wipe-frame img.wipe-before{clip-path:inset(0 calc(100% - var(--wipe,50%)) 0 0)}
-.wipe-tag{position:absolute;top:10px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:.01em;background:rgba(16,18,16,.72);color:#fff;backdrop-filter:blur(6px);pointer-events:none;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wipe-tag{position:absolute;top:10px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:.01em;background:rgba(16,18,16,.72);color:#fff;backdrop-filter:blur(6px);pointer-events:none;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:5}
 .wipe-tag.left{left:10px}
 .wipe-tag.right{right:10px}
 .wipe-line{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 10px rgba(0,0,0,.35);cursor:ew-resize;z-index:6;touch-action:none;outline:none}
 .wipe-line::before{content:'';position:absolute;top:0;bottom:0;left:-20px;right:-20px}
 .wipe-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:var(--card);color:var(--ink);border:2px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.32);display:grid;place-items:center;font-size:15px;font-weight:700;line-height:1;pointer-events:none;transition:transform 140ms var(--ease-out)}
 .wipe-line.dragging .wipe-handle,.wipe-line:focus-visible .wipe-handle{transform:translate(-50%,-50%) scale(1.12);box-shadow:0 0 0 3px var(--ac),0 4px 14px rgba(0,0,0,.4)}
-.lb-cmp-row{display:flex;gap:6px;align-items:stretch}
-.lb-cmp-row .lb-cmp-go{flex:1;min-width:0}
-.lb-cmp-wipe{flex-shrink:0;padding:6px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
-.lb-cmp-wipe:hover{background:rgba(255,255,255,.2)}
+.lb-wipe-top{background:rgba(46,125,112,.85);border-color:rgba(255,255,255,.32);color:#fff;font-weight:600}
+.lb-wipe-top.on,.lb-wipe-top:hover{background:rgba(46,125,112,1)}
+.lb-wipe-cta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin:0 0 12px;border-radius:11px;border:1px solid rgba(169,207,198,.42);background:rgba(46,125,112,.22);color:#fff;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+.lb-wipe-cta small{font-size:11.5px;font-weight:500;opacity:.82}
+.lb-wipe-cta.on,.lb-wipe-cta:hover{background:rgba(46,125,112,.45)}
 #lb.wiping #lb-wrap{position:relative;touch-action:none}
 #lb.wiping #lb-img-cmp{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;clip-path:inset(0 0 0 var(--wipe,50%))}
 #lb-wipe-bar{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:999px;background:rgba(16,18,16,.84);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);font-size:12.5px;max-width:calc(100% - 24px)}

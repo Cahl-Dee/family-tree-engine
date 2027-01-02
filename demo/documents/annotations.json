@@ -189,5 +189,24 @@
         "label": {"en": "Compare: 1938 Ship Manifest (Marco Rossi)", "es": "Comparar: Manifiesto marítimo de 1938 (Marco Rossi)"}
       }
     ]
+  },
+  "documents/places/sample_naples_postcard.png": {
+    "title": {
+      "en": "Bay of Naples Harbor — Then & Now (Demo)",
+      "es": "Bahía de Nápoles — Antes y Ahora (Demo)"
+    },
+    "date": "1930s",
+    "archive": "Synthetic Demo Place Archive",
+    "lang": "English",
+    "summary": {
+      "en": "Synthetic 1930s harbor postcard paired with a modern harbor illustration to demonstrate explicit Then & Now split-wipe comparisons.",
+      "es": "Postal sintética del puerto de los años 30 emparejada con una ilustración moderna para demostrar comparaciones explícitas Antes y Ahora."
+    },
+    "people": ["marco_rossi"],
+    "wipe": {
+      "url": "documents/places/demo_harbor.png",
+      "before_label": {"en": "1930s postcard", "es": "Postal años 30"},
+      "after_label": {"en": "Modern harbor", "es": "Puerto actual"}
+    }
   }
 }
