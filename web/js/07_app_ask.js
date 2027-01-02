@@ -770,8 +770,11 @@ function hits(){const words=fold($('q').value.trim()).split(/\s+/).filter(Boolea
   const renderPetRow=(pt,isFirst)=>{
     const br=lang==='es'?(pt.br_es||pt.br||petSpLbl(pt.sp)):(pt.br||petSpLbl(pt.sp));
     const lf=petLife(pt);
+    const owners=(pt.ow||[]).filter(oid=>N[oid]&&!N[oid].u13).slice(0,2).map(oid=>first(oid)).join(' & ');
+    const sub=[br,owners].filter(Boolean).join(' · ');
+    const right=[petIco(pt.sp),lf||petSpLbl(pt.sp)].filter(Boolean).join(' ');
     const av=pt.img?`<img class="ava-sm" src="${esc(th(pt.img))}" alt="" decoding="async">`:`<span class="ava-sm pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
-    return `<button class="per${isFirst?' hi':''}" data-pet="${esc(pt.id)}"><span class="per-l">${av}<span>${esc(pt.n)}<small>${esc([br,lf].filter(Boolean).join(' · '))}</small></span></span><span class="tag">${petIco(pt.sp)} ${tr('Pet','Mascota')}</span></button>`;
+    return `<button type="button" class="pp pp-row per${isFirst?' hi':''}" data-pet="${esc(pt.id)}">${av}<span class="pp-n"><span class="pp-nm">${esc(pt.n)}</span>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="pp-m">${esc(right)}</span></button>`;
   };
   const showSecHd=words.length&&petMatches.length>0&&l.length>0;
   const petBlock=petMatches.length?(showSecHd?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Pets','Mascotas')} (${petMatches.length})</div>`:'')+petMatches.map((pt,ix)=>renderPetRow(pt,petsFirst&&ix===0)).join(''):'';
