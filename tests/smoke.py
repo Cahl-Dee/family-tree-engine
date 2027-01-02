@@ -667,6 +667,9 @@ def main():
                         if page.evaluate("() => legFilter") != lk:
                             problems.append(f"Clicking legend research filter {lk} did not set legFilter at width {width}")
                         page.locator(f'#legend .leg-sep button[data-lf="{lk}"]').click()
+                    if not page.locator('#opts.on').count():
+                        page.click('#optbtn')
+                        page.wait_for_selector('#opts.on')
                     page.locator('#opt-gaps-pill button[data-gf="active"]').click()
                     if page.evaluate("() => fanCells.some(c => c.gap && (c.gapKind === 'blk' || c.gapKind === 'exh'))"):
                         problems.append(f"Display Research clues 'Active' still rendered Blocked/Exhausted wedges at width {width}")
