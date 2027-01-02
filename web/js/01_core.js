@@ -833,8 +833,23 @@ try{const sv=localStorage.getItem('ft_layout');if(sv==='radial'||sv==='tree')lay
 try{const sc=localStorage.getItem('ft_color');if(['branch','confidence','country','media','career'].includes(sc))colorBy=sc}catch{}
 try{const rc=localStorage.getItem('ft_rcues');if(rc==='on'||rc==='off')rcuesPref=rc}catch{}
 const isResearchOn=()=>rcuesPref==='on';
-const gapKindOf=id=>(RQ[id]&&RQ[id].st==='exh'&&RQ[id].ax==='a')?'exh':'open';
-const showGapFor=id=>isResearchOn()&&(gapFilter==='all'||gapKindOf(id)==='open');
+const gapKindOf=id=>{
+  const r=RQ[id];
+  if(!r||r.ax!=='a')return 'open';
+  if(r.st==='blk'||r.blk)return 'blk';
+  if(r.st==='prog')return 'prog';
+  if(r.st==='exh')return 'exh';
+  return 'open';
+};
+const GAP_META={
+  open:{sym:'○',en:'Not researched',es:'Sin investigar'},
+  prog:{sym:'◐',en:'In progress',es:'En curso'},
+  blk:{sym:'🔒',en:'Blocked',es:'Bloqueado'},
+  exh:{sym:'⊘',en:'Exhausted',es:'Agotado'},
+};
+const gapLabel=k=>{const m=GAP_META[k]||GAP_META.open;return tr(m.en,m.es)};
+const gapBadge=k=>{const m=GAP_META[k]||GAP_META.open;return `${m.sym} ${tr(m.en,m.es)}`};
+const showGapFor=id=>isResearchOn()&&(gapFilter==='all'||gapKindOf(id)==='open'||gapKindOf(id)==='prog');
 const HAS_CAREERS=ids.some(i=>N[i].cr&&N[i].cr.length);
 if(colorBy==='career'&&!HAS_CAREERS)colorBy='branch';
 const CAREER_CATS=[
