@@ -2224,24 +2224,34 @@ function renderPinList(k,p=pins[k]){
   // Cluster sub-place chips + Zoom in right under header
   const subHtml=p.places.length>1?`<div class="pl-subchips">${p.places.slice(0,8).map(g=>`<button type="button" class="chip" data-fly="${g.ll[0]},${g.ll[1]}|${esc(g.name)}">${esc(_locGeoName(g.name))} (${g.people.size})</button>`).join('')}${p.places.length>8?`<span class="sm mut">+${p.places.length-8}</span>`:''}<button type="button" class="act" data-zpin="${k}">${tr('Zoom in','Acercar')}</button></div>`:'';
 
-  // PR #115 Research clues card — ONLY when global Research clues is On, separating Axis A vs Axis B!
+  // PR #115 Research clues card — ONLY when global Research clues is On, separating Axis A (4-tier) vs Axis B!
   let rcueHtml='';
   if(isResearchOn()){
-    let rqExh=0,rqAxisB=0,pubCnt=0,openCnt=0,firstExhId=null;
+    const cA={open:0,prog:0,blk:0,exh:0};
+    let rqAxisB=0,pubCnt=0,firstLeadId=null;
     l.forEach(i=>{
       const n=N[i];if(!n||n.lv||n.u13)return;
-      if(RQ[i]){if(RQ[i].ax==='b')rqAxisB++;else{rqExh++;if(!firstExhId)firstExhId=i}}
-      if(n.pub)pubCnt++;
-      if(!n.pub&&(n.pa||[]).length<2&&!(RQ[i]&&RQ[i].ax!=='b'))openCnt++;
+      if(n.pub){pubCnt++;return}
+      const r=RQ[i];
+      if(r&&r.ax==='b')rqAxisB++;
+      if((n.pa||[]).length<2){
+        const gk=gapKindOf(i);
+        cA[gk]=(cA[gk]||0)+1;
+        if(!firstLeadId&&(gk==='prog'||gk==='blk'||gk==='exh'))firstLeadId=i;
+      }
     });
-    if(rqExh||rqAxisB||pubCnt||openCnt){
+    const totA=cA.open+cA.prog+cA.blk+cA.exh;
+    if(totA||rqAxisB||pubCnt){
       const lines=[];
-      if(rqExh)lines.push(tr(`${rqExh} parent line${rqExh===1?'':'s'} already searched online`,`${rqExh} línea${rqExh===1?'':'s'} ya buscada${rqExh===1?'':'s'} en línea`));
-      if(rqAxisB)lines.push(tr(`${rqAxisB} burial record search checked online`,`${rqAxisB} búsqueda de sepultura revisada en línea`));
+      if(cA.prog)lines.push(tr(`${cA.prog} in progress`,`${cA.prog} en curso`));
+      if(cA.blk)lines.push(tr(`${cA.blk} blocked`,`${cA.blk} bloqueada${cA.blk===1?'':'s'}`));
+      if(cA.exh)lines.push(tr(`${cA.exh} exhausted`,`${cA.exh} agotada${cA.exh===1?'':'s'}`));
+      if(cA.open)lines.push(tr(`${cA.open} not researched`,`${cA.open} sin investigar`));
+      if(rqAxisB)lines.push(tr(`${rqAxisB} life & records note${rqAxisB===1?'':'s'}`,`${rqAxisB} nota${rqAxisB===1?'':'s'} de vida y registros`));
       if(pubCnt)lines.push(tr(`${pubCnt} from unverified online trees`,`${pubCnt} de árboles en línea sin verificar`));
-      if(openCnt)lines.push(tr(`${openCnt} open lead${openCnt===1?'':'s'}`,`${openCnt} pista${openCnt===1?'':'s'} abierta${openCnt===1?'':'s'}`));
-      const targetId=firstExhId||l.find(i=>N[i]&&!N[i].lv&&!N[i].u13)||'';
-      rcueHtml=`<div class="rcue-card${rqExh?' exh':' open'}"><div class="rcue-top"><span class="rcue-badge">${rqExh?'&#8856; '+tr('Exhausted online','Sin más registros en línea'):'&#9675; '+tr('Research clues','Pistas de investigación')}</span>${targetId?`<button type="button" class="rcue-link" data-contrib="${esc(targetId)}">${tr('Share a clue or photo →','Compartir pista o foto →')}</button>`:''}</div><div class="sm">${esc(lines.join(' · '))}</div></div>`;
+      const topGk=cA.prog?'prog':(cA.blk?'blk':(cA.open?'open':(cA.exh?'exh':'open')));
+      const targetId=firstLeadId||l.find(i=>N[i]&&!N[i].lv&&!N[i].u13)||'';
+      rcueHtml=`<div class="rcue-card ${totA?topGk:'axisb'}"><div class="rcue-top"><span class="rcue-badge">${totA?gapBadgeHtml(topGk,tr(' · Parent research',' · Investigación de padres')):gapBadgeHtml('prog',tr(' · Life & records',' · Vida y registros'))}</span>${targetId?`<button type="button" class="rcue-link" data-contrib="${esc(targetId)}">${tr('Share a clue or photo →','Compartir pista o foto →')}</button>`:''}</div><div class="sm">${esc(lines.join(' · '))}</div></div>`;
     }
   }
 

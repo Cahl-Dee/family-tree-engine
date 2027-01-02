@@ -1932,12 +1932,19 @@ function renderStoryReader(scrollCh=null){
     if(!isClose&&ch.branch_person&&N[ch.branch_person]&&!N[ch.branch_person].u13){
       const bpId=ch.branch_person;
       const bpAnc=anc[bpId]||(anc[bpId]=up(bpId));
-      let leadId=null;
-      for(const [aid,d] of bpAnc){if(d<=4&&!N[aid].pub&&!N[aid].lv&&!N[aid].u13&&(RQ[aid]||N[aid].pa.length<2)){leadId=aid;if(RQ[aid])break}}
+      let leadId=null,fallbackB=null;
+      for(const [aid,d] of bpAnc){
+        if(d>4||N[aid].pub||N[aid].lv||N[aid].u13)continue;
+        if(RQ[aid]&&RQ[aid].ax==='a'){leadId=aid;break}
+        if(!leadId&&N[aid].pa.length<2)leadId=aid;
+        if(!fallbackB&&RQ[aid]&&RQ[aid].ax==='b')fallbackB=aid;
+      }
+      if(!leadId)leadId=fallbackB;
       if(leadId){
         if(isResearchOn()){
-          const lrq=RQ[leadId],lgk=gapKindOf(leadId);
-          const cTag=gapBadge(lgk);
+          const lrq=RQ[leadId],isB=Boolean(lrq&&lrq.ax==='b');
+          const lgk=isB?(lrq.st&&GAP_META[lrq.st]?lrq.st:'prog'):gapKindOf(leadId);
+          const cTag=isB?gapBadgeHtml(lgk,tr(' · Life & records',' · Vida y registros')):gapBadgeHtml(lgk);
           const cLine=(lrq&&(lrq.next||lrq.sum))?fmtResearchTxt(lrq.next||lrq.sum,165):tr(`Still looking for ${dispName(leadId)}'s parents.`, `Aún buscamos a los padres de ${dispName(leadId)}.`);
           chCue=`<div class="st-rcue ${lgk}"><div class="st-rcue-l"><span class="rbadge rb-${lgk}">${cTag}</span><span>${cLine}</span></div><button type="button" data-contrib="${esc(leadId)}" data-contrib-ch="${esc(locTxt(ch.title))}">${tr('Have a photo or clue?','¿Tienes foto o pista?')} &rarr;</button></div>`;
         }else if(rcuesPref==='unset'){
@@ -2273,7 +2280,7 @@ function overview(){
         $('rescnt').textContent=tr(`Showing ${rows.length} of ${pool.length} leads`,`Mostrando ${rows.length} de ${pool.length} líneas`);
         $('reslist').innerHTML=rows.length?`<div class="res-list">${rows.map(([,i])=>{
           const bkt=resBucket(i),rq=RQ[i];
-          const bLbl=gapBadge(bkt);
+          const bLbl=gapBadgeHtml(bkt);
           const desc=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,180):(N[i].pa.length?tr('1 parent still missing in records.','Aún falta 1 padre/madre en los registros.'):tr('Neither parent searched in records yet.','Padres aún sin investigar en registros.'));
           const rLbl=rel(i)||life(N[i])||'';
           return `<div class="res-row ${bkt}"><div class="res-row-main"><div class="res-row-hd"><button type="button" class="res-row-name" data-go="${esc(i)}">${esc(dispName(i))}</button>${rLbl?`<span class="res-row-rel">&middot; ${esc(rLbl)}</span>`:''}<span class="rbadge rb-${bkt}">${bLbl}</span></div><p class="res-row-desc">${desc}</p></div><button type="button" class="res-row-act" data-contrib="${esc(i)}">${tr('Share clue','Compartir pista')} &rarr;</button></div>`;

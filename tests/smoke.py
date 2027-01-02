@@ -645,6 +645,35 @@ def main():
                             if page.evaluate("() => document.getElementById('panel').classList.contains('on')"):
                                 problems.append(f"Toggling Clean view ON did not close open Tree gap drawer live at width {width}")
                             page.click('#mebtn')
+                    # Tree Display popover 3-state Research clues control (Off | Active | All) + 4-tier legend filters & SVG icons
+                    page.locator('#tabs [data-tab="tree"]').click()
+                    page.wait_for_selector('#v-tree.on')
+                    page.click('#optbtn')
+                    page.wait_for_selector('#opts.on')
+                    page.locator('#opt-gaps-pill button[data-gf="all"]').click()
+                    if page.evaluate("() => !isResearchOn() || gapFilter !== 'all'"):
+                        problems.append(f"Display Research clues 'All' did not enable research clues at width {width}")
+                    leg_info = page.evaluate("""() => {
+                        const sep = document.querySelector('#legend .leg-sep');
+                        const hd = sep ? sep.querySelector('.leg-sep-hd')?.textContent?.trim() : '';
+                        const btns = [...document.querySelectorAll('#legend .leg-sep button[data-lf]')];
+                        const svgs = btns.every(b => Boolean(b.querySelector('.leg-sw svg.g-ico')));
+                        return {hd, keys: btns.map(b => b.dataset.lf), svgs};
+                    }""")
+                    if leg_info['keys'] and not leg_info['svgs']:
+                        problems.append(f"Legend research swatches missing crisp SVG .g-ico icons at width {width}")
+                    for lk in leg_info['keys']:
+                        page.locator(f'#legend .leg-sep button[data-lf="{lk}"]').click()
+                        if page.evaluate("() => legFilter") != lk:
+                            problems.append(f"Clicking legend research filter {lk} did not set legFilter at width {width}")
+                        page.locator(f'#legend .leg-sep button[data-lf="{lk}"]').click()
+                    page.locator('#opt-gaps-pill button[data-gf="active"]').click()
+                    if page.evaluate("() => fanCells.some(c => c.gap && (c.gapKind === 'blk' || c.gapKind === 'exh'))"):
+                        problems.append(f"Display Research clues 'Active' still rendered Blocked/Exhausted wedges at width {width}")
+                    page.locator('#opt-gaps-pill button[data-gf="off"]').click()
+                    if page.evaluate("() => isResearchOn() || fanCells.some(c => c.gap)"):
+                        problems.append(f"Display Research clues 'Off' did not hide gap wedges at width {width}")
+                    page.click('#optbtn')
 
             # 0d. Records (Gallery & Sources under Overview) and Timeline (Events & Stories) link audits
             page.goto(f'{url}#records')

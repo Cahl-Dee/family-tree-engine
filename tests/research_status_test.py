@@ -60,7 +60,49 @@ def main():
             assert N.get(pub_pid, {}).get('pub') == 1, f"Expected {pub_pid} pub=1"
             assert pub_pid not in RQ, f"Unverified online tree node {pub_pid} should not be in RQ"
 
-        print(f"research_status_test passed ({len(RQ)} demo RQ entries verified)")
+        # 6. Synthetic 4-tier classification + life-only separation + people.json override
+        import shutil
+        syn = out / 'syn_data'
+        shutil.copytree(DEMO_DIR, syn)
+        rl_path = syn / 'research_ledger.json'
+        rl = json.loads(rl_path.read_text(encoding='utf-8'))
+        rl['negative_archives'].extend([
+            {
+                'archive': 'Regional Parish Indexes 1830-1850',
+                'target': 'Helene Vogt parents',
+                'status': 'in_progress',
+                'gap_or_next': 'Check neighboring parish baptism index 1825-1835.',
+            },
+            {
+                'archive': 'Diocesan Archive (non-digitized parish register)',
+                'target': 'Bianca Conti parents',
+                'status': 'catalog_gap',
+                'gap_or_next': 'Unfilmed parish books held offline at parish office.',
+            },
+            {
+                'archive': 'Regional Dailies & Obituaries',
+                'target': 'Rosa Delgado newspaper obituaries',
+                'status': 'exhausted_negative',
+                'gap_or_next': 'No digitized newspaper mentions found.',
+            },
+        ])
+        rl_path.write_text(json.dumps(rl, indent=2), encoding='utf-8')
+        syn_out = out / 'syn_out'
+        (syn_out / 'api').mkdir(parents=True)
+        r2 = subprocess.run(
+            [sys.executable, str(ENGINE_ROOT / 'explorer.py'), '--data', str(syn), '--out', str(syn_out)],
+            capture_output=True,
+            text=True,
+        )
+        assert r2.returncode == 0, f"explorer.py failed on synthetic 4-tier data: {r2.stderr}"
+        td2 = json.loads((syn_out / 'api' / '_tree_data.json').read_text(encoding='utf-8'))
+        RQ2 = td2.get('RQ') or {}
+        assert RQ2.get('helene_vogt', {}).get('st') == 'prog' and RQ2['helene_vogt']['ax'] == 'a', f"Expected helene_vogt prog/a, got {RQ2.get('helene_vogt')}"
+        assert RQ2.get('bianca_conti', {}).get('st') == 'blk' and RQ2['bianca_conti']['ax'] == 'a', f"Expected bianca_conti blk/a, got {RQ2.get('bianca_conti')}"
+        # Newspaper-only sweep must NOT mark missing-parent frontier as exhausted (stays Axis B)
+        assert RQ2.get('rosa_delgado', {}).get('ax') == 'b', f"Expected rosa_delgado newspaper sweep to be ax=b, got {RQ2.get('rosa_delgado')}"
+
+        print(f"research_status_test passed ({len(RQ)} demo + 4-tier synthetic RQ entries verified)")
 
 
 if __name__ == '__main__':

@@ -661,7 +661,7 @@ function renderGapPanel(id){
   const n=N[id],el=$('panel');if(!n)return;sel=null;
   const miss=2-n.pa.length,rq=RQ[id]||null,gk=gapKindOf(id);
   const title=gapLabel(gk);
-  const pill=`<span class="rc-pill ${gk}">${gapBadge(gk)}</span>`;
+  const pill=`<span class="rc-pill ${gk}">${gapBadgeHtml(gk)}</span>`;
   const admEn=esc(C.admin||'the site administrator');
   const admEs=esc((C.adminEs||C.admin||'el administrador del sitio').replace(/^el\s+/i,'al ').replace(/^(?!al )/i,'a '));
   const checkedHtml=rq&&rq.sum?`<div class="rcue-card ${gk}" style="margin-top:14px"><div class="rcue-badge">${tr('What we already checked','Qué ya revisamos')}</div><div class="rcue-body">${fmtResearchTxt(rq.sum,260)}</div></div>`:'';
@@ -997,10 +997,14 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(hasOpenResearch&&isResearchOn()){
     const gk=gapKindOf(i);
     const isAxisB=Boolean(rq&&rq.ax==='b');
-    const clsR=isAxisB?'axisb':gk;
-    const bdg=isAxisB?tr('💬 Research note','💬 Nota de investigación'):gapBadge(gk)+(n.pa.length===1?tr(' (1 parent)',' (1 padre/madre)'):tr(' (parents)',' (padres)'));
+    const stB=isAxisB&&rq.st&&GAP_META[rq.st]?rq.st:'prog';
+    const clsR=isAxisB?stB:gk;
+    const bdg=isAxisB
+      ?gapBadgeHtml(stB,tr(' · Life & records',' · Vida y registros'))
+      :gapBadgeHtml(gk,n.pa.length===1?tr(' · 1 parent',' · 1 padre/madre'):tr(' · Parents',' · Padres'));
     const txt=(rq&&(rq.next||rq.sum))?fmtResearchTxt(rq.next||rq.sum,220):tr('Parents have not been searched in records yet — family names, photos, or dates would help.','Aún no hemos buscado a sus padres en registros — cualquier nombre, foto o fecha ayuda.');
-    oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}</div></div>`;
+    const paNote=(isAxisB&&n.pa.length<2)?`<div class="sm mut" style="margin-top:4px">${n.pa.length===1?tr('Note: 1 parent is still not researched in records.','Nota: aún falta investigar 1 padre/madre en registros.'):tr('Note: parents have not been researched in records yet.','Nota: los padres aún no se han investigado en registros.')}</div>`:'';
+    oH+=`<div class="rcue-card ${clsR}"><div class="rcue-top"><span class="rcue-badge">${bdg}</span><button type="button" class="rcue-link" data-contrib="${esc(i)}">${tr('Share a clue or photo','Compartir pista o foto')}</button></div><div class="rcue-body">${txt}${paNote}</div></div>`;
   }
   const locNotes=n.l10n&&n.l10n['notes_'+lang];
   const rawNotes=(lang==='es'&&n.no_es&&n.no_es.length)?n.no_es:(Array.isArray(locNotes)&&locNotes.length)?locNotes:n.no;

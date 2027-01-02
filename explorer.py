@@ -1922,9 +1922,20 @@ def _compile_research_status():
         s = re.sub(r'\s+', ' ', str(txt or '')).strip()
         if not s or 'private_archive' in s.lower():
             return ''
-        # Strip internal archive volume IDs & file paths for readable family-facing text
-        s = re.sub(r'\(\s*(?:an_ua\d+[^)]*|DGS\s*\d+[^)]*|i=\d+[^)]*)\s*\)', '', s)
+        # Strip internal archive volume IDs, file paths, and raw scraper/network jargon for readable family-facing text
+        s = re.sub(r'\(\s*(?:an_ua\d+[^)]*|DGS\s*\d+[^)]*|i=\d+[^)]*|Anubis\s+v[\d.]+[^)]*|not bypassed[^)]*)\s*\)', '', s, flags=re.I)
         s = re.sub(r'\b(?:an_ua\d+(?:–\d+)?|DGS\s*\d+|tools/\S+)\b', '', s)
+        s = re.sub(r'\bnet::ERR_[A-Z0-9_]+\b', 'connection error', s)
+        s = re.sub(r'\bHTTP\s+40[35]\s+bot\s+verification\b', 'automated-access block', s, flags=re.I)
+        s = re.sub(r'\bPoW[- ]gated\b', 'gated by anti-bot check', s, flags=re.I)
+        # Replace raw snake_case person IDs (e.g. maria_dolores_orta_rojas) with readable names
+        def _rep_pid(m):
+            tok = m.group(0)
+            nv = N.get(tok)
+            if nv and not nv.get('lv') and tok not in _kid_ids:
+                return nv.get('dn') or nv.get('n') or tok
+            return tok
+        s = re.sub(r'\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b', _rep_pid, s)
         s = re.sub(r'\(\s*\)', '', s)
         s = re.sub(r'\s+([,.;:])', r'\1', s)
         s = re.sub(r'([,;])\s*\1+', r'\1', s)
@@ -1973,56 +1984,74 @@ def _compile_research_status():
     unique_shorts.sort(key=lambda x: -len(x[0]))
     match_patterns = [(nm, pid, re.compile(r'(?<![a-z0-9])' + re.escape(nm) + r'(?![a-z0-9])')) for nm, pid in full_names + unique_shorts]
 
-    _BLOCKED_STATUS_RE = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed|refused)\b', re.I)
-    _PROG_STATUS_RE = re.compile(r'^(?:in_progress|partial|open|candidate|lead|unfinished)\b', re.I)
+    _BLOCKED_STATUS_RE = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed|refused|http_403|waf|fhc_restricted|partial_offline|absent_in_archive)(?:\b|_)', re.I)
+    _PROG_STATUS_RE = re.compile(r'^(?:in_progress|partial(?!_offline)|open|candidate|lead|unfinished|not_found_first_pages|not searched|weak negative)(?:\b|_)', re.I)
+    _EXH_STATUS_RE = re.compile(r'^(?:exhausted|closed|marriage_exhausted)(?:\b|_)', re.I)
     _BLOCKED_TEXT_RE = re.compile(
-        r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b|archion\.de|turnstile|anubis|captcha|registro civil[^.;]{0,40}offline)\b',
+        r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|non[- ]digitized|undigitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b|archion\.de|turnstile|anubis|captcha|pow[- ]gated|fhc restricted|registro civil[^.;]{0,40}offline)\b',
         re.I,
     )
-    _PROG_TEXT_RE = re.compile(
-        r'\b(?:candidate|open window|follow[- ]up|remaining open|next lever|next step|unproven lead|queued|still open)\b',
+    _ACTIONABLE_NEXT_RE = re.compile(
+        r'\b(?:check\s+(?:1[6-9]\d{2}|20\d{2}|fs\b|familysearch|processetti|morti|nati|matrimoni|letter|neighboring|parish|census|film|dgs)|try\s+neighboring|verify\s+\w|next:\s*(?:browse|check|search|verify|scan)|remaining\s+to\s+(?:zoom|read|check|scan)|open\s+window|follow[- ]up|remaining\s+open|next\s+lever|next\s+step|unproven\s+lead|queued|still\s+open|not\s+fully\s+read)\b',
         re.I,
     )
+    _HARD_EXH_TEXT_RE = re.compile(
+        r'\b(?:do not re-search|100%\s+online\s+exhaustion|proietta|foundling|unrecorded\s*\(n\.\s*n\.\)|exhausted\s+all\s+\d+|all\s+extant\s+online|online\s+(?:civil|bavarian|parish)[^.;]{0,30}exhausted|zero\s+parent\s+matches)\b',
+        re.I,
+    )
+    _LIFE_ONLY_RE = re.compile(
+        r'\b(?:burials?/deathplaces?|missing deathplace|find a grave|newspapers?|dailies|obituar(?:y|ies)|cronista|memory blogs?|house[- ]organs?|ministerial memorias?|local media exports?|placeholder icons?|street director(?:y|ies)|city director(?:y|ies)|gaceta oficial)\b',
+        re.I,
+    )
+    _LINEAGE_SIGNAL_RE = re.compile(
+        r'\b(?:parents?|padres|lineage|stato civile|civil registration|parish|parroquia|bautismos?|baptism|nati\b|morti\b|matrimoni|processetti|kirchenbuch|totenrodel|eherodel|taufrodel|vital|census)\b',
+        re.I,
+    )
+
+    _PERMANENT_EXH_RE = re.compile(
+        r'\b(?:do not re-search|proietta|foundling|unrecorded\s*\(n\.\s*n\.\)|exhausted_primary_brick_wall)\b',
+        re.I,
+    )
+
+    def _classify_entry(st_low, archive, result, gap_next, has_unexp):
+        blob = f"{archive} {result} {gap_next}"
+        if _PERMANENT_EXH_RE.search(f"{st_low} {blob}"):
+            return 'exh', True
+        if _PROG_STATUS_RE.search(st_low) or has_unexp:
+            return 'prog', False
+        if _ACTIONABLE_NEXT_RE.search(gap_next) and not _BLOCKED_STATUS_RE.search(st_low):
+            return 'prog', False
+        if _BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(blob):
+            return 'blk', False
+        if _EXH_STATUS_RE.search(st_low) or _HARD_EXH_TEXT_RE.search(blob):
+            return 'exh', False
+        return 'prog', False
 
     entries = []
     for e in (rl.get('exhausted_searches') or []):
         if isinstance(e, dict):
             st_low = str(e.get('status') or '').lower()
-            blob = f"{e.get('archive') or ''} {e.get('result') or ''} {e.get('gap_or_next') or ''}"
-            is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(blob))
-            has_unexp = bool(e.get('unexplored_channels'))
-            is_prog = bool(_PROG_STATUS_RE.search(st_low) or has_unexp or (not is_blk and _PROG_TEXT_RE.search(blob)))
-            entries.append((
-                str(e.get('target') or ''),
-                str(e.get('archive') or ''),
-                str(e.get('result') or ''),
-                str(e.get('gap_or_next') or ''),
-                is_blk,
-                is_prog,
-            ))
+            arc = str(e.get('archive') or '')
+            res = str(e.get('result') or '')
+            gap = str(e.get('gap_or_next') or '')
+            st_code, is_perm_exh = _classify_entry(st_low, arc, res, gap, bool(e.get('unexplored_channels')))
+            entries.append((str(e.get('target') or ''), arc, res, gap, st_code, is_perm_exh))
     for e in (rl.get('negative_archives') or []):
         if isinstance(e, dict):
             st_low = str(e.get('status') or '').lower()
-            if st_low.startswith('exhausted') or _BLOCKED_STATUS_RE.search(st_low) or _PROG_STATUS_RE.search(st_low):
-                blob = f"{e.get('archive') or ''} {e.get('gap_or_next') or ''}"
-                is_blk = bool(_BLOCKED_STATUS_RE.search(st_low) or _BLOCKED_TEXT_RE.search(blob))
-                has_unexp = bool(e.get('unexplored_channels'))
-                is_prog = bool(_PROG_STATUS_RE.search(st_low) or has_unexp or (not is_blk and _PROG_TEXT_RE.search(blob)))
-                entries.append((
-                    str(e.get('target') or ''),
-                    str(e.get('archive') or ''),
-                    '',
-                    str(e.get('gap_or_next') or ''),
-                    is_blk,
-                    is_prog,
-                ))
+            if st_low.startswith('exhausted') or _EXH_STATUS_RE.search(st_low) or _BLOCKED_STATUS_RE.search(st_low) or _PROG_STATUS_RE.search(st_low):
+                arc = str(e.get('archive') or '')
+                gap = str(e.get('gap_or_next') or '')
+                st_code, is_perm_exh = _classify_entry(st_low, arc, '', gap, bool(e.get('unexplored_channels')))
+                entries.append((str(e.get('target') or ''), arc, '', gap, st_code, is_perm_exh))
 
     per_pid = {}
-    for target, archive, result, gap_next, is_blk, is_prog in entries:
+    for target, archive, result, gap_next, st_code, is_perm_exh in entries:
         ft = _fold(target)
         if not ft:
             continue
-        is_burial_only = bool(re.search(r'\b(burials?/deathplaces?|missing deathplace|find a grave)\b', ft))
+        scope_blob = f"{target} {archive}"
+        is_life_only = bool(_LIFE_ONLY_RE.search(scope_blob) and not _LINEAGE_SIGNAL_RE.search(scope_blob))
         matched = set()
         for tok in re.findall(r'[A-Za-z0-9_-]{4,}', target):
             if tok in eligible:
@@ -2046,15 +2075,21 @@ def _compile_research_status():
             per_pid.setdefault(pid, []).append({
                 'sum': sum_txt,
                 'next': nxt_txt,
-                'burial_only': is_burial_only,
-                'blocked': is_blk,
-                'prog': is_prog,
+                'life_only': is_life_only,
+                'st': st_code,
+                'perm_exh': is_perm_exh,
             })
 
+    _ST_OVERRIDE = {
+        'open': 'open', 'not_researched': 'open',
+        'prog': 'prog', 'in_progress': 'prog',
+        'blk': 'blk', 'blocked': 'blk',
+        'exh': 'exh', 'exhausted': 'exh',
+    }
     rq = {}
     for pid, items in per_pid.items():
-        # Separate parent/lineage sweeps from burial/deathplace-only sweeps
-        lineage_items = [x for x in items if not x['burial_only']]
+        # Separate parent/lineage sweeps from burial/news/career/life-only sweeps
+        lineage_items = [x for x in items if not x['life_only']]
         use = lineage_items if lineage_items else items
         has_missing_pa = len(N[pid].get('pa') or []) < 2
         # Only mark Axis A (missing-parent frontier) if there's an actual lineage/parent sweep
@@ -2065,13 +2100,36 @@ def _compile_research_status():
         best_next = latest['next'] or next((x['next'] for x in reversed(use) if x['next']), '')
         if cnt > 1 and best_sum:
             best_sum = _clean_prose(f'{cnt} archive sweeps logged — latest: {best_sum}', pid, 1200)
-        is_blocked = bool(latest.get('blocked'))
-        is_prog = bool(latest.get('prog'))
-        st_code = 'blk' if is_blocked else ('prog' if is_prog else 'exh')
+        if any(x.get('perm_exh') for x in use):
+            st_code = 'exh'
+        elif latest.get('st') != 'blk' and _ACTIONABLE_NEXT_RE.search(best_next):
+            st_code = 'prog'
+        else:
+            st_code = latest.get('st') or 'prog'
         rq_entry = {'st': st_code, 'ax': ax, 'sum': best_sum, 'next': best_next, 'cnt': cnt}
-        if is_blocked:
+        if st_code == 'blk':
             rq_entry['blk'] = 1
         rq[pid] = rq_entry
+
+    # Honor explicit optional people.json research_status overrides for eligible deceased profiles
+    p_by_id = {p['id']: p for p in P if isinstance(p, dict) and p.get('id')}
+    for pid in eligible:
+        raw_ov = str(p_by_id.get(pid, {}).get('research_status') or '').strip().lower()
+        ov = _ST_OVERRIDE.get(raw_ov)
+        if not ov:
+            continue
+        if ov == 'open':
+            if pid in rq and rq[pid].get('ax') == 'a':
+                del rq[pid]
+            continue
+        has_missing_pa = len(N[pid].get('pa') or []) < 2
+        cur = rq.get(pid) or {'ax': 'a' if has_missing_pa else 'b', 'sum': '', 'next': '', 'cnt': 0}
+        cur['st'] = ov
+        if ov == 'blk':
+            cur['blk'] = 1
+        else:
+            cur.pop('blk', None)
+        rq[pid] = cur
     return rq
 
 RESEARCH_STATUS = _compile_research_status()
@@ -2683,9 +2741,14 @@ if api_dir.exists():
                 return s
 
             _neg_list = []
-            _api_blk_st_re = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed)\b', re.I)
+            _api_blk_st_re = re.compile(r'^(?:catalog_gap|blocked|offline|locked|paywall|unfilmed|refused|http_403|waf|fhc_restricted|partial_offline|absent_in_archive)(?:\b|_)', re.I)
+            _api_prog_st_re = re.compile(r'^(?:in_progress|partial(?!_offline)|open|candidate|lead|unfinished|not_found_first_pages|not searched|weak negative)(?:\b|_)', re.I)
             _api_blk_txt_re = re.compile(
-                r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b)\b',
+                r'\b(?:catalog[_ ]gap|unfilmed|not filmed|not digitized|non[- ]digitized|undigitized|filming gap|offline[- ]only|offline\b|in[- ]person|diocesan archive|archivo diocesano|comune\b|pec\b|courthouse|parish office|paywall|locked\b|archion\.de|turnstile|anubis|captcha|pow[- ]gated|fhc restricted)\b',
+                re.I,
+            )
+            _api_prog_txt_re = re.compile(
+                r'\b(?:check\s+(?:1[6-9]\d{2}|20\d{2}|fs\b|familysearch|processetti|morti|nati|matrimoni|letter|neighboring|parish|census|film|dgs)|try\s+neighboring|verify\s+\w|remaining\s+to\s+(?:zoom|read|check|scan)|open\s+window|follow[- ]up|remaining\s+open|next\s+lever|next\s+step|unproven\s+lead|queued|still\s+open|not\s+fully\s+read)\b',
                 re.I,
             )
             for _src_key in ('negative_archives', 'exhausted_searches'):
@@ -2700,8 +2763,13 @@ if api_dir.exists():
                     _st = _scrub_rl_str(_item.get('status') or ('exhausted_negative' if _src_key == 'exhausted_searches' else ''), f'research.{_src_key}.status', 80).lower()
                     if not (_t or _a or _r or _g):
                         continue
-                    _is_blk = bool(_api_blk_st_re.search(_st) or _api_blk_txt_re.search(f'{_a} {_r} {_g}'))
-                    _row = {'category': _src_key, 'bucket': 'blocked' if _is_blk else 'checked'}
+                    if _api_prog_st_re.search(_st) or bool(_item.get('unexplored_channels')) or (_api_prog_txt_re.search(_g) and not _api_blk_st_re.search(_st)):
+                        _bkt = 'in_progress'
+                    elif _api_blk_st_re.search(_st) or _api_blk_txt_re.search(f'{_a} {_r} {_g}'):
+                        _bkt = 'blocked'
+                    else:
+                        _bkt = 'exhausted'
+                    _row = {'category': _src_key, 'bucket': _bkt}
                     if _br: _row['branch'] = _br
                     if _st: _row['status'] = _st
                     if _t: _row['target'] = _t

@@ -848,8 +848,15 @@ const GAP_META={
   blk:{sym:'🔒',en:'Blocked',es:'Bloqueado'},
   exh:{sym:'⊘',en:'Exhausted',es:'Agotado'},
 };
+const GAP_SVG={
+  open:'<svg class="g-ico" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="6" cy="6" r="3.8"/></svg>',
+  prog:'<svg class="g-ico" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="6" cy="6" r="3.9"/><path d="M6 2.1A3.9 3.9 0 0 0 6 9.9Z" fill="currentColor" stroke="none"/></svg>',
+  blk:'<svg class="g-ico" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.6" y="5.4" width="6.8" height="4.8" rx="1.2"/><path d="M4.2 5.4V4a1.8 1.8 0 0 1 3.6 0v1.4"/></svg>',
+  exh:'<svg class="g-ico" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3.9"/><path d="M3.3 8.7L8.7 3.3"/></svg>',
+};
 const gapLabel=k=>{const m=GAP_META[k]||GAP_META.open;return tr(m.en,m.es)};
 const gapBadge=k=>{const m=GAP_META[k]||GAP_META.open;return `${m.sym} ${tr(m.en,m.es)}`};
+const gapBadgeHtml=(k,suffix='')=>`${GAP_SVG[k]||GAP_SVG.open}<span>${esc(gapLabel(k))}${suffix?esc(suffix):''}</span>`;
 const showGapFor=id=>isResearchOn()&&(gapFilter==='all'||gapKindOf(id)==='open'||gapKindOf(id)==='prog');
 const HAS_CAREERS=ids.some(i=>N[i].cr&&N[i].cr.length);
 if(colorBy==='career'&&!HAS_CAREERS)colorBy='branch';
@@ -1350,13 +1357,25 @@ function renderOpts(){
   if(multi&&cur!==Math.min(DEF_GENS,st.maxG))tchips.push(`<button type="button" class="fchip" data-tclr="gens">${cur} ${tr('gen','gen.')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(layout==='tree'&&(descExp.size>0||famExp.size>0))tchips.push(`<button type="button" class="fchip" data-tclr="fam">${tr('Extended','Extendida')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if($('tree-chips'))$('tree-chips').innerHTML=tchips.join('');
-  if($('opt-gaps')){
-    if(isResearchOn()){
-      $('opt-gaps').innerHTML=`<div class="pill pop-pill"><button data-gf="open" class="${gapFilter==='open'?'on':''}">${tr('Open leads only','Solo sin investigar')}</button><button data-gf="all" class="${gapFilter==='all'?'on':''}">${tr('Open + Exhausted','Abiertas + Agotadas')}</button></div>`;
-      requestAnimationFrame(()=>{const gp=$('opt-gaps')?.querySelector('.pill');if(gp)syncSlider(gp)});
-    }else{
-      $('opt-gaps').innerHTML=`<span class="sm mut" style="line-height:1.35">${tr('Research clues are off.','Las pistas están ocultas.')} <button type="button" class="rc-inline-btn" data-rc="on">${tr('Turn on','Activar')}</button></span>`;
+  const gp=$('opt-gaps-pill');
+  if(gp){
+    const curMode=!isResearchOn()?'off':(gapFilter==='all'?'all':'active');
+    const lbls={off:tr('Off','Ocultas'),active:tr('Active','Activas'),all:tr('All','Todas')};
+    gp.querySelectorAll('button').forEach(b=>{
+      const k=b.dataset.gf;
+      b.textContent=lbls[k]||b.textContent;
+      const on=k===curMode;
+      b.classList.toggle('on',on);
+      b.setAttribute('aria-pressed',String(on));
+    });
+    if($('gaps-help')){
+      $('gaps-help').textContent=curMode==='off'
+        ?tr('Hidden — showing family tree only.','Ocultas — mostrando solo el árbol familiar.')
+        :curMode==='active'
+          ?tr('Showing Not researched & In progress only.','Mostrando solo Sin investigar y En curso.')
+          :tr('Showing all 4 statuses — tap any status in the legend to filter.','Mostrando los 4 estados — toca cualquiera en la leyenda para filtrar.');
     }
+    requestAnimationFrame(()=>syncSlider(gp));
   }
   if($('opt-br-wrap')){$('opt-br-wrap').hidden=layout!=='tree';const on=descExp.size>0||famExp.size>0;$('opt-fam').innerHTML=`<button data-fm="0" class="${!on?'on':''}">${tr('Direct line','Línea directa')}</button><button data-fm="1" class="${on?'on':''}">${tr('Show children & siblings','Mostrar hijos y hermanos')}</button>`}
 }
