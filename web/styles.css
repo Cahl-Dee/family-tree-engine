@@ -1045,7 +1045,9 @@ body:has(#v-story.on):not(.story-fs) main::before{height:calc(max(12px,env(safe-
 .st-end p{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:17px;line-height:1.78;color:var(--ink);max-width:52ch;margin:0 auto 14px}
 .st-end p.mut{color:var(--mut);font-size:15.5px}
 .st-bnav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-.st-bnav.st-bnav-compact{grid-template-columns:minmax(0,1fr) auto}
+.st-bnav.st-bnav-back{display:flex;justify-content:center;margin:10px auto 0;padding:0;border-top:none;max-width:600px}
+.st-bnav button.st-bprev-link{border:none;background:none;padding:8px 12px;color:var(--mut);font-size:13.5px;font-weight:500;justify-self:auto}
+.st-bnav button.st-bprev-link:hover{border:none;background:none;color:var(--ac);text-decoration:underline;text-underline-offset:3px}
 .st-bnav button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:500;min-width:0;max-width:100%;overflow:hidden;cursor:pointer;transition:border-color var(--dur-fast) ease,background-color var(--dur-fast) ease,color var(--dur-fast) ease}
 .st-bnav button:hover{border-color:var(--ac);color:var(--ac);background:color-mix(in srgb,var(--ac) 7%,var(--card))}
 .st-bnav button.st-bprev{justify-self:start}
