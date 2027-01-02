@@ -89,7 +89,7 @@ function applyLang(){
   else if(view==='timeline'){timeline();built.t=1}
   else if(view==='places'){drawMap()}
   else if(view==='overview'){overview();built.o=1}
-  if($('find').classList.contains('on'))hits();
+  if($('find').classList.contains('on')){renderFindScope(true);hits()}
   if(sel&&$('panel').classList.contains('on'))panel(sel,activePt,activePlf,activePmf);
   else if(activePet&&$('panel').classList.contains('on'))petPanel(activePet,activePt);
   else if(activeFlist&&$('panel').classList.contains('on')){const [k,t]=activeFlist.split(':');if(k==='careers')renderCareersDrawer(t,false);else renderFactListPanel(k,t)}
@@ -460,6 +460,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(d.askp)return askAbout(d.askp);
+  if(d.fsc){searchScope=d.fsc;renderFindScope(false);hits();return}
   if(d.pet){search(false);return go(view,null,{pet:d.pet})}
   if(d.copyPet){const u=location.origin+location.pathname+buildHash(view,null,{pet:d.copyPet});navigator.clipboard?.writeText(u).then(()=>{t.classList.add('ok');setTimeout(()=>t.classList.remove('ok'),1200)}).catch(()=>{});return}
   if(d.askPet){const pt=PET_BY_ID[d.askPet];if(pt&&askEnabled){askFocus=null;askAttach=null;askQuote=null;toggleAsk(true);sendAsk(tr(`Tell me about ${pt.n}, the family ${petSpLbl(pt.sp).toLowerCase()}.`,`Cuéntame sobre ${pt.n}, la mascota de la familia.`))}return}
@@ -640,7 +641,8 @@ document.addEventListener('click',e=>{
   if(d.stfs!==undefined){setStoryFs(!storyFs);return}
   if(t.id==='st-toc-btn'){storyTocOpen=!storyTocOpen;const toc=$('st-btoc');if(toc)toc.hidden=!storyTocOpen;t.setAttribute('aria-expanded',String(storyTocOpen));return}
   if(d.stjump){jumpToStoryCh(d.stjump,true);return}
-  if(d.fn){const el=$(d.fn);if(el){const dt=el.closest('details');if(dt)dt.open=true;el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
+  if(d.stsrc){const dt=$(d.stsrc);if(dt){dt.open=!dt.open;t.setAttribute('aria-expanded',String(dt.open));t.classList.toggle('open',dt.open)}return}
+  if(d.fn){const el=$(d.fn);if(el){const dt=el.closest('details');if(dt){dt.open=true;if(dt.id){const sb=document.querySelector(`[data-stsrc="${dt.id}"]`);if(sb){sb.setAttribute('aria-expanded','true');sb.classList.add('open')}}}el.scrollIntoView({behavior:REDUCED()?'auto':'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1250)}return}
   if(d.stch){toggleFfPop(false);toggleAsk(false);toggleMePop(false);search(false);pendingStoryCh=d.stch;activeStoryCh=d.stch;built.s=0;go('story');return}
   if(d.stff){toggleFfPop(true,d.stff);return}
   if(d.stask){askChapter(d.stask,d.stq);return}
@@ -742,41 +744,67 @@ function getHay(){
   }
   return _hay;
 }
-let hitIdx=0,searchLine=null;
+let hitIdx=0,searchLine=null,searchScope='all';
+function renderFindScope(instant=false){
+  const wrap=$('find-scope-wrap'),pl=$('find-scope');
+  if(!wrap||!pl)return;
+  const show=Boolean(PETS.length&&!searchLine);
+  wrap.hidden=!show;
+  if(!show)return;
+  if(!['all','people','pets'].includes(searchScope))searchScope='all';
+  const lbls={all:tr('All','Todos'),people:tr('People','Personas'),pets:`${tr('Pets','Mascotas')} <b>${PETS.length}</b>`};
+  pl.querySelectorAll('button[data-fsc]').forEach(b=>{
+    const k=b.dataset.fsc;
+    b.innerHTML=lbls[k]||k;
+    const on=k===searchScope;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-selected',String(on));
+  });
+  requestAnimationFrame(()=>syncSlider(pl,instant));
+}
 function quickJumps(){const s=[ROOT];N[ROOT].pa.forEach(([p])=>{s.push(p);N[p].pa.forEach(([g])=>s.push(g))});ids.filter(i=>N[i].img&&!s.includes(i)).slice(0,5).forEach(i=>s.push(i));return s}
 function hits(){const words=fold($('q').value.trim()).split(/\s+/).filter(Boolean);hitIdx=0;
   const lineSet=searchLine&&N[searchLine]?(anc[searchLine]||(anc[searchLine]=up(searchLine))):null;
-  let l;
-  if(words.length){
-    const hay=getHay();l=[];
-    for(let idx=0;idx<hay.length;idx++){
-      const [i,h]=hay[idx];
-      if(lineSet&&(!lineSet.has(i)||i===searchLine))continue;
-      let ok=true;for(let w=0;w<words.length;w++){if(!h.includes(words[w])){ok=false;break}}
-      if(ok)l.push(i);
-    }
-  }else l=quickJumps();
+  const scope=lineSet?'people':(PETS.length?searchScope:'people');
+  let l=[];
+  if(scope!=='pets'){
+    if(words.length){
+      const hay=getHay();
+      for(let idx=0;idx<hay.length;idx++){
+        const [i,h]=hay[idx];
+        if(lineSet&&(!lineSet.has(i)||i===searchLine))continue;
+        let ok=true;for(let w=0;w<words.length;w++){if(!h.includes(words[w])){ok=false;break}}
+        if(ok)l.push(i);
+      }
+    }else l=quickJumps();
+  }
   let directPets=[],ownerPets=[];
-  if(words.length&&!lineSet&&PETS.length){
-    for(const pt of PETS){
-      const directHay=fold([pt.n,(pt.on||[]).join(' '),pt.sp,petSpLbl(pt.sp),petSpLbl(pt.sp,true),pt.br||'',pt.br_es||'',pt.co||'',pt.co_es||'',(pt.tr||[]).join(' '),(pt.tr_es||[]).join(' '),pt.sum||'',pt.sum_es||'',(pt.no||[]).join(' '),'pet','pets','mascota','mascotas'].join(' '));
-      if(words.every(w=>directHay.includes(w))){directPets.push(pt);continue}
-      const owNames=(pt.ow||[]).map(oid=>N[oid]?N[oid].n:'').join(' ');
-      if(owNames&&words.every(w=>(directHay+' '+fold(owNames)).includes(w)))ownerPets.push(pt);
+  if(scope!=='people'&&!lineSet&&PETS.length){
+    if(words.length){
+      for(const pt of PETS){
+        const directHay=fold([pt.n,(pt.on||[]).join(' '),pt.sp,petSpLbl(pt.sp),petSpLbl(pt.sp,true),pt.br||'',pt.br_es||'',pt.co||'',pt.co_es||'',(pt.tr||[]).join(' '),(pt.tr_es||[]).join(' '),pt.sum||'',pt.sum_es||'',(pt.no||[]).join(' '),'pet','pets','mascota','mascotas'].join(' '));
+        if(words.every(w=>directHay.includes(w))){directPets.push(pt);continue}
+        const owNames=(pt.ow||[]).map(oid=>N[oid]?N[oid].n:'').join(' ');
+        if(owNames&&words.every(w=>(directHay+' '+fold(owNames)).includes(w)))ownerPets.push(pt);
+      }
+    }else if(scope==='pets'){
+      directPets=[...PETS];
     }
   }
   const petMatches=[...directPets,...ownerPets];
-  const petsFirst=directPets.length>0||!l.length;
-  const showSecHd=words.length&&petMatches.length>0&&l.length>0;
+  const petsFirst=scope==='pets'||directPets.length>0||!l.length;
+  const showSecHd=scope==='all'&&words.length>0&&petMatches.length>0&&l.length>0;
   const petBlock=petMatches.length?(showSecHd?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Pets','Mascotas')} (${petMatches.length})</div>`:'')+petMatches.map((pt,ix)=>petRow(pt,petsFirst&&ix===0)).join(''):'';
   const pplBlock=l.length?(showSecHd?`<div class="sm mut" style="padding:8px 4px 2px">${tr('People','Personas')} (${l.length})</div>`:'')+l.slice(0,30).map((i,ix)=>per(i).replace('class="per"','class="per'+((!petsFirst||!petMatches.length)&&ix===0?' hi':'')+'"')).join(''):'';
   const scopeChip=lineSet?`<div style="padding:6px 2px 2px"><button class="chip" id="s-clr" style="margin:0;border-color:var(--ac);color:var(--ac)">${tr(`In ${esc(first(searchLine))}'s ancestors (${l.length})`,`En antepasados de ${esc(first(searchLine))} (${l.length})`)} &times;</button></div>`:'';
+  const emptyHdr=!words.length?(scope==='pets'?`<div class="sm mut" style="padding:8px 4px 2px">${tr(`All family pets (${petMatches.length})`,`Todas las mascotas (${petMatches.length})`)}</div>`:`<div class="sm mut" style="padding:8px 4px 2px">${tr('Quick jumps','Accesos rápidos')}</div>`):'';
   const bodyHtml=petsFirst?(petBlock+pplBlock):(pplBlock+petBlock);
-  $('hits').innerHTML=scopeChip+(!words.length?`<div class="sm mut" style="padding:8px 4px 2px">${tr('Quick jumps','Accesos rápidos')}</div>`:'')+(bodyHtml||`<p class="mut">${PETS.length?tr('No people or pets match that search.','Ninguna persona ni mascota coincide con esa búsqueda.'):tr('No one by that name, town, or year.','Nadie coincide con ese nombre, lugar o año.')}</p>`)+(l.length>30?`<p class="mut">${tr(`${l.length-30} more. Keep typing.`,`${l.length-30} más. Sigue escribiendo.`)}</p>`:'')}
+  const noMatch=scope==='pets'?tr('No pets match that search.','Ninguna mascota coincide con esa búsqueda.'):(scope==='all'&&PETS.length?tr('No people or pets match that search.','Ninguna persona ni mascota coincide con esa búsqueda.'):tr('No one by that name, town, or year.','Nadie coincide con ese nombre, lugar o año.'));
+  $('hits').innerHTML=scopeChip+emptyHdr+(bodyHtml||`<p class="mut">${noMatch}</p>`)+(l.length>30?`<p class="mut">${tr(`${l.length-30} more. Keep typing.`,`${l.length-30} más. Sigue escribiendo.`)}</p>`:'')}
 function search(on,preset){
   const el=$('find'),btn=$('open');
   const next=on===undefined?!el.classList.contains('on'):!!on;
-  if(next){toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);toggleAsk(false);toggleFfPop(false);if(innerWidth<1160&&$('panel').classList.contains('on'))go(view);if(preset===undefined)searchLine=null;$('q').value=preset||'';hits();setTimeout(()=>$('q').focus(),40)}
+  if(next){toggleOpts(false);toggleLegMenu(false);toggleMapOpts(false);toggleMePop(false);toggleAsk(false);toggleFfPop(false);if(innerWidth<1160&&$('panel').classList.contains('on'))go(view);if(preset===undefined)searchLine=null;$('q').value=preset||'';renderFindScope(true);hits();setTimeout(()=>$('q').focus(),40)}
   else searchLine=null;
   el.classList.toggle('on',next);
   if(btn){btn.setAttribute('aria-expanded',String(next));btn.classList.toggle('on',next)}

@@ -1915,7 +1915,7 @@ function renderStoryReader(scrollCh=null){
       return '';
     }).join('');
     (ch.sources||[]).forEach(sid=>{if(!fnMap.has(sid)&&S[sid]){fnOrder.push(sid);fnMap.set(sid,fnOrder.length)}});
-    const fnHtml=fnOrder.length?`<details class="st-fn"><summary>${tr('Sources','Fuentes')} (${fnOrder.length})</summary><ol>`+fnOrder.map(sid=>{
+    const fnList=fnOrder.length?`<details class="st-fn" id="fn-box-${esc(ch.id)}"><summary hidden>${tr('Sources','Fuentes')} (${fnOrder.length})</summary><ol>`+fnOrder.map(sid=>{
       const s=S[sid],fnId=`fn-${esc(ch.id)}-${esc(sid)}`;
       if(!s)return `<li id="${fnId}">${esc(sid)}</li>`;
       const {imgs}=srcMedia(s);
@@ -1924,7 +1924,10 @@ function renderStoryReader(scrollCh=null){
       return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></details>':'';
     const tree=isClose?'':storyTreeHtml(ch,viewer);
-    const stAsk=(!isClose&&askEnabled)?`<div class="st-ask-row"><button type="button" class="st-ask-link" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about this chapter`,`Preguntar a ${esc(askName())} sobre este capítulo`)}</span> <span class="st-ask-arr" aria-hidden="true">&rarr;</span></button></div>`:'';
+    const hasSrc=fnOrder.length>0,hasAsk=!isClose&&askEnabled;
+    const srcBtn=hasSrc?`<button type="button" class="st-meta-src" data-stsrc="fn-box-${esc(ch.id)}" aria-expanded="false"><span class="chev" aria-hidden="true">&#9656;</span><span>${fnOrder.length} ${tr(fnOrder.length===1?'Source':'Sources',fnOrder.length===1?'fuente':'fuentes')}</span></button>`:'';
+    const askBtn=hasAsk?`<button type="button" class="st-meta-ask" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}"><span class="st-ask-full">${tr(`Ask ${esc(askName())} about this chapter`,`Preguntar a ${esc(askName())} sobre este capítulo`)}</span><span class="st-ask-short">${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</span></button>`:'';
+    const endMatter=(hasSrc||hasAsk)?`<div class="st-meta-foot"><div class="st-meta-row">${srcBtn}${(hasSrc&&hasAsk)?'<span class="st-meta-sep" aria-hidden="true">&middot;</span>':''}${askBtn}</div>${fnList}</div>`:'';
     let chCue='';
     if(!isClose&&ch.branch_person&&N[ch.branch_person]&&!N[ch.branch_person].u13){
       const bpId=ch.branch_person;
@@ -1950,7 +1953,7 @@ function renderStoryReader(scrollCh=null){
     const div=(!inBook&&canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const pBanner=partBannerFor(ch,ix);
     const kicker=isClose?(viewer===me?tr('Your Close Family','Tu Familia Cercana'):tr(`${first(viewer)}'s Close Family`,`Familia Cercana de ${first(viewer)}`)):`${tr('Chapter','Capítulo')} ${chDispNum(ix)}${ch.years?` · ${esc(ch.years)}`:''}`;
-    return `${div}${pBanner}<article class="st-ch${isClose?' st-close':''}" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${stAsk}${chCue}${stepNav}</article>`;
+    return `${div}${pBanner}<article class="st-ch${isClose?' st-close':''}" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${endMatter}${chCue}${stepNav}</article>`;
   };
   $('story').classList.add('story-mode');
   if(storyView==='book'){
@@ -2031,19 +2034,14 @@ function renderStoryReader(scrollCh=null){
     }else{
       const prevId=bookIx>0?ordered[bookIx-1].ch.id:'__COVER__';
       const prevLbl=bookIx>0?locTxt(ordered[bookIx-1].ch.title):tr('Contents','Índice');
+      const prevShort=bookIx===0?tr('Contents','Índice'):(ordered[bookIx-1].isClose?tr('Intro','Intro'):`${tr('Ch.','Cap.')} ${chDispNum(bookIx-1)}`);
       const nextItem=bookIx<ordered.length-1?ordered[bookIx+1]:null;
       const nextId=nextItem?nextItem.ch.id:'__END__';
       const nextLbl=nextItem?locTxt(nextItem.ch.title):tr('Finish Reading','Finalizar lectura');
-      const pgLbl=isIntro?tr('Intro','Intro'):`${chNum} / ${numTotal}`;
-      let upNextHtml='';
-      if(nextItem){
-        const nCh=nextItem.ch,nNum=chDispNum(bookIx+1),nSub=nCh.subtitle?locTxt(nCh.subtitle):'',nThumb=_chapterThumb(nCh);
-        const nKicker=nextItem.isClose?tr('Up Next','A continuación'):`${tr('Next','Siguiente')} · ${tr('Ch.','Cap.')} ${nNum}${nCh.years?`<span class="st-upnext-yr"> · ${esc(nCh.years)}</span>`:''}`;
-        upNextHtml=`<button type="button" class="st-upnext st-bnext" data-stjump="${esc(nextId)}">${nThumb?`<img class="st-upnext-img" src="${esc(nThumb)}" alt="" loading="lazy" decoding="async">`:''}<span class="st-upnext-body"><span class="st-upnext-k">${nKicker}</span><strong class="st-upnext-t">${esc(nextLbl)}</strong>${nSub?`<span class="st-upnext-sub">${esc(nSub)}</span>`:''}</span><span class="st-upnext-go" aria-hidden="true"><span class="st-upnext-go-lbl">${tr('Read next','Seguir')} </span>&rarr;</span></button>`;
-      }
-      pageBody=renderCh(ordered[bookIx],bookIx,true)+(nextItem
-        ?upNextHtml+`<nav class="st-bnav st-bnav-back" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev-link st-bprev" data-stjump="${esc(prevId)}">&larr; <span>${esc(prevLbl)}</span></button></nav>`
-        :`<nav class="st-bnav" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev" data-stjump="${esc(prevId)}">&larr; <span>${esc(prevLbl)}</span></button><span class="st-bnav-pg">${pgLbl}</span><button type="button" class="st-bnext" data-stjump="__END__"><span>${esc(nextLbl)}</span> &rarr;</button></nav>`);
+      const nextPill=nextItem
+        ?`<button type="button" class="st-upnext st-bnext st-bnext-pill" data-stjump="${esc(nextId)}"><span class="st-bnext-in"><span class="st-bnext-k">${nextItem.isClose?tr('Intro','Intro'):`${tr('Ch.','Cap.')} ${chDispNum(bookIx+1)}`}</span><strong class="st-bnext-t">${esc(nextLbl)}</strong></span><span class="st-bnext-arr" aria-hidden="true">&rarr;</span></button>`
+        :`<button type="button" class="st-bnext st-bnext-pill" data-stjump="__END__"><span class="st-bnext-in"><strong class="st-bnext-t">${esc(nextLbl)}</strong></span><span class="st-bnext-arr" aria-hidden="true">&rarr;</span></button>`;
+      pageBody=renderCh(ordered[bookIx],bookIx,true)+`<nav class="st-bnav st-bnav-pills" aria-label="${tr('Chapter navigation','Navegación de capítulos')}"><button type="button" class="st-bprev st-bprev-pill" data-stjump="${esc(prevId)}" title="${esc(prevLbl)}" aria-label="${esc(tr('Previous: ','Anterior: ')+prevLbl)}">&larr; <span>${esc(prevShort)}</span></button>${nextPill}</nav>`;
     }
     const stBody=mountStSeg();
     stBody.innerHTML=`<div class="st-book" style="animation:fadeUp 200ms var(--ease-out) both"><div class="st-bbar-wrap"><div class="st-bbar"><button type="button" class="st-toc-btn" id="st-toc-btn" aria-expanded="${storyTocOpen?'true':'false'}">&#9776; ${tr('Contents','Índice')} <span class="chev" aria-hidden="true">&#9662;</span></button>${curTitle?`<span class="st-btitle">${esc(curTitle)}</span>`:''}<div class="st-bbar-r"><span class="st-bpos">${esc(posLbl)}</span>${fsBtnHtml(false)}</div></div><nav class="st-btoc" id="st-btoc" aria-label="${tr('Table of Contents','Índice')}"${storyTocOpen?'':' hidden'}>${tocItems}</nav></div><div class="st-page"><div class="st-bprog"><i style="width:${pct}%"></i></div>${pageBody}</div><div class="st-bhint" aria-hidden="true"><span class="st-bhint-desk">&larr; / &rarr; ${tr('to turn pages','para pasar de página')}</span><span class="st-bhint-touch">${tr('Swipe left or right to turn pages','Desliza a izquierda o derecha para pasar de página')}</span></div></div>`;

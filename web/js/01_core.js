@@ -15,7 +15,7 @@ const PET_SP={
 const petIco=sp=>(PET_SP[sp]||PET_SP.other)[0];
 const petSpLbl=(sp,plural=false)=>{const e=PET_SP[sp]||PET_SP.other;return tr(plural?e[3]:e[1],plural?e[4]:e[2])};
 const petLife=p=>{
-  const yr=s=>{const m=String(s||'').match(/\b(\d{4})\b/);return m?m[1]:''};
+  const yr=s=>{const m=String(s||'').match(/\b(\d{4}s?)\b/);return m?m[1]:''};
   const b=yr(p.b)||yr(p.ad),d=yr(p.d);
   if(b&&d)return `${b}–${d}`;
   if(b)return `${b}–`;
