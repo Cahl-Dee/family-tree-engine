@@ -1218,7 +1218,7 @@ function fmtMigration(orig,dest,plain){
 }
 const AVA_PH_SVG='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="17.2" stroke="currentColor" stroke-opacity=".2" stroke-width=".85"/><circle cx="20" cy="15.2" r="5.6" fill="currentColor" fill-opacity=".68"/><path d="M9.5 34.8c1.1-6.2 5.2-9.6 10.5-9.6s9.4 3.4 10.5 9.6" fill="currentColor" fill-opacity=".54"/></svg>';
 function avaHtml(n,cls,alt='',extra=''){
-  if(n&&n.img)return `<img class="${cls}" src="${esc(th(n.img))}" alt="${esc(alt)}"${extra}>`;
+  if(n&&n.img&&!String(n.img).startsWith('documents/places/'))return `<img class="${cls}" src="${esc(th(n.img))}" alt="${esc(alt)}"${extra}>`;
   return `<span class="${cls} ava-ph" aria-hidden="true">${AVA_PH_SVG}</span>`;
 }
 // People are shown four ways, chosen by room: a name in a sentence, a chip, a one-line row, or a card.

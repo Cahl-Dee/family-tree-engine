@@ -1566,6 +1566,8 @@ function applyLb(instant=false){
   if(wrap)wrap.style.transform=`translate3d(${lbX.toFixed(1)}px,${lbY.toFixed(1)}px,0) scale(${lbZ.toFixed(3)})`;
   lb.classList.toggle('zoomed',lbZ>1);
   $('lb-zr').textContent=Math.round(lbZ*100)+'%';
+  if($('lb-zo'))$('lb-zo').disabled=lbZ<=1.01;
+  if($('lb-zi'))$('lb-zi').disabled=lbZ>=5.99;
 }
 function zoomLb(f,cx,cy,instant=false){
   const nz=Math.max(1,Math.min(6,lbZ*f));
