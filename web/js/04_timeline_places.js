@@ -486,7 +486,7 @@ function mapMinK(){
 }
 function clampMap(t){
   const m=$('map'),W=m.clientWidth||innerWidth,H=m.clientHeight||innerHeight;
-  const k=Math.max(mapMinK(),Math.min(6000,t.k));
+  const k=Math.max(mapMinK(),Math.min(120000,t.k));
   const halfLon=(W/2)/(KX*k),halfLat=(H/2)/k;
   let lon=t.lon,lat=t.lat;
   if(halfLon>=175)lon=Math.max(-18,Math.min(18,lon));
@@ -716,8 +716,8 @@ function zoomToOverlay(ov){
   if(!ov||!ov.bounds||ov.bounds.length!==4)return;
   const [w,s,e,n]=ov.bounds;
   const W=($('map-cv')||$('map')).clientWidth||innerWidth,H=($('map-cv')||$('map')).clientHeight||innerHeight;
-  const kLon=(W*0.62)/Math.max(0.02,(e-w)*KX);
-  const kLat=(H*0.58)/Math.max(0.02,(n-s));
+  const kLon=(W*0.72)/Math.max(0.002,(e-w)*KX);
+  const kLat=(H*0.66)/Math.max(0.002,(n-s));
   animateMapTo({lon:(w+e)/2,lat:(s+n)/2,k:Math.min(kLon,kLat)},420);
 }
 function syncMapOvBar(){
@@ -1687,7 +1687,7 @@ let mapRaf=0;
 function schedMap(){if(!mapRaf)mapRaf=requestAnimationFrame(()=>{mapRaf=0;drawMap(true,false);schedUrlSync()})}
 function zoomMap(f,cx=mapCenterX(),cy=innerHeight/2,animate=false){
   const m=$('map-cv')||$('map'),H=m.clientHeight||innerHeight,cx0=mapCenterX();
-  const k=Math.max(mapMinK(),Math.min(6000,M.k*f));
+  const k=Math.max(mapMinK(),Math.min(120000,M.k*f));
   const lon=M.lon+(cx-cx0)/(KX*M.k),lat=M.lat-(cy-H/2)/M.k;
   const target=clampMap({k,lon:lon-(cx-cx0)/(KX*k),lat:lat+(cy-H/2)/k});
   if(animate)animateMapTo(target,220);else{stopMapAnim();M=target;schedMap()}
