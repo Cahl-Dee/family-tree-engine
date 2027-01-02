@@ -614,7 +614,7 @@ document.addEventListener('click',e=>{
     }else if(d.stf==='all'){
       const firstExt=ext[0]&&ext[0].ch.id;
       if(storyView==='scroll'&&firstExt)targetCh=firstExt;
-      else if(storyView==='book'&&storyBookCh==='end'&&firstExt){storyBookCh=firstExt;targetCh=firstExt}
+      else if(storyView==='book'&&(storyBookCh==='end'||d.stfGo)&&firstExt){storyBookCh=firstExt;targetCh=firstExt}
     }
     storyFilter=d.stf;storyTocOpen=false;renderStoryReader(targetCh);syncUrl();return;
   }
