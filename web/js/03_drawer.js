@@ -860,24 +860,17 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   }
   if(paList.length)immRows.push([tr('Parents','Padres'),paList.map(([k])=>k),2]);
   if(kidList.length)immRows.push([tr('Children','Hijos'),kidList.map(([k])=>k),3]);
-  if(immRows.length){
+  if(immRows.length||(!n.u13&&PETS_BY_OWNER[i]&&PETS_BY_OWNER[i].length)){
+    const myPets=(!n.u13&&PETS_BY_OWNER[i])?PETS_BY_OWNER[i]:[];
+    const petRowHtml=myPets.length?`<div class="pfam-row"><small>${tr('Pets','Mascotas')}</small><div class="pfam-chips">${myPets.map(pt=>petChip(pt)).join('')}</div></div>`:'';
     ovCardParts.push(`<div class="${ovCardParts.length?'pfam-sec':''}"><div class="pfam-hd"><small>${tr('Immediate family','Familia cercana')}</small><button type="button" data-pt="family">${tr('All family','Toda la familia')} &rarr;</button></div>`+
       immRows.map(([lbl,arr,lim])=>{
         const chips=arr.slice(0,lim).map(k=>ppChip(k,{label:esc(shortName(k))})).join('');
         const more=arr.length>lim?`<button type="button" class="pfam-more" data-pt="family">+${arr.length-lim} ${tr('more','más')}</button>`:'';
         return `<div class="pfam-row"><small>${lbl}</small><div class="pfam-chips">${chips}${more}</div></div>`;
-      }).join('')+'</div>');
+      }).join('')+petRowHtml+'</div>');
   }
   if(ovCardParts.length)oH+=`<div class="pov-card">${ovCardParts.join('')}</div>`;
-  const myPets=(!n.u13&&PETS_BY_OWNER[i])?PETS_BY_OWNER[i]:[];
-  if(myPets.length){
-    oH+=`<h3>${tr('Pets','Mascotas')} (${myPets.length})</h3><div class="pet-strip">`+myPets.map(pt=>{
-      const br=lang==='es'&&(pt.br_es||pt.br)?(pt.br_es||pt.br):(pt.br||petSpLbl(pt.sp));
-      const lf=petLife(pt);
-      const av=pt.img?`<img class="pet-ava-sm" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" loading="lazy" decoding="async">`:`<span class="pet-ava-sm pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
-      return `<button type="button" class="pet-chip" data-pet="${esc(pt.id)}">${av}<span class="pet-chip-b"><b>${esc(pt.n)}</b><small>${esc([br,lf].filter(Boolean).join(' · '))}</small></span><span class="pet-chev" aria-hidden="true">&#8250;</span></button>`;
-    }).join('')+'</div>';
-  }
   if(n.hp){
     oH+=`<h3>${tr('Naming','Nombres')}</h3><div class="ltags">`+n.hp.map(([k,v])=>`<span class="ltag"><small>${esc(tr(...(HOUSE_LBL[k]||[k,k])))}</small> ${esc(v)}</span>`).join('')+'</div>';
   }
@@ -1025,6 +1018,8 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(n.sp.length){const hasPartner=n.sp.some(x=>x[2]==='partner');const spHead=n.sp.length>1?(hasPartner?tr('Spouses & partners','Cónyuges y parejas'):tr('Spouses','Cónyuges')):(n.sp[0][2]==='divorced'?tr('Former spouse','Ex cónyuge'):(n.sp[0][2]==='partner'?tr('Partner','Pareja'):tr('Spouse','Cónyuge')));fH+=`<h3>${spHead} (${n.sp.length})</h3>`+n.sp.map(([p,s,d])=>per(p,s,null,d==='divorced'?tr('Divorced','Divorciados'):(d==='partner'?tr('Partner','Pareja'):''))).join('');}
   if(sib.length)fH+=`<h3>${tr('Siblings and half-siblings','Hermanos y medio hermanos')} (${sib.length})</h3>`+sib.map(k=>per(k)).join('');
   if(kidList.length)fH+=`<h3>${tr('Children','Hijos')} (${kidList.length})</h3>`+kidList.map(([k,s])=>per(k,s)).join('');
+  const famPets=(!n.u13&&PETS_BY_OWNER[i])?PETS_BY_OWNER[i]:[];
+  if(famPets.length)fH+=`<h3>${tr('Pets','Mascotas')} (${famPets.length})</h3>`+famPets.map(pt=>petRow(pt)).join('');
 
   // --- Tab 5: Sources (filterable + collapsible large groups + Media cross-link) ---
   const keys=n.s.filter(k=>S[k]).sort((a,b)=>ORDER.indexOf(kind(a))-ORDER.indexOf(kind(b)));
@@ -1081,39 +1076,69 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     });
   }
   mark()}
-function petPanel(pid){
+function petChip(pt){
+  const av=pt.img?`<img class="ava-xs" src="${esc(th(pt.img))}" alt="" loading="lazy" decoding="async">`:`<span class="ava-xs pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+  return `<button type="button" class="chip pp-chip" data-pet="${esc(pt.id)}">${av}<span>${esc(pt.n)}</span></button>`;
+}
+function petRow(pt,isFirst=false){
+  const br=lang==='es'?(pt.br_es||pt.br||petSpLbl(pt.sp)):(pt.br||petSpLbl(pt.sp));
+  const lf=petLife(pt);
+  const owners=(pt.ow||[]).filter(oid=>N[oid]&&!N[oid].u13).slice(0,2).map(oid=>first(oid)).join(' & ');
+  const sub=[br,owners].filter(Boolean).join(' · ');
+  const right=[petIco(pt.sp),lf||petSpLbl(pt.sp)].filter(Boolean).join(' ');
+  const av=pt.img?`<img class="ava-sm" src="${esc(th(pt.img))}" alt="" decoding="async">`:`<span class="ava-sm pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+  return `<button type="button" class="pp pp-row per${isFirst?' hi':''}" data-pet="${esc(pt.id)}">${av}<span class="pp-n"><span class="pp-nm">${esc(pt.n)}</span>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="pp-m">${esc(right)}</span></button>`;
+}
+function petPanel(pid,initPt){
   const pt=PET_BY_ID[pid];if(!pt)return;
   const el=$('panel');sel=null;activePet=pid;activePlace=null;activeFlist=null;activeGap=null;
   if($('tip'))$('tip').hidden=true;
   curMed=(pt.med||[]).map(m=>({...m,i:null}));
-  const imgIdx=pt.img?curMed.findIndex(m=>m.u===pt.img):-1;
-  const avaEl=pt.img?`<img class="ava pet-ava" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" data-lb="p:${imgIdx>=0?imgIdx:0}" decoding="async">`:`<span class="ava pet-ava pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
+  const avaEl=pt.img
+    ?(curMed.length?`<img class="ava pet-ava" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" data-lb="p:0" decoding="async">`:`<img class="ava pet-ava" src="${esc(th(pt.img))}" alt="${esc(pt.n)}" decoding="async">`)
+    :`<span class="ava pet-ava pet-sp-ico" aria-hidden="true">${petIco(pt.sp)}</span>`;
   const spLbl=petSpLbl(pt.sp);
   const br=lang==='es'?(pt.br_es||pt.br||''):(pt.br||'');
   const co=lang==='es'?(pt.co_es||pt.co||''):(pt.co||'');
   const sx=pt.x==='m'?tr('Male','Macho'):pt.x==='f'?tr('Female','Hembra'):'';
   const subParts=[br||spLbl,co,sx].filter(Boolean);
   const lf=petLife(pt);
-  const akaHtml=(pt.on&&pt.on.length)?`<div class="sm mut" style="margin-top:3px">${tr('Also known as','También conocido como')}: <strong>${esc(pt.on.join(', '))}</strong></div>`:'';
-  let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${petIco(pt.sp)} ${esc(pt.n)}</span>${lf?`<span class="bar-s">${esc(lf)}</span>`:''}</button><button class="ib cp" data-copy-pet="${esc(pt.id)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
-  <div class="ph">${avaEl}<div><h2>${esc(pt.n)}</h2><div class="mut">${esc(subParts.join(' · '))}${lf?`<br>${esc(lf)}`:''}</div>${akaHtml}</div></div>`;
+  const akaHdr=(pt.on&&pt.on.length)?`<button type="button" class="paka-btn" data-ptog="aka" aria-expanded="false"><span>${tr('Also known as','También conocido como')} <strong>${esc(pt.on[0])}</strong>${pt.on.length>1?` +${pt.on.length-1}`:''}</span>${PCHEV}</button>`:'';
+  const akaBox=(pt.on&&pt.on.length)?`<div class="paka-box" data-ptog-box="aka" hidden>`+pt.on.map(o=>`<div><strong>${esc(o)}</strong></div>`).join('')+'</div>':'';
+  let h=`<div class="bar"><button class="ib" id="bk" aria-label="${tr('Back','Atrás')}">&larr;</button><button type="button" class="bar-t" data-top tabindex="-1" aria-hidden="true"><span class="bar-n">${esc(pt.n)}</span>${lf?`<span class="bar-s">${esc(lf)}</span>`:''}</button><button class="ib cp" data-copy-pet="${esc(pt.id)}" aria-label="${tr('Copy link','Copiar enlace')}" title="${tr('Copy link','Copiar enlace')}">${LINK_ICO}</button><button class="ib" id="x" aria-label="${tr('Close','Cerrar')}">&times;</button></div>
+  <div class="ph">${avaEl}<div><h2>${esc(pt.n)}</h2><div class="mut">${esc(subParts.join(' · '))}${lf?`<br>${esc(lf)}`:''}</div>${akaHdr}</div></div>${akaBox}`;
   const vitals=[];
   if(pt.b)vitals.push(`<div class="pvital"><small>${tr('Born','Nac.')}</small><span>${esc(fmtLocDate(pt.b))}</span></div>`);
   if(pt.ad)vitals.push(`<div class="pvital"><small>${tr('Adopted','Adopt.')}</small><span>${esc(fmtLocDate(pt.ad))}</span></div>`);
   if(pt.d)vitals.push(`<div class="pvital"><small>${tr('Passed','Fall.')}</small><span>${esc(fmtLocDate(pt.d))}</span></div>`);
   if(pt.pl)vitals.push(`<div class="pvital"><small>${tr('Home','Hogar')}</small><span>${esc(pt.pl)}</span></div>`);
   if(vitals.length)h+=`<div class="pvitals">${vitals.join('')}</div>`;
-  const askAct=askEnabled?`<div class="row acts"><button class="act" data-ask-pet="${esc(pt.id)}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about ${esc(pt.n)}`,`Preguntar a ${esc(askName())} sobre ${esc(pt.n)}`)}</span></button></div>`:'';
-  h+=askAct;
   const owners=(pt.ow||[]).filter(oid=>N[oid]&&!N[oid].u13);
+  const acts=[];
+  if(owners.length)acts.push(`<button class="act" data-go="${esc(owners[0])}">${tr(`View ${esc(first(owners[0]))}`,`Ver a ${esc(first(owners[0]))}`)}</button>`);
+  if(askEnabled)acts.push(`<button class="act" data-ask-pet="${esc(pt.id)}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())}`,`Preguntar a ${esc(askName())}`)}</span></button>`);
+  if(acts.length)h+=`<div class="row acts">${acts.join('')}</div>`;
+
+  // --- Tab 1: Overview (matches Person Drawer structure) ---
+  let oH='';
   if(owners.length){
-    h+=`<div class="pov-card"><div class="pfam-hd"><small>${tr('Family','Familia')}</small></div><div class="pfam-chips" style="margin-top:6px">`+owners.map(oid=>ppChip(oid,{label:esc(shortName(oid))})).join('')+'</div></div>';
+    oH+=`<div class="pov-card"><div class="pfam-hd"><small>${tr('Family','Familia')}</small><button type="button" data-pt="family">${tr('All family','Toda la familia')} &rarr;</button></div><div class="pfam-row"><small>${owners.length===1?tr('Owner','Dueño/a'):tr('Household','Hogar')}</small><div class="pfam-chips">`+owners.map(oid=>ppChip(oid,{label:esc(shortName(oid))})).join('')+'</div></div></div>';
   }
   const sum=lang==='es'?(pt.sum_es||pt.sum||''):(pt.sum||'');
-  if(sum)h+=`<p class="pet-sum" dir="auto">${fmtNote(sum)}</p>`;
+  const pNotes=lang==='es'&&pt.no_es&&pt.no_es.length?pt.no_es:(pt.no||[]);
+  const allNotes=[...(sum?[sum]:[]),...pNotes];
+  if(allNotes.length){
+    let leadEnd=1,leadChars=allNotes[0].length;
+    while(leadEnd<allNotes.length&&leadChars<280&&leadEnd<3){leadChars+=allNotes[leadEnd].length;leadEnd++}
+    oH+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+allNotes.slice(0,leadEnd).map(t=>`<p dir="auto">${fmtNote(t)}</p>`).join('');
+    if(allNotes.length>leadEnd){
+      const rem=allNotes.length-leadEnd;
+      oH+=`<button type="button" class="pnotes-tog" data-ptog="notes" aria-expanded="false"><span>${tr(`More notes (+${rem})`,`Más notas (+${rem})`)}</span>${PCHEV}</button><div class="pnotes-more" data-ptog-box="notes" hidden>`+allNotes.slice(leadEnd).map(t=>`<p dir="auto">${fmtNote(t)}</p>`).join('')+'</div>';
+    }
+  }
   const traits=lang==='es'&&pt.tr_es&&pt.tr_es.length?pt.tr_es:(pt.tr||[]);
   if(traits.length){
-    h+=`<h3>${tr('Traits &amp; habits','Rasgos y costumbres')}</h3><div class="ltags pet-traits">`+traits.map(t=>`<span class="ltag">${esc(t)}</span>`).join('')+'</div>';
+    oH+=`<h3>${tr('Traits &amp; habits','Rasgos y costumbres')}</h3><div class="ltags">`+traits.map(t=>`<span class="ltag">${esc(t)}</span>`).join('')+'</div>';
   }
   if(pt.ped){
     const pedRows=[];
@@ -1121,22 +1146,39 @@ function petPanel(pid){
     if(pt.ped.dam)pedRows.push(`<span class="ltag"><small>${tr('Dam','Madre')}</small> ${esc(pt.ped.dam)}</span>`);
     if(pt.ped.kennel)pedRows.push(`<span class="ltag"><small>${tr('Breeder','Criador')}</small> ${esc(pt.ped.kennel)}</span>`);
     if(pt.ped.registry)pedRows.push(`<span class="ltag"><small>${tr('Registry','Registro')}</small> ${esc(pt.ped.registry)}</span>`);
-    if(pedRows.length)h+=`<h3>${tr('Pedigree','Pedigrí')}</h3><div class="ltags pet-ped">${pedRows.join('')}</div>`;
+    if(pedRows.length)oH+=`<h3>${tr('Pedigree','Pedigrí')}</h3><div class="ltags">${pedRows.join('')}</div>`;
   }
-  const pNotes=lang==='es'&&pt.no_es&&pt.no_es.length?pt.no_es:(pt.no||[]);
-  if(pNotes.length){
-    h+=`<h3>${tr('What we know','Lo que sabemos')}</h3>`+pNotes.map(t=>`<p dir="auto">${fmtNote(t)}</p>`).join('');
-  }
+  const hasMediaTab=curMed.length>=4;
   if(curMed.length){
-    h+=`<div class="psec-hd"><h3>${tr('Photos','Fotos')} (${curMed.length})</h3></div><div class="mstrip">`+curMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+    const prevMed=hasMediaTab?curMed.slice(0,6):curMed;
+    oH+=`<div class="psec-hd"><h3>${tr('Photos','Fotos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver las ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
+
+  // --- Tab 2: Photos (when >=4) ---
+  let mH='';
+  if(hasMediaTab){
+    mH=`<div class="pmed-grid">`+curMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+  }
+
+  // --- Tab 3: Family (uses native per() rows) ---
+  let fH=owners.length?`<h3>${tr('Household &amp; owners','Hogar y dueños')} (${owners.length})</h3>`+owners.map(oid=>per(oid)).join(''):`<p class="mut">${tr('No owners listed yet.','Aún no hay dueños registrados.')}</p>`;
+
+  // --- Tab 4: Sources (uses native srcItem() cards) ---
   const pSrcs=(pt.s||[]).filter(k=>S[k]);
-  if(pSrcs.length){
-    h+=`<h3>${tr('Sources','Fuentes')} (${pSrcs.length})</h3><div class="psrc-list">`+pSrcs.map(k=>{
-      const s=S[k],u=safeHref(s.u);
-      return `<div class="psrc-it">${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(s.t)} &#8599;</a>`:`<span>${esc(s.t)}</span>`}</div>`;
-    }).join('')+'</div>';
-  }
+  const rH=pSrcs.length?`<div class="src-list">`+pSrcs.map(k=>`<div class="psrc-it">${srcItem(k)}</div>`).join('')+'</div>':`<p class="mut">${tr('No sources listed yet.','Aún no hay fuentes registradas.')}</p>`;
+
+  const tabs=[['overview',tr('Overview','Resumen'),null]];
+  if(hasMediaTab)tabs.push(['media',tr('Photos','Fotos'),curMed.length]);
+  if(owners.length)tabs.push(['family',tr('Family','Familia'),owners.length]);
+  if(pSrcs.length)tabs.push(['sources',tr('Sources','Fuentes'),pSrcs.length]);
+  const defTab=(initPt&&tabs.some(x=>x[0]===initPt))?initPt:'overview';
+
+  h+=`<div class="ptabs" role="tablist">`+tabs.map(([k,lbl,cnt])=>`<button role="tab" data-pt="${k}" class="${defTab===k?'on':''}">${lbl}${cnt!==null?`<b>${cnt}</b>`:''}</button>`).join('')+`</div>`;
+  h+=`<div class="ptab" data-pane="overview"${defTab==='overview'?'':' hidden'}>${oH}</div>`;
+  if(hasMediaTab)h+=`<div class="ptab" data-pane="media"${defTab==='media'?'':' hidden'}>${mH}</div>`;
+  if(owners.length)h+=`<div class="ptab" data-pane="family"${defTab==='family'?'':' hidden'}>${fH}</div>`;
+  if(pSrcs.length)h+=`<div class="ptab" data-pane="sources"${defTab==='sources'?'':' hidden'}>${rH}</div>`;
+
   const wasOpen=el.classList.contains('on');
   el.innerHTML=`<div${wasOpen?' class="panel-inner"':''}>${h}</div>`;
   el.classList.add('on');el.scrollTop=0;
