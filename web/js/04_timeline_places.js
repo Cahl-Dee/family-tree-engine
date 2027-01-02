@@ -615,7 +615,7 @@ function renderMapOpts(shownCount){
     if($('m-overlays')&&OVS.length){
       $('m-overlays').innerHTML=OVS.map(ov=>{
         const on=activeMapOvId===ov.id;
-        const lbl=ov.year?`${locTxt(ov.title)} (${ov.year})`:locTxt(ov.title);
+        const lbl=_fmtOvTitle(ov);
         return `<button type="button" class="chip${on?' on':''}" data-mov="${esc(ov.id)}" aria-pressed="${on}">${esc(lbl)}</button>`;
       }).join('');
     }
@@ -641,7 +641,64 @@ function renderMapOpts(shownCount){
 }
 
 let activeMapOvId=null,mapOvMode='blend',mapOvOpacity=78,mapOvWipe=50;
-const _ovImgs=new Map();
+const _ovImgs=new Map(),_tileCache=new Map();
+let _tileRedrawRaf=0;
+function _schedTileRedraw(){
+  if(_tileRedrawRaf)return;
+  _tileRedrawRaf=requestAnimationFrame(()=>{_tileRedrawRaf=0;renderMapCanvas()});
+}
+function _drawStreetTiles(ctx,W,H,thm){
+  // Load crisp CartoDB street/water tiles when zoomed into city/neighborhood scale or viewing a historical map overlay
+  const pxPerDeg=M.k*KX;
+  const z=Math.max(10,Math.min(17,Math.round(Math.log2((pxPerDeg*360)/256))));
+  const n=Math.pow(2,z);
+  const lonL=Math.max(-180,M.lon-(mapCenterX())/(KX*M.k));
+  const lonR=Math.min(180,M.lon+(W-mapCenterX())/(KX*M.k));
+  const latT=Math.min(85,M.lat+(H/2)/M.k);
+  const latB=Math.max(-85,M.lat-(H/2)/M.k);
+  const lon2x=lo=>Math.floor(((lo+180)/360)*n);
+  const lat2y=la=>{const r=la*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)};
+  const x2lon=tx=>(tx/n)*360-180;
+  const y2lat=ty=>Math.atan(Math.sinh(Math.PI*(1-2*ty/n)))*180/Math.PI;
+  const x0=Math.max(0,lon2x(lonL)),x1=Math.min(n-1,lon2x(lonR));
+  const y0=Math.max(0,lat2y(latT)),y1=Math.min(n-1,lat2y(latB));
+  if((x1-x0+1)*(y1-y0+1)>64)return false;
+  const themeKey=thm.dark?'dark_all':'light_all';
+  const subs=['a','b','c'];
+  let drewAny=false;
+  ctx.save();
+  for(let tx=x0;tx<=x1;tx++){
+    const loW=x2lon(tx),loE=x2lon(tx+1);
+    for(let ty=y0;ty<=y1;ty++){
+      const laN=y2lat(ty),laS=y2lat(ty+1);
+      const key=`${themeKey}/${z}/${tx}/${ty}`;
+      let im=_tileCache.get(key);
+      if(!im){
+        im=new Image();
+        im.crossOrigin='anonymous';
+        im.decoding='async';
+        im.onload=_schedTileRedraw;
+        im.onerror=()=>{im._err=true};
+        const sub=subs[(tx+ty)%subs.length];
+        im.src=`https://${sub}.basemaps.cartocdn.com/${themeKey}/${z}/${tx}/${ty}@2x.png`;
+        _tileCache.set(key,im);
+        if(_tileCache.size>200)_tileCache.delete(_tileCache.keys().next().value);
+      }
+      if(im.complete&&im.naturalWidth>0&&!im._err){
+        const [px0,py0]=w2s(laN,loW),[px1,py1]=w2s(laS,loE);
+        ctx.drawImage(im,px0,py0,px1-px0+0.6,py1-py0+0.6);
+        drewAny=true;
+      }
+    }
+  }
+  ctx.restore();
+  return drewAny;
+}
+function _fmtOvTitle(ov){
+  const t=locTxt(ov.title);
+  if(ov.year&&!t.includes(String(ov.year)))return `${t} (${ov.year})`;
+  return t;
+}
 function getActiveMapOv(){return activeMapOvId?OVS.find(o=>o.id===activeMapOvId)||null:null}
 function _fmtOvErr(m){
   if(typeof m!=='number'||!isFinite(m)||m<=0)return '';
@@ -666,7 +723,7 @@ function syncMapOvBar(){
   }
   bar.hidden=false;
   const tEl=$('mapov-title'),eEl=$('mapov-err'),rng=$('mapov-range'),pct=$('mapov-pct'),zBtn=$('mapov-zoom'),pill=$('mapov-pill');
-  if(tEl)tEl.textContent=ov.year?`${locTxt(ov.title)} (${ov.year})`:locTxt(ov.title);
+  if(tEl)tEl.textContent=_fmtOvTitle(ov);
   const errTxt=_fmtOvErr(ov.error_m);
   if(eEl){eEl.textContent=errTxt;eEl.hidden=!errTxt}
   if(zBtn)zBtn.textContent=tr('Zoom','Acercar');
@@ -1152,8 +1209,15 @@ function renderMapCanvas(){
   ctx.strokeRect(wx,-85,ww,147);
   ctx.restore();
 
-  // 1b. Georeferenced historical map overlay (beneath arcs & pins; supports Blend opacity or Wipe split)
+  // 1a. High-zoom CartoDB street/water basemap tiles (when zoomed into city/neighborhood scale or viewing an overlay)
   const activeOv=getActiveMapOv();
+  const useStreetTiles=(M.k>=55)||(Boolean(activeOv)&&M.k>=25);
+  let drewStreetTiles=false;
+  if(useStreetTiles){
+    drewStreetTiles=_drawStreetTiles(ctx,W,H,thm);
+  }
+
+  // 1b. Georeferenced historical map overlay (beneath arcs & pins; supports Blend opacity or Wipe split)
   if(activeOv&&activeOv.bounds){
     const im=_ovImgs.get(activeOv.url);
     if(im&&im.complete&&im.naturalWidth>0){
@@ -1170,12 +1234,17 @@ function renderMapCanvas(){
           ctx.globalAlpha=Math.max(0,Math.min(1,mapOvOpacity/100));
         }
         ctx.drawImage(im,ox0,oy0,ox1-ox0,oy1-oy0);
-        ctx.strokeStyle=thm.dark?'rgba(236,235,228,0.45)':'rgba(31,33,29,0.4)';
-        ctx.lineWidth=1;
-        ctx.strokeRect(ox0,oy0,ox1-ox0,oy1-oy0);
         ctx.restore();
       }
     }
+  }
+  if(drewStreetTiles){
+    ctx.save();
+    ctx.font='10px system-ui,-apple-system,sans-serif';
+    ctx.fillStyle=thm.dark?'rgba(236,235,228,0.45)':'rgba(31,33,29,0.45)';
+    ctx.textAlign='left';ctx.textBaseline='bottom';
+    ctx.fillText('© OpenStreetMap · © CARTO',12,H-10);
+    ctx.restore();
   }
 
   const {rawGroups}=getMapGroups();

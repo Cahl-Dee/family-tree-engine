@@ -276,12 +276,19 @@ function renderLbSide(it){
     }
     if(loc&&loc.ll)body+=renderLbMiniMap(loc);
     if(ann&&ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
-    if(ann&&ann.wipe&&ann.wipe.url){
-      const bLbl=locTxt(ann.wipe.before_label)||tr('Then','Antes');
-      const aLbl=locTxt(ann.wipe.after_label)||tr('Now','Ahora');
+    const svInfo=resolveStreetView(it,ann);
+    const wipeObj=resolveLbWipe(it,ann);
+    let topCtas='';
+    if(wipeObj&&wipeObj.url){
+      const bLbl=locTxt(wipeObj.before_label)||tr('Then','Antes');
+      const aLbl=locTxt(wipeObj.after_label)||tr('Now','Ahora');
       const on=$('lb')&&$('lb').classList.contains('wiping');
-      body=`<button type="button" class="lb-wipe-cta${on?' on':''}" data-lbwipetog="1"><span>&#8596; ${on?tr('Exit Then & Now','Salir de Antes y Ahora'):tr('Compare Then & Now','Comparar Antes y Ahora')}</span><small>${esc(bLbl)} &rarr; ${esc(aLbl)}</small></button>`+body;
+      topCtas+=`<button type="button" class="lb-wipe-cta${on?' on':''}" data-lbwipetog="1"><span>&#8596; ${on?tr('Exit Then & Now','Salir de Antes y Ahora'):tr('Compare Then & Now','Comparar Antes y Ahora')}</span><small>${esc(bLbl)} &rarr; ${esc(aLbl)}</small></button>`;
     }
+    if(svInfo&&svInfo.link){
+      topCtas+=`<a class="lb-sv-cta" href="${esc(svInfo.link)}" target="_blank" rel="noopener noreferrer"><span>&#128205; ${tr('Open today in Street View','Ver hoy en Street View')} &#8599;</span><small>Google Maps</small></a>`;
+    }
+    if(topCtas)body=topCtas+body;
     if(ann&&ann.compare&&ann.compare.length){
       body+=`<div class="lb-sh">${tr('Related records','Registros relacionados')}</div><div class="lb-cmp">`+
         ann.compare.map(cm=>{
@@ -408,16 +415,53 @@ function enterLbWipe(wipeObj){
   const cur=lbList&&lbList[lbIdx];
   if(cur&&$('lb-side')&&!$('lb-side').hidden)renderLbSide(cur);
 }
+function getSvApiKey(){
+  try{const k=localStorage.getItem('ft_sv_key');if(k&&k.trim())return k.trim()}catch(_){}
+  return (C&&C.streetViewApiKey&&String(C.streetViewApiKey).trim())||'';
+}
+function resolveStreetView(it,ann){
+  if(!it||(ann&&ann.street_view===false))return null;
+  const sv=ann&&ann.street_view&&typeof ann.street_view==='object'?ann.street_view:null;
+  let lat=null,lon=null,heading=null,pitch=0,fov=90;
+  if(sv&&typeof sv.lat==='number'&&typeof sv.lon==='number'){
+    lat=sv.lat;lon=sv.lon;
+    if(typeof sv.heading==='number')heading=sv.heading;
+    if(typeof sv.pitch==='number')pitch=sv.pitch;
+    if(typeof sv.fov==='number')fov=sv.fov;
+  }else{
+    const loc=(it&&it.loc)||(it&&PL[it.u])||null;
+    const isPlacePhoto=Boolean(loc&&loc.ll&&loc.ll.length===2&&(!ann||!ann.transcription));
+    const isAddress=Boolean(loc&&loc.p&&/\d/.test(loc.p));
+    if(isPlacePhoto&&isAddress){lat=loc.ll[0];lon=loc.ll[1]}
+  }
+  if(lat===null||lon===null)return null;
+  const link=`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}`+(heading!==null?`&heading=${Math.round(heading)}`:'');
+  const key=getSvApiKey();
+  const staticUrl=key?`https://maps.googleapis.com/maps/api/streetview?size=960x720&location=${lat.toFixed(6)},${lon.toFixed(6)}&pitch=${Math.round(pitch)}&fov=${Math.round(fov)}&source=outdoor`+(heading!==null?`&heading=${Math.round(heading)}`:'')+`&key=${encodeURIComponent(key)}`:'';
+  return {lat,lon,heading,pitch,fov,link,staticUrl};
+}
+function resolveLbWipe(it,ann){
+  if(ann&&ann.wipe&&ann.wipe.url)return ann.wipe;
+  const sv=resolveStreetView(it,ann);
+  if(sv&&sv.staticUrl){
+    return {
+      url:sv.staticUrl,
+      before_label:{en:'Then',es:'Antes'},
+      after_label:{en:'Today (Street View)',es:'Hoy (Street View)'}
+    };
+  }
+  return null;
+}
 function toggleLbWipe(){
-  const lb=$('lb'),it=lbList&&lbList[lbIdx],ann=it&&ANNOT[it.u];
-  if(!lb||!ann||!ann.wipe||!ann.wipe.url)return;
+  const lb=$('lb'),it=lbList&&lbList[lbIdx],ann=it&&ANNOT[it.u],w=resolveLbWipe(it,ann);
+  if(!lb||!w||!w.url)return;
   if(lb.classList.contains('wiping'))exitLbWipe();
-  else enterLbWipe(ann.wipe);
+  else enterLbWipe(w);
 }
 function showLb(dir=0){exitLbWipe();resetLb();lbPendingBox=null;const seq=++lbLoadSeq,lb=$('lb'),it=lbList[lbIdx],img=$('lb-img'),ann=it&&ANNOT[it.u],ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
   const wTog=$('lb-wipe-toggle');
   if(wTog){
-    const hasWipe=Boolean(ann&&ann.wipe&&ann.wipe.url);
+    const hasWipe=Boolean(resolveLbWipe(it,ann));
     wTog.hidden=!hasWipe;
     wTog.textContent=`↔ ${tr('Then & Now','Antes y Ahora')}`;
     wTog.classList.remove('on');
