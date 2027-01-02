@@ -739,7 +739,8 @@ function applyAuthMe(pid){
   else if($('askpanel').classList.contains('on'))renderAsk();
   built.t=0;built.o=0;built.s=0;
   const moveFocus=!keepFocus&&N[pid].pa.length&&focus===ROOT;
-  if(moveFocus){focus=pid;treeExp=null;renderOpts()}
+  if(moveFocus){focus=pid;treeExp=null}
+  renderOpts();
   if(view==='tree'){drawChart(moveFocus);if(moveFocus)fit();mark()}
   else if(view==='timeline'){const sv=$('v-timeline').scrollTop;timeline();built.t=1;$('v-timeline').scrollTop=sv}
   else if(view==='overview'){const sv=$('v-overview').scrollTop;overview();built.o=1;$('v-overview').scrollTop=sv}
@@ -1310,23 +1311,7 @@ function toggleOpts(on){
   btn.classList.toggle('on',next);
   if(next)requestAnimationFrame(()=>{const gp=$('opt-gaps')?.querySelector('.pill');if(gp)syncSlider(gp,true)});
 }
-function renderWho(){
-  const w=$('whodock');
-  const home=homeFocus(),homePartner=N[home]&&N[home].sp.length?N[home].sp[0][0]:null;
-  if(!homePartner&&focus===home){w.hidden=true;return}
-  w.hidden=false;
-  const mode=(focus===home||(homePartner&&focus===homePartner))?'pair':'one';
-  if(w._mode!==mode){w._mode=mode;w._slInit=false}
-  if(mode==='pair'){
-    w.innerHTML=[home,homePartner].filter(Boolean).map(i=>`<button data-fc="${esc(i)}" class="${focus===i?'on':''}">${esc(first(i))}</button>`).join('');
-  }else{
-    const cn=dispName(focus),nm=cn.length>16?shortName(focus):cn;
-    w.innerHTML=`<button data-fc="${esc(home)}" title="${esc(tr('Back to ','Volver a ')+first(home))}">&larr; ${esc(first(home))}</button><button class="on" data-go="${esc(focus)}">${esc(nm)}</button>`;
-  }
-  requestAnimationFrame(()=>syncSlider(w));
-}
 function renderOpts(){
-  renderWho();
   const st=genStats(focus),sl=$('genslider'),cur=Math.max(1,Math.min(gens,st.maxG||1));
   const multi=st.maxG>1;
   sl.hidden=!multi;$('gscale').hidden=!multi;$('gspark').hidden=!st.maxG;
@@ -1342,7 +1327,11 @@ function renderOpts(){
   }
   $('gspark').innerHTML=bars;
   $('optlbl').textContent=tr('Display','Vista');
-  const tchips=[];
+  const tchips=[],home=homeFocus();
+  if(focus&&focus!==home&&N[focus]){
+    const cn=dispName(focus),nm=cn.length>18?shortName(focus):cn;
+    tchips.push(`<button type="button" class="fchip fchip-focus" data-tclr="focus" title="${esc(tr('Back to ','Volver a ')+first(home))}"><span class="fchip-lbl">${esc(nm)}</span> <span class="fx" aria-hidden="true">&times;</span></button>`);
+  }
   if(multi&&cur!==Math.min(DEF_GENS,st.maxG))tchips.push(`<button type="button" class="fchip" data-tclr="gens">${cur} ${tr('gen','gen.')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if(layout==='tree'&&(descExp.size>0||famExp.size>0))tchips.push(`<button type="button" class="fchip" data-tclr="fam">${tr('Extended','Extendida')} <span class="fx" aria-hidden="true">&times;</span></button>`);
   if($('tree-chips'))$('tree-chips').innerHTML=tchips.join('');

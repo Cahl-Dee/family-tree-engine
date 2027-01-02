@@ -576,6 +576,7 @@ document.addEventListener('click',e=>{
     drawMap(false,true);syncUrl();return;
   }
   if(d.tclr){
+    if(d.tclr==='focus'){setFocus(homeFocus());go('tree');return}
     if(d.tclr==='gens'){gens=DEF_GENS;drawChart(true);renderOpts();fit(true);syncUrl()}
     else if(d.tclr==='fam'){descExp.clear();famExp.clear();drawChart(true);renderOpts();fit(true)}
     return;
@@ -719,7 +720,6 @@ document.addEventListener('click',e=>{
     return;
   }
   if(d.me){setMe(d.me);return}
-  if(d.fc){setFocus(d.fc);go('tree');return}
   if(d.gn){gens=+d.gn;drawChart(false);renderOpts();fit(true);mark();syncUrl();return}
   if(d.z){const [w,f]=d.z.split(':');return w==='fan'?zoomFan(+f,innerWidth/2,innerHeight/2,true):zoomMap(+f,innerWidth/2,innerHeight/2,true)}
   if(d.go){toggleOpts(false);toggleLegMenu(false);if(innerWidth<1360)toggleFfPop(false);if(innerWidth<1360)toggleAsk(false);closeLb();search(false);return go(view,d.go)}
