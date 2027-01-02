@@ -696,6 +696,271 @@ def build_archive_urls(p: sqlite3.Row) -> dict[str, str]:
     return urls
 
 
+_CATALOG_CACHE: dict[str, Any] | None = None
+_COUNTRY_TO_CATALOG = {
+    "USA": "United States",
+    "US": "United States",
+    "UK": "United Kingdom",
+    "England": "United Kingdom",
+    "Scotland": "United Kingdom",
+    "Wales": "United Kingdom",
+    "Czech Republic": "Czechia",
+}
+_DEFAULT_ARCHIVE_CHANNELS = [
+    {"id": "civil_vital", "label": "Civil & vital registration (national, state/provincial, municipal, FOIA/Reclaim indexes)"},
+    {"id": "religious_parish", "label": "Religious & parish archives (Catholic diocesan, Protestant/Reformed, Moravian, Jewish, Orthodox/Eastern)"},
+    {"id": "property_probate_court", "label": "Property, probate & court records (deeds, ACRIS/open-data, wills, land patents, dockets)"},
+    {"id": "newspapers_directories", "label": "Historic newspapers & directories (state/local press, non-English immigrant press, city/phone books)"},
+    {"id": "military_immigration", "label": "Military, migration & consular (draft/conscription, departure/arrival manifests, naturalizations, passports)"},
+    {"id": "cemetery_memorial", "label": "Cemetery & memorial archives (plot registers, burial societies, portrait/memorial cards)"},
+    {"id": "local_volunteer_academic", "label": "Local finding aids & volunteer indexes (FamilySearch Wiki, GenWeb, Linkpendium, regional societies, university collections)"},
+    {"id": "diaspora_community", "label": "Diaspora & community archives (migration-corridor indexes, hometown associations, ethnic societies)"},
+]
+_BASELINE_NOTICE = (
+    "MINIMUM BASELINE FLOOR ONLY — NOT EXHAUSTIVE. Always run locality, denomination, and local-language "
+    "archive discovery (`research.py discover <id-or-place>`) before marking any branch exhausted, and scope "
+    "ledger negatives to a specific collection/volume/year range."
+)
+
+
+def _load_archive_catalog() -> dict[str, Any]:
+    global _CATALOG_CACHE
+    if _CATALOG_CACHE is None:
+        cp = pathlib.Path(__file__).resolve().parent / "archive_catalog.json"
+        if cp.is_file():
+            _CATALOG_CACHE = json.loads(cp.read_text(encoding="utf-8"))
+        else:
+            _CATALOG_CACHE = {"channels": _DEFAULT_ARCHIVE_CHANNELS, "countries": {}, "regional_and_community": {}, "general_finding_aids": []}
+    return _CATALOG_CACHE
+
+
+def _load_ledger_dict() -> dict[str, Any]:
+    lp = ROOT / "research_ledger.json"
+    if lp.is_file():
+        try:
+            d = json.loads(lp.read_text(encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+        except Exception:
+            pass
+    return {}
+
+
+def _match_baseline_archives(country: str, place: str = "", ledger: dict[str, Any] | None = None, limit: int = 10) -> list[dict[str, str]]:
+    cat = _load_archive_catalog()
+    ck = _COUNTRY_TO_CATALOG.get(country, country)
+    place_f = ri.fold(place)
+    tokens = [t for t in re.split(r"[,;/()]+", place_f) if len(t.strip()) >= 3]
+    out: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+
+    # 1. Previously discovered repo-local archives first (compounding discovery)
+    if ledger:
+        for da in ledger.get("discovered_archives") or ():
+            if not isinstance(da, dict):
+                continue
+            reg_f = ri.fold(f"{da.get('region', '')} {da.get('archive', '')} {da.get('notes', '')}")
+            if (ck and ri.fold(ck) in reg_f) or (country and ri.fold(country) in reg_f) or any(t.strip() in reg_f for t in tokens):
+                u = (da.get("url") or "").strip()
+                if u and u in seen_urls:
+                    continue
+                if u:
+                    seen_urls.add(u)
+                out.append({
+                    "source": da.get("archive", ""),
+                    "url": u,
+                    "notes": da.get("notes", ""),
+                    "origin": "discovered_archives",
+                })
+
+    # 2. Curated baseline floor entries for country (prioritizing entries mentioning local tokens)
+    c_items = list((cat.get("countries") or {}).get(ck, ()))
+    if tokens:
+        c_items.sort(
+            key=lambda e: (
+                0 if any(t.strip() in ri.fold(f"{e.get('source', '')} {e.get('notes', '')}") for t in tokens) else 1,
+                e.get("source", ""),
+            )
+        )
+    for e in c_items:
+        u = (e.get("url") or "").strip()
+        if u and u in seen_urls:
+            continue
+        if u:
+            seen_urls.add(u)
+        out.append({"source": e.get("source", ""), "url": u, "notes": e.get("notes", ""), "origin": "baseline_catalog"})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _build_discovery_queries(place: str, country: str, era: str = "", religion: str = "") -> list[dict[str, str]]:
+    """Build archive-discovery meta-search queries (finding archives, not just person names)."""
+    loc = place.strip() or country.strip() or "target locality"
+    parts = [p.strip() for p in loc.split(",") if p.strip()]
+    locality = parts[0] if parts else loc
+    region = parts[1] if len(parts) >= 2 else (country or "")
+    era_hint = f" {era}" if era else ""
+    queries = [
+        {
+            "channel": "local_volunteer_academic",
+            "purpose": "FamilySearch Wiki & regional finding aids",
+            "query": f'site:familysearch.org/en/wiki "{locality}" {region} genealogy records'.strip(),
+        },
+        {
+            "channel": "religious_parish",
+            "purpose": "Parish, diocesan, or denominational archives (registers, memoirs, diocesan inventories)",
+            "query": f'"{locality}" {region} {religion or "church OR parish OR diocese"} registers archives digitized{era_hint}'.strip(),
+        },
+        {
+            "channel": "civil_vital",
+            "purpose": "Regional/municipal civil indexes, FOIA/Reclaim datasets, volunteer transcriptions",
+            "query": f'"{locality}" {region} genealogy index civil vital records database'.strip(),
+        },
+        {
+            "channel": "property_probate_court",
+            "purpose": "Deeds, open-data property portals, probate, wills & court indexes",
+            "query": f'"{locality}" {region} deeds OR probate OR wills OR "open data" historical index'.strip(),
+        },
+        {
+            "channel": "newspapers_directories",
+            "purpose": "State/local digitized newspapers, non-English immigrant press & city directories",
+            "query": f'"{locality}" {region} historic newspapers OR "city directory" digitized archive'.strip(),
+        },
+        {
+            "channel": "cemetery_memorial",
+            "purpose": "Cemetery plot registers, burial societies & portrait/memorial archives",
+            "query": f'"{locality}" {region} cemetery burial register OR memorial archive'.strip(),
+        },
+        {
+            "channel": "military_immigration",
+            "purpose": "Conscription/draft rolls, departure/arrival manifests, naturalizations & consular posts",
+            "query": f'"{locality}" {region} naturalization OR conscription OR passenger list archive{era_hint}'.strip(),
+        },
+        {
+            "channel": "diaspora_community",
+            "purpose": "Community/diaspora indexes, hometown societies & university digital collections",
+            "query": f'"{locality}" {region} genealogy society OR diaspora archive OR digital collection'.strip(),
+        },
+    ]
+    cf = ri.fold(country)
+    if cf in ("venezuela", "spain", "mexico", "argentina", "colombia"):
+        queries.append({
+            "channel": "local_volunteer_academic",
+            "purpose": "Spanish-language regional index & archive discovery",
+            "query": f'"{locality}" {region} archivo parroquial OR "registro civil" OR indice genealogico'.strip(),
+        })
+    elif cf == "italy":
+        queries.append({
+            "channel": "religious_parish",
+            "purpose": "Italian diocesan/parish inventory & provincial archive discovery",
+            "query": f'"{locality}" archivio diocesano OR "registri parrocchiali" OR "liste di leva" OR SIUSA'.strip(),
+        })
+    elif cf in ("germany", "austria", "switzerland"):
+        queries.append({
+            "channel": "religious_parish",
+            "purpose": "German-language parish, Ortsfamilienbuch & cantonal/state archive discovery",
+            "query": f'"{locality}" Kirchenbuch OR Ortsfamilienbuch OR Staatsarchiv OR Adressbuch'.strip(),
+        })
+    return queries
+
+
+def cmd_discover(args: argparse.Namespace) -> None:
+    """Layer 1+2 archive discovery: baseline floor + discovered_archives + 8-channel meta-queries."""
+    con, _, _ = ri.ensure_index()
+    ledger = _load_ledger_dict()
+    cat = _load_archive_catalog()
+    channels = cat.get("channels") or _DEFAULT_ARCHIVE_CHANNELS
+
+    target_label = args.target
+    place = args.target
+    country = args.country or ""
+    era = ""
+    person_id = None
+
+    row = con.execute("SELECT * FROM people WHERE id = ?", (args.target,)).fetchone()
+    if not row:
+        row = con.execute(
+            "SELECT * FROM people WHERE name_fold LIKE ? ORDER BY is_direct DESC, gen ASC LIMIT 1",
+            (f"%{ri.fold(args.target)}%",),
+        ).fetchone()
+    if row:
+        person_id = row["id"]
+        target_label = f"{row['name']} [{row['id']}]"
+        place = row["birthplace"] or row["buried"] or args.target
+        if not country:
+            country = row["birth_country"] or ri.infer_country(place) or ""
+        byr = year_of(row["born"])
+        dyr = year_of(row["died"])
+        if byr and dyr:
+            era = f"{byr}-{dyr}"
+        elif byr:
+            era = str(byr)
+        elif dyr:
+            era = str(dyr)
+    elif not country:
+        country = ri.infer_country(place) or ""
+
+    baseline = _match_baseline_archives(country, place, ledger=ledger, limit=args.limit)
+    queries = _build_discovery_queries(place, country, era=era, religion=args.religion or "")
+
+    # Check which channels already appear in ledger negatives for this locality/person
+    checked_channels: set[str] = set()
+    kw_blob = ri.fold(f"{target_label} {place}").split()
+    key_tokens = [t for t in kw_blob if len(t) >= 4][:6]
+    for sec in ("negative_archives", "exhausted_searches"):
+        for item in ledger.get(sec) or ():
+            if not isinstance(item, dict):
+                continue
+            ib = ri.fold(json.dumps(item))
+            if any(t in ib for t in key_tokens):
+                ch = item.get("channel")
+                if ch:
+                    checked_channels.add(ch)
+
+    unexplored = [c["id"] for c in channels if c["id"] not in checked_channels]
+    payload = {
+        "target": target_label,
+        "person_id": person_id,
+        "place": place,
+        "country": country,
+        "era": era,
+        "baseline_notice": _BASELINE_NOTICE,
+        "baseline_archives": baseline,
+        "channels": channels,
+        "unexplored_channels": unexplored,
+        "discovery_queries": queries,
+        "general_finding_aids": (cat.get("general_finding_aids") or [])[:6],
+    }
+
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    print(f"=== ARCHIVE DISCOVERY: {target_label} ===")
+    print(f"Place: {place or '?'} | Country: {country or '?'}" + (f" | Era: {era}" if era else ""))
+    print(f"NOTE: {_BASELINE_NOTICE}")
+
+    print(f"\n--- Baseline Floor & Previously Discovered Archives ({len(baseline)}) ---")
+    if baseline:
+        for b in baseline:
+            tag = "DISCOVERED" if b["origin"] == "discovered_archives" else "BASELINE"
+            print(f"  [{tag}] {b['source']} — {b['url']}")
+            if b.get("notes"):
+                print(f"      {b['notes']}")
+    else:
+        print("  (no baseline entries matched; rely on the meta-search discovery queries below)")
+
+    print(f"\n--- Archive Discovery Meta-Queries (8 Channels; {len(unexplored)} unexplored in ledger) ---")
+    for q in queries:
+        print(f"  [{q['channel']}] {q['purpose']}:")
+        print(f"      {q['query']}")
+
+    print("\n--- After Discovery ---")
+    print("  1. Save newly found regional archives via `add_ledger.discovered_archives` in `research.py apply`.")
+    print("  2. Scope any negative ledger entry to the exact collection/volume/year range + `unexplored_channels`.")
+
+
 # ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
@@ -1512,6 +1777,9 @@ def cmd_plan(args: argparse.Namespace) -> None:
             "ledger_alerts": alerts,
             "search_urls": build_news_career_urls(p) if args.mode == "news-careers" else build_archive_urls(p),
         }
+        if args.mode != "news-careers":
+            ctry = p["birth_country"] or ri.infer_country(p["birthplace"] or "") or ""
+            entry["baseline_archives"] = _match_baseline_archives(ctry, p["birthplace"] or "", ledger=_load_ledger_dict(), limit=6)
         if args.mode == "news-careers":
             raw_p = json.loads(p["raw_json"])
             entry["tier"] = classify_news_career_tier(p)
@@ -1523,9 +1791,9 @@ def cmd_plan(args: argparse.Namespace) -> None:
 
     if args.shards and args.shards > 1:
         shards = [targets[i:: args.shards] for i in range(args.shards)]
-        payload = {"total_targets": len(targets), "shard_count": len(shards), "shards": shards}
+        payload = {"total_targets": len(targets), "shard_count": len(shards), "baseline_notice": _BASELINE_NOTICE, "shards": shards}
     else:
-        payload = {"total_targets": len(targets), "targets": targets}
+        payload = {"total_targets": len(targets), "baseline_notice": _BASELINE_NOTICE, "targets": targets}
 
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -1764,6 +2032,19 @@ def _apply_patches(patches: list[dict], dry_run: bool, no_rebuild: bool, shard_s
                     sys.exit(f"ABORT: checked_news_careers[{cpid!r}] must be an object")
                 ledger.setdefault("checked_news_careers", {})[cpid] = cinfo
                 summary.append(f"ledger checked_news_careers updated: {cpid}")
+            existing_da = {
+                (d.get("url", "").strip().rstrip("/").lower() or ri.fold(d.get("archive")))
+                for d in ledger.get("discovered_archives", [])
+                if isinstance(d, dict)
+            }
+            for da in add_led.get("discovered_archives", []):
+                if not isinstance(da, dict) or not (da.get("archive") or da.get("url")):
+                    sys.exit("ABORT: discovered_archives entry must be an object with 'archive' or 'url'")
+                dkey = da.get("url", "").strip().rstrip("/").lower() or ri.fold(da.get("archive"))
+                if dkey not in existing_da:
+                    ledger.setdefault("discovered_archives", []).append(da)
+                    existing_da.add(dkey)
+                    summary.append(f"ledger discovered_archive added: {da.get('archive') or da.get('url')}")
 
         if patch.get("append_search_log"):
             log_entries.append(patch["append_search_log"])
@@ -1886,10 +2167,32 @@ APPLY_PATCH_SCHEMA = {
     ],
     "add_ledger": {
         "exhausted_searches": [
-            {"target": "Ancestor Name", "archive": "Archive Name", "result": "0 hits", "gap_or_next": "Check parish books"}
+            {
+                "target": "Ancestor Name",
+                "archive": "Specific Collection / Volume / Year Range",
+                "result": "0 hits",
+                "gap_or_next": "Check parish books",
+                "unexplored_channels": ["religious_parish", "property_probate_court"],
+            }
         ],
         "negative_archives": [
-            {"archive": "Archive Name", "branch": "surname", "target": "parents", "status": "exhausted_negative", "gap_or_next": "..."}
+            {
+                "archive": "Specific Collection / Volume / Year Range",
+                "branch": "surname",
+                "target": "parents",
+                "status": "exhausted_negative",
+                "gap_or_next": "...",
+                "unexplored_channels": ["religious_parish", "newspapers_directories"],
+            }
+        ],
+        "discovered_archives": [
+            {
+                "archive": "Regional Archive or Index Name",
+                "url": "https://archive.example.org/",
+                "region": "State/Province, Country",
+                "channels": ["religious_parish"],
+                "notes": "Digitized congregation registers 1844-1936",
+            }
         ],
         "ruled_out": [
             {"name": "Lookalike Name (1880)", "branch": "surname", "reason": "Different parents", "keywords": ["Lookalike"]}
@@ -2776,6 +3079,14 @@ def main() -> None:
     p_pl.add_argument("--include-checked", action="store_true", help="Include profiles already in research_ledger.json checked_news_careers")
     p_pl.add_argument("--json", action="store_true")
     p_pl.set_defaults(func=cmd_plan)
+
+    p_ds = sub.add_parser("discover", parents=[common], help="3-layer archive discovery: baseline floor + discovered_archives + 8-channel meta-queries")
+    p_ds.add_argument("target", help="Person ID, person name, or place string (e.g. 'West Salem, Edwards County, Illinois')")
+    p_ds.add_argument("--country", help="Override inferred country")
+    p_ds.add_argument("--religion", help="Optional denomination/community hint (e.g. Moravian, Catholic, Maronite, Lutheran)")
+    p_ds.add_argument("--limit", type=int, default=10, help="Max baseline archives to display (default 10)")
+    p_ds.add_argument("--json", action="store_true")
+    p_ds.set_defaults(func=cmd_discover)
 
     p_ap = sub.add_parser("apply", parents=[common], help="Transactional, privacy-safe batch capture from a JSON patch (use --schema for template)")
     p_ap.add_argument("patch", nargs="?", help="Path to JSON patch file, or '-' for stdin")
