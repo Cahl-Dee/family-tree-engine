@@ -616,8 +616,8 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .pfam-hd small{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .pfam-hd button{font-size:12px;font-weight:600;color:var(--ac)}
 .pfam-hd button:hover{text-decoration:underline}
-.pfam-row{display:grid;grid-template-columns:58px 1fr;gap:4px 8px;align-items:baseline}
-.pfam-row small{font-size:11.5px;color:var(--mut)}
+.pfam-row{display:grid;grid-template-columns:minmax(66px,auto) 1fr;gap:4px 10px;align-items:baseline}
+.pfam-row small{font-size:11.5px;color:var(--mut);white-space:nowrap}
 .pfam-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
 .pfam-chips .chip{margin:0;padding:2px 8px 2px 3px;font-size:12px}
 .pfam-more{font-size:12px;font-weight:500;color:var(--ac);padding:2px 4px}

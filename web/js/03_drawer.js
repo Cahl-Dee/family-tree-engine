@@ -954,10 +954,10 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
   if(hasOpenResearch&&rcuesPref==='unset'){
     oH+=`<div class="optin-card"><p>${tr('We track which archives are exhausted vs. still open on branches like this. Want to see research clues across the site?','Llevamos registro de qué archivos ya están agotados y cuáles siguen abiertos. ¿Quieres ver las pistas de investigación en todo el sitio?')}</p><div class="row" style="margin-top:2px"><button type="button" class="act on" data-rc="on">${tr('Turn on research clues','Activar pistas')}</button><button type="button" class="act" data-rc="off">${tr('Keep it clean','Mantener limpio')}</button></div><div class="hint">${tr('Change anytime in the top-left As: menu.','Cámbialo cuando quieras en el menú Como: arriba a la izquierda.')}</div></div>`;
   }
-  const hasMediaTab=curMed.length>=4;
+  const hasMediaTab=curMed.length>0;
   if(curMed.length){
-    const prevMed=hasMediaTab?curMed.slice(0,6):curMed;
-    oH+=`<div class="psec-hd"><h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+    const prevMed=curMed.length>6?curMed.slice(0,6):curMed;
+    oH+=`<div class="psec-hd"><h3>${tr('Photos &amp; Documents','Fotos y documentos')} (${curMed.length})</h3><button type="button" data-pt="media">${curMed.length>6?tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`):tr('Open Media','Ver Medios')} &rarr;</button></div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);const tagA=ANNOT[m.u]?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';return `<button class="mcard" data-lb="p:${idx}">${tagA}<img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
   if(!n.u13){
     const {ordered}=_storyChapterLookup(storyMe());
@@ -1047,7 +1047,9 @@ function panel(i,initPt,initPlf,initPmf){const n=N[i],el=$('panel');sel=i;if($('
     if(annotMedCnt)mSubs.push(['annot',`&#10022; ${tr('Annotated','Anotados')}`,annotMedCnt]);
     if(recMedCnt)mSubs.push(['rec',tr('Records','Registros'),recMedCnt]);
     const defMf=(initPmf&&mSubs.some(x=>x[0]===initPmf))?initPmf:'all';
-    mH+=`<div class="pseg-wrap"><div class="pill" data-pseg="media" role="tablist">`+mSubs.map(([k,lbl,cnt])=>`<button type="button" role="tab" data-pmf="${k}" class="${defMf===k?'on':''}">${lbl}<b>${cnt}</b></button>`).join('')+'</div></div>';
+    if(mSubs.length>2){
+      mH+=`<div class="pseg-wrap"><div class="pill" data-pseg="media" role="tablist">`+mSubs.map(([k,lbl,cnt])=>`<button type="button" role="tab" data-pmf="${k}" class="${defMf===k?'on':''}">${lbl}<b>${cnt}</b></button>`).join('')+'</div></div>';
+    }
     mH+=`<div class="pmed-grid">`+curMed.map((m,idx)=>{
       const mt=medTitle(m.t,m.te);const isA=Boolean(ANNOT[m.u]);const cat=m.k==='photo'?'photo':(isA?'annot':'rec');
       const tagA=isA?`<i class="doc-tag">&#10022; ${tr('Annotated','Anotado')}</i>`:'';
@@ -1192,13 +1194,13 @@ function petPanel(pid,initPt){
     if(pt.ped.registry)pedRows.push(`<span class="ltag"><small>${tr('Registry','Registro')}</small> ${esc(pt.ped.registry)}</span>`);
     if(pedRows.length)oH+=`<h3>${tr('Pedigree','Pedigrí')}</h3><div class="ltags">${pedRows.join('')}</div>`;
   }
-  const hasMediaTab=curMed.length>=4;
+  const hasMediaTab=curMed.length>0;
   if(curMed.length){
-    const prevMed=hasMediaTab?curMed.slice(0,6):curMed;
-    oH+=`<div class="psec-hd"><h3>${tr('Photos','Fotos')} (${curMed.length})</h3>${hasMediaTab?`<button type="button" data-pt="media">${tr(`Browse all ${curMed.length}`,`Ver las ${curMed.length}`)} &rarr;</button>`:''}</div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
+    const prevMed=curMed.length>6?curMed.slice(0,6):curMed;
+    oH+=`<div class="psec-hd"><h3>${tr('Media','Medios')} (${curMed.length})</h3><button type="button" data-pt="media">${curMed.length>6?tr(`Browse all ${curMed.length}`,`Ver los ${curMed.length}`):tr('Open Media','Ver Medios')} &rarr;</button></div><div class="mstrip">`+prevMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
   }
 
-  // --- Tab 2: Photos (when >=4) ---
+  // --- Tab 2: Media (whenever any media exists) ---
   let mH='';
   if(hasMediaTab){
     mH=`<div class="pmed-grid">`+curMed.map((m,idx)=>{const mt=medTitle(m.t,m.te);return `<button class="mcard" data-lb="p:${idx}"><img src="${esc(th(m.u))}" alt="${esc(mt)}" loading="lazy" decoding="async"><span>${esc(mt)}</span></button>`}).join('')+'</div>';
@@ -1212,7 +1214,7 @@ function petPanel(pid,initPt){
   const rH=pSrcs.length?`<div class="src-list">`+pSrcs.map(k=>`<div class="psrc-it">${srcItem(k)}</div>`).join('')+'</div>':`<p class="mut">${tr('No sources listed yet.','Aún no hay fuentes registradas.')}</p>`;
 
   const tabs=[['overview',tr('Overview','Resumen'),null]];
-  if(hasMediaTab)tabs.push(['media',tr('Photos','Fotos'),curMed.length]);
+  if(hasMediaTab)tabs.push(['media',tr('Media','Medios'),curMed.length]);
   if(owners.length)tabs.push(['family',tr('Family','Familia'),owners.length]);
   if(pSrcs.length)tabs.push(['sources',tr('Sources','Fuentes'),pSrcs.length]);
   const defTab=(initPt&&tabs.some(x=>x[0]===initPt))?initPt:'overview';
