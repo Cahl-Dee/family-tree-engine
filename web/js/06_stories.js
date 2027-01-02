@@ -1478,7 +1478,7 @@ function storyTreeHtml(ch,viewer=storyMe()){
   stTrees.set(ch.id,{model});
   const people=[...model.named].map(id=>`<button type="button" data-go="${esc(id)}">${esc(dispName(id))}</button>`).join('');
   const rest=model.others.length?`<div class="st-tree-also"><span>${tr('Also in this chapter','También en este capítulo')}</span>${model.others.map(id=>ppChip(id)).join('')}</div>`:'';
-  return `<figure class="st-tree"><figcaption>${tr('Who’s who in this chapter','Quién es quién en este capítulo')}</figcaption><div class="st-tree-scroll"><canvas data-sttree="${esc(ch.id)}" role="img" aria-label="${esc(tr('Family tree of the people in this chapter','Árbol de las personas de este capítulo'))}"></canvas></div><div class="vh">${people}</div><p class="st-tree-note">${tr('Dashed line: likely, not yet proven','Línea discontinua: probable, sin probar')}</p>${rest}</figure>`;
+  return `<figure class="st-tree"><figcaption><span>${tr('Who’s who in this chapter','Quién es quién en este capítulo')}</span><button type="button" class="st-inline-go" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')} &rarr;</button></figcaption><div class="st-tree-scroll"><canvas data-sttree="${esc(ch.id)}" role="img" aria-label="${esc(tr('Family tree of the people in this chapter','Árbol de las personas de este capítulo'))}"></canvas></div><div class="vh">${people}</div><p class="st-tree-note">${tr('Dashed line: likely, not yet proven','Línea discontinua: probable, sin probar')}</p>${rest}</figure>`;
 }
 function paintStoryTree(cv){
   const t=stTrees.get(cv.dataset.sttree),box=cv.parentElement;
@@ -1872,7 +1872,10 @@ function renderStoryReader(scrollCh=null){
     const body=(ch.blocks||[]).map(blk=>{
       if(blk.type==='p')return _fmtStoryPara(locTxt(blk),fnMap,fnOrder,ch.id);
       if(blk.type==='quote')return `<blockquote class="st-quote">${_fmtInlineMd(esc(locTxt(blk)))}${blk.cite?`<cite>${esc(blk.cite)}</cite>`:''}</blockquote>`;
-      if(blk.type==='map')return _storyMapSvg(blk);
+      if(blk.type==='map'){
+        const mapBtn=(!isClose&&ch.branch_person&&N[ch.branch_person])?`<button type="button" class="st-inline-go" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')} &rarr;</button>`:'';
+        return mapBtn?_storyMapSvg(blk).replace('</figcaption>',`${mapBtn}</figcaption>`):_storyMapSvg(blk);
+      }
       // A period view of a place or event: sets the scene, never presented as the family's own
       if(blk.type==='scene'&&blk.url){
         const cap=locTxt(blk.caption),src=/^https:\/\//.test(blk.source||'')?blk.source:'';
@@ -1921,10 +1924,7 @@ function renderStoryReader(scrollCh=null){
       return `<li id="${fnId}">${esc(s.t)}</li>`;
     }).join('')+'</ol></details>':'';
     const tree=isClose?'':storyTreeHtml(ch,viewer);
-    const bpFacts=(ch.branch_person&&N[ch.branch_person]&&buildFacts(ch.branch_person).length>=2)?ch.branch_person:(buildFacts(viewer).length?viewer:null);
-    const ffBtn=bpFacts?`<button type="button" class="act" data-stff="${esc(bpFacts)}">${tr('Fun facts','Datos curiosos')}</button>`:'';
-    const stAskBtn=askEnabled?`<button type="button" class="act" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about this chapter`,`Preguntar a ${esc(askName())} sobre este capítulo`)}</span></button>`:'';
-    const acts=`<div class="st-acts">${tree?`<button type="button" class="act" data-stfull="${esc(ch.id)}">${tr('Explore on Tree','Ver en el árbol')}</button>`:''}${ch.branch_person&&N[ch.branch_person]?`${tree?'':`<button type="button" class="act" data-center="${esc(ch.branch_person)}">${tr('Explore on Tree','Ver en el árbol')}</button>`}<button type="button" class="act" data-map="${esc(ch.branch_person)}">${tr('View on Map','Ver en el mapa')}</button>`:''}${ffBtn}${stAskBtn}</div>`;
+    const stAsk=(!isClose&&askEnabled)?`<div class="st-ask-row"><button type="button" class="st-ask-link" data-stask="${esc(ch.id)}" data-stq="${esc(ch.ask_prompt?locTxt(ch.ask_prompt):'')}">${TORY_ICO}<span>${tr(`Ask ${esc(askName())} about this chapter`,`Preguntar a ${esc(askName())} sobre este capítulo`)}</span> <span class="st-ask-arr" aria-hidden="true">&rarr;</span></button></div>`:'';
     let chCue='';
     if(!isClose&&ch.branch_person&&N[ch.branch_person]&&!N[ch.branch_person].u13){
       const bpId=ch.branch_person;
@@ -1950,7 +1950,7 @@ function renderStoryReader(scrollCh=null){
     const div=(!inBook&&canFilter&&storyFilter==='all'&&ix===mine.length)?`<div class="st-div">${tr('Extended &amp; in-law family branches','Ramas políticas y extendidas')}</div>`:'';
     const pBanner=partBannerFor(ch,ix);
     const kicker=isClose?(viewer===me?tr('Your Close Family','Tu Familia Cercana'):tr(`${first(viewer)}'s Close Family`,`Familia Cercana de ${first(viewer)}`)):`${tr('Chapter','Capítulo')} ${chDispNum(ix)}${ch.years?` · ${esc(ch.years)}`:''}`;
-    return `${div}${pBanner}<article class="st-ch${isClose?' st-close':''}" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${acts}${chCue}${stepNav}</article>`;
+    return `${div}${pBanner}<article class="st-ch${isClose?' st-close':''}" id="ch-${esc(ch.id)}"><div class="st-kicker"><span>${kicker}</span>${badge}</div><h2>${esc(locTxt(ch.title))}</h2>${ch.subtitle?`<p class="st-sub">${esc(locTxt(ch.subtitle))}</p>`:''}${tree||line}${body}${fnHtml}${stAsk}${chCue}${stepNav}</article>`;
   };
   $('story').classList.add('story-mode');
   if(storyView==='book'){

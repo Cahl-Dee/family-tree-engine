@@ -554,20 +554,22 @@ def main():
                     else:
                         _audit_links(page, public, '#lb', f'story source lightbox w={width}', problems)
                     _close_lb(page)
-                if page.locator('#story .st-acts [data-map]').count():
-                    page.locator('#story .st-acts [data-map]').first.click()
+                if page.locator('#story .st-ch.st-close .st-acts, #story .st-ch.st-close .st-ask-row').count():
+                    problems.append(f"Close Family intro chapter should not render .st-acts or .st-ask-row at width {width}")
+                if page.locator('#story .st-map [data-map]').count():
+                    page.locator('#story .st-map [data-map]').first.click()
                     if not _visible(page, '#v-places.on', timeout=2000):
-                        problems.append(f"Story chapter View on Map button did not open Places at width {width}")
+                        problems.append(f"Story map View on Map link did not open Places at width {width}")
                     page.wait_for_timeout(900)
                     off = page.evaluate("() => { const r = document.getElementById('map').getBoundingClientRect(); return pins.filter(p => p.x < 0 || p.x > r.width || p.y < 0 || p.y > r.height).length; }")
                     if off:
                         problems.append(f"Story View on Map left {off} map dots off screen at width {width}")
                     page.goto(f'{url}#story')
                     page.wait_for_selector('#v-story.on')
-                if page.locator('#story .st-acts [data-center]').count():
-                    page.locator('#story .st-acts [data-center]').first.click()
+                if page.locator('#story .st-tree [data-stfull]').count():
+                    page.locator('#story .st-tree [data-stfull]').first.click()
                     if not _visible(page, '#v-tree.on', timeout=2000):
-                        problems.append(f"Story chapter Explore on Tree button did not open Tree at width {width}")
+                        problems.append(f"Story mini-tree Explore on Tree link did not open Tree at width {width}")
                     page.goto(f'{url}#story')
                     page.wait_for_selector('#v-story.on')
                 if page.locator('#story [data-stf="mine"]').count():
@@ -579,15 +581,6 @@ def main():
                     page.locator('#story .st-stepnav .st-step.next[data-stjump]').first.click()
                     if page.evaluate("() => activeStoryCh") != nxt_ch or f'ch={nxt_ch}' not in page.evaluate("() => location.hash"):
                         problems.append(f"Clicking Next chapter button did not update activeStoryCh/hash to {nxt_ch!r} at width {width}")
-                if page.locator('#story .st-acts [data-stff]').count():
-                    page.locator('#story .st-acts [data-stff]').first.click()
-                    if not _visible(page, '#askpanel.on', timeout=2000):
-                        problems.append(f"Story chapter Fun facts button did not open Tory (#askpanel) at width {width}")
-                    else:
-                        if not page.locator('#askpanel .tory-ff-card').count():
-                            problems.append(f"Tory Fun facts did not render a highlight card at width {width}")
-                        page.click('#ask-x')
-                        page.wait_for_function("!document.getElementById('askpanel').classList.contains('on')")
 
                 # Live Research clues / Clean view toggle across Story (Book + Scroll), Overview, and Tree gap drawer
                 lead_ch = page.evaluate("""() => {

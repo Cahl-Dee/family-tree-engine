@@ -907,7 +907,7 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-scene small a{color:inherit}
 .st-map{margin:16px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--sea)}
 .st-map svg{display:block;width:100%;height:auto}
-.st-map-cap{padding:8px 14px;font-size:12.5px;color:var(--mut);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.st-map-cap{padding:8px 14px;font-size:12.5px;color:var(--mut);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .st-quote{margin:16px 0;padding:14px 18px;border-left:3px solid var(--ac);background:color-mix(in srgb,var(--ac) 6%,var(--card));border-radius:0 12px 12px 0;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:17px;line-height:1.6}
 .st-quote cite{display:block;margin-top:6px;font-family:system-ui,-apple-system,sans-serif;font-style:normal;font-size:12px;color:var(--mut)}
 .st-fn{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mut)}
@@ -918,7 +918,14 @@ a.news-card:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:0
 .st-fn li.flash{animation:jumpFlash 1.2s var(--ease-out)}
 .st-fn a,.st-fn button{color:var(--ac);text-decoration:underline;font-size:12.5px;text-align:left}
 .st-tree{margin:16px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
-.st-tree figcaption{padding:10px 14px 0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600}
+.st-tree figcaption{padding:10px 14px 0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.st-inline-go{display:inline-flex;align-items:center;gap:4px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ac);background:none;border:0;padding:4px 2px;cursor:pointer;white-space:nowrap;transition:opacity var(--dur-fast) ease}
+.st-inline-go:hover{text-decoration:underline;text-underline-offset:3px}
+.st-ask-row{display:flex;margin-top:14px}
+.st-ask-link{display:inline-flex;align-items:center;gap:7px;padding:6px 2px;border:0;background:none;color:var(--mut);font-size:13.5px;font-weight:500;cursor:pointer;transition:color var(--dur-fast) ease}
+.st-ask-link:hover{color:var(--ac)}
+.st-ask-link .st-ask-arr{transition:transform var(--dur-fast) var(--ease-out)}
+.st-ask-link:hover .st-ask-arr{transform:translateX(2px)}
 .st-tree-scroll{overflow-x:auto}.st-tree canvas{display:block;margin:0 auto}
 .st-tree .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .st-tree-note{display:none;margin:0;padding:0 14px 10px;text-align:center;font-size:12px;color:var(--mut)}.st-tree.unsure .st-tree-note{display:block}
@@ -1015,6 +1022,7 @@ body.story-fs #panel{top:max(10px,env(safe-area-inset-top))}
 .st-book .st-tree{margin:18px calc(-1 * clamp(20px,6vw,64px)) 22px;border-left:none;border-right:none;border-radius:0}
 .st-book .st-line{text-align:center;margin:0 auto 20px}
 .st-book .st-acts{justify-content:center;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.st-book .st-ask-row{max-width:600px;margin:14px auto 0}
 .st-upnext{display:flex;align-items:center;gap:16px;width:100%;max-width:600px;margin:24px auto 0;padding:14px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ac) 32%,var(--line));background:color-mix(in srgb,var(--ac) 6%,var(--card));text-align:left;cursor:pointer;transition:border-color 150ms ease,background-color 150ms ease,transform 150ms var(--ease-out)}
 .st-upnext:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 11%,var(--card));transform:translateY(-1px)}
 .st-upnext-img{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:0 0 64px;border:1px solid var(--line)}
@@ -1093,7 +1101,7 @@ body:has(#v-story.on):not(.story-fs) main::before{height:calc(max(12px,env(safe-
 @media(max-width:480px){.st-upnext-go-lbl{display:none}}
 @media(max-width:420px){.st-upnext-yr{display:none}}
 @media print{
-  header,#tabs,#st-seg,.st-rail,.st-bbar-wrap,.st-sfs-bar,.st-bprog,.st-acts,.st-bnav,.st-upnext,.st-stepnav,.st-bhint,.st-rcue,.st-optin,.st-more,#v-story::before{display:none!important}
+  header,#tabs,#st-seg,.st-rail,.st-bbar-wrap,.st-sfs-bar,.st-bprog,.st-acts,.st-ask-row,.st-inline-go,.st-bnav,.st-upnext,.st-stepnav,.st-bhint,.st-rcue,.st-optin,.st-more,#v-story::before{display:none!important}
   #v-story,#story,.st-wrap,.st-art,.st-book,.st-page{position:static!important;overflow:visible!important;max-width:none!important;margin:0!important;padding:0!important;border:none!important;box-shadow:none!important;background:#fff!important;color:#111!important;display:block!important}
   .st-ch{break-before:page;page-break-before:always;border-bottom:none!important;padding-bottom:0!important}
   .st-ch:first-child{break-before:auto;page-break-before:auto}
