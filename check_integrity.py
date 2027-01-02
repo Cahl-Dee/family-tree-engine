@@ -430,15 +430,23 @@ def _check_media_and_annotations(
 
 
 _LEDGER_REFUSAL_RE = re.compile(
-    r"\b(?:403\s*forbidden|http\s*403|http\s*429|http\s*503|too many requests|"
-    r"cloudflare|turnstile|captcha|recaptcha|access denied|login wall|paywall|bot block|rate[- ]limit(?:ed)?)\b",
+    r"\b(?:403\s*forbidden|http\s*403|http\s*405|http\s*429|http\s*503|too many requests|"
+    r"cloudflare|turnstile|anubis|captcha|recaptcha|bot[- ]verif\w*|access denied|login wall|paywall|bot block|rate[- ]limit(?:ed)?)\b",
     re.I,
 )
 _LEDGER_REFUSAL_STATUS_RE = re.compile(r"(?:refus|block|timeout|offline|unfinish|partial|error|403|429)", re.I)
+_LEDGER_OVERBROAD_EXHAUSTION_RE = re.compile(
+    r"\b(?:all\s+(?:online\s+)?(?:options|sources|archives|records)\s+(?:are\s+)?exhausted|"
+    r"exhausted\s+all\s+(?:online\s+)?(?:options|sources|archives|records)|"
+    r"no\s+other\s+(?:online\s+)?(?:sources|archives|options)\s+exist|"
+    r"nothing\s+(?:else\s+)?exists\s+online)\b",
+    re.I,
+)
+_LEDGER_GENERIC_ARCHIVE_RE = re.compile(r"^(?:all|online|web|internet|all\s+online\s+(?:sources|archives)|general\s+web)$", re.I)
 
 
 def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: list[str]) -> None:
-    """Validate research_ledger.json: ensure WAF/CAPTCHA/403 refusals aren't logged as confirmed 'not_found'."""
+    """Validate research_ledger.json: ensure refusals aren't 'not_found' and exhaustion stays collection-scoped."""
     lp = data_dir / "research_ledger.json"
     if not lp.is_file():
         return
@@ -459,6 +467,7 @@ def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: 
             if not isinstance(item, dict):
                 continue
             st = str(item.get("status") or "").strip().lower()
+            arch = str(item.get("archive") or "").strip()
             blob = " ".join(
                 str(item.get(k) or "") for k in ("result", "reason", "notes", "summary", "error")
             )
@@ -471,6 +480,10 @@ def _check_research_ledger(data_dir: pathlib.Path, errors: list[str], warnings: 
                     warnings.append(
                         f"research_ledger.json {section}[{idx}]: looks like an archive block/refusal; set status='refused' (refused != not found)"
                     )
+            if _LEDGER_OVERBROAD_EXHAUSTION_RE.search(blob) or (arch and _LEDGER_GENERIC_ARCHIVE_RE.match(arch)):
+                warnings.append(
+                    f"research_ledger.json {section}[{idx}]: overbroad exhaustion claim ({arch or 'generic'}); scope exhaustion to a specific collection/volume/year range and list unexplored_channels (run `research.py discover`)"
+                )
 
 
 def check_current_tree(
