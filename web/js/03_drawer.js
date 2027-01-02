@@ -17,14 +17,26 @@ const _REF_CITIES=[
   ['Los Angeles','Los Ángeles',-118.2437,34.0522],['San Francisco','San Francisco',-122.4194,37.7749],['Miami','Miami',-80.1918,25.7617],
   ['Beirut','Beirut',35.5018,33.8938],['Damascus','Damasco',36.2765,33.5138]
 ];
+let lbShowAllPpl=false;
+function isPlacePhotoItem(it){
+  const u=String((it&&it.u)||'');
+  return Boolean(u.startsWith('documents/places/')||(it&&it.k==='place'));
+}
+function locLangName(raw){
+  const s=String(raw||'').trim();
+  if(lang!=='es'||!s)return s;
+  const map={italian:'Italiano',spanish:'Español',english:'Inglés',german:'Alemán',french:'Francés',latin:'Latín',portuguese:'Portugués'};
+  return s.replace(/\b(Italian|Spanish|English|German|French|Latin|Portuguese)\b/gi,m=>map[m.toLowerCase()]||m);
+}
 function detectMedium(it,ann){
   const pm=it&&PL[it.u];
-  const raw=(it&&it.md)||(pm&&pm.md)||'';
-  if(raw)return raw;
   const g=it&&GAL.find(x=>x.u===it.u);
   const k=(it&&it.k)||(g&&g.k)||'';
+  if(k==='headstone'||/\b(headstone|gravestone|l[áa]pida)\b/i.test(String((it&&it.u)||'')))return 'headstone';
+  const raw=(it&&it.md)||(pm&&pm.md)||'';
+  if(raw)return raw;
   if(ann)return 'doc';
-  if(k==='headstone')return 'headstone';
+  if(isPlacePhotoItem(it))return 'place';
   if(k==='doc')return 'doc';
   const s=String((it&&it.t)||'')+' '+String((it&&it.te)||'');
   if(/\b(engraving|grabado|etching|woodcut|lithograph|litograf[ií]a)\b/i.test(s))return 'engraving';
@@ -36,6 +48,7 @@ function detectMedium(it,ann){
 function mediumBadge(md){
   const map={
     photo:['📷',tr('Photograph','Fotografía')],
+    place:['📍',tr('Historical Place','Lugar histórico')],
     engraving:['✏️',tr('Engraving / Drawing','Grabado / Dibujo')],
     drawing:['✏️',tr('Drawing / Illustration','Dibujo / Ilustración')],
     painting:['🎨',tr('Painting / Pastel','Pintura / Pastel')],
@@ -45,6 +58,24 @@ function mediumBadge(md){
   };
   const v=map[md]||map.photo;
   return `<span class="lb-med">${v[0]} ${esc(v[1])}</span>`;
+}
+function cleanLbTitle(raw,stripCredit){
+  let s=String(raw||'').trim();
+  if(!stripCredit||!s)return s;
+  // Strip trailing archive/license parentheticals (e.g. "(Library of Congress Photochrom · public domain)")
+  s=s.replace(/\s*\([^()]*(?:public domain|CC\s+BY|Wikimedia|Wikipedia|Library of Congress|Photochrom|Tichnor|NYC Municipal|1940s\.nyc|dominio p[uú]blico)[^()]*\)\s*$/i,'').trim();
+  return s||String(raw||'').trim();
+}
+function resolveMediaDesc(it,ann){
+  if(ann&&ann.summary)return locTxt(ann.summary);
+  const g=it&&GAL.find(x=>x.u===it.u);
+  const locD=o=>o?((lang==='es'&&o.de)?o.de:(o.d||'')):'';
+  let d=locD(it)||locD(g);
+  if(!d&&it&&it.u){
+    const srcs=sourcesForDoc(it.u);
+    for(const s of srcs){d=locD(s);if(d)break}
+  }
+  return d||'';
 }
 function parsePhotoYears(it,ann){
   if(!it)return null;
@@ -145,8 +176,6 @@ function renderLbMiniMap(loc){
   const refSvg=refs.map(c=>`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="2.4" fill="rgba(255,255,255,.55)"/><text x="${(c.x+5).toFixed(1)}" y="${(c.y+3.5).toFixed(1)}" font-size="10" fill="rgba(255,255,255,.68)" font-family="system-ui,sans-serif">${esc(c.lbl)}</text>`).join('');
   const gmaps=`https://www.google.com/maps?q=${lat.toFixed(4)},${lon.toFixed(4)}`;
   return `<div class="lb-loc">
-    <div class="lb-sh">${tr('Location','Ubicación')}</div>
-    <div class="lb-loc-name"><span aria-hidden="true">📍</span> ${esc(mainLabel)}</div>
     <div class="lb-map-box">
       <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(mainLabel)}">
         <rect width="${W}" height="${H}" fill="#141e22"/>
@@ -167,7 +196,10 @@ function resolveSourceInfo(it,ann){
   const href=/^https?:\/\//.test(eu)?safeHref(eu):'';
   if(ann&&ann.archive)return {label:ann.archive,href};
   const explicit=(it&&it.src)||(g&&g.src)||'';
-  if(explicit)return {label:explicit,href};
+  if(explicit){
+    const mismatch=href&&/google photos|family (?:album|photo|collection)|blue binder/i.test(explicit)&&/findagrave\.com|familysearch\.org|ancestry\.com|wikimedia\.org/i.test(href);
+    return {label:explicit,href:mismatch?'':href};
+  }
   const u=String((it&&it.u)||'').toLowerCase(),eul=String(eu||'').toLowerCase();
   if(eul.includes('commons.wikimedia.org')||eul.includes('wikimedia.org'))return {label:'Wikimedia Commons',href};
   if(eul.includes('1940s.nyc'))return {label:'NYC Municipal Archives (1940s.nyc)',href};
@@ -202,6 +234,9 @@ function fmtPhotoDateLabel(it,ann,py){
     return (py.approx?tr('c. ','hacia '):'')+`${py.min}–${py.max}`;
   }
   if(/\b(today|hoy|recent times|tiempos recientes)\b/i.test(String((it&&it.t)||'')))return tr('Modern view (today)','Vista actual (hoy)');
+  const rawT=String((it&&it.t)||'');
+  const m=rawT.match(/\b((?:c\.?\s*|~)?(?:18|19|20)\d\d(?:\s*[-–]\s*(?:18|19|20)\d\d|s)?)\b/i);
+  if(m)return fmtLocDate(m[1]);
   return '';
 }
 function renderLbSide(it){
@@ -212,30 +247,36 @@ function renderLbSide(it){
   const g=GAL.find(x=>x.u===it.u);
   const isPhoto=!ann&&((it.k||(g&&g.k))==='photo');
   const md=detectMedium(it,ann);
-  const loc=(it&&it.loc)||(it&&PL[it.u])||null;
-  const ttl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
+  const isHeadstone=(md==='headstone'||(it.k||(g&&g.k))==='headstone');
+  const isPlacePhoto=isPlacePhotoItem(it);
+  const rawLoc=(it&&it.loc)||(it&&PL[it.u])||null;
+  // Never show a cemetery mini-map for a candid personal portrait (e.g. Find a Grave portrait)
+  const hideCemLoc=Boolean(isPhoto&&!isPlacePhoto&&!isHeadstone&&rawLoc&&/cemetery|cementerio|grave|burial|mausoleum|memorial park/i.test(String(rawLoc.p||'')));
+  const loc=hideCemLoc?null:rawLoc;
+  const descTxt=resolveMediaDesc(it,ann);
+  const rawTtl=ann&&ann.title?locTxt(ann.title):medTitle(it.t||'',it.te);
+  const ttl=cleanLbTitle(rawTtl,Boolean(descTxt||isPlacePhoto));
   const topBar=lbHistory.length
     ?`<button type="button" class="lb-sback" data-lbback="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(lbHistory[lbHistory.length-1].title)}</span></button>`
     :(typeof lbReturn!=='undefined'&&lbReturn
       ?`<button type="button" class="lb-sback" data-lbreturn="1"><span>&larr; ${tr('Back to','Volver a')} ${esc(askName())}</span></button>`
       :'');
-  const meta=ann?[ann.date,ann.lang,ann.archive].filter(Boolean).map(esc).join(' · '):'';
-  const hd=`<div class="lb-shd"><div><h3>${esc(ttl)}</h3><div class="lb-badges">${mediumBadge(md)}</div></div><button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div>`;
+  const isExp=lb.classList.contains('sheet-exp');
+  const expBtn=`<button type="button" class="lb-sexp" id="lb-sexp" aria-expanded="${isExp?'true':'false'}" aria-label="${esc(isExp?tr('Collapse details','Contraer detalles'):tr('Expand details','Ampliar detalles'))}">${isExp?'&#9662;':'&#9652;'}</button>`;
+  const hd=`<div class="lb-shd"><div class="lb-badges">${mediumBadge(md)}</div><div class="lb-shd-r">${expBtn}<button type="button" class="lb-sx" id="lb-sx" aria-label="${tr('Close','Cerrar')}">&times;</button></div></div>`;
   const hasTxt=Boolean(ann&&(ann.transcription||ann.translation));
   if(lbTab==='text'&&!hasTxt)lbTab='inspect';
   const tabs=hasTxt?`<div class="lb-stabs" role="tablist">
-    <button type="button" data-lbtab="inspect" class="${lbTab==='inspect'?'on':''}">${tr('Inspect','Inspeccionar')}</button>
-    <button type="button" data-lbtab="text" class="${lbTab==='text'?'on':''}">${tr('Transcript','Texto transcrito')}</button>
+    <button type="button" role="tab" aria-selected="${lbTab==='inspect'?'true':'false'}" data-lbtab="inspect" class="${lbTab==='inspect'?'on':''}">${tr('Inspect','Inspeccionar')}</button>
+    <button type="button" role="tab" aria-selected="${lbTab==='text'?'true':'false'}" data-lbtab="text" class="${lbTab==='text'?'on':''}">${tr('Transcript','Texto transcrito')}</button>
   </div>`:'';
-  let body='';
+  const srcInfo=resolveSourceInfo(it,ann);
+  let body=`<h3 class="lb-stitle">${esc(ttl)}</h3>`;
   if(lbTab==='inspect'){
     const ppl=[...peopleInDoc(it.u,it.i)].sort(byBirthId);
     const photoYrs=isPhoto?parsePhotoYears(it,ann):null;
     const dateLbl=fmtPhotoDateLabel(it,ann,photoYrs);
-    const srcInfo=resolveSourceInfo(it,ann);
-    const isPlacePhoto=Boolean(loc&&loc.ll);
     const targetPid=ppl[0]||(it&&it.i)||'__STORY__';
-    const isHeadstone=((it.k||(g&&g.k))==='headstone');
     const isVisualPhoto=isPhoto||isHeadstone;
     // Structured Photo/Record Details block right at the top (Date, Language, Location, Source)
     const metaRows=[];
@@ -245,35 +286,46 @@ function renderLbSide(it){
       metaRows.push(`<div class="lb-meta-row"><span>${tr('Date','Fecha')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know the year?','Desconocida — ¿sabes el año?')}</button></div>`);
     }
     if(ann&&ann.lang){
-      metaRows.push(`<div class="lb-meta-row"><span>${tr('Language','Idioma')}</span><span>${esc(ann.lang)}</span></div>`);
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Language','Idioma')}</span><span>${esc(locLangName(ann.lang))}</span></div>`);
     }
-    if(isPlacePhoto){
+    if(loc&&loc.ll){
       const plLbl=(lang==='es'&&loc.pe?loc.pe:loc.p)||'';
-      metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><span>${esc(plLbl)}</span></div>`);
-    }else if(isVisualPhoto){
-      metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know where?','Desconocida — ¿sabes dónde?')}</button></div>`);
+      if(plLbl)metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><span>${esc(plLbl)}</span></div>`);
+    }else if(isVisualPhoto&&!isPlacePhoto){
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Location','Ubicación')}</span><button type="button" class="lb-need" data-contrib="${esc(targetPid)}">${tr('Unknown — know where?','Desconocida — ¿sabes el lugar?')}</button></div>`);
     }
     if(srcInfo&&srcInfo.label){
-      metaRows.push(`<div class="lb-meta-row"><span>${tr('Source','Fuente')}</span>${srcInfo.href?`<a href="${esc(srcInfo.href)}" target="_blank" rel="noopener noreferrer">${esc(srcInfo.label)} &#8599;</a>`:`<span>${esc(srcInfo.label)}</span>`}</div>`);
+      metaRows.push(`<div class="lb-meta-row"><span>${tr('Source','Fuente')}</span>${srcInfo.href?`<a href="${esc(srcInfo.href)}" target="_blank" rel="noopener noreferrer">${esc(srcInfo.label)}&nbsp;&#8599;</a>`:`<span>${esc(srcInfo.label)}</span>`}</div>`);
     }
     if(metaRows.length)body+=`<div class="lb-meta-grid">${metaRows.join('')}</div>`;
-    if(ann&&ann.summary)body+=`<div>${esc(locTxt(ann.summary))}</div>`;
+    if(descTxt&&descTxt.trim().toLowerCase()!==ttl.trim().toLowerCase()){
+      body+=`<div class="lb-desc">${esc(descTxt)}</div>`;
+    }
     if(ann&&ann.callouts&&ann.callouts.length){
-      body+=`<div class="lb-sh">${tr('Click to zoom into record','Toca para acercar en el acta')}</div><div class="lb-callouts">`+
+      const coHdr=isHeadstone
+        ?tr('Click to zoom into inscription','Toca para acercar la inscripción')
+        :tr('Click to zoom into record','Toca para acercar el acta');
+      body+=`<div class="lb-sh">${coHdr}</div><div class="lb-callouts">`+
         ann.callouts.map((c,ix)=>{
           const cid=c.id||String(ix);
           const on=lbActiveCo===cid?' on':'';
-          return `<button type="button" class="lb-co${on}" data-co="${esc(cid)}" data-cobox="${c.box?c.box.join(','):''}"><b><span>${esc(locTxt(c.label))}</span><span style="opacity:.6;font-size:11px">&#8981;</span></b>${c.detail?`<small>${esc(locTxt(c.detail))}</small>`:''}</button>`;
+          return `<button type="button" class="lb-co${on}" data-co="${esc(cid)}" data-cobox="${c.box?c.box.join(','):''}"><b><span>${esc(locTxt(c.label))}</span><span aria-hidden="true" style="opacity:.7;font-size:12px">&#8981;</span></b>${c.detail?`<small>${esc(locTxt(c.detail))}</small>`:''}</button>`;
         }).join('')+'</div>';
     }
     if(ppl.length){
-      body+=`<div class="lb-sh">${isPhoto?tr('People in this photo','Personas en esta foto'):tr('People in this record','Personas en este registro')}</div><div class="lb-chips">`+
-        ppl.map(pid=>{
+      const pplHdr=isPlacePhoto
+        ?tr('Family connected to this place','Familia vinculada a este lugar')
+        :(isHeadstone?tr('People on this headstone','Personas en esta lápida'):(isPhoto?tr('People in this photo','Personas en esta foto'):tr('People in this record','Personas en este registro')));
+      const MAX_PPL=8;
+      const shownPpl=(lbShowAllPpl||ppl.length<=MAX_PPL)?ppl:ppl.slice(0,MAX_PPL);
+      const moreBtn=(!lbShowAllPpl&&ppl.length>MAX_PPL)?`<button type="button" class="lb-chip lb-chip-more" data-lbmore="1">+${ppl.length-MAX_PPL} ${tr('more','más')}</button>`:'';
+      body+=`<div class="lb-sh">${pplHdr}</div><div class="lb-chips">`+
+        shownPpl.map(pid=>{
           const r=rel(pid);
-          const ag=photoYrs?ageAtPhoto(pid,photoYrs):'';
+          const ag=(photoYrs&&!isPlacePhoto)?ageAtPhoto(pid,photoYrs):'';
           const bits=[ag,r].filter(Boolean).join(' · ');
           return ppChip(pid,{cls:'lb-chip',extra:bits?`<span style="opacity:.72">· ${esc(bits)}</span>`:''});
-        }).join('')+'</div>';
+        }).join('')+moreBtn+'</div>';
     }
     if(loc&&loc.ll)body+=renderLbMiniMap(loc);
     if(ann&&ann.notes)body+=`<div class="lb-note">${esc(locTxt(ann.notes))}</div>`;
@@ -308,13 +360,13 @@ function renderLbSide(it){
     }
   }else if(ann){
     const fmtDocTxt=s=>{
-      let h=esc(s||'');
+      let h=esc(String(s||'').replace(/\s*(?:_{4,}|—{3,}|-{6,})\s*/g,' · '));
       h=h.replace(/\[(illegible|ilegible)\]/gi,(_,w)=>`<span class="doc-unc doc-illeg" title="${esc(tr('Illegible in original scan','Ilegible en el acta original'))}">[${w}]</span>`);
       h=h.replace(/\[\?([^\[\]]{1,48})\]/g,(_,w)=>`<span class="doc-unc doc-q" title="${esc(tr('Uncertain handwriting reading','Lectura manuscrita incierta'))}">${w}?</span>`);
       h=h.replace(/\[([^\[\]|]{1,40}(?:\|[^\[\]|]{1,40})+)\]/g,(_,alts)=>`<span class="doc-unc doc-alt" title="${esc(tr('Alternate handwriting readings','Lecturas manuscritas alternativas'))}">${alts.split('|').join(' / ')}</span>`);
       return h;
     };
-    const origLang=String(ann.lang||'');
+    const origLang=locLangName(ann.lang||'');
     const sameLang=(lang==='en'&&/^english\b/i.test(origLang))||(lang==='es'&&/^(spanish|español)\b/i.test(origLang));
     const origLbl=origLang?`${tr('Original','Original')} (${origLang})`:tr('Original','Original');
     const trLbl=lang==='es'?'Español':'English';
@@ -327,8 +379,8 @@ function renderLbSide(it){
       if(lbTxtMode==='orig'&&!hasOrig)lbTxtMode='trans';
       if(hasOrig&&hasTr){
         body+=`<div class="pill" id="lb-txt-pill">
-          <button type="button" data-lbtxt="trans" class="${lbTxtMode==='trans'?'on':''}">${esc(trLbl)}</button>
-          <button type="button" data-lbtxt="orig" class="${lbTxtMode==='orig'?'on':''}">${esc(origLbl)}</button>
+          <button type="button" data-lbtxt="trans" aria-pressed="${lbTxtMode==='trans'?'true':'false'}" class="${lbTxtMode==='trans'?'on':''}">${esc(trLbl)}</button>
+          <button type="button" data-lbtxt="orig" aria-pressed="${lbTxtMode==='orig'?'true':'false'}" class="${lbTxtMode==='orig'?'on':''}">${esc(origLbl)}</button>
         </div>`;
       }
       const txt=lbTxtMode==='orig'?(ann.transcription||''):locTxt(ann.translation);
@@ -338,8 +390,9 @@ function renderLbSide(it){
   }
   const origHref=safeHref(it.u)||'#';
   const extUrl=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
+  const showExtFoot=Boolean(extUrl&&(!srcInfo||srcInfo.href!==extUrl));
   const explainBtn=(askEnabled&&!isPhoto)?`<button type="button" class="lb-ask-btn" data-ask-doc="${esc(it.u)}">${TORY_ICO}<span>${tr(`Explain with ${esc(askName())}`,`Explicar con ${esc(askName())}`)}</span></button>`:'';
-  const foot=`<div class="lb-sfoot">${explainBtn}<a href="${esc(origHref)}" target="_blank" rel="noopener noreferrer">${tr('Open original','Abrir original')} &#8599;</a>${extUrl?`<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${tr('Original archive','Archivo original')} &#8599;</a>`:''}</div>`;
+  const foot=`<div class="lb-sfoot">${explainBtn}<a href="${esc(origHref)}" target="_blank" rel="noopener noreferrer">${tr('Open original','Abrir original')} &#8599;</a>${showExtFoot?`<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer">${tr('Original archive','Archivo original')} &#8599;</a>`:''}</div>`;
   side.innerHTML=topBar+hd+tabs+`<div class="lb-sbody">${body}</div>`+foot;
   if($('lb-txt-pill'))requestAnimationFrame(()=>syncSlider($('lb-txt-pill'),true));
 }
@@ -350,10 +403,18 @@ function openLbUrl(url,box=null,pushHistory=false){
   }else if(!pushHistory){
     lbHistory=[];
   }
-  const g=GAL.find(x=>x.u===url)||storyMed.find(x=>x.u===url);
-  const ann=ANNOT[url];
-  const item=g?{...g}:{u:url,k:'doc',t:ann?locTxt(ann.title):url.split('/').pop(),i:(ann&&ann.people&&ann.people[0])||''};
-  lbList=[item];lbIdx=0;lbTab='inspect';clearTimeout(lbTimer);showLb(0);$('lb').classList.add('on');syncUrl();
+  const personMed=(!pushHistory&&sel&&N[sel]&&Array.isArray(N[sel].med)&&N[sel].med.length)?N[sel].med:null;
+  const pIdx=personMed?personMed.findIndex(m=>m.u===url):-1;
+  if(pIdx>=0){
+    lbList=personMed.map(m=>({...m,i:sel}));lbIdx=pIdx;
+  }else{
+    const g=GAL.find(x=>x.u===url)||storyMed.find(x=>x.u===url);
+    const ann=ANNOT[url];
+    const item=g?{...g}:{u:url,k:'doc',t:ann?locTxt(ann.title):url.split('/').pop(),i:(ann&&ann.people&&ann.people[0])||''};
+    lbList=[item];lbIdx=0;
+  }
+  lbTab='inspect';lbShowAllPpl=false;$('lb').classList.remove('sheet-exp');clearTimeout(lbTimer);showLb(0);$('lb').classList.add('on');syncUrl();
+  requestAnimationFrame(()=>{const f=$('lb-sx')||$('lb-x');if(f&&f.offsetParent)f.focus()});
   if(box&&box.length===4)focusLbBox(box,'_crop');
 }
 function popLbHistory(){
@@ -361,7 +422,7 @@ function popLbHistory(){
   lbList=prev.list;lbIdx=prev.idx;lbTab='inspect';showLb(-1);syncUrl();
 }
 function resetLb(){lbZ=1;lbX=0;lbY=0;hideLbBox();applyLb()}
-function openLb(list,idx){if(!list||!list.length)return;clearTimeout(lbTimer);lbHistory=[];lbList=list;lbIdx=((idx%list.length)+list.length)%list.length;lbTab='inspect';showLb(0);$('lb').classList.add('on');syncUrl()}
+function openLb(list,idx){if(!list||!list.length)return;clearTimeout(lbTimer);lbHistory=[];lbList=list;lbIdx=((idx%list.length)+list.length)%list.length;lbTab='inspect';lbShowAllPpl=false;showLb(0);$('lb').classList.add('on');syncUrl();requestAnimationFrame(()=>{const f=$('lb-sx')||$('lb-x');if(f&&f.offsetParent)f.focus()})}
 let lbLoadSeq=0;
 const _lbPreload=new Map();
 function preloadLbAround(){
@@ -498,12 +559,12 @@ function showLb(dir=0){exitLbWipe();resetLb();lbPendingBox=null;const seq=++lbLo
   if(ou){openEl.href=ou;openEl.hidden=false}else{openEl.hidden=true;openEl.removeAttribute('href')}
   const extEl=$('lb-ext'),eu=it.eu&&/^https?:\/\//.test(it.eu)?safeHref(it.eu):'';
   if(eu){extEl.href=eu;extEl.hidden=false;extEl.innerHTML=tr('Original archive','Archivo original')+' &#8599;'}else{extEl.hidden=true;extEl.removeAttribute('href')}
-  const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver ')+dispName(it.i);w.dataset.go=it.i}else w.hidden=true;
+  const w=$('lb-who');if(it.i&&N[it.i]){w.hidden=false;w.textContent=tr('View ','Ver a ')+dispName(it.i);w.dataset.go=it.i}else w.hidden=true;
   renderLbSide(it);
   preloadLbAround()}
 $('lb-img').addEventListener('load',()=>{if(lbPendingBox){const pb=lbPendingBox;lbPendingBox=null;focusLbBox(pb.box,pb.coId)}});
-function closeLb(){exitLbWipe();lbLoadSeq++;lbHistory=[];if(typeof lbReturn!=='undefined')lbReturn=false;$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
-function stepLb(d){if(!lbList.length)return;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d);syncUrl()}
+function closeLb(){exitLbWipe();lbLoadSeq++;lbHistory=[];if(typeof lbReturn!=='undefined')lbReturn=false;$('lb').classList.remove('on','zoomed','dragging','live','has-doc','loading','sheet-exp');$('lb-side').hidden=true;clearTimeout(lbTimer);lbTimer=setTimeout(()=>{if(!$('lb').classList.contains('on'))$('lb-img').src=''},240);resetLb();syncUrl()}
+function stepLb(d){if(!lbList.length)return;lbShowAllPpl=false;lbIdx=(lbIdx+d+lbList.length)%lbList.length;showLb(d);syncUrl()}
 (()=>{
   const lb=$('lb'),st=$('lb-stage'),img=$('lb-img'),pts=new Map();let start=null,moved=0,gScale=1;
   img.addEventListener('animationend',()=>img.classList.remove('lb-pop','lb-next','lb-prev'));

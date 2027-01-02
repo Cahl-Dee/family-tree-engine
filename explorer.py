@@ -312,7 +312,24 @@ def clean_site_other_names(ons):
         out.append({**on, 'where': w.strip()})
     return out
 
-SRC = {k: {'t': CLEAN_SITE_TITLES.get(k, v['title']), 'u': v.get('url', '')} for k, v in S.items() if not is_private_site_source(k, v.get('title', ''))}
+_IMG_SRC_RE = re.compile(r'\.(?:jpe?g|png|webp)$', re.I)
+def _clean_src_desc(raw):
+    s = str(raw or '').strip()
+    if not s: return ''
+    cleaned = clean_site_notes([s])
+    return cleaned[0].strip() if cleaned else ''
+
+SRC = {}
+for k, v in S.items():
+    if is_private_site_source(k, v.get('title', '')): continue
+    entry = {'t': CLEAN_SITE_TITLES.get(k, v['title']), 'u': v.get('url', '')}
+    has_img = bool(_IMG_SRC_RE.search(v.get('local_file', '') or '') or _IMG_SRC_RE.search(v.get('url', '') or ''))
+    if v.get('description') or has_img:
+        desc = _clean_src_desc(v.get('description') or v.get('notes'))
+        desc_es = _clean_src_desc(v.get('description_es') or v.get('notes_es'))
+        if desc: entry['d'] = desc
+        if desc_es: entry['de'] = desc_es
+    SRC[k] = entry
 pidof = {p['id']: p['id'] for p in P if 'fs_' + p['id'] in p.get('sources', [])}
 pidof.update(_msnap.get('links') or {})
 back = {v: k for k, v in pidof.items()}
@@ -899,7 +916,7 @@ for _sk, _sv in S.items():
     if _eu and _lf and _lf not in _local_ext_url:
         _local_ext_url[_lf] = _eu
 
-def _add_gal(u, t, k, pid='', eu='', te='', src='', yr=''):
+def _add_gal(u, t, k, pid='', eu='', te='', src='', yr='', d='', de=''):
     if not _safe_local(u): return
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     prev = _gal_seen.get(u)
@@ -908,16 +925,20 @@ def _add_gal(u, t, k, pid='', eu='', te='', src='', yr=''):
         if te and not prev.get('te'): prev['te'] = te
         if src and not prev.get('src'): prev['src'] = src
         if yr and not prev.get('yr'): prev['yr'] = yr
+        if d and not prev.get('d'): prev['d'] = d
+        if de and not prev.get('de'): prev['de'] = de
         return
     item = {'u': u, 't': t, 'k': k, 'i': pid}
     if eu: item['eu'] = eu
     if te: item['te'] = te
     if src: item['src'] = src
     if yr: item['yr'] = yr
+    if d: item['d'] = d
+    if de: item['de'] = de
     _gal_seen[u] = item
     GALLERY.append(item)
 
-def _add_med(n, u, t, k, eu='', te='', src='', yr=''):
+def _add_med(n, u, t, k, eu='', te='', src='', yr='', d='', de=''):
     eu = _ext_http(eu) or _local_ext_url.get(u, '')
     for m in n.get('med', []):
         if m['u'] == u:
@@ -925,12 +946,16 @@ def _add_med(n, u, t, k, eu='', te='', src='', yr=''):
             if te and not m.get('te'): m['te'] = te
             if src and not m.get('src'): m['src'] = src
             if yr and not m.get('yr'): m['yr'] = yr
+            if d and not m.get('d'): m['d'] = d
+            if de and not m.get('de'): m['de'] = de
             return
     item = {'u': u, 't': t, 'k': k}
     if eu: item['eu'] = eu
     if te: item['te'] = te
     if src: item['src'] = src
     if yr: item['yr'] = yr
+    if d: item['d'] = d
+    if de: item['de'] = de
     n.setdefault('med', []).append(item)
 
 def _infer_media_source(u, eu='', sk='', explicit=''):
@@ -1199,11 +1224,16 @@ for mf_rel in ('documents/external_manifest.json','documents/familysearch_manife
         else:
             eu=_ext_http(SRC.get(sk,{}).get('u')) or _ext_http(it.get('url')) or _local_ext_url.get(u,'')
         src_lbl=_infer_media_source(u, eu, sk, str(it.get('source_label') or '').strip())
+        desc=_clean_src_desc(it.get('description') or it.get('notes')) or (SRC.get(sk,{}).get('d','') if sk else '')
+        desc_es=_clean_src_desc(it.get('description_es') or it.get('notes_es')) or (SRC.get(sk,{}).get('de','') if sk else '')
+        if allow_lv:
+            desc=state_only_text(_year_only(desc)) if desc else ''
+            desc_es=state_only_text(_year_only(desc_es)) if desc_es else ''
         for pid in pids:
             if k=='photo' and not N[pid].get('img'):
                 N[pid]['img']=u
-            _add_med(N[pid],u,t,k,eu,te,src_lbl,yr_lbl)
-        _add_gal(u,t,k,pids[0] if pids else '',eu,te,src_lbl,yr_lbl)
+            _add_med(N[pid],u,t,k,eu,te,src_lbl,yr_lbl,desc,desc_es)
+        _add_gal(u,t,k,pids[0] if pids else '',eu,te,src_lbl,yr_lbl,desc,desc_es)
         if sk in SRC:
             lst=SRC[sk].setdefault('l',[])
             if u not in lst: lst.append(u)
@@ -1236,8 +1266,12 @@ for pid,n in N.items():
                 te=S.get(sid,{}).get('title_es','')
                 eu=_ext_http(src_obj.get('u')) or _local_ext_url.get(img_u,'')
                 src_lbl=_infer_media_source(img_u, eu, sid)
-                _add_med(n,img_u,t,'doc',eu,te,src_lbl)
-                _add_gal(img_u,t,'doc',pid,eu,te,src_lbl)
+                stype=(S.get(sid,{}).get('type') or '').lower()
+                mk='photo' if (img_u.startswith('documents/places/') or stype in ('photo','place_photo')) else ('headstone' if stype=='headstone' else 'doc')
+                desc=src_obj.get('d','')
+                desc_es=src_obj.get('de','')
+                _add_med(n,img_u,t,mk,eu,te,src_lbl,'',desc,desc_es)
+                _add_gal(img_u,t,mk,pid,eu,te,src_lbl,'',desc,desc_es)
 
 for n in N.values():
     n['s']=[k for k in n['s'] if k in SRC]
